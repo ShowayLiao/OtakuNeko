@@ -1,0 +1,72 @@
+name: otakuneko-local
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: business/Dockerfile
+    environment:
+      OTAKUNEKO_DB_BACKEND: sqlite
+      OTAKUNEKO_SQLITE_PATH: /data/business.sqlite3
+      OTAKUNEKO_HTTP_HOST: 0.0.0.0
+      OTAKUNEKO_HTTP_PORT: "8000"
+      OTAKUNEKO_LOCAL_SETUP_SECRET: ${OTAKUNEKO_LOCAL_SETUP_SECRET:?Set OTAKUNEKO_LOCAL_SETUP_SECRET in .env.local}
+      OTAKUNEKO_HTTP_CURSOR_SECRET: ${OTAKUNEKO_HTTP_CURSOR_SECRET:?Set OTAKUNEKO_HTTP_CURSOR_SECRET in .env.local}
+      OTAKUNEKO_PUBLIC_ORIGIN: https://localhost:${OTAKUNEKO_FRONTEND_PORT:-3000}
+      OTAKUNEKO_FRONTEND_PROXY_SECRET: ${OTAKUNEKO_FRONTEND_PROXY_SECRET:?Set OTAKUNEKO_FRONTEND_PROXY_SECRET in .env.local}
+      OTAKUNEKO_AGENT_MODEL_ENDPOINTS: ${OTAKUNEKO_AGENT_MODEL_ENDPOINTS:-https://api.deepseek.com/chat/completions,https://api.openai.com/v1/chat/completions}
+      OTAKUNEKO_ALLOW_LOCAL_AUTH_VIA_PROXY: "true"
+      OTAKUNEKO_ALLOW_REMOTE_REGISTRATION: "false"
+      OTAKUNEKO_BANGUMI_ENABLED: "false"
+      OTAKUNEKO_TMDB_READ_ALLOWED: ${OTAKUNEKO_TMDB_READ_ALLOWED:-false}
+      OTAKUNEKO_TMDB_READ_ACCESS_TOKEN: ${OTAKUNEKO_TMDB_READ_ACCESS_TOKEN:-}
+    volumes:
+      - business-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request; host = os.environ["OTAKUNEKO_PUBLIC_ORIGIN"].split("://", 1)[1];
+          request = urllib.request.Request("http://127.0.0.1:8000/healthz", headers={"Host": host});
+          urllib.request.urlopen(request, timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      API_PROXY_URL: http://backend:8000
+      OTAKUNEKO_FRONTEND_PROXY_SECRET: ${OTAKUNEKO_FRONTEND_PROXY_SECRET:?Set OTAKUNEKO_FRONTEND_PROXY_SECRET in .env.local}
+      OTAKUNEKO_LOCAL_ONLY_MODE: "true"
+      OTAKUNEKO_FRONTEND_TLS_CERTFILE: /run/secrets/frontend.crt
+      OTAKUNEKO_FRONTEND_TLS_KEYFILE: /run/secrets/frontend.key
+    volumes:
+      - type: bind
+        source: ${OTAKUNEKO_FRONTEND_TLS_CERTFILE:-./.local/tls/localhost.pem}
+        target: /run/secrets/frontend.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${OTAKUNEKO_FRONTEND_TLS_KEYFILE:-./.local/tls/localhost-key.pem}
+        target: /run/secrets/frontend.key
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - 127.0.0.1:${OTAKUNEKO_FRONTEND_PORT:-3000}:3000
+
+volumes:
+  business-data:

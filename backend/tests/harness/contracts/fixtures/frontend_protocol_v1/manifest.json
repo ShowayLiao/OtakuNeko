@@ -1,0 +1,7 @@
+{
+  "protocol": "frontend-protocol/1.0",
+  "fixture_only": true,
+  "browser_agent_api": "browser_selected_model_target_and_model_check_implemented",
+  "business_api_samples_are_live_http_shapes": true,
+  "network_requests_performed": false
+}

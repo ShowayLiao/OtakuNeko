@@ -1,0 +1,125 @@
+{
+  "case_id": "MEMORY-01",
+  "duration_ms": 107,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：MEMORY-01。你偏好慢节奏但叙事扎实的作品，不喜欢水集数。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "节奏"
+      },
+      "arguments_digest": "sha256:90506d2c0fe5607a6aac349dfc1b3143d16eaa67d9764c11ddd4fde44824fc78",
+      "attempt": 1,
+      "capability_id": "memory_search",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:c21b19ee3d31877f3f7bc52e6479c984312327fbe5f0b95cd6af87838876996e",
+      "invocation_id": "inv-1cd1cf8d72adf5694bc4bd7aaf07a2c3c9b859ca94a1e49439c844c3cc64f36e",
+      "run_id": "run-dac6011074c34742ae9a107493c2c056",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:cc7c69d4235978c3c11160898182db15af36d452783e7f675e0e3b8075ebf18f",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1274219,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 1440,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 107,
+    "effects_applied": 0,
+    "event_count": 8,
+    "failed_tool_calls": 0,
+    "input_tokens": 1840,
+    "model_calls": 2,
+    "output_tokens": 74,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 3,
+    "successful_tool_calls": 1,
+    "tool_calls": 1,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-865db10a65a04c15861ac3d9872e3979",
+      "run_id": "run-dac6011074c34742ae9a107493c2c056"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-42446d1fc96c4060a7e004ebfe209683",
+      "run_id": "run-dac6011074c34742ae9a107493c2c056"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-dac6011074c34742ae9a107493c2c056"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-b9562e564cbb4cdd8c577e95a4beffa0",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-1cd1cf8d72adf5694bc4bd7aaf07a2c3c9b859ca94a1e49439c844c3cc64f36e",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

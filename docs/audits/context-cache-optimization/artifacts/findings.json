@@ -1,0 +1,845 @@
+{
+  "schema_version": "cco-p0/findings-1.0",
+  "head": "bde3333618d14c3e7185208fc6a38da454cd1b73",
+  "generated_by": "backend/.artifacts/cco-p0/lead/gen_findings.py",
+  "source_docs": [
+    "docs/audits/context-cache-optimization/00-executive-summary.md",
+    "docs/audits/context-cache-optimization/01-production-context-pipeline.md",
+    "docs/audits/context-cache-optimization/02-context-stability-matrix.md",
+    "docs/audits/context-cache-optimization/03-dynamic-append-audit.md",
+    "docs/audits/context-cache-optimization/04-memory-provider-audit.md",
+    "docs/audits/context-cache-optimization/05-compaction-projection-audit.md",
+    "docs/audits/context-cache-optimization/06-live-baseline-forensics.md",
+    "docs/audits/context-cache-optimization/07-adapter-prefix-audit.md",
+    "docs/audits/context-cache-optimization/08-benchmark-methodology-audit.md",
+    "docs/audits/context-cache-optimization/09-extension-compatibility.md",
+    "docs/audits/context-cache-optimization/10-findings-and-priorities.md",
+    "docs/audits/context-cache-optimization/11-proposed-implementation-plan.md"
+  ],
+  "clusters": [
+    {
+      "id": "R1",
+      "mechanism": "Per-call re-assembly from raw inputs",
+      "findings": [
+        "P1",
+        "P2",
+        "F1",
+        "F2",
+        "F-CMP-01",
+        "F-CMP-02"
+      ]
+    },
+    {
+      "id": "R2",
+      "mechanism": "Tail re-placement instead of tail append",
+      "findings": [
+        "F-APP-01",
+        "F-APP-02",
+        "F-APP-04",
+        "F-APP-06",
+        "F-ADP-08",
+        "F-EXT-02"
+      ]
+    },
+    {
+      "id": "R3",
+      "mechanism": "Per-call dynamic fetch",
+      "findings": [
+        "F-MEM-01",
+        "F-MEM-02",
+        "F-MEM-03",
+        "F-MEM-04",
+        "F-MEM-05"
+      ]
+    },
+    {
+      "id": "R4",
+      "mechanism": "History projection re-derived and re-compacted",
+      "findings": [
+        "P3",
+        "P4",
+        "F3",
+        "F4",
+        "F-CMP-01",
+        "F-CMP-02",
+        "F-CMP-03",
+        "F-CMP-04",
+        "F-CMP-05",
+        "F-CMP-09",
+        "F-CMP-10",
+        "F-CMP-12"
+      ]
+    },
+    {
+      "id": "R5",
+      "mechanism": "Fingerprint/counters blind to history",
+      "findings": [
+        "F-CMP-08",
+        "F-ADP-09",
+        "F-ADP-11"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "P1",
+      "doc": "01",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "ContextBuilder does not assemble incrementally: fresh snapshot per model call."
+    },
+    {
+      "id": "P2",
+      "doc": "01",
+      "severity": "High",
+      "class": "EXPECTED",
+      "statement": "Static prefix (instruction + tool definitions) genuinely frozen; only provider-cached region in long cases."
+    },
+    {
+      "id": "P3",
+      "doc": "01",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Compaction re-projection rewrites history and breaks provider prefix (29/29 rewrites, median retention 0.1674)."
+    },
+    {
+      "id": "P4",
+      "doc": "01",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Assistant elision is invisible to the provider: continuation replay sends full assistant text."
+    },
+    {
+      "id": "P5",
+      "doc": "01",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Dynamic injections keep tail position (prefix-safe, never cacheable); inactive in cache-v2 (0/121 components)."
+    },
+    {
+      "id": "P6",
+      "doc": "01",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Per-step re-fetch surface small in benchmark: tool listing, history re-projection, token estimation."
+    },
+    {
+      "id": "P7",
+      "doc": "01",
+      "severity": "Medium",
+      "class": "SUSPECTED",
+      "statement": "REC-01 within-run non-append rewrite (retention 0.078) not root-caused from source reading."
+    },
+    {
+      "id": "P8",
+      "doc": "01",
+      "severity": "Low",
+      "class": "CONFIRMED",
+      "statement": "Failed calls are events-only, absent from calls.jsonl."
+    },
+    {
+      "id": "P9",
+      "doc": "01",
+      "severity": "Low",
+      "class": "EXPECTED",
+      "statement": "Cross-turn growth/compaction boundaries owned by session state, not builder."
+    },
+    {
+      "id": "P10",
+      "doc": "01",
+      "severity": "Low",
+      "class": "PROVIDER UNKNOWN",
+      "statement": "Provider internal token order/cache quantization unobservable client-side."
+    },
+    {
+      "id": "F1",
+      "doc": "02",
+      "severity": "High",
+      "class": "EXPECTED",
+      "statement": "Static instruction + tool definitions truly frozen within and across runs."
+    },
+    {
+      "id": "F2",
+      "doc": "02",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "No incremental assembly; full re-projection per call (30/30 distinct snapshot hashes, LONG-01)."
+    },
+    {
+      "id": "F3",
+      "doc": "02",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Compaction re-projection breaks prefix; LONG-01 29/29 REWRITE."
+    },
+    {
+      "id": "F4",
+      "doc": "02",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Assistant-history elision ineffective at provider (continuation replay)."
+    },
+    {
+      "id": "F5",
+      "doc": "02",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Memory candidates, fragments, controls, budget notes, hook contributions inactive in cache-v2 (0/121)."
+    },
+    {
+      "id": "F6",
+      "doc": "02",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Dynamic control blocks live at payload tail, never prefix; resent every call."
+    },
+    {
+      "id": "F8",
+      "doc": "02",
+      "severity": "Medium",
+      "class": "SUSPECTED",
+      "statement": "REC-01 within-run non-append rewrite (retention 0.078)."
+    },
+    {
+      "id": "F11",
+      "doc": "02",
+      "severity": "Low",
+      "class": "CONFIRMED",
+      "statement": "Failed model calls events-only; first-call/share statistics biased."
+    },
+    {
+      "id": "F-APP-01",
+      "doc": "03",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "New tool results inserted before Memory/Fragment contributions; unchanged tail shifts (Mode A)."
+    },
+    {
+      "id": "F-APP-02",
+      "doc": "03",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "ContextUpdatePolicy.APPEND metadata does not mean append-only behavior."
+    },
+    {
+      "id": "F-APP-03",
+      "doc": "03",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Assistant tool-call message invisible in non-reasoning mode / empty placeholder in exchange mode."
+    },
+    {
+      "id": "F-APP-04",
+      "doc": "03",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Batch-scoped (order, source_id) sort re-applied each build; later lower-order insertion jumps before existing content."
+    },
+    {
+      "id": "F-APP-05",
+      "doc": "03",
+      "severity": "Low",
+      "class": "CONFIRMED",
+      "statement": "Same-source multi-contributions not deduplicated."
+    },
+    {
+      "id": "F-APP-06",
+      "doc": "03",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Deterministic != incrementally stable: same inputs rebuild identically, bigger inputs shift tail."
+    },
+    {
+      "id": "F-APP-07",
+      "doc": "03",
+      "severity": "Low",
+      "class": "CONFIRMED",
+      "statement": "Ordinary dynamic blocks export no block id / semantic type / injection point."
+    },
+    {
+      "id": "F-APP-08",
+      "doc": "03",
+      "severity": "Low",
+      "class": "EXPECTED",
+      "statement": "Static instruction prefix and tool-definition baseline genuinely frozen."
+    },
+    {
+      "id": "F-MEM-01",
+      "doc": "04",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Memory re-queried per model call; no run-level freeze or cache (fetch cost)."
+    },
+    {
+      "id": "F-MEM-02",
+      "doc": "04",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "No content-hash dedupe; identical memory rebuilt each build."
+    },
+    {
+      "id": "F-MEM-03",
+      "doc": "04",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Expiry/optional-source loss silently removes fragments and retrieval control block."
+    },
+    {
+      "id": "F-MEM-04",
+      "doc": "04",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Retrieval order is DB-order not relevance; memory_query_hint always None."
+    },
+    {
+      "id": "F-MEM-05",
+      "doc": "04",
+      "severity": "Medium",
+      "class": "SUSPECTED",
+      "statement": "Same memory can appear twice: tool-result projection + provider fragment, no cross-kind dedupe."
+    },
+    {
+      "id": "F-MEM-06",
+      "doc": "04",
+      "severity": "Low",
+      "class": "EXPECTED",
+      "statement": "Identity stable at source-ref/content level, positional at prompt level."
+    },
+    {
+      "id": "F-MEM-07",
+      "doc": "04",
+      "severity": "Low",
+      "class": "CONFIRMED",
+      "statement": "Pause/resume/retry refetch memory; identical output is not invalidation."
+    },
+    {
+      "id": "F-MEM-08",
+      "doc": "04",
+      "severity": "Low",
+      "class": "CONFIRMED",
+      "statement": "Provider failure policy fail-closed for hard errors, degrade-and-warn for optional sources."
+    },
+    {
+      "id": "F-CMP-01",
+      "doc": "05",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Mode A: L1-L3 re-derived from full raw history every call; no projection is an input to build()."
+    },
+    {
+      "id": "F-CMP-02",
+      "doc": "05",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "No persisted/reusable effective projection; retry/crash rebuilds from raw."
+    },
+    {
+      "id": "F-CMP-03",
+      "doc": "05",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Same raw content repeatedly compacted; no consumed marker (LONG-01 29/30)."
+    },
+    {
+      "id": "F-CMP-04",
+      "doc": "05",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Trim range drifts per step; first changed wire message at index 1 (257-byte common prefix)."
+    },
+    {
+      "id": "F-CMP-05",
+      "doc": "05",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Silent exclusion is the common terminal state; no artifact records what was dropped."
+    },
+    {
+      "id": "F-CMP-06",
+      "doc": "05",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "L4 unreachable for single-call runs (model_calls<=0); 0 L4 events in 53 live turns."
+    },
+    {
+      "id": "F-CMP-07",
+      "doc": "05",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "L4 replacement not durable across turns; next turn re-reads raw transcript."
+    },
+    {
+      "id": "F-CMP-08",
+      "doc": "05",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "baseline_version blind to compaction: constant across 30/23 calls, empty change_reason."
+    },
+    {
+      "id": "F-CMP-09",
+      "doc": "05",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Compaction artifact id per trigger fact; no projection version/hash."
+    },
+    {
+      "id": "F-CMP-10",
+      "doc": "05",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "compaction_count = lossy action count (2 for one snip event), not event count."
+    },
+    {
+      "id": "F-CMP-11",
+      "doc": "05",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Original-index retention not persisted/consumed; no expand API from builder snip/collapse."
+    },
+    {
+      "id": "F-CMP-12",
+      "doc": "05",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Repeat-compaction protection local only; no per-session L1-L3 cap or consumed marker."
+    },
+    {
+      "id": "F-CMP-13",
+      "doc": "05",
+      "severity": "Low",
+      "class": "SUSPECTED",
+      "statement": "Estimator inconsistency: calibrated builder vs legacy chars/2 for L4 split/after."
+    },
+    {
+      "id": "F-CMP-14",
+      "doc": "05",
+      "severity": "Medium",
+      "class": "SUSPECTED",
+      "statement": "Adapter continuation replay can bypass snipped content on the wire (not exercised in live set)."
+    },
+    {
+      "id": "F-CMP-15",
+      "doc": "05",
+      "severity": "Low",
+      "class": "NOT IMPLEMENTED",
+      "statement": "Tool-in-history scenarios (E/F) not representable by design: history contract rejects non-session content."
+    },
+    {
+      "id": "F-FOR-01",
+      "doc": "06",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Failed provider calls dropped from call records and aggregates (117/122 dispatches vs 114/121 records)."
+    },
+    {
+      "id": "F-FOR-02",
+      "doc": "06",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Warmup accounting and warmup failures: 3 long-case warmups never recorded; 53 actual dispatches."
+    },
+    {
+      "id": "F-FOR-03",
+      "doc": "06",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Old baseline manifest provenance wrong: dataset model scripted-v2 copied instead of observed deepseek-chat."
+    },
+    {
+      "id": "F-FOR-04",
+      "doc": "06",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "'Compaction call' counts measure lossy actions, not projection rewrites (2 actions/event)."
+    },
+    {
+      "id": "F-FOR-05",
+      "doc": "06",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "LONG-01: repeated extractive rewrite, not one-time compaction; provider read unchanged at 384."
+    },
+    {
+      "id": "F-FOR-06",
+      "doc": "06",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "LONG-02: +1,830 fully decomposed (795 rewrites + 1,035 retention/failure asymmetry)."
+    },
+    {
+      "id": "F-FOR-07",
+      "doc": "06",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "REC-01 collapse at c3 cuts reusable prefix 896->512; tool content differs."
+    },
+    {
+      "id": "F-FOR-08",
+      "doc": "06",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "TOOL-02 extra tool rounds (1720/2314) drive +1,090; hit-rate rise is ratio inflation."
+    },
+    {
+      "id": "F-FOR-09",
+      "doc": "06",
+      "severity": "Medium",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "cache_hit_drop gate is anti-regression only and gameable by ratio changes."
+    },
+    {
+      "id": "F-FOR-10",
+      "doc": "06",
+      "severity": "Low",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Two percentile conventions for the same latency metric."
+    },
+    {
+      "id": "F-FOR-11",
+      "doc": "06",
+      "severity": "Medium",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Baseline provenance check is a hard gate but reports no remediation."
+    },
+    {
+      "id": "F-FOR-12",
+      "doc": "06",
+      "severity": "Medium",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Published comparison is a run-vs-run copy, not an independent repeated measurement."
+    },
+    {
+      "id": "F-ADP-01",
+      "doc": "07",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "Deterministic payload order/encoding (wire-significant key order, no sort_keys)."
+    },
+    {
+      "id": "F-ADP-02",
+      "doc": "07",
+      "severity": "P2",
+      "class": "CONFIRMED",
+      "statement": "Mid-sequence SYSTEM messages not merged; legal positions can place SYSTEM after user content."
+    },
+    {
+      "id": "F-ADP-03",
+      "doc": "07",
+      "severity": "P2",
+      "class": "CONFIRMED",
+      "statement": "Leading-SYSTEM merge only, join '\\n\\n'; double system components can silently concatenate."
+    },
+    {
+      "id": "F-ADP-04",
+      "doc": "07",
+      "severity": "P1",
+      "class": "CONFIRMED",
+      "statement": "Tool-call ids and pairing are prefix content; archive message_digests normalize/hide ids."
+    },
+    {
+      "id": "F-ADP-05",
+      "doc": "07",
+      "severity": "P2",
+      "class": "CONFIRMED",
+      "statement": "Reasoning replay only via continuations; future enabled reasoning adds prefix-sensitive ids."
+    },
+    {
+      "id": "F-ADP-06",
+      "doc": "07",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "Tool names fall back to tool_{index}; tool order/name changes rewrite tools block."
+    },
+    {
+      "id": "F-ADP-07",
+      "doc": "07",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "Params: max_tokens=reserve, parallel_tool_calls=true, no temperature/seed, non-streaming."
+    },
+    {
+      "id": "F-ADP-08",
+      "doc": "07",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "Static/Semi-static/Dynamic classification does not survive to provider; only order/stability do."
+    },
+    {
+      "id": "F-ADP-09",
+      "doc": "07",
+      "severity": "P1",
+      "class": "CONFIRMED",
+      "statement": "Prefix diagnostics use normalized views + bytes/4, exclude system/tools, no offsets -> overstates wire stability."
+    },
+    {
+      "id": "F-ADP-10",
+      "doc": "07",
+      "severity": "P2",
+      "class": "CONFIRMED",
+      "statement": "prompt_cache_key unsupported/dead code; DeepSeek cache automatic and server-managed."
+    },
+    {
+      "id": "F-ADP-11",
+      "doc": "07",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "request_hash/system_prompt_hash are adapter projections; archive request_sha256 is only reproducible anchor."
+    },
+    {
+      "id": "F-BEN-01",
+      "doc": "08",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Warmup boundary not enforced per case; warmup failures uncounted."
+    },
+    {
+      "id": "F-BEN-02",
+      "doc": "08",
+      "severity": "High",
+      "class": "CONFIRMED",
+      "statement": "Failed calls excluded from records/aggregates benchmark-wide."
+    },
+    {
+      "id": "F-BEN-03",
+      "doc": "08",
+      "severity": "High",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Mixed single/multi-turn cases with per-turn Runs prevent turn-level attribution."
+    },
+    {
+      "id": "F-BEN-04",
+      "doc": "08",
+      "severity": "High",
+      "class": "NOT IMPLEMENTED",
+      "statement": "Replay cannot run a changed architecture against recorded model behavior (payload replay only)."
+    },
+    {
+      "id": "F-BEN-05",
+      "doc": "08",
+      "severity": "Medium",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Gate anti-regression only; cache_hit_drop<=0.05 passes observed regression."
+    },
+    {
+      "id": "F-BEN-06",
+      "doc": "08",
+      "severity": "Medium",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "No repeat/variance data; suite runs once."
+    },
+    {
+      "id": "F-BEN-07",
+      "doc": "08",
+      "severity": "Low",
+      "class": "CONFIRMED",
+      "statement": "Output-limit/budget configuration inconsistent (recorded 64/256 vs gate 128; interval 0 vs 100)."
+    },
+    {
+      "id": "F-BEN-08",
+      "doc": "08",
+      "severity": "Low",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Case-level and call-level aggregates coexist and are easy to confuse."
+    },
+    {
+      "id": "F-BEN-09",
+      "doc": "08",
+      "severity": "Medium",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Coverage gaps for failure modes under audit (memory/hook/control paths, projection reuse)."
+    },
+    {
+      "id": "F-BEN-10",
+      "doc": "08",
+      "severity": "Medium",
+      "class": "CONFIRMED",
+      "statement": "Baseline publish copies harness metadata; baselines untracked/republished late."
+    },
+    {
+      "id": "F-BEN-11",
+      "doc": "08",
+      "severity": "Medium",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Replay/record captures no failed calls and fakes provider capabilities."
+    },
+    {
+      "id": "F-BEN-12",
+      "doc": "08",
+      "severity": "Low",
+      "class": "BENCHMARK LIMITATION",
+      "statement": "Compaction cost recorded but not aggregated/gated."
+    },
+    {
+      "id": "F-EXT-01",
+      "doc": "09",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "Position model implemented and honored end-to-end; default dynamic tail; positions not forced to append."
+    },
+    {
+      "id": "F-EXT-02",
+      "doc": "09",
+      "severity": "P2",
+      "class": "CONFIRMED",
+      "statement": "(order, source_id) sort applied at build time can insert before emitted dynamic components and move them."
+    },
+    {
+      "id": "F-EXT-03",
+      "doc": "09",
+      "severity": "P2",
+      "class": "NOT IMPLEMENTED",
+      "statement": "Contract REMOVE/REPLACE and per-component FROZEN not projected in builder; requires contract/ADR change."
+    },
+    {
+      "id": "F-EXT-04",
+      "doc": "09",
+      "severity": "P1",
+      "class": "CONFIRMED",
+      "statement": "Static/Semi-static protection is class+rule based; position-only cache fix would not preserve contract boundary."
+    },
+    {
+      "id": "F-EXT-05",
+      "doc": "09",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "Contribution hooks are component-scoped; cache work can be observation + ordering without new write authority."
+    },
+    {
+      "id": "F-EXT-06",
+      "doc": "09",
+      "severity": "P1",
+      "class": "CONFIRMED",
+      "statement": "Lifecycle registry immutable during a Run; lazy re-keying would break crash-recovery invariants."
+    },
+    {
+      "id": "F-EXT-07",
+      "doc": "09",
+      "severity": "P2",
+      "class": "NOT IMPLEMENTED",
+      "statement": "Mailbox native-message reservation exists in contract but no live case exercises it; slot must stay reserved."
+    },
+    {
+      "id": "F-EXT-08",
+      "doc": "09",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "Cache state must be derivable from journal, not authoritative."
+    },
+    {
+      "id": "F-EXT-09",
+      "doc": "09",
+      "severity": "Info",
+      "class": "EXPECTED",
+      "statement": "9 injection positions are internal metadata, never rendered to provider."
+    }
+  ],
+  "distribution": {
+    "BENCHMARK LIMITATION": 11,
+    "CONFIRMED": 58,
+    "EXPECTED": 14,
+    "NOT IMPLEMENTED": 4,
+    "PROVIDER UNKNOWN": 1,
+    "SUSPECTED": 5
+  },
+  "severity_distribution": {
+    "High": 21,
+    "Info": 9,
+    "Low": 16,
+    "Medium": 36,
+    "P1": 4,
+    "P2": 7
+  },
+  "priorities": {
+    "P0-M": [
+      "F-FOR-01",
+      "F-FOR-02",
+      "F-FOR-03",
+      "F-FOR-04",
+      "F-FOR-05",
+      "F-FOR-06",
+      "F-FOR-07",
+      "F-FOR-08",
+      "F-FOR-09",
+      "F-FOR-10",
+      "F-FOR-11",
+      "F-FOR-12",
+      "F-BEN-01",
+      "F-BEN-02",
+      "F-BEN-03",
+      "F-BEN-04",
+      "F-BEN-05",
+      "F-BEN-06",
+      "F-BEN-07",
+      "F-BEN-08",
+      "F-BEN-09",
+      "F-BEN-10",
+      "F-BEN-11",
+      "F-BEN-12"
+    ],
+    "P0": [
+      "F-APP-01",
+      "F-APP-04",
+      "F-APP-06",
+      "F-EXT-02"
+    ],
+    "P1": [
+      "F-APP-02",
+      "F-APP-03",
+      "F-MEM-01",
+      "F-MEM-02",
+      "F-CMP-01",
+      "F-CMP-02",
+      "F-CMP-03",
+      "F-CMP-04",
+      "F-CMP-05",
+      "F-CMP-09",
+      "F-CMP-12",
+      "P1",
+      "P3",
+      "F2",
+      "F3"
+    ],
+    "P2": [
+      "F-MEM-03",
+      "F-MEM-04",
+      "F-CMP-06",
+      "F-CMP-07",
+      "F-CMP-08",
+      "F-CMP-10",
+      "F-CMP-11",
+      "F-ADP-02",
+      "F-ADP-04",
+      "F-ADP-09",
+      "F-ADP-10"
+    ],
+    "P3": [
+      "F-ADP-05",
+      "F-CMP-13",
+      "F-CMP-14",
+      "F-EXT-03",
+      "F-EXT-07"
+    ]
+  },
+  "acceptance_questions": {
+    "1_incremental_assembly": "No (F2/F-CMP-01)",
+    "2_injected_position_kept": "No for tool-result-before-tail (F-APP-01); yes for static head",
+    "3_static_semi_static_stable": "Static byte-identical; semi-static history re-selected per call (F-APP-08, 02 C10)",
+    "4_refetch_memory": "Yes per call, output-identical is prefix-stable (F-MEM-01/06)",
+    "5_projection_reused": "No L1-L3; L4 app-layer only, unreachable per single-call run (F-CMP-01/02/06/07)",
+    "6_LONG_02_increase": "+1,830: 795 rewrites + 949 extra history component + 296 new-only turn - 210 old-only turn (F-FOR-06)",
+    "7_LONG_01_compaction_events": "Mode A + 1024 window: every call must snip; projection never stabilises (F-FOR-05, 05 sec 4)",
+    "8_adapter_keeps_prefix": "Static yes; diagnostics normalized; mid-SYSTEM unmerged; prompt_cache_key dead (07)",
+    "9_benchmark_isolates_architecture": "No (F-BEN-03/04; payload replay, one Run per turn)",
+    "10_confirmed_vs_provider": "See distribution; provider accounting/retention PROVIDER UNKNOWN",
+    "11_cache_helping_changes": "See priorities (P0-M, P0, P1, P2)",
+    "12_execution_order": "CCO-P1 -> P2 -> P3 -> P4 -> P5 -> P6 -> P7 (11 sec order)"
+  },
+  "residual_unknowns": [
+    "provider token ordering / cache-block quantization / retention / eviction",
+    "wire body is reconstructed, not captured (request_sha256 is only anchor)",
+    "production-only memory/hook/control paths unmeasured (0/121 components)",
+    "REC-01 within-run rewrite decision not traceable (trace absent)",
+    "failed-call token cost unobservable (no usage)",
+    "old baseline source tree untracked at its run commit"
+  ]
+}

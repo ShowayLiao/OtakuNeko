@@ -1,0 +1,1706 @@
+{
+  "schema_version": "1.0",
+  "allowed_skips": [
+    "tests.harness.contracts.test_batch01_contracts::test_unknown_major_version_is_rejected[run_budget]",
+    "tests.harness.contracts.test_batch01_contracts::test_unknown_minor_version_is_accepted[run_budget]"
+  ],
+  "batches": [
+    {
+      "id": "Batch01",
+      "required_files": [
+        "pyproject.toml",
+        "uv.lock",
+        "README.md",
+        ".github/workflows/harness-offline.yml",
+        "src/harness_core/__init__.py",
+        "src/harness_core/contracts/codec.py",
+        "src/harness_core/contracts/execution.py",
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/contracts/memory.py",
+        "src/harness_core/contracts/models.py",
+        "src/harness_core/contracts/tools.py",
+        "src/harness_core/contracts/events.py",
+        "src/harness_core/contracts/journal.py",
+        "src/harness_core/ports/models.py",
+        "src/harness_core/ports/tools.py",
+        "src/harness_core/ports/memory.py",
+        "src/harness_core/ports/journal.py",
+        "src/harness_adapters/fakes/models.py",
+        "src/harness_adapters/fakes/tools.py",
+        "src/harness_adapters/fakes/memory.py",
+        "src/harness_adapters/state/inmemory.py",
+        "scripts/check.py",
+        "scripts/batches.json",
+        "tests/harness/conftest.py",
+        "tests/harness/fixtures/contracts/vertical_slice.json"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch01_contracts.py",
+        "tests/harness/security/test_batch01_authority.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch02",
+      "required_files": [
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/runtime/budget.py",
+        "src/harness_core/runtime/cancellation.py",
+        "src/harness_core/loop/state.py",
+        "src/harness_core/loop/intents.py",
+        "src/harness_core/loop/strategy.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/context/budget.py",
+        "src/harness_core/tools/registry.py",
+        "src/harness_core/tools/validation.py",
+        "src/harness_core/tools/executor.py",
+        "src/harness_core/policy/authorization.py",
+        "src/harness_core/events/observations.py",
+        "src/harness_core/events/projector.py",
+        "tests/harness/batch02_support.py"
+      ],
+      "required_tests": [
+        "tests/harness/acceptance/test_batch02_vertical_slice.py",
+        "tests/harness/security/test_batch02_dispatch.py",
+        "tests/harness/contracts/test_batch02_ports.py"
+      ]
+    },
+    {
+      "id": "Batch03",
+      "required_files": [
+        "src/harness_application/__init__.py",
+        "src/harness_application/identity.py",
+        "src/harness_application/sessions/__init__.py",
+        "src/harness_application/sessions/service.py",
+        "src/harness_application/sessions/transcript.py",
+        "src/harness_core/contracts/session.py",
+        "src/harness_core/runtime/admission.py",
+        "src/harness_core/runtime/commands.py"
+      ],
+      "required_tests": [
+        "tests/harness/acceptance/test_batch03_sessions.py",
+        "tests/harness/security/test_batch03_ownership.py",
+        "tests/harness/contracts/test_batch03_commands.py"
+      ]
+    },
+    {
+      "id": "Batch04",
+      "required_files": [
+        "src/harness_adapters/state/sqlite.py",
+        "src/harness_adapters/state/schema.py",
+        "src/harness_adapters/state/migrations.py",
+        "src/harness_core/state/commit.py",
+        "src/harness_application/sessions/sqlite_transcript.py",
+        "docs/adr/ADR-0002-transactional-journal.md",
+        "CONTRACTS.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch04_journal.py",
+        "tests/harness/integration/test_batch04_atomicity.py",
+        "tests/harness/integration/test_batch04_session_restart.py",
+        "tests/harness/security/test_batch04_store_scope.py"
+      ]
+    },
+    {
+      "id": "Batch05",
+      "required_files": [
+        "src/harness_core/state/checkpoint.py",
+        "src/harness_core/state/recovery.py",
+        "src/harness_core/runtime/recovery.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/ports/checkpoint.py",
+        "src/harness_adapters/state/checkpoint_codec.py",
+        "src/harness_adapters/state/schema.py",
+        "src/harness_adapters/state/migrations.py",
+        "src/harness_adapters/state/inmemory.py",
+        "src/harness_adapters/state/sqlite.py",
+        "src/harness_core/contracts/execution.py",
+        "src/harness_core/contracts/journal.py",
+        "src/harness_core/loop/state.py",
+        "tests/harness/fixtures/recovery_worker.py",
+        "CONTRACTS.md",
+        "docs/runbooks/recovery.md",
+        "docs/migration/MIGRATION.md",
+        ".github/workflows/harness-offline.yml"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch05_checkpoint.py",
+        "tests/harness/integration/test_batch05_checkpoint_journal.py",
+        "tests/harness/integration/test_batch05_restart.py",
+        "tests/harness/security/test_batch05_checkpoint.py"
+      ]
+    },
+    {
+      "id": "Batch06",
+      "required_files": [
+        "src/harness_core/policy/approval.py",
+        "src/harness_core/policy/digests.py",
+        "src/harness_core/runtime/approval.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/contracts/approval.py",
+        "src/harness_core/contracts/journal.py",
+        "src/harness_core/ports/journal.py",
+        "src/harness_core/policy/authorization.py",
+        "src/harness_core/tools/executor.py",
+        "src/harness_core/events/projector.py",
+        "src/harness_core/state/commit.py",
+        "src/harness_adapters/state/approvals.py",
+        "src/harness_adapters/state/schema.py",
+        "src/harness_adapters/state/migrations.py",
+        "src/harness_adapters/state/inmemory.py",
+        "src/harness_adapters/state/sqlite.py",
+        "CONTRACTS.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch06_digests.py",
+        "tests/harness/acceptance/test_batch06_approval.py",
+        "tests/harness/security/test_batch06_tampering.py",
+        "tests/harness/contracts/test_batch06_workflow.py"
+      ]
+    },
+    {
+      "id": "Batch07",
+      "required_files": [
+        "src/harness_core/contracts/tools.py",
+        "src/harness_core/contracts/reconciliation.py",
+        "src/harness_core/ports/tools.py",
+        "src/harness_core/tools/idempotency.py",
+        "src/harness_core/tools/reconciliation.py",
+        "src/harness_core/tools/executor.py",
+        "src/harness_core/runtime/reconciliation.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/contracts/events.py",
+        "src/harness_core/events/projector.py",
+        "src/harness_core/state/commit.py",
+        "src/harness_adapters/fakes/side_effects.py",
+        "src/harness_adapters/state/inmemory.py",
+        "src/harness_adapters/state/sqlite.py",
+        "src/harness_application/sessions/service.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/security/test_batch07_key_scope.py",
+        "tests/harness/contracts/test_batch07_reconciliation.py",
+        "tests/harness/contracts/test_batch06_workflow.py",
+        "tests/harness/fixtures/effect_worker.py",
+        "CONTRACTS.md",
+        "docs/runbooks/reconciliation.md",
+        "docs/migration/MIGRATION.md",
+        ".github/workflows/harness-offline.yml"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch07_reconciliation.py",
+        "tests/harness/security/test_batch07_key_scope.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/contracts/test_batch06_workflow.py"
+      ]
+    },
+    {
+      "id": "Batch08",
+      "required_files": [
+        "src/harness_core/context/selection.py",
+        "src/harness_core/context/compaction.py",
+        "src/harness_core/context/provenance.py",
+        "src/harness_core/context/tokens.py",
+        "src/harness_application/sessions/history_reader.py",
+        "tests/harness/batch08_support.py",
+        "docs/reports/Batch08.md"
+      ],
+      "required_tests": [
+        "tests/harness/acceptance/test_batch08_long_context.py",
+        "tests/harness/contracts/test_batch08_snapshot.py",
+        "tests/harness/security/test_batch08_injection.py"
+      ]
+    },
+    {
+      "id": "Batch09",
+      "required_files": [
+        "pyproject.toml",
+        "uv.lock",
+        "src/harness_adapters/model/__init__.py",
+        "src/harness_adapters/model/chat_completions.py",
+        "src/harness_adapters/model/features.py",
+        "src/harness_adapters/model/streaming.py",
+        "src/harness_adapters/model/errors.py",
+        "tests/harness/fixtures/model_protocol/chat_completion_text.json",
+        "tests/harness/fixtures/model_protocol/chat_completion_tool.json",
+        "tests/harness/fixtures/model_protocol/chat_completion_refusal.json",
+        "tests/harness/fixtures/model_protocol/chat_completion_stream.sse",
+        "tests/harness/fixtures/model_protocol/chat_completion_tool_stream.sse",
+        "tests/harness/contracts/test_batch09_model_adapter.py",
+        "tests/harness/integration/test_batch09_streaming.py",
+        "tests/harness/security/test_batch09_provider_payload.py",
+        "scripts/provider_smoke.py",
+        "docs/runbooks/models.md",
+        "docs/reports/Batch09.md",
+        "CONTRACTS.md",
+        "docs/migration/MIGRATION.md",
+        ".github/workflows/harness-offline.yml",
+        "tests/harness/contracts/test_batch06_workflow.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch09_model_adapter.py",
+        "tests/harness/integration/test_batch09_streaming.py",
+        "tests/harness/security/test_batch09_provider_payload.py",
+        "tests/harness/contracts/test_batch06_workflow.py"
+      ]
+    },
+    {
+      "id": "Batch10",
+      "required_files": [
+        "src/harness_core/observability/__init__.py",
+        "src/harness_core/observability/projection.py",
+        "src/harness_core/observability/metrics.py",
+        "src/harness_adapters/observability/__init__.py",
+        "src/harness_adapters/observability/sinks.py",
+        "src/harness_host/__init__.py",
+        "src/harness_host/__main__.py",
+        "src/harness_host/config.py",
+        "src/harness_host/composition.py",
+        "src/harness_host/control_api.py",
+        "src/harness_host/cli.py",
+        "src/harness_host/model_injection.py",
+        "src/harness_host/env_file.py",
+        "scripts/model_smoke.py",
+        "scripts/model_acceptance.py",
+        "scripts/model_p2_acceptance.py",
+        "tests/harness/model_acceptance_support.py",
+        "scripts/core_smoke.py",
+        "scripts/check_phase.py",
+        "scripts/evaluate.py",
+        "evals/harness/datasets/offline-v1.json",
+        "evals/harness/baselines/offline-v1.json",
+        "docs/runbooks/quickstart.md",
+        "docs/runbooks/approval.md",
+        "docs/runbooks/observability.md",
+        "docs/runbooks/recovery.md",
+        "docs/runbooks/reconciliation.md",
+        "docs/reports/PHASE1-ACCEPTANCE.md",
+        "docs/reports/Batch10.md",
+        ".github/workflows/harness-offline.yml"
+      ],
+      "required_tests": [
+        "tests/harness/acceptance/test_batch10_standalone.py",
+        "tests/harness/security/test_batch10_privacy.py",
+        "tests/harness/integration/test_batch10_fault_matrix.py",
+        "tests/harness/acceptance/test_model_provider_acceptance.py",
+        "tests/harness/acceptance/test_model_transport_p0.py",
+        "tests/harness/acceptance/test_model_tools_p0.py",
+        "tests/harness/acceptance/test_model_stream_p0.py",
+        "tests/harness/acceptance/test_model_concurrency_p0.py",
+        "tests/harness/acceptance/test_model_faults_p1.py",
+        "tests/harness/acceptance/test_model_remaining_p0.py",
+        "tests/harness/acceptance/test_model_host_p1.py",
+        "tests/harness/contracts/test_batch06_workflow.py"
+      ]
+    },
+    {
+      "id": "Batch201",
+      "required_files": [
+        "scripts/batches.json",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/security/test_core_v2_contract_privacy.py",
+        "tests/harness/fixtures/contracts/runtime_loop_v2.json",
+        "tests/harness/fixtures/contracts/session_admission_v2.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/adr/ADR-0015-session-admission-and-transcript-recovery.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/contracts/session-admission-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W0-Batch201.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/security/test_core_v2_contract_privacy.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch202",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0015-session-admission-and-transcript-recovery.md",
+        "docs/contracts/session-admission-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W0A-Batch202.md",
+        "src/harness_core/ports/admission.py",
+        "src/harness_core/ports/__init__.py",
+        "src/harness_core/runtime/admission.py",
+        "src/harness_adapters/state/schema.py",
+        "src/harness_adapters/state/migrations.py",
+        "src/harness_adapters/state/sqlite.py",
+        "src/harness_application/sessions/history_reader.py",
+        "src/harness_application/sessions/service.py",
+        "src/harness_application/sessions/transcript.py",
+        "src/harness_application/sessions/sqlite_transcript.py",
+        "src/harness_host/composition.py",
+        "src/harness_host/control_api.py",
+        "src/harness_host/cli.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/fixtures/contracts/session_admission_v2.json",
+        "tests/harness/integration/test_batch04_atomicity.py",
+        "tests/harness/integration/test_batch04_review_fixes.py",
+        "tests/harness/contracts/test_batch06_digests.py",
+        "tests/harness/integration/test_batch202_session_admission.py"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_batch202_session_admission.py",
+        "tests/harness/acceptance/test_batch03_sessions.py",
+        "tests/harness/integration/test_batch04_session_restart.py",
+        "tests/harness/integration/test_batch04_atomicity.py",
+        "tests/harness/integration/test_batch04_review_fixes.py",
+        "tests/harness/contracts/test_batch06_digests.py",
+        "tests/harness/security/test_batch03_ownership.py",
+        "tests/harness/security/test_identity_binding.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/security/test_core_v2_contract_privacy.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch203",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W1-Batch203.md",
+        "src/harness_core/loop/facts.py",
+        "src/harness_core/loop/state.py",
+        "src/harness_core/loop/strategy.py",
+        "src/harness_core/loop/intents.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/runtime/recovery.py",
+        "tests/harness/contracts/test_core_v2_loop_transition.py",
+        "tests/harness/integration/test_core_v2_runtime_loop_boundary.py",
+        "tests/harness/integration/test_core_v2_session_runtime_boundary.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_loop_transition.py",
+        "tests/harness/integration/test_core_v2_runtime_loop_boundary.py",
+        "tests/harness/integration/test_core_v2_session_runtime_boundary.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py",
+        "tests/harness/acceptance/test_batch02_vertical_slice.py",
+        "tests/harness/acceptance/test_batch03_sessions.py",
+        "tests/harness/integration/test_batch04_session_restart.py",
+        "tests/harness/integration/test_batch05_restart.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/security/test_batch03_ownership.py",
+        "tests/harness/security/test_core_v2_contract_privacy.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch204",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W2-Batch204.md",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/contracts/test_batch04_journal.py",
+        "tests/harness/acceptance/test_batch02_vertical_slice.py",
+        "src/harness_core/contracts/tools.py",
+        "src/harness_core/state/commit.py",
+        "src/harness_core/events/observations.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/runtime/recovery.py",
+        "tests/harness/contracts/test_core_v2_observation.py",
+        "tests/harness/integration/test_core_v2_observation_restart.py",
+        "tests/harness/security/test_core_v2_observation_privacy.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_observation.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/integration/test_core_v2_observation_restart.py",
+        "tests/harness/security/test_core_v2_observation_privacy.py",
+        "tests/harness/contracts/test_batch02_ports.py",
+        "tests/harness/acceptance/test_batch02_vertical_slice.py",
+        "tests/harness/contracts/test_batch04_journal.py",
+        "tests/harness/integration/test_batch04_atomicity.py",
+        "tests/harness/integration/test_batch04_session_restart.py",
+        "tests/harness/integration/test_batch05_checkpoint_journal.py",
+        "tests/harness/integration/test_batch05_restart.py",
+        "tests/harness/security/test_batch05_checkpoint.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/security/test_batch07_key_scope.py",
+        "tests/harness/contracts/test_batch08_snapshot.py",
+        "tests/harness/security/test_batch08_injection.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py",
+        "tests/harness/security/test_core_v2_contract_privacy.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch205",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W3-Batch205.md",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/fixtures/contracts/runtime_loop_v2.json",
+        "src/harness_core/contracts/execution.py",
+        "src/harness_core/runtime/budget.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/runtime/recovery.py",
+        "src/harness_core/state/checkpoint.py",
+        "src/harness_core/state/recovery.py",
+        "tests/harness/contracts/test_core_v2_budget.py",
+        "tests/harness/integration/test_core_v2_budget_restart.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_budget.py",
+        "tests/harness/integration/test_core_v2_budget_restart.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/contracts/test_batch02_ports.py",
+        "tests/harness/contracts/test_batch05_checkpoint.py",
+        "tests/harness/integration/test_batch04_atomicity.py",
+        "tests/harness/integration/test_batch04_session_restart.py",
+        "tests/harness/integration/test_batch05_checkpoint_journal.py",
+        "tests/harness/integration/test_batch05_restart.py",
+        "tests/harness/security/test_batch05_checkpoint.py",
+        "tests/harness/security/test_batch06_tampering.py",
+        "tests/harness/acceptance/test_batch06_approval.py",
+        "tests/harness/contracts/test_batch08_snapshot.py",
+        "tests/harness/acceptance/test_batch08_long_context.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/integration/test_core_v2_runtime_loop_boundary.py",
+        "tests/harness/integration/test_core_v2_session_runtime_boundary.py",
+        "tests/harness/integration/test_core_v2_observation_restart.py",
+        "tests/harness/acceptance/test_batch02_vertical_slice.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py",
+        "tests/harness/security/test_core_v2_contract_privacy.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch206",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W4-Batch206.md",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/fixtures/contracts/runtime_loop_v2.json",
+        "src/harness_core/contracts/models.py",
+        "src/harness_core/ports/models.py",
+        "src/harness_adapters/model/chat_completions.py",
+        "src/harness_adapters/model/streaming.py",
+        "src/harness_adapters/fakes/models.py",
+        "src/harness_host/model_injection.py",
+        "src/harness_core/runtime/engine.py",
+        "tests/harness/contracts/test_core_v2_model_stream.py",
+        "tests/harness/integration/test_core_v2_stream_adapter.py",
+        "tests/harness/security/test_core_v2_stream_privacy.py",
+        "tests/harness/integration/test_batch09_streaming.py",
+        "tests/harness/contracts/test_batch01_contracts.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_model_stream.py",
+        "tests/harness/integration/test_core_v2_stream_adapter.py",
+        "tests/harness/security/test_core_v2_stream_privacy.py",
+        "tests/harness/integration/test_batch09_streaming.py",
+        "tests/harness/contracts/test_batch01_contracts.py",
+        "tests/harness/contracts/test_core_v2_budget.py",
+        "tests/harness/integration/test_core_v2_budget_restart.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/contracts/test_batch02_ports.py",
+        "tests/harness/contracts/test_batch05_checkpoint.py",
+        "tests/harness/integration/test_batch04_atomicity.py",
+        "tests/harness/integration/test_batch04_session_restart.py",
+        "tests/harness/integration/test_batch05_checkpoint_journal.py",
+        "tests/harness/integration/test_batch05_restart.py",
+        "tests/harness/security/test_batch05_checkpoint.py",
+        "tests/harness/security/test_batch06_tampering.py",
+        "tests/harness/acceptance/test_batch06_approval.py",
+        "tests/harness/contracts/test_batch08_snapshot.py",
+        "tests/harness/acceptance/test_batch08_long_context.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/integration/test_core_v2_runtime_loop_boundary.py",
+        "tests/harness/integration/test_core_v2_session_runtime_boundary.py",
+        "tests/harness/integration/test_core_v2_observation_restart.py",
+        "tests/harness/acceptance/test_batch02_vertical_slice.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py",
+        "tests/harness/security/test_core_v2_contract_privacy.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch207",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W5-Batch207.md",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/fixtures/contracts/runtime_loop_v2.json",
+        "src/harness_core/contracts/models.py",
+        "src/harness_core/ports/models.py",
+        "src/harness_adapters/model/chat_completions.py",
+        "src/harness_adapters/model/streaming.py",
+        "src/harness_adapters/fakes/models.py",
+        "src/harness_host/model_injection.py",
+        "src/harness_core/runtime/engine.py",
+        "tests/harness/contracts/test_core_v2_model_stream.py",
+        "tests/harness/integration/test_core_v2_stream_adapter.py",
+        "tests/harness/security/test_core_v2_stream_privacy.py",
+        "tests/harness/integration/test_batch09_streaming.py",
+        "tests/harness/contracts/test_batch01_contracts.py",
+        "src/harness_core/contracts/journal.py",
+        "src/harness_core/ports/journal.py",
+        "src/harness_core/loop/facts.py",
+        "src/harness_core/loop/intents.py",
+        "src/harness_core/loop/state.py",
+        "src/harness_core/loop/strategy.py",
+        "src/harness_core/runtime/model_calls.py",
+        "src/harness_core/state/checkpoint.py",
+        "src/harness_core/state/commit.py",
+        "src/harness_adapters/state/inmemory.py",
+        "src/harness_adapters/state/sqlite.py",
+        "src/harness_adapters/state/schema.py",
+        "src/harness_adapters/state/migrations.py",
+        "tests/harness/contracts/test_core_v2_loop_transition.py",
+        "tests/harness/contracts/test_core_v2_journal_facts.py",
+        "tests/harness/integration/test_core_v2_early_dispatch.py",
+        "tests/harness/integration/test_core_v2_inflight_restart.py",
+        "tests/harness/integration/test_core_v2_session_stream_path.py",
+        "tests/harness/security/test_core_v2_early_dispatch.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_model_stream.py",
+        "tests/harness/integration/test_core_v2_stream_adapter.py",
+        "tests/harness/security/test_core_v2_stream_privacy.py",
+        "tests/harness/integration/test_batch09_streaming.py",
+        "tests/harness/contracts/test_batch01_contracts.py",
+        "tests/harness/contracts/test_core_v2_budget.py",
+        "tests/harness/integration/test_core_v2_budget_restart.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/contracts/test_batch02_ports.py",
+        "tests/harness/contracts/test_batch05_checkpoint.py",
+        "tests/harness/integration/test_batch04_atomicity.py",
+        "tests/harness/integration/test_batch04_session_restart.py",
+        "tests/harness/integration/test_batch05_checkpoint_journal.py",
+        "tests/harness/integration/test_batch05_restart.py",
+        "tests/harness/security/test_batch05_checkpoint.py",
+        "tests/harness/security/test_batch06_tampering.py",
+        "tests/harness/acceptance/test_batch06_approval.py",
+        "tests/harness/contracts/test_batch08_snapshot.py",
+        "tests/harness/acceptance/test_batch08_long_context.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/integration/test_core_v2_runtime_loop_boundary.py",
+        "tests/harness/integration/test_core_v2_session_runtime_boundary.py",
+        "tests/harness/integration/test_core_v2_observation_restart.py",
+        "tests/harness/acceptance/test_batch02_vertical_slice.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py",
+        "tests/harness/security/test_core_v2_contract_privacy.py",
+        "tests/harness/architecture/test_core_dependencies.py",
+        "tests/harness/contracts/test_core_v2_loop_transition.py",
+        "tests/harness/contracts/test_core_v2_journal_facts.py",
+        "tests/harness/integration/test_core_v2_early_dispatch.py",
+        "tests/harness/integration/test_core_v2_inflight_restart.py",
+        "tests/harness/integration/test_core_v2_session_stream_path.py",
+        "tests/harness/security/test_core_v2_early_dispatch.py"
+      ]
+    },
+    {
+      "id": "Batch208",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W6-Batch208.md",
+        "src/harness_core/contracts/execution.py",
+        "src/harness_core/loop/state.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/tools/executor.py",
+        "src/harness_core/tools/scheduler.py",
+        "tests/harness/batch02_support.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/contracts/test_core_v2_scheduler_scope.py",
+        "tests/harness/fixtures/contracts/runtime_loop_v2.json",
+        "tests/harness/integration/test_core_v2_early_dispatch.py",
+        "tests/harness/integration/test_core_v2_inflight_restart.py",
+        "tests/harness/integration/test_core_v2_tool_scheduler.py",
+        "tests/harness/integration/test_core_v2_tool_scheduler_runtime.py",
+        "tests/harness/security/test_core_v2_scheduler_scope.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/contracts/test_core_v2_scheduler_scope.py",
+        "tests/harness/integration/test_core_v2_early_dispatch.py",
+        "tests/harness/integration/test_core_v2_inflight_restart.py",
+        "tests/harness/integration/test_core_v2_tool_scheduler.py",
+        "tests/harness/integration/test_core_v2_tool_scheduler_runtime.py",
+        "tests/harness/security/test_core_v2_scheduler_scope.py"
+      ]
+    },
+    {
+      "id": "Batch12",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0008-identity-authentication-and-delegation.md",
+        "docs/compatibility/service-contracts.md",
+        "docs/compatibility/mcp-contract.md",
+        "docs/compatibility/mcp-capabilities.md",
+        "docs/runbooks/mcp.md",
+        "docs/superpowers/plans/2026-11-09-batch12-mcp.md",
+        "docs/reports/Batch12.md",
+        "src/harness_adapters/business/__init__.py",
+        "src/harness_adapters/business/definitions.py",
+        "src/harness_adapters/business/identity_mapping.py",
+        "src/harness_adapters/business/client.py",
+        "src/harness_adapters/business/executor.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch12_mcp.py",
+        "tests/harness/integration/test_batch12_mcp_read.py"
+      ]
+    },
+    {
+      "id": "Batch209",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W7-Batch209.md",
+        "src/harness_core/contracts/execution.py",
+        "src/harness_core/contracts/tools.py",
+        "src/harness_core/ports/tools.py",
+        "src/harness_core/policy/authorization.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/tools/executor.py",
+        "src/harness_core/tools/reconciliation.py",
+        "src/harness_core/tools/registry.py",
+        "src/harness_core/tools/scheduler.py",
+        "src/harness_adapters/fakes/side_effects.py",
+        "src/harness_adapters/fakes/tools.py",
+        "tests/harness/contracts/test_batch02_ports.py",
+        "tests/harness/contracts/test_batch07_reconciliation.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/integration/test_core_v2_capability_boundary.py",
+        "tests/harness/integration/test_core_v2_tool_scheduler.py",
+        "tests/harness/integration/test_core_v2_tool_scheduler_runtime.py",
+        "tests/harness/security/test_batch02_dispatch.py",
+        "tests/harness/security/test_core_v2_capability_boundary.py",
+        "tests/harness/security/test_core_v2_scheduler_scope.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch02_ports.py",
+        "tests/harness/contracts/test_batch07_reconciliation.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/integration/test_core_v2_capability_boundary.py",
+        "tests/harness/integration/test_core_v2_tool_scheduler.py",
+        "tests/harness/integration/test_core_v2_tool_scheduler_runtime.py",
+        "tests/harness/security/test_batch02_dispatch.py",
+        "tests/harness/security/test_core_v2_capability_boundary.py",
+        "tests/harness/security/test_core_v2_scheduler_scope.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch210",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W8-Batch210.md",
+        "src/harness_core/contracts/models.py",
+        "src/harness_core/state/checkpoint.py",
+        "src/harness_core/loop/intents.py",
+        "src/harness_core/loop/state.py",
+        "src/harness_core/loop/strategy.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/context/builder.py",
+        "tests/harness/fixtures/contracts/runtime_loop_v2.json",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/contracts/test_batch05_checkpoint.py",
+        "tests/harness/contracts/test_core_v2_continuation.py",
+        "tests/harness/acceptance/test_core_v2_continuation.py",
+        "tests/harness/integration/test_core_v2_continuation_restart.py",
+        "tests/harness/security/test_core_v2_continuation.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/contracts/test_batch05_checkpoint.py",
+        "tests/harness/contracts/test_core_v2_continuation.py",
+        "tests/harness/acceptance/test_core_v2_continuation.py",
+        "tests/harness/integration/test_core_v2_continuation_restart.py",
+        "tests/harness/security/test_core_v2_continuation.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch211",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0014-runtime-loop-streaming-control.md",
+        "docs/contracts/runtime-loop-streaming-v2-proposal.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-05-harness-core-v2-runtime-loop.md",
+        "docs/reports/CoreV2-W9-Batch211.md",
+        "src/harness_core/contracts/__init__.py",
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/contracts/session.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/events/projector.py",
+        "src/harness_core/loop/facts.py",
+        "src/harness_core/loop/intents.py",
+        "src/harness_core/loop/state.py",
+        "src/harness_core/loop/strategy.py",
+        "src/harness_core/runtime/commands.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/state/checkpoint.py",
+        "src/harness_application/sessions/context_projection.py",
+        "src/harness_application/sessions/service.py",
+        "src/harness_application/sessions/transcript.py",
+        "src/harness_application/sessions/sqlite_transcript.py",
+        "src/harness_adapters/conversation_search.py",
+        "tests/harness/fixtures/contracts/context_source_manifest_w9.json",
+        "tests/harness/contracts/test_core_v2_context_provenance.py",
+        "tests/harness/contracts/test_batch05_checkpoint.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/acceptance/test_core_v2_autocompact.py",
+        "tests/harness/acceptance/test_core_v2_architecture_e2e.py",
+        "tests/harness/security/test_core_v2_conversation_search.py",
+        "tests/harness/architecture/test_core_dependencies.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_core_v2_context_provenance.py",
+        "tests/harness/contracts/test_batch05_checkpoint.py",
+        "tests/harness/contracts/test_core_v2_contract_fixtures.py",
+        "tests/harness/acceptance/test_core_v2_autocompact.py",
+        "tests/harness/acceptance/test_core_v2_architecture_e2e.py",
+        "tests/harness/security/test_core_v2_conversation_search.py",
+        "tests/harness/architecture/test_core_dependencies.py",
+        "tests/harness/architecture/test_core_v2_loop_dependencies.py"
+      ]
+    },
+    {
+      "id": "Core-P1",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0019-unified-runtime-task-query-and-context.md",
+        "docs/adr/ADR-0017-personal-memory-learning-and-subagent.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-16-unified-runtime-core.md",
+        "docs/reports/Core-P1.md",
+        "src/harness_core/contracts/__init__.py",
+        "src/harness_core/contracts/task_query.py",
+        "src/harness_core/ports/__init__.py",
+        "src/harness_core/ports/task_query.py",
+        "src/harness_core/runtime/task_query.py",
+        "src/harness_adapters/state/inmemory.py",
+        "tests/harness/fixtures/contracts/task_query_v1.json"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_task_query.py",
+        "tests/harness/security/test_task_query_authority.py"
+      ]
+    },
+    {
+      "id": "Core-P2",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0019-unified-runtime-task-query-and-context.md",
+        "docs/adr/ADR-0017-personal-memory-learning-and-subagent.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-16-unified-runtime-core.md",
+        "docs/superpowers/specs/2026-11-16-core-p2-run-reservation-design.md",
+        "docs/reports/Core-P2.md",
+        "src/harness_core/contracts/__init__.py",
+        "src/harness_core/contracts/approval.py",
+        "src/harness_core/contracts/events.py",
+        "src/harness_core/contracts/execution.py",
+        "src/harness_core/contracts/session.py",
+        "src/harness_core/contracts/task_query.py",
+        "src/harness_core/ports/__init__.py",
+        "src/harness_core/ports/task_query.py",
+        "src/harness_core/runtime/admission.py",
+        "src/harness_core/runtime/approval.py",
+        "src/harness_core/runtime/commands.py",
+        "src/harness_core/runtime/dispatch.py",
+        "src/harness_core/runtime/task_query.py",
+        "src/harness_adapters/state/schema.py",
+        "src/harness_adapters/state/migrations.py",
+        "src/harness_adapters/state/sqlite.py",
+        "src/harness_adapters/state/inmemory.py",
+        "src/harness_application/sessions/history_reader.py",
+        "src/harness_application/sessions/service.py",
+        "src/harness_application/sessions/sqlite_transcript.py",
+        "src/harness_application/sessions/transcript.py",
+        "tests/harness/fixtures/contracts/vertical_slice.json",
+        "tests/harness/contracts/test_batch06_digests.py",
+        "tests/harness/contracts/test_core_v2_journal_facts.py",
+        "tests/harness/integration/test_batch202_session_admission.py",
+        "tests/harness/contracts/test_task_run_start.py",
+        "tests/harness/contracts/test_task_query.py",
+        "tests/harness/integration/test_task_query_dispatch.py",
+        "tests/harness/integration/test_task_query_restart.py",
+        "tests/harness/security/test_task_query_authority.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_task_run_start.py",
+        "tests/harness/contracts/test_task_query.py",
+        "tests/harness/contracts/test_batch06_digests.py",
+        "tests/harness/contracts/test_core_v2_journal_facts.py",
+        "tests/harness/integration/test_task_query_dispatch.py",
+        "tests/harness/integration/test_task_query_restart.py",
+        "tests/harness/integration/test_batch202_session_admission.py",
+        "tests/harness/security/test_task_query_authority.py"
+      ]
+    },
+    {
+      "id": "Core-P3",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0017-personal-memory-learning-and-subagent.md",
+        "docs/adr/ADR-0019-unified-runtime-task-query-and-context.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-16-unified-runtime-core.md",
+        "docs/reports/Core-P3.md",
+        "src/harness_application/profiles.py",
+        "src/harness_application/sessions/service.py",
+        "src/harness_core/contracts/__init__.py",
+        "src/harness_core/contracts/approval.py",
+        "src/harness_core/contracts/child_run.py",
+        "src/harness_core/contracts/events.py",
+        "src/harness_core/contracts/execution.py",
+        "src/harness_core/contracts/journal.py",
+        "src/harness_core/contracts/profile.py",
+        "src/harness_core/contracts/session.py",
+        "src/harness_core/loop/facts.py",
+        "src/harness_core/loop/intents.py",
+        "src/harness_core/loop/strategy.py",
+        "src/harness_core/ports/__init__.py",
+        "src/harness_core/ports/profiles.py",
+        "src/harness_core/ports/task_input.py",
+        "src/harness_core/runtime/approval.py",
+        "src/harness_core/runtime/commands.py",
+        "src/harness_core/runtime/dispatch.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/runtime/recovery.py",
+        "src/harness_core/state/checkpoint.py",
+        "src/harness_core/state/recovery.py",
+        "src/harness_host/composition.py",
+        "tests/harness/contracts/fixtures/core_p3/profile_child_run_v1.json",
+        "tests/harness/fixtures/contracts/vertical_slice.json",
+        "tests/harness/contracts/test_profile_and_child_run.py",
+        "tests/harness/integration/test_child_run_recovery.py",
+        "tests/harness/security/test_child_run_scope.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch01_contracts.py",
+        "tests/harness/contracts/test_profile_and_child_run.py",
+        "tests/harness/integration/test_child_run_recovery.py",
+        "tests/harness/security/test_child_run_scope.py",
+        "tests/harness/integration/test_batch04_review_fixes.py",
+        "tests/harness/integration/test_batch07_effect_windows.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Personal-P2",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0017-personal-memory-learning-and-subagent.md",
+        "docs/adr/ADR-0018-personal-memory-continuous-learning.md",
+        "docs/contracts/personal-memory-learning-v2.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-16-personal-agent-service.md",
+        "docs/reports/Personal-P2.md",
+        "src/harness_application/sessions/transcript.py",
+        "src/harness_application/sessions/sqlite_transcript.py",
+        "src/harness_application/sessions/service.py",
+        "tests/harness/integration/test_transcript_outbox.py"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_transcript_outbox.py"
+      ]
+    },
+    {
+      "id": "Core-P4",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0017-personal-memory-learning-and-subagent.md",
+        "docs/adr/ADR-0019-unified-runtime-task-query-and-context.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-16-unified-runtime-core.md",
+        "docs/reports/Core-P4.md",
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/ports/context_contributor.py",
+        "src/harness_core/ports/__init__.py",
+        "src/harness_core/ports/session_history.py",
+        "src/harness_core/runtime/commands.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_application/sessions/history_reader.py",
+        "src/harness_application/sessions/context_projection.py",
+        "src/harness_adapters/fakes/context.py",
+        "src/harness_adapters/fakes/memory.py",
+        "tests/harness/contracts/test_context_provider.py",
+        "tests/harness/integration/test_context_baseline.py",
+        "tests/harness/security/test_context_revocation.py",
+        "tests/harness/contracts/test_core_v2_context_provenance.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_context_provider.py",
+        "tests/harness/integration/test_context_baseline.py",
+        "tests/harness/security/test_context_revocation.py",
+        "tests/harness/contracts/test_core_v2_context_provenance.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Core-P5",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0017-personal-memory-learning-and-subagent.md",
+        "docs/adr/ADR-0019-unified-runtime-task-query-and-context.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-16-unified-runtime-core.md",
+        "docs/reports/Core-P5.md",
+        "src/harness_core/contracts/models.py",
+        "src/harness_core/events/projector.py",
+        "src/harness_core/observability/__init__.py",
+        "src/harness_core/observability/metrics.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/runtime/model_calls.py",
+        "src/harness_adapters/model/chat_completions.py",
+        "src/harness_adapters/model/features.py",
+        "scripts/evaluate.py",
+        "evals/harness/datasets/offline-v1.json",
+        "evals/harness/baselines/offline-v1.json",
+        "tests/harness/fixtures/contracts/vertical_slice.json",
+        "tests/harness/fixtures/model_protocol/cache_prefix_capture.json",
+        "tests/harness/contracts/test_model_cache_usage.py",
+        "tests/harness/integration/test_cache_prefix_serialization.py"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_model_cache_usage.py",
+        "tests/harness/integration/test_cache_prefix_serialization.py",
+        "tests/harness/integration/test_batch09_streaming.py",
+        "tests/harness/security/test_batch10_privacy.py",
+        "tests/harness/security/test_context_revocation.py",
+        "tests/harness/acceptance/test_batch10_evaluation.py",
+        "tests/harness/architecture/test_core_dependencies.py"
+      ]
+    },
+    {
+      "id": "Batch14",
+      "required_files": [
+        "scripts/batches.json",
+        "src/otakuneko_backend/agent_http_api.py",
+        "../frontend/package.json",
+        "../frontend/server.mjs",
+        "../frontend/src/app/api/[...path]/route.ts",
+        "../frontend/src/services/v2/http.ts",
+        "../frontend/src/services/agent/client.ts",
+        "../frontend/src/services/agent/sse.ts",
+        "../frontend/src/components/chat/index.tsx",
+        "../frontend/e2e/f1-ui.mock.spec.ts",
+        "../frontend/e2e/agent.fake.spec.ts",
+        "../frontend/e2e/support/agent_fake_server.py",
+        "docs/reports/Batch14-F0.md",
+        "docs/reports/Batch14-F1.md",
+        "docs/reports/Batch14-F2-Frontend-API-Migration.md",
+        "docs/reports/Batch14-F3-Agent-Application-Frontend.md",
+        "docs/reports/Batch14-F4-AskUser.md",
+        "docs/superpowers/plans/2026-11-16-frontend-worktree-migration.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_frontend_protocol_v1_fixtures.py",
+        "tests/harness/security/test_frontend_protocol_v1_security_vectors.py",
+        "tests/harness/contracts/test_frontend_protocol_ask_user_fixtures.py",
+        "tests/harness/security/test_frontend_protocol_ask_user_security.py",
+        "tests/harness/integration/test_agent_api_sessions.py",
+        "tests/harness/integration/test_ask_user.py"
+      ]
+    },
+    {
+      "id": "Core-P6a",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0017-personal-memory-learning-and-subagent.md",
+        "docs/adr/ADR-0019-unified-runtime-task-query-and-context.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-16-unified-runtime-core.md",
+        "docs/reports/Core-P6a.md",
+        "src/harness_host/task_dispatch.py",
+        "src/harness_host/composition.py",
+        "src/harness_application/sessions/service.py",
+        "tests/harness/integration/test_task_dispatch_loop.py",
+        "tests/harness/acceptance/test_unified_runtime.py"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_task_dispatch_loop.py",
+        "tests/harness/acceptance/test_unified_runtime.py"
+      ]
+    },
+    {
+      "id": "Core-P6b",
+      "required_files": [
+        "scripts/batches.json",
+        "../ARCHITECTURE.md",
+        "CONTRACTS.md",
+        "docs/adr/ADR-0001.md",
+        "docs/adr/ADR-0017-personal-memory-learning-and-subagent.md",
+        "docs/adr/ADR-0019-unified-runtime-task-query-and-context.md",
+        "docs/adr/ADR-0022-run-execution-ownership-and-recovery.md",
+        "docs/migration/MIGRATION.md",
+        "docs/superpowers/plans/2026-11-16-unified-runtime-core.md",
+        "docs/reports/Core-P6b.md",
+        "src/harness_adapters/memory/personal_client.py",
+        "src/harness_adapters/personal_task_query.py",
+        "src/harness_host/composition.py",
+        "tests/harness/architecture/import_scan.py",
+        "tests/harness/architecture/test_core_dependencies.py",
+        "tests/harness/integration/test_personal_boundary.py"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_personal_boundary.py",
+        "tests/harness/architecture/test_core_dependencies.py",
+        "tests/harness/acceptance/test_unified_runtime.py"
+      ]
+    },
+    {
+      "id": "G2-H",
+      "required_files": [
+        "scripts/batches.json",
+        "../docs/reports/G2-H.md",
+        "../docs/migration/MIGRATION.md",
+        "tests/harness/acceptance/test_personal_runtime_e2e.py",
+        "src/harness_adapters/personal_memory.py",
+        "src/harness_adapters/personal_task_query.py",
+        "src/harness_adapters/memory/personal_client.py",
+        "src/harness_host/composition.py",
+        "src/harness_application/sessions/service.py",
+        "src/otakuneko_personal/tool.py"
+      ],
+      "required_tests": [
+        "tests/harness/acceptance/test_personal_runtime_e2e.py"
+      ]
+    },
+    {
+      "id": "Batch15",
+      "required_files": [
+        "scripts/batches.json",
+        "src/harness_adapters/business/definitions.py",
+        "src/otakuneko_backend/config.py",
+        "src/otakuneko_backend/internal_api.py",
+        "src/otakuneko_backend/http_api.py",
+        "src/otakuneko_backend/browser_agent.py",
+        "src/otakuneko_backend/mcp/server.py",
+        "src/otakuneko_backend/mcp/business_client.py",
+        "src/otakuneko_backend/mcp/tmdb_tools.py",
+        "src/otakuneko_services/settings.py",
+        "tests/harness/contracts/test_batch15_tmdb_agent.py",
+        "tests/backend/unit/test_tmdb_mcp_capabilities.py",
+        "tests/backend/unit/test_tmdb_mcp_source_dependencies.py",
+        "tests/backend/integration/test_internal_tmdb_api.py",
+        "tests/backend/integration/test_mcp_tmdb_server.py",
+        "tests/backend/integration/test_browser_agent_tmdb_tools.py",
+        "tests/backend/integration/test_http_tmdb_agent_access.py",
+        "docs/adr/ADR-0036-tmdb-agent-access.md",
+        "docs/superpowers/plans/2026-12-02-tmdb-agent-access.md",
+        "docs/reports/TMDB-Agent-Access.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_batch15_tmdb_agent.py"
+      ]
+    },
+    {
+      "id": "Batch16",
+      "required_files": [
+        "scripts/batches.json",
+        "src/otakuneko_services/provider_contracts.py",
+        "src/otakuneko_services/catalog.py",
+        "src/otakuneko_infrastructure/providers/tmdb/registration.py",
+        "tests/backend/contracts/test_providers.py",
+        "tests/backend/integration/test_catalog_routing.py",
+        "tests/backend/integration/test_media_collection.py",
+        "tests/backend/integration/test_tmdb_manual_import.py",
+        "docs/adr/ADR-0037-tmdb-explicit-import.md",
+        "docs/superpowers/plans/2026-12-04-tmdb-manual-import.md",
+        "docs/reports/TMDB-Manual-Import.md",
+        "docs/compatibility/provider-matrix.md"
+      ]
+    },
+    {
+      "id": "Ctx-P1",
+      "required_files": [
+        "scripts/batches.json",
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/contracts/__init__.py",
+        "tests/harness/contracts/test_context_management_v1.py",
+        "docs/contracts/context-management-v1.md",
+        "docs/adr/ADR-0038-context-management-contract-v1.md",
+        "docs/superpowers/plans/2026-12-09-context-management-v1.md",
+        "docs/reports/Context-Management-Contract-Ctx-P1.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_context_management_v1.py"
+      ]
+    },
+    {
+      "id": "Ctx-P2",
+      "required_files": [
+        "scripts/batches.json",
+        "src/harness_core/context/builder.py",
+        "tests/harness/context/__init__.py",
+        "tests/harness/context/test_context_management_v1_slots.py",
+        "tests/harness/fixtures/contracts/vertical_slice.json",
+        "tests/harness/acceptance/test_core_v2_reasoning_context.py",
+        "tests/harness/contracts/test_batch08_snapshot.py",
+        "docs/contracts/context-management-v1.md",
+        "docs/adr/ADR-0038-context-management-contract-v1.md",
+        "docs/superpowers/plans/2026-12-09-context-management-v1.md",
+        "docs/reports/Context-Management-Contract-Ctx-P2.md"
+      ],
+      "required_tests": [
+        "tests/harness/context/test_context_management_v1_slots.py",
+        "tests/harness/acceptance/test_core_v2_reasoning_context.py",
+        "tests/harness/contracts/test_batch08_snapshot.py"
+      ]
+    },
+    {
+      "id": "Ctx-P3",
+      "required_files": [
+        "scripts/batches.json",
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/contracts/__init__.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/lifecycle/registry.py",
+        "src/harness_core/lifecycle/kernel.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_host/composition.py",
+        "tests/harness/context/test_context_management_v1_registry.py",
+        "tests/harness/lifecycle/test_context_contributor.py",
+        "tests/harness/security/test_p5_context_contribution.py",
+        "CONTRACTS.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/adr/ADR-0038-context-management-contract-v1.md",
+        "docs/superpowers/plans/2026-12-09-context-management-v1.md",
+        "docs/reports/Context-Management-Contract-Ctx-P3.md"
+      ],
+      "required_tests": [
+        "tests/harness/context/test_context_management_v1_registry.py",
+        "tests/harness/lifecycle/test_context_contributor.py",
+        "tests/harness/security/test_p5_context_contribution.py"
+      ]
+    },
+    {
+      "id": "Ctx-P4",
+      "required_files": [
+        "scripts/batches.json",
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/contracts/__init__.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_adapters/model/chat_completions.py",
+        "evals/harness/datasets/context-v1.json",
+        "tests/harness/context/test_context_management_v1_instructions.py",
+        "tests/harness/context/test_context_management_v1_slots.py",
+        "tests/harness/contracts/test_context_manifest_baseline.py",
+        "tests/harness/contracts/test_batch09_model_adapter.py",
+        "tests/harness/contracts/test_core_v2_run_budget_notice.py",
+        "tests/harness/acceptance/test_core_v2_reasoning_context.py",
+        "tests/harness/security/test_p5_context_contribution.py",
+        "CONTRACTS.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/adr/ADR-0038-context-management-contract-v1.md",
+        "docs/superpowers/plans/2026-12-09-context-management-v1.md",
+        "docs/reports/Context-Management-Contract-Ctx-P4.md"
+      ],
+      "required_tests": [
+        "tests/harness/context/test_context_management_v1_instructions.py",
+        "tests/harness/contracts/test_context_manifest_baseline.py",
+        "tests/harness/contracts/test_batch09_model_adapter.py",
+        "tests/harness/acceptance/test_core_v2_reasoning_context.py",
+        "tests/harness/security/test_p5_context_contribution.py"
+      ]
+    },
+    {
+      "id": "Ctx-P5",
+      "required_files": [
+        "src/harness_core/contracts/context_index.py",
+        "src/harness_core/context/index.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/contracts/__init__.py",
+        "tests/harness/context/test_context_original_index.py",
+        "tests/harness/context/test_context_management_v1_compaction.py",
+        "tests/harness/security/test_context_compaction_privacy.py",
+        "tests/harness/security/test_context_compaction_retrieval.py",
+        "CONTRACTS.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/adr/ADR-0038-context-management-contract-v1.md",
+        "docs/superpowers/plans/2026-12-09-context-management-v1.md",
+        "docs/reports/Context-Management-Contract-Ctx-P5.md"
+      ],
+      "required_tests": [
+        "tests/harness/context/test_context_original_index.py",
+        "tests/harness/context/test_context_management_v1_compaction.py",
+        "tests/harness/security/test_context_compaction_privacy.py",
+        "tests/harness/security/test_context_compaction_retrieval.py"
+      ]
+    },
+    {
+      "id": "Ctx-P6",
+      "required_files": [
+        "src/harness_core/contracts/context_trace.py",
+        "src/harness_core/context/trace.py",
+        "src/harness_core/ports/context_observer.py",
+        "src/harness_core/ports/__init__.py",
+        "src/harness_core/contracts/__init__.py",
+        "src/harness_core/lifecycle/registry.py",
+        "src/harness_core/lifecycle/kernel.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/runtime/engine.py",
+        "tests/harness/context/test_context_management_v1_trace.py",
+        "tests/harness/lifecycle/test_context_observation.py",
+        "tests/harness/integration/test_context_observation_runtime.py",
+        "tests/harness/integration/test_context_baseline.py",
+        "tests/harness/integration/test_core_v2_observation_restart.py",
+        "tests/harness/acceptance/test_core_v3_compaction_recovery.py",
+        "CONTRACTS.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/adr/ADR-0030-harness-lifecycle-extensions.md",
+        "docs/adr/ADR-0038-context-management-contract-v1.md",
+        "docs/superpowers/plans/2026-12-09-context-management-v1.md",
+        "docs/reports/Context-Management-Contract-Ctx-P6.md"
+      ],
+      "required_tests": [
+        "tests/harness/context/test_context_management_v1_trace.py",
+        "tests/harness/lifecycle/test_context_observation.py",
+        "tests/harness/integration/test_context_observation_runtime.py",
+        "tests/harness/integration/test_context_baseline.py",
+        "tests/harness/integration/test_core_v2_observation_restart.py",
+        "tests/harness/acceptance/test_core_v3_compaction_recovery.py"
+      ]
+    },
+    {
+      "id": "Ctx-P7",
+      "required_files": [
+        "evals/harness/datasets/context-v2.json",
+        "evals/harness/suites/context-v2/suite.json",
+        "evals/harness/baselines/context-v2/3f2b4f472dabb9b82ab900b0a76c2359404cd8a0eb819c7b3934483c0ccb8dde/manifest.json",
+        "benchmark/datasets.py",
+        "benchmark/context_runner.py",
+        "benchmark/context_scenario.py",
+        "src/harness_host/composition.py",
+        "tests/harness/benchmark/test_context_v2_benchmark.py",
+        "tests/harness/integration/test_core_v2_context_observation.py",
+        "tests/harness/benchmark/test_context_benchmark.py",
+        "docs/contracts/context-management-v1.md",
+        "docs/superpowers/plans/2026-12-09-context-management-v1.md",
+        "docs/adr/ADR-0038-context-management-contract-v1.md",
+        "docs/reports/Context-Management-Contract-v2-Benchmark.md",
+        "CONTRACTS.md"
+      ],
+      "required_tests": [
+        "tests/harness/benchmark/test_context_v2_benchmark.py",
+        "tests/harness/integration/test_core_v2_context_observation.py",
+        "tests/harness/benchmark/test_context_benchmark.py",
+        "tests/harness/benchmark/test_context_baselines.py"
+      ]
+    },
+    {
+      "id": "CCO-P1",
+      "required_files": [
+        "benchmark/trajectory.py",
+        "benchmark/adapters/wire_capture.py",
+        "benchmark/context_runner.py",
+        "benchmark/datasets.py",
+        "benchmark/reporting/call_records.py",
+        "tests/harness/benchmark/test_cache_v3_trajectory.py",
+        "tests/harness/benchmark/test_cache_v3_benchmark.py",
+        "tests/harness/benchmark/test_cache_v3_dataset.py",
+        "tests/harness/benchmark/test_context_cache_pipeline.py",
+        "tests/harness/benchmark/test_wire_capture.py",
+        "benchmarks/cache-v3/dataset.json",
+        "benchmarks/cache-v3/suite.json",
+        "benchmarks/cache-v3/baselines/v3.0.0-baseline1/baseline.json",
+        "docs/superpowers/plans/2026-12-12-context-cache-optimization.md",
+        "docs/reports/Context-Cache-Optimization-CCO-P1.md"
+      ],
+      "required_tests": [
+        "tests/harness/benchmark/test_cache_v3_trajectory.py",
+        "tests/harness/benchmark/test_cache_v3_benchmark.py",
+        "tests/harness/benchmark/test_cache_v3_dataset.py",
+        "tests/harness/benchmark/test_context_cache_pipeline.py",
+        "tests/harness/benchmark/test_wire_capture.py"
+      ]
+    },
+    {
+      "id": "CCO-P2",
+      "required_files": [
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/contracts/__init__.py",
+        "tests/harness/integration/test_context_append_timeline.py",
+        "docs/adr/ADR-0039-context-append-and-projection.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/reports/Context-Cache-Optimization-CCO-P2.md"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_context_append_timeline.py",
+        "tests/harness/lifecycle/test_context_contributor.py",
+        "tests/harness/contracts/test_context_management_v1.py",
+        "tests/harness/acceptance/test_core_v2_reasoning_context.py",
+        "tests/harness/contracts/test_batch08_snapshot.py",
+        "tests/harness/integration/test_provider_continuation_journal.py"
+      ]
+    },
+    {
+      "id": "CCO-P3",
+      "required_files": [
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/runtime/commands.py",
+        "src/harness_application/sessions/context_projection.py",
+        "src/harness_application/sessions/service.py",
+        "src/harness_application/sessions/transcript.py",
+        "src/harness_application/sessions/sqlite_transcript.py",
+        "tests/harness/integration/test_session_projection_reuse.py",
+        "docs/adr/ADR-0041-session-history-projection-reuse.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/reports/Context-Cache-Optimization-CCO-P3.md"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_session_projection_reuse.py",
+        "tests/harness/integration/test_core_v2_inflight_restart.py",
+        "tests/harness/integration/test_transcript_reference_persistence.py"
+      ]
+    },
+    {
+      "id": "WEB-P0",
+      "required_files": [
+        "src/harness_core/contracts/web_retrieval.py",
+        "src/harness_core/contracts/__init__.py",
+        "src/harness_core/tools/web_retrieval.py",
+        "tests/harness/contracts/test_web_retrieval.py",
+        "tests/harness/fixtures/contracts/web_retrieval/legacy_run_request_v1.json",
+        "tests/harness/fixtures/contracts/web_retrieval/authorization_matrix_v1.json",
+        "tests/harness/fixtures/contracts/web_retrieval/approval_matrix_v1.json",
+        "tests/harness/fixtures/contracts/web_retrieval/results_v1.json",
+        "tests/harness/fixtures/contracts/web_retrieval/references_v1.json",
+        "docs/adr/ADR-0040-web-retrieval-capability-boundary.md",
+        "docs/contracts/web-retrieval-v1.md",
+        "docs/superpowers/plans/2026-12-13-web-retrieval.md",
+        "docs/reports/Web-Retrieval-WEB-P0.md",
+        "CONTRACTS.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_web_retrieval.py"
+      ]
+    },
+    {
+      "id": "CCO-P4",
+      "required_files": [
+        "src/harness_core/context/builder.py",
+        "src/harness_core/runtime/engine.py",
+        "tests/harness/context/test_context_management_v1_compaction.py",
+        "docs/adr/ADR-0042-compaction-interval-reuse.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/reports/Context-Cache-Optimization-CCO-P4.md"
+      ],
+      "required_tests": [
+        "tests/harness/context/test_context_management_v1_compaction.py",
+        "tests/harness/contracts/test_context_compaction_events.py",
+        "tests/harness/acceptance/test_core_v3_compaction_runtime.py",
+        "tests/harness/benchmark/test_cache_v3_trajectory.py",
+        "tests/harness/integration/test_context_baseline.py"
+      ]
+    },
+    {
+      "id": "WEB-P1",
+      "required_files": [
+        "src/harness_core/contracts/web_retrieval.py",
+        "src/harness_core/tools/web_retrieval.py",
+        "src/harness_adapters/web_retrieval.py",
+        "tests/harness/contracts/test_web_retrieval.py",
+        "tests/harness/contracts/test_web_retrieval_adapter.py",
+        "tests/harness/fixtures/contracts/web_retrieval/legacy_run_request_v1.json",
+        "tests/harness/fixtures/contracts/web_retrieval/authorization_matrix_v1.json",
+        "tests/harness/fixtures/contracts/web_retrieval/approval_matrix_v1.json",
+        "tests/harness/fixtures/contracts/web_retrieval/results_v1.json",
+        "tests/harness/fixtures/contracts/web_retrieval/references_v1.json",
+        "docs/adr/ADR-0040-web-retrieval-capability-boundary.md",
+        "docs/contracts/web-retrieval-v1.md",
+        "docs/superpowers/plans/2026-12-13-web-retrieval.md",
+        "docs/reports/Web-Retrieval-WEB-P1.md",
+        "CONTRACTS.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_web_retrieval.py",
+        "tests/harness/contracts/test_web_retrieval_adapter.py"
+      ]
+    },
+    {
+      "id": "CCO-P5",
+      "required_files": [
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/lifecycle/kernel.py",
+        "tests/harness/integration/test_context_refresh_policy.py",
+        "docs/adr/ADR-0044-memory-source-validity-reuse.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/reports/Context-Cache-Optimization-CCO-P5.md"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_context_refresh_policy.py",
+        "tests/harness/security/test_p5_context_contribution.py",
+        "tests/harness/security/test_context_revocation.py",
+        "tests/harness/integration/test_hcr010_memory_provenance.py"
+      ]
+    },
+    {
+      "id": "WEB-P2",
+      "required_files": [
+        "src/harness_adapters/web_retrieval_budget.py",
+        "src/otakuneko_backend/browser_agent.py",
+        "src/otakuneko_backend/web_retrieval_access.py",
+        "src/otakuneko_backend/agent_http_api.py",
+        "src/otakuneko_backend/http_api.py",
+        "src/otakuneko_backend/config.py",
+        "src/harness_application/sessions/service.py",
+        "tests/harness/contracts/test_web_retrieval_budget.py",
+        "tests/harness/integration/test_web_retrieval_access.py",
+        "tests/harness/integration/test_web_retrieval_run.py",
+        "tests/harness/integration/test_web_retrieval_recovery.py",
+        "docs/adr/ADR-0043-web-retrieval-consent-and-budget.md",
+        "docs/contracts/web-retrieval-v1.md",
+        "docs/superpowers/plans/2026-12-13-web-retrieval.md",
+        "docs/reports/Web-Retrieval-WEB-P2.md",
+        "CONTRACTS.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_web_retrieval_budget.py",
+        "tests/harness/integration/test_web_retrieval_access.py",
+        "tests/harness/integration/test_web_retrieval_run.py",
+        "tests/harness/integration/test_web_retrieval_recovery.py"
+      ]
+    },
+    {
+      "id": "WEB-P3",
+      "required_files": [
+        "src/otakuneko_backend/config.py",
+        "src/otakuneko_backend/web_retrieval_access.py",
+        "src/otakuneko_backend/http_api.py",
+        "src/otakuneko_services/settings.py",
+        "tests/harness/integration/test_web_retrieval_ui_config.py",
+        "docs/adr/ADR-0045-web-retrieval-gui-projection.md",
+        "docs/contracts/web-retrieval-v1.md",
+        "docs/superpowers/plans/2026-12-13-web-retrieval.md",
+        "docs/reports/Web-Retrieval-WEB-P3.md"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_web_retrieval_ui_config.py"
+      ]
+    },
+    {
+      "id": "WEB-P4",
+      "required_files": [
+        "src/harness_core/tools/web_retrieval.py",
+        "src/harness_core/events/projector.py",
+        "src/harness_host/run_inspector_contract.py",
+        "src/harness_host/run_inspector.py",
+        "src/harness_adapters/web_retrieval.py",
+        "src/otakuneko_backend/web_retrieval_access.py",
+        "src/otakuneko_backend/agent_http_api.py",
+        "src/otakuneko_backend/http_api.py",
+        "tests/harness/contracts/test_web_retrieval_citations.py",
+        "tests/harness/integration/test_web_retrieval_p4.py",
+        "docs/adr/ADR-0046-web-retrieval-citation-projection.md",
+        "docs/contracts/web-retrieval-v1.md",
+        "docs/superpowers/plans/2026-12-13-web-retrieval.md",
+        "docs/reports/Web-Retrieval-WEB-P4.md"
+      ],
+      "required_tests": [
+        "tests/harness/contracts/test_web_retrieval_citations.py",
+        "tests/harness/integration/test_web_retrieval_p4.py"
+      ]
+    },
+    {
+      "id": "WEB-P5",
+      "required_files": [
+        "benchmark/web_external_v1.py",
+        "evals/harness/web-external-v1/dataset.json",
+        "tests/harness/integration/test_web_external_v1.py",
+        "docs/superpowers/plans/2026-12-13-web-retrieval.md",
+        "docs/reports/Web-Retrieval-WEB-P5.md",
+        "docs/reports/Web-Retrieval-Final.md"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_web_external_v1.py"
+      ]
+    },
+    {
+      "id": "CCO-R1",
+      "required_files": [
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/contracts/context.py",
+        "src/harness_core/events/projector.py",
+        "src/harness_application/sessions/service.py",
+        "src/harness_application/sessions/context_projection.py",
+        "docs/adr/ADR-0047-context-timeline-revisions-and-projection-trust.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/reports/Context-Cache-Optimization-CCO-R1.md"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_context_refresh_policy.py",
+        "tests/harness/integration/test_context_append_timeline.py",
+        "tests/harness/integration/test_session_projection_reuse.py",
+        "tests/harness/context/test_context_management_v1_compaction.py",
+        "tests/harness/contracts/test_context_manifest_baseline.py",
+        "tests/harness/integration/test_core_v3_cache_and_usage.py"
+      ]
+    },
+    {
+      "id": "CCO-R1.1",
+      "required_files": [
+        "src/harness_core/runtime/engine.py",
+        "src/harness_core/context/builder.py",
+        "src/harness_core/contracts/context.py",
+        "src/harness_application/sessions/service.py",
+        "docs/adr/ADR-0047-context-timeline-revisions-and-projection-trust.md",
+        "docs/contracts/context-management-v1.md",
+        "docs/superpowers/plans/2026-12-14-context-cache-cco-r1-1.md",
+        "docs/reports/Context-Cache-Optimization-CCO-R1.1.md"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_context_refresh_policy.py",
+        "tests/harness/integration/test_session_projection_reuse.py",
+        "tests/harness/context/test_context_management_v1_compaction.py",
+        "tests/harness/contracts/test_context_manifest_baseline.py",
+        "tests/harness/integration/test_core_v3_cache_and_usage.py",
+        "tests/harness/acceptance/test_core_v2_architecture_e2e.py"
+      ]
+    },
+    {
+      "id": "WEB-R1",
+      "required_files": [
+        "src/otakuneko_backend/web_retrieval_deployment.py",
+        "src/otakuneko_backend/web_retrieval_access.py",
+        "src/harness_core/contracts/web_retrieval.py",
+        "src/harness_adapters/web_retrieval.py",
+        "migrations/sqlite/0023_web_retrieval_deployments.sql",
+        "migrations/postgresql/0022_web_retrieval_deployments.sql",
+        "benchmark/web_external_v1.py",
+        "evals/harness/web-external-v1/dataset.json",
+        "docs/superpowers/plans/2026-12-14-web-retrieval-r1.md",
+        "docs/contracts/web-retrieval-v1.md",
+        "docs/adr/ADR-0050-web-retrieval-dynamic-deployment-and-credentials.md",
+        "docs/reports/Web-Retrieval-WEB-R1.md"
+      ],
+      "required_tests": [
+        "tests/harness/integration/test_web_retrieval_deployment.py",
+        "tests/harness/integration/test_web_retrieval_access.py",
+        "tests/harness/integration/test_web_retrieval_run.py",
+        "tests/harness/integration/test_web_retrieval_recovery.py",
+        "tests/harness/integration/test_web_r1_acceptance.py",
+        "tests/harness/contracts/test_web_retrieval.py",
+        "tests/harness/integration/test_web_external_v1.py",
+        "tests/harness/integration/test_web_external_v1_reverse.py"
+      ]
+    },
+    {
+      "id": "CCO-R1.2",
+      "required_files": [
+        "src/harness_core/context/builder.py",
+        "src/harness_host/composition.py",
+        "benchmark/datasets.py",
+        "benchmark/context_scenario.py",
+        "docs/reports/Context-Cache-Long-Session-Optimization.md",
+        "docs/reports/Context-Cache-Review-Fixes-2026-12-15.md"
+      ],
+      "required_tests": [
+        "tests/harness/context/test_cache_epoch_compaction.py",
+        "tests/harness/integration/test_context_review_regressions.py",
+        "tests/harness/integration/test_session_projection_reuse.py",
+        "tests/harness/integration/test_context_refresh_policy.py",
+        "tests/harness/benchmark/test_cache_v3_dataset.py",
+        "tests/harness/benchmark/test_cache_v3_trajectory.py"
+      ]
+    }
+  ]
+}

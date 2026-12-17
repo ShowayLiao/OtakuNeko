@@ -1,0 +1,57 @@
+.select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding-inline: 13px;
+  border-radius: 12px;
+}
+.label,
+.selectedLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+.label > svg,
+.selectedLabel > svg,
+.label > :global(.ant-avatar),
+.selectedLabel > :global(.ant-avatar) {
+  flex-shrink: 0;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+}
+.selectedName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 20px;
+}
+.metadata {
+  flex-shrink: 0;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  font-size: 12px;
+  white-space: nowrap;
+}
+@container chat-composer (max-width: 359px) {
+  .roleSelect {
+    padding-inline: 12px;
+  }
+  .roleSelect :global(.ant-select-content) {
+    margin-inline-end: 0;
+  }
+  .roleSelect .selectedLabel {
+    justify-content: center;
+  }
+  .roleSelect :global(.ant-select-content) .selectedName,
+  .roleSelect :global(.ant-select-suffix) {
+    display: none;
+  }
+}

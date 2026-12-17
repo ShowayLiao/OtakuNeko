@@ -1,0 +1,125 @@
+{
+  "case_id": "MEMORY-02",
+  "duration_ms": 112,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：MEMORY-02。你计划优先补完已完结的短篇科幻动画。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "计划"
+      },
+      "arguments_digest": "sha256:ed0df783f3eaf7d93ef77e8e02951b3e51e0a6d52fd8eb71d5cd5221dd495e88",
+      "attempt": 1,
+      "capability_id": "memory_search",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:2d02d2dd5df5571d22829fea3c0e257cc6141477fbb3ddd46f61cd9215575fa4",
+      "invocation_id": "inv-89d4ecb5ed3b808c9c45299b80d02263c1db0dfae499989c365c149bac630ad9",
+      "run_id": "run-a94a3f0430f64b9aa6437ead260d064a",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:98346626e74c9553b1f35d837c799167c95892bef4fb803d87ca8707096e913a",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1274219,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 1420,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 112,
+    "effects_applied": 0,
+    "event_count": 8,
+    "failed_tool_calls": 0,
+    "input_tokens": 1800,
+    "model_calls": 2,
+    "output_tokens": 72,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 3,
+    "successful_tool_calls": 1,
+    "tool_calls": 1,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-5530399dea0246bf9ac058594fe765c6",
+      "run_id": "run-a94a3f0430f64b9aa6437ead260d064a"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-67906ce16666402d910859fa96669440",
+      "run_id": "run-a94a3f0430f64b9aa6437ead260d064a"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-a94a3f0430f64b9aa6437ead260d064a"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-229042b393a64c79bb6462da0774b7bb",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-89d4ecb5ed3b808c9c45299b80d02263c1db0dfae499989c365c149bac630ad9",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

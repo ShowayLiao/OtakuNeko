@@ -1,0 +1,274 @@
+/* GenUI 显示设置：轻量分组卡片与分段单选。 */
+
+.masterRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.masterIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ds-accent-border);
+  border-radius: 12px;
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent);
+}
+
+.masterCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.masterTitle {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.masterDescription {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.disabledHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--ds-surface-sunken);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.hintIcon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--text-tertiary);
+}
+
+.choiceRow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.choiceCopy {
+  min-width: 0;
+}
+
+.choiceTitle {
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.choiceDescription {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.choiceControl {
+  max-width: 100%;
+}
+
+.segmented {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.segmented :global(.ant-radio-group) {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-hover);
+}
+
+.segmented :global(.ant-radio-button-wrapper) {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 30px;
+  white-space: nowrap;
+  transition:
+    color var(--ds-motion-fast) var(--ds-ease-standard),
+    background-color var(--ds-motion-fast) var(--ds-ease-standard),
+    box-shadow var(--ds-motion-fast) var(--ds-ease-standard);
+}
+
+.segmented :global(.ant-radio-button-wrapper)::before {
+  display: none;
+}
+
+.segmented :global(.ant-radio-button-wrapper:not(.ant-radio-button-wrapper-disabled):hover) {
+  color: var(--text-primary);
+}
+
+.segmented :global(.ant-radio-button-wrapper-checked) {
+  background: var(--ds-surface-overlay);
+  box-shadow: var(--ds-shadow-card), 0 0 0 1px var(--border-subtle);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.segmented :global(.ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled):hover) {
+  color: var(--text-primary);
+}
+
+.segmented :global(.ant-radio-button-wrapper-disabled) {
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+
+.segmented :global(.ant-radio-button-wrapper-disabled.ant-radio-button-wrapper-checked) {
+  background: var(--ds-surface-overlay);
+  box-shadow: var(--ds-shadow-card), 0 0 0 1px var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.segmented :global(.ant-radio-button-wrapper:has(input:focus-visible)) {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+/* 关闭总开关后，被禁用的开关要明显比可交互状态更淡，避免误读为仍然生效。 */
+.switchRow :global(.ant-switch.ant-switch-disabled) {
+  opacity: 0.45;
+}
+
+.switchRow {
+  padding-inline: 20px;
+}
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 0;
+  padding: 18px 20px;
+}
+
+.summaryItem {
+  min-width: 0;
+}
+
+.summaryLabel {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.summaryValue {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.resetRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.resetCopy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.resetTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.resetDescription {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.notice {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.footnote {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.footnoteLink {
+  color: var(--ds-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.footnoteLink:hover {
+  color: var(--ds-accent-hover);
+}
+
+@media (min-width: 640px) {
+  .choiceRow {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .choiceControl {
+    flex: 0 0 auto;
+  }
+
+  .summaryGrid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .segmented :global(.ant-radio-button-wrapper) {
+    padding-inline: 8px;
+  }
+}

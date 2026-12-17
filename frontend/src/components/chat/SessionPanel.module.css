@@ -1,0 +1,329 @@
+/* Session sidebar: light list items on a tinted surface.
+   Colors are declared per theme on the panel itself so the drawer portal
+   keeps the same palette outside the chat page subtree. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 16px;
+  background: var(--session-surface);
+}
+
+.panel[data-session-theme="light"] {
+  --session-surface: #fafafa;
+  --session-hover: rgba(0, 0, 0, 0.02);
+  --session-active: #f0f0f2;
+  --session-action-hover: rgba(0, 0, 0, 0.06);
+  --session-search: rgba(0, 0, 0, 0.04);
+  --session-scrollbar: rgba(0, 0, 0, 0.14);
+  --session-status-neutral: #8a8a90;
+  --session-status-waiting: #b07d24;
+  --session-status-failed: #c0504b;
+  --session-status-unread: #3b82f6;
+}
+
+.panel[data-session-theme="dark"] {
+  --session-surface: #0b0b0c;
+  --session-hover: rgba(255, 255, 255, 0.055);
+  --session-active: rgba(255, 255, 255, 0.09);
+  --session-action-hover: rgba(255, 255, 255, 0.1);
+  --session-search: rgba(255, 255, 255, 0.06);
+  --session-scrollbar: rgba(255, 255, 255, 0.16);
+  --session-status-neutral: #9a9aa2;
+  --session-status-waiting: #d8a544;
+  --session-status-failed: #e0706a;
+  --session-status-unread: #6aa6ff;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-inline: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--ant-color-text);
+}
+
+.newButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ant-color-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.newButton:hover {
+  background: var(--session-action-hover);
+  color: var(--ant-color-text);
+}
+
+.searchWrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.search {
+  width: 100%;
+  padding: 7px 10px 7px 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--session-search);
+  color: var(--ant-color-text);
+  font-size: 13px;
+  line-height: 18px;
+  outline: none;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.search::placeholder {
+  color: var(--ant-color-text-tertiary);
+}
+
+.search:focus {
+  border-color: var(--ant-color-primary-border, #d6e4ff);
+  background: var(--ant-color-bg-container);
+}
+
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ant-color-text-tertiary);
+  pointer-events: none;
+}
+
+.list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin-inline: -4px;
+  padding: 2px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--session-scrollbar) transparent;
+}
+
+.list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.list::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--session-scrollbar);
+}
+
+/* Two columns: the switch owns the text, the trailing rail keeps a fixed slot
+   for the Run status and the delete action so the title width never changes. */
+.item {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  transition: background-color 140ms ease;
+}
+
+.item:hover {
+  background: var(--session-hover);
+}
+
+.item[data-active="true"],
+.item[data-active="true"]:hover {
+  background: var(--session-active);
+}
+
+.switch {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 8px 9px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border-hover, #91caff);
+  outline-offset: -2px;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--ant-color-text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time {
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--ant-color-text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Fixed 24px status track on the right. The delete action sits before it in the
+   same row and only expands on hover, so an action never covers the status. */
+.trailing {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  align-self: stretch;
+  margin-right: 8px;
+}
+
+.statusTrack {
+  display: inline-grid;
+  flex: 0 0 24px;
+  width: 24px;
+  align-self: stretch;
+  place-items: center;
+}
+
+.runStatus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--session-status-neutral);
+}
+
+.runStatus[data-kind="waiting"] {
+  color: var(--session-status-waiting);
+}
+
+.runStatus[data-kind="failed"] {
+  color: var(--session-status-failed);
+}
+
+.unreadDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--session-status-unread);
+}
+
+.delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  height: 32px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ant-color-text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    width 140ms ease,
+    opacity 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+/* Pointer devices: the row reveals the action on hover/focus while the status
+   stays visible in its own track. */
+@media (hover: hover) {
+  .item:hover .delete,
+  .item:focus-within .delete {
+    width: 24px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.delete:hover {
+  background: var(--session-action-hover);
+  color: var(--ant-color-text);
+}
+
+.delete:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border-hover, #91caff);
+  outline-offset: -2px;
+}
+
+/* Touch screens have no hover: the action stays visible, but yields when a
+   status is being reported so the two never overlap. */
+@media (hover: none) {
+  .newButton {
+    width: 40px;
+    height: 40px;
+  }
+
+  .delete {
+    width: 24px;
+    height: 40px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .delete:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .trailing:has(.runStatus) .delete {
+    width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.empty {
+  padding: 24px;
+  color: var(--ant-color-text-tertiary);
+  text-align: center;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.emptyHint {
+  margin-top: 4px !important;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .newButton,
+  .search,
+  .item,
+  .runStatus,
+  .delete {
+    transition: none;
+  }
+}

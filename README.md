@@ -52,6 +52,33 @@
 
 ---
 
+## 🧭 Harness Core 重建工作区（当前 Batch02）
+
+> 本工作区正在从零重建独立、通用的 Agent Harness Core；现有 OtakuNeko 代码仅作为行为参考，不参与 Core 依赖。Python 工作区位于 `backend/`。
+
+- 实施计划：[`docs/superpowers/plans/2026-10-28-harness-rebuild-batch01-16.md`](docs/superpowers/plans/2026-10-28-harness-rebuild-batch01-16.md)
+- 架构基线：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`CONTRACTS.md`](CONTRACTS.md)、[`docs/adr/ADR-0001.md`](docs/adr/ADR-0001.md)
+- Backend 工程：[`backend/`](backend/)（`pyproject.toml`、`uv.lock`、README）
+- Core 代码：[`backend/src/harness_core/`](backend/src/harness_core/)（Runtime、Loop、Context、Contracts、Ports、Tools、Policy、Events）
+- 离线 Adapter：[`backend/src/harness_adapters/`](backend/src/harness_adapters/)（脚本模型、只读 Fake 工具、作用域 Fake Memory、InMemory Journal）
+- 应用层预留：[`backend/src/app/`](backend/src/app/)（`feature-harness` 后端应用，Batch11 接入；Core 不导入）
+- 测试：[`backend/tests/harness/`](backend/tests/harness/)（功能、合同、安全、架构依赖），默认禁止网络
+- 统一门禁：[`backend/scripts/check.py`](backend/scripts/check.py)
+
+### 工具链安装与门禁
+
+```powershell
+cd backend
+uv sync --locked
+uv run python scripts/check.py --batch Batch02
+```
+
+`uv sync --locked` 使用 `backend/uv.lock` 固定开发依赖（依赖安装允许联网）；`scripts/check.py` 内的测试执行完全离线，网络连接会被主动拒绝。已有虚拟环境时可安装 dev 依赖后直接运行 `python scripts/check.py --batch Batch02`。
+
+Batch01、Batch02 的验收结果见 [`docs/reports/Batch01.md`](docs/reports/Batch01.md)、[`docs/reports/Batch02.md`](docs/reports/Batch02.md)；Batch03 及以后尚未开始。
+
+---
+
 ## 🔥 V2 全新重构
 
 > **2026 年，OtakuNeko 从零重写，彻底进化。**

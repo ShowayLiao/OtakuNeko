@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "quality-v1",
+  "kind": "quality",
+  "title": "Live quality calibration (opt-in)",
+  "description": "Opt-in live-model calibration cases with environment and answer criteria. This suite requires HARNESS_MODEL_* configuration plus an explicit benchmark budget and is NOT run by default; the scripted model block in the dataset is a placeholder that the live adapter ignores, while the assertions carry the judging rubric.",
+  "version": "1.0.0",
+  "mode": "live",
+  "requires_live": true,
+  "repeat": 1,
+  "assembly": "host.control_api",
+  "reachability": "LIVE_VERIFIED",
+  "dataset": "../datasets/quality-v1.json",
+  "tags": ["live", "opt-in"],
+  "budget": {
+    "max_cases": 20
+  }
+}

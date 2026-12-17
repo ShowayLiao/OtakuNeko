@@ -1,0 +1,809 @@
+{
+    "selected_diff_sha256":  {
+                                 "uncommitted_vs_head":  "c9520cc13869453ce59d269a47f4d6150c54e966604f4db2b69bae8da3d381e8",
+                                 "committed_vs_main":  "445bb781344f5c98836ba2cc2fbc6c73b05c813531d009609eaa5445bca23962"
+                             },
+    "uncommitted_frontend":  {
+                                 "numstat":  [
+                                                 "16\t5\tfrontend/e2e/memory.mock.spec.ts",
+                                                 "19\t0\tfrontend/src/components/chat/ChatInput.test.tsx",
+                                                 "4\t1\tfrontend/src/components/chat/ChatInput.tsx",
+                                                 "60\t1\tfrontend/src/components/chat/MessageList.history.test.tsx",
+                                                 "35\t0\tfrontend/src/components/chat/MessageList.tsx",
+                                                 "246\t1\tfrontend/src/components/chat/index.tsx",
+                                                 "15\t0\tfrontend/src/features/Memory/MemoryPanel.test.tsx",
+                                                 "0\t2\tfrontend/src/features/Memory/MemoryPanel.tsx",
+                                                 "31\t0\tfrontend/src/hooks/useChatStreaming.ts",
+                                                 "85\t0\tfrontend/src/lib/fetcher.test.ts",
+                                                 "53\t1\tfrontend/src/lib/fetcher.ts",
+                                                 "91\t0\tfrontend/src/stores/useChatStore.test.ts",
+                                                 "80\t0\tfrontend/src/stores/useChatStore.ts"
+                                             ],
+                                 "tracked_and_untracked_status":  [
+                                                                      " M docs/frontend-qa/acceptance-matrix.md",
+                                                                      " M docs/frontend-qa/audit-report.md",
+                                                                      " M docs/frontend-qa/feature-inventory.md",
+                                                                      " M frontend/e2e/memory.mock.spec.ts",
+                                                                      " M frontend/src/components/chat/ChatInput.test.tsx",
+                                                                      " M frontend/src/components/chat/ChatInput.tsx",
+                                                                      " M frontend/src/components/chat/MessageList.history.test.tsx",
+                                                                      " M frontend/src/components/chat/MessageList.tsx",
+                                                                      " M frontend/src/components/chat/index.tsx",
+                                                                      " M frontend/src/features/Memory/MemoryPanel.test.tsx",
+                                                                      " M frontend/src/features/Memory/MemoryPanel.tsx",
+                                                                      " M frontend/src/hooks/useChatStreaming.ts",
+                                                                      " M frontend/src/lib/fetcher.test.ts",
+                                                                      " M frontend/src/lib/fetcher.ts",
+                                                                      " M frontend/src/stores/useChatStore.test.ts",
+                                                                      " M frontend/src/stores/useChatStore.ts",
+                                                                      "?? frontend/e2e/ask-user.mock.spec.ts",
+                                                                      "?? frontend/src/features/AskUser/AskUserCard.module.css",
+                                                                      "?? frontend/src/features/AskUser/AskUserCard.test.tsx",
+                                                                      "?? frontend/src/features/AskUser/AskUserCard.tsx",
+                                                                      "?? frontend/src/features/AskUser/AskUserPromptPanel.module.css",
+                                                                      "?? frontend/src/features/AskUser/AskUserPromptPanel.test.tsx",
+                                                                      "?? frontend/src/features/AskUser/AskUserPromptPanel.tsx",
+                                                                      "?? frontend/src/features/AskUser/adapters.test.ts",
+                                                                      "?? frontend/src/features/AskUser/adapters.ts",
+                                                                      "?? frontend/src/features/AskUser/contract.test.ts",
+                                                                      "?? frontend/src/features/AskUser/contract.ts"
+                                                                  ],
+                                 "shortstat":  "13 files changed, 735 insertions(+), 11 deletions(-)"
+                             },
+    "excluded_from_F1_selection":  [
+                                       "frontend/src/features/Memory/** (demo/unavailable only; defer to F4)",
+                                       "frontend/src/features/AskUser/** (Mock/component only; defer until service contract exists)",
+                                       "frontend/src/services/** and frontend/src/store/models.ts (behavior reference only; reimplement DTOs from Service Contract)"
+                                   ],
+    "current_worktree":  {
+                             "branch":  "refactor/backend-harness-rebuild",
+                             "path":  ".",
+                             "frontend_status_at_start":  "clean",
+                             "head":  "7e482f3b69ced877182f89e9586955481db59dcd",
+                             "status_at_start":  [
+                                                     " M backend/business/pyproject.toml",
+                                                     " M backend/pyproject.toml",
+                                                     " M backend/scripts/batches.json",
+                                                     " M backend/scripts/check_backend.py",
+                                                     " M backend/src/harness_adapters/state/migrations.py",
+                                                     " M backend/src/harness_adapters/state/schema.py",
+                                                     " M backend/src/harness_adapters/state/sqlite.py",
+                                                     " M backend/src/harness_application/sessions/service.py",
+                                                     " M backend/src/harness_application/sessions/sqlite_transcript.py",
+                                                     " M backend/src/harness_application/sessions/transcript.py",
+                                                     " M backend/src/otakuneko_backend/config.py",
+                                                     " M backend/src/otakuneko_backend/http_api.py",
+                                                     " M backend/src/otakuneko_infrastructure/media_merge_repository.py",
+                                                     " M backend/src/otakuneko_personal/contracts.py",
+                                                     " M backend/src/otakuneko_personal/errors.py",
+                                                     " M backend/src/otakuneko_personal/ports.py",
+                                                     " M backend/src/otakuneko_personal_infrastructure/repository.py",
+                                                     " M backend/src/otakuneko_services/context.py",
+                                                     " M backend/src/otakuneko_services/identity.py",
+                                                     " M backend/src/otakuneko_services/media_merge.py",
+                                                     " M backend/tests/backend/acceptance/test_standalone.py",
+                                                     " M backend/tests/backend/contracts/test_identity_lifecycle.py",
+                                                     " M backend/tests/backend/contracts/test_personal_repository.py",
+                                                     " M backend/tests/backend/integration/test_http_media.py",
+                                                     " M backend/tests/backend/unit/test_backend_gate.py",
+                                                     " M backend/tests/harness/contracts/test_batch06_digests.py",
+                                                     " M backend/tests/harness/contracts/test_core_v2_journal_facts.py",
+                                                     " M backend/tests/harness/integration/test_batch04_session_restart.py",
+                                                     " M backend/tests/harness/integration/test_batch202_session_admission.py",
+                                                     " M backend/uv.lock",
+                                                     " M docs/adr/ADR-0008-identity-authentication-and-delegation.md",
+                                                     " M docs/compatibility/mcp-contract.md",
+                                                     " M docs/compatibility/service-contracts.md",
+                                                     " M docs/migration/MIGRATION.md",
+                                                     " M docs/migration/backend-migration.md",
+                                                     " M docs/reports/Batch11-E.md",
+                                                     " M docs/reports/Batch11.md",
+                                                     " M docs/runbooks/business-backend.md",
+                                                     " M docs/superpowers/plans/2026-10-28-harness-rebuild-batch01-16.md",
+                                                     "?? backend/migrations/postgresql/0008_personal_event_ingestion.sql",
+                                                     "?? backend/migrations/sqlite/0009_personal_event_ingestion.sql",
+                                                     "?? backend/scripts/import_legacy.py",
+                                                     "?? backend/scripts/mcp_client_fixture.py",
+                                                     "?? backend/scripts/mcp_smoke.py",
+                                                     "?? backend/src/harness_adapters/business/__init__.py",
+                                                     "?? backend/src/harness_adapters/business/client.py",
+                                                     "?? backend/src/harness_adapters/business/definitions.py",
+                                                     "?? backend/src/harness_adapters/business/executor.py",
+                                                     "?? backend/src/harness_adapters/business/identity_mapping.py",
+                                                     "?? backend/src/otakuneko_backend/mcp/__init__.py",
+                                                     "?? backend/src/otakuneko_backend/mcp/catalog.py",
+                                                     "?? backend/src/otakuneko_backend/mcp/identity.py",
+                                                     "?? backend/src/otakuneko_backend/mcp/server.py",
+                                                     "?? backend/src/otakuneko_backend/mcp/tools.py",
+                                                     "?? backend/src/otakuneko_migration/__init__.py",
+                                                     "?? backend/src/otakuneko_migration/legacy_import/__init__.py",
+                                                     "?? backend/src/otakuneko_migration/legacy_import/importer.py",
+                                                     "?? backend/src/otakuneko_migration/legacy_import/mapping.py",
+                                                     "?? backend/src/otakuneko_personal/ingestion.py",
+                                                     "?? backend/src/otakuneko_personal_infrastructure/source_clients.py",
+                                                     "?? backend/tests/backend/contracts/test_mcp_mapping.py",
+                                                     "?? backend/tests/backend/contracts/test_mcp_projection.py",
+                                                     "?? backend/tests/backend/integration/test_evidence_ingestion.py",
+                                                     "?? backend/tests/backend/integration/test_mcp_client_fixture.py",
+                                                     "?? backend/tests/backend/integration/test_mcp_server.py",
+                                                     "?? backend/tests/backend/migration/test_legacy_import.py",
+                                                     "?? backend/tests/backend/migration/test_schedule_classification.py",
+                                                     "?? backend/tests/backend/security/test_mcp_delegation.py",
+                                                     "?? backend/tests/harness/contracts/test_batch12_mcp.py",
+                                                     "?? backend/tests/harness/integration/test_batch12_mcp_host_fixture.py",
+                                                     "?? backend/tests/harness/integration/test_batch12_mcp_read.py",
+                                                     "?? backend/tests/harness/integration/test_task_query_restart.py",
+                                                     "?? backend/tests/harness/integration/test_transcript_outbox.py",
+                                                     "?? docs/compatibility/frontend-protocol.md",
+                                                     "?? docs/compatibility/mcp-capabilities.md",
+                                                     "?? docs/reports/Batch11-F.md",
+                                                     "?? docs/reports/Batch12.md",
+                                                     "?? docs/reports/Core-P2.md",
+                                                     "?? docs/reports/Personal-P2.md",
+                                                     "?? docs/reports/Review-Fixes-2026-11-09.md",
+                                                     "?? docs/runbooks/legacy-import.md",
+                                                     "?? docs/runbooks/mcp.md",
+                                                     "?? docs/superpowers/plans/2026-11-09-batch12-mcp.md",
+                                                     "?? docs/superpowers/plans/2026-11-10-batch12-local-onboarding.md",
+                                                     "?? docs/superpowers/plans/2026-11-16-frontend-worktree-migration.md",
+                                                     "?? docs/superpowers/plans/2026-11-16-unified-runtime-core.md",
+                                                     "?? docs/superpowers/specs/2026-11-16-core-p2-run-reservation-design.md"
+                                                 ]
+                         },
+    "selected_files":  [
+                           {
+                               "path":  "frontend/package.json",
+                               "sha256_worktree":  "5142f21d8e837b66fca8c9b0617374c1845f0146de66b305a9a2dfb67057cb06",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "2",
+                                                      "insertions":  "15"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/pnpm-lock.yaml",
+                               "sha256_worktree":  "081337bb0b4722364b6befd82bbe51280a38c360954845a46740e1d01fcd8557",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "2",
+                                                      "insertions":  "1133"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/vitest.config.ts",
+                               "sha256_worktree":  "5b64b55c3c363e7d7c010e7a3a89486dc2b8950f82307e919167ed46d5e69026",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "16"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/playwright.config.ts",
+                               "sha256_worktree":  "011d52b6a04ed7e6f0edb4cef6433449fbd7c4c1f06edad4b06190e718fb9e9e",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "58"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/playwright.smoke.config.ts",
+                               "sha256_worktree":  "f29652b0706febef9bce13bcf3d061177eb776af06b54721768c52943a818970",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "30"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/fixtures.ts",
+                               "sha256_worktree":  "bae480ad89a05ca83ece55239e2d74a3ee1bc8549b7a9dfc24e650b56d689051",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "181"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/agent.mock.spec.ts",
+                               "sha256_worktree":  "801511124ff06d132fc504bc12cc1a0b15e870b364a7dcaf6ad5aaa1d63c6757",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "395"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/composer-responsive.mock.spec.ts",
+                               "sha256_worktree":  "7c79fe7f0cbfdd3f09e4530618cb43465ef9f974c7a1c17518658498d3ea4170",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "566"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/composer-toolbar.mock.spec.ts",
+                               "sha256_worktree":  "db8e224208473699e76603021e12277675fea6d6f05c2ee1a0bb07215ccdedee",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "190"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/history-contracts.mock.spec.ts",
+                               "sha256_worktree":  "649127c0a79caed3f81b41a2eec6f31f2c0531aba4bf4401e73f6616d39356eb",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "275"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/streaming-contracts.mock.spec.ts",
+                               "sha256_worktree":  "2d1a3313006c26287dcffe545513881de5304034b4d4cee1feaa4a5f346c95e0",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "351"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/navigation-settings.mock.spec.ts",
+                               "sha256_worktree":  "bc9d0883b4807c2fed3168b7bec0038119dcde133574f3863f04e475af204498",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "335"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/mobile-keyboard.mock.spec.ts",
+                               "sha256_worktree":  "2d576d1b208061372580f31e0b1c102d754aa2e33b6ecfa6064e80a2addad918",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "42"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/mobile-layout.mock.spec.ts",
+                               "sha256_worktree":  "49bb25ca701adcd812cdeb2349e5072c71cc9de20c40f97072e92ff0bba5be10",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "226"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/e2e/mobile-navigation.mock.spec.ts",
+                               "sha256_worktree":  "f80cc3e647fc567ccbf5bea0d8a98aac4a2c1dc433c9e2986076abaa7c656778",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "124"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/app/APPLayout.tsx",
+                               "sha256_worktree":  "bc8275504d1979347f8f7324e4c6e208b6e50ecdf68cc0b38dc2e903eadd5cee",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "81",
+                                                      "insertions":  "121"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/AgentMessageRenderer.tsx",
+                               "sha256_worktree":  "ee444e1d7ed7f8547a6b60ae9e4abf59bf761197a1676082580d176cf8015d2b",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "121"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/ChatInput.tsx",
+                               "sha256_worktree":  "b30c094dcfa1cdeb4e2ac7e638bee85c87ed14d4abd259951704465227c038c8",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "182",
+                                                      "insertions":  "204"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "1",
+                                                        "insertions":  "4"
+                                                    }
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/ChatInput.test.tsx",
+                               "sha256_worktree":  "22c48e44c2be5243b3b324d0385cece31c90b9f770715c640429b6f6447acbba",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "199"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "0",
+                                                        "insertions":  "19"
+                                                    }
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/Composer.module.css",
+                               "sha256_worktree":  "a9ea660d8017d79b6e8c840acd406aa891eab31b62bdcd5826cb02cb97c044b1",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "149"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/MessageList.tsx",
+                               "sha256_worktree":  "49865ab2b70dd1b73b90978f128a0c4131b59c95c8e13d17bb22fba8bf0bc02d",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "259"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "0",
+                                                        "insertions":  "35"
+                                                    }
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/MessageList.history.test.tsx",
+                               "sha256_worktree":  "693c5449bd71931a0fa2fba94fc96323e4a3e9bdc314af010fd46631f84b6133",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "82"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "1",
+                                                        "insertions":  "60"
+                                                    }
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/ProcessContainer.tsx",
+                               "sha256_worktree":  "383e4e681b63a137989b28010c31062cfed6780984e72f4e1f758a50ea02de4b",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "267"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/ProcessStepItem.tsx",
+                               "sha256_worktree":  "62e1c1fc8b22d106507c8293c384b64122c30208be6d7f96de73d104c3f67974",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "430"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/SessionPanel.tsx",
+                               "sha256_worktree":  "1309f41206f7c0890d579cc52519fa9ad71724b5dd96571fcf1aaa6f2aee92e1",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "269"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/SessionPanel.test.tsx",
+                               "sha256_worktree":  "a9339056f187d0febe6eaf2cb7fbdcc61fddb376a3a3f1afa2c3fb9efb02e9b7",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "70"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/components/chat/index.tsx",
+                               "sha256_worktree":  "cb94ec16a6b9a88e7df0e84fcf9fe3d0524bdcf96a604d851846b7b8900447ba",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "480",
+                                                      "insertions":  "491"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "1",
+                                                        "insertions":  "246"
+                                                    }
+                           },
+                           {
+                               "path":  "frontend/src/features/ChatNavigation/index.tsx",
+                               "sha256_worktree":  "b1df2e9084b8d943e0709a9e2dddf96850f10c7ea5cee8c5ab8105b5c0fbd1e5",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "82"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/features/MobileNavigation/index.tsx",
+                               "sha256_worktree":  "13c40c6b44f72a1f6e86abca7645e690d83109e37e3e8bca5e0d23ba9d426d7f",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "200"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/features/Settings/AppearanceSettings.tsx",
+                               "sha256_worktree":  "4e28955f5c3dc5d43c9e316ba680c764c92168324c021f843df1b6a967656882",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "108"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/features/Settings/SettingsCenter.tsx",
+                               "sha256_worktree":  "1861813f8426c22ad2a88a31eb7dae1c31bcb7e1c33f766325c8a2d4170fe581",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "375"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/hooks/useChatHistory.ts",
+                               "sha256_worktree":  "37a8bd1cafca2dceb6acc41a17d4615a68180136d687f9952f2b6770b586f74b",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "64"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/hooks/useChatHistory.test.tsx",
+                               "sha256_worktree":  "4ae440e166ba4df0c25306acd138051aeb8221ddf79a08452d7638c75c8b1f2c",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "204"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/hooks/useChatStreaming.ts",
+                               "sha256_worktree":  "f44320c0075a1f1e2a18b27956f9308c352985d06e1d7dbd7ef81c3d4fbafea0",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "1094"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "0",
+                                                        "insertions":  "31"
+                                                    }
+                           },
+                           {
+                               "path":  "frontend/src/lib/chatHistory.ts",
+                               "sha256_worktree":  "510ff33c61b942e51b590a21030a64912be26c8530ca66872bdea1864d83c086",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "227"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/lib/fetcher.ts",
+                               "sha256_worktree":  "a8ce850c1d822f3950872a0696eadc6493d05648c9e5c0fbddca0b431ac015b9",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "99",
+                                                      "insertions":  "973"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "1",
+                                                        "insertions":  "53"
+                                                    }
+                           },
+                           {
+                               "path":  "frontend/src/lib/processDisplayState.ts",
+                               "sha256_worktree":  "b9b80b2f1c0fe84ee7eb1032eea22ec7ccd22ad440c18612fbd6c073b5abaf0d",
+                               "status":  "clean",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "43"
+                                                  },
+                               "uncommitted_diff":  null
+                           },
+                           {
+                               "path":  "frontend/src/stores/useChatStore.ts",
+                               "sha256_worktree":  "ce08af45e5db095ecb47947aa233efbb2fb456e9ecaa46448bd47684e1db7d13",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "277",
+                                                      "insertions":  "298"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "0",
+                                                        "insertions":  "80"
+                                                    }
+                           },
+                           {
+                               "path":  "frontend/src/stores/useChatStore.test.ts",
+                               "sha256_worktree":  "d3680ab582ed35b7d4453226cd02052ae5c9a4fabb77aab57dbcbd074db1cdb2",
+                               "status":  "M",
+                               "committed_diff":  {
+                                                      "deletions":  "0",
+                                                      "insertions":  "55"
+                                                  },
+                               "uncommitted_diff":  {
+                                                        "deletions":  "0",
+                                                        "insertions":  "91"
+                                                    }
+                           }
+                       ],
+    "committed_frontend":  {
+                               "paths":  [
+                                             "frontend/.npmrc",
+                                             "frontend/.prettierignore",
+                                             "frontend/.prettierrc.json",
+                                             "frontend/FORMAT_CHECK_DECISION.md",
+                                             "frontend/FRONTEND_DOCUMENTATION.md",
+                                             "frontend/README.md",
+                                             "frontend/e2e/agent.mock.spec.ts",
+                                             "frontend/e2e/backend.smoke.spec.ts",
+                                             "frontend/e2e/composer-responsive.mock.spec.ts",
+                                             "frontend/e2e/composer-toolbar.mock.spec.ts",
+                                             "frontend/e2e/fixtures.ts",
+                                             "frontend/e2e/header.mock.spec.ts",
+                                             "frontend/e2e/history-contracts.mock.spec.ts",
+                                             "frontend/e2e/history.smoke.spec.ts",
+                                             "frontend/e2e/memory.mock.spec.ts",
+                                             "frontend/e2e/mobile-keyboard.mock.spec.ts",
+                                             "frontend/e2e/mobile-layout.mock.spec.ts",
+                                             "frontend/e2e/mobile-navigation.mock.spec.ts",
+                                             "frontend/e2e/navigation-settings.mock.spec.ts",
+                                             "frontend/e2e/selector-labels.mock.spec.ts",
+                                             "frontend/e2e/start-backend.mjs",
+                                             "frontend/e2e/streaming-contracts.mock.spec.ts",
+                                             "frontend/eslint.config.mjs",
+                                             "frontend/next.config.ts",
+                                             "frontend/package.json",
+                                             "frontend/playwright.config.ts",
+                                             "frontend/playwright.smoke.config.ts",
+                                             "frontend/pnpm-lock.yaml",
+                                             "frontend/public/file.svg",
+                                             "frontend/public/globe.svg",
+                                             "frontend/public/next.svg",
+                                             "frontend/public/vercel.svg",
+                                             "frontend/public/window.svg",
+                                             "frontend/src/__tests__/components/chat/AgentMessageRenderer.test.tsx",
+                                             "frontend/src/__tests__/components/chat/ProcessStepItem.test.tsx",
+                                             "frontend/src/__tests__/components/chat/SessionPanel.test.tsx",
+                                             "frontend/src/__tests__/components/chat/useChatStreaming.races.test.tsx",
+                                             "frontend/src/__tests__/components/chat/useChatStreaming.test.tsx",
+                                             "frontend/src/app/APPLayout.tsx",
+                                             "frontend/src/app/Personal/page.tsx",
+                                             "frontend/src/app/Timetable/page.tsx",
+                                             "frontend/src/app/api/collections/route.ts",
+                                             "frontend/src/app/api/proxy-image/route.ts",
+                                             "frontend/src/app/api/v1/chat/route.test.ts",
+                                             "frontend/src/app/api/v1/chat/route.ts",
+                                             "frontend/src/app/collections/page.tsx",
+                                             "frontend/src/app/globals.css",
+                                             "frontend/src/app/layout.tsx",
+                                             "frontend/src/app/page.tsx",
+                                             "frontend/src/app/settings/page.tsx",
+                                             "frontend/src/components/Modal/ApiKeyModal.tsx",
+                                             "frontend/src/components/Modal/ExportCalendarModal.tsx",
+                                             "frontend/src/components/Modal/ExportTickTickModal.tsx",
+                                             "frontend/src/components/Modal/ImportModal.tsx",
+                                             "frontend/src/components/Modal/LoginModal.tsx",
+                                             "frontend/src/components/Modal/RoleImportModal.tsx",
+                                             "frontend/src/components/Modal/SmartSubscriptionModal.tsx",
+                                             "frontend/src/components/Modal/SubjectModal.tsx",
+                                             "frontend/src/components/Modal/form/SubjectForm.tsx",
+                                             "frontend/src/components/Modal/types.ts",
+                                             "frontend/src/components/README.md",
+                                             "frontend/src/components/chat/AgentMessageRenderer.tsx",
+                                             "frontend/src/components/chat/ChatErrorBoundary.tsx",
+                                             "frontend/src/components/chat/ChatInput.test.tsx",
+                                             "frontend/src/components/chat/ChatInput.tsx",
+                                             "frontend/src/components/chat/Composer.module.css",
+                                             "frontend/src/components/chat/ConnectionStatus.tsx",
+                                             "frontend/src/components/chat/ContextPill.tsx",
+                                             "frontend/src/components/chat/FinalAnswerBlock.tsx",
+                                             "frontend/src/components/chat/MessageList.history.test.tsx",
+                                             "frontend/src/components/chat/MessageList.tsx",
+                                             "frontend/src/components/chat/ModelSelector.tsx",
+                                             "frontend/src/components/chat/ProcessContainer.mobile.test.tsx",
+                                             "frontend/src/components/chat/ProcessContainer.tsx",
+                                             "frontend/src/components/chat/ProcessStepItem.tsx",
+                                             "frontend/src/components/chat/ProgressPanel.tsx",
+                                             "frontend/src/components/chat/RoleSelector.tsx",
+                                             "frontend/src/components/chat/SearchBar.tsx",
+                                             "frontend/src/components/chat/SelectorLabel.module.css",
+                                             "frontend/src/components/chat/SessionPanel.test.tsx",
+                                             "frontend/src/components/chat/SessionPanel.tsx",
+                                             "frontend/src/components/chat/TypingIndicator.tsx",
+                                             "frontend/src/components/chat/UsageIndicator.module.css",
+                                             "frontend/src/components/chat/UsageIndicator.test.tsx",
+                                             "frontend/src/components/chat/UsageIndicator.tsx",
+                                             "frontend/src/components/chat/index.tsx",
+                                             "frontend/src/components/collection/BilibiliIcon.tsx",
+                                             "frontend/src/components/collection/CollectionContent.tsx",
+                                             "frontend/src/components/collection/MediaCard.tsx",
+                                             "frontend/src/components/header/ChatHeader.tsx",
+                                             "frontend/src/components/header/CollectionHeader.tsx",
+                                             "frontend/src/components/header/Header.tsx",
+                                             "frontend/src/components/header/PersonaHeader.tsx",
+                                             "frontend/src/components/header/SearchBar.tsx",
+                                             "frontend/src/components/header/TimetableHeader.tsx",
+                                             "frontend/src/components/header/User.tsx",
+                                             "frontend/src/components/providers/ColorSchemes.ts",
+                                             "frontend/src/components/providers/LobeProvider.tsx",
+                                             "frontend/src/components/sidebar/RoleSidebar.tsx",
+                                             "frontend/src/components/timetable/DraggableItemWrapper.tsx",
+                                             "frontend/src/components/timetable/DraggablePanel.tsx",
+                                             "frontend/src/components/timetable/DroppableCell.tsx",
+                                             "frontend/src/components/timetable/ResizableCardWrapper.tsx",
+                                             "frontend/src/components/timetable/StandardLanes.tsx",
+                                             "frontend/src/components/timetable/TimelineBoard.tsx",
+                                             "frontend/src/components/timetable/TimelineCell.tsx",
+                                             "frontend/src/components/timetable/TimelineMediaCard.tsx",
+                                             "frontend/src/features/ChatNavigation/index.tsx",
+                                             "frontend/src/features/Memory/MemoryPanel.module.css",
+                                             "frontend/src/features/Memory/MemoryPanel.test.tsx",
+                                             "frontend/src/features/Memory/MemoryPanel.tsx",
+                                             "frontend/src/features/Memory/adapters.test.ts",
+                                             "frontend/src/features/Memory/adapters.ts",
+                                             "frontend/src/features/Memory/contract.test.ts",
+                                             "frontend/src/features/Memory/contract.ts",
+                                             "frontend/src/features/Memory/preferences.test.ts",
+                                             "frontend/src/features/Memory/preferences.ts",
+                                             "frontend/src/features/Memory/useMemoryPreview.test.tsx",
+                                             "frontend/src/features/Memory/useMemoryPreview.ts",
+                                             "frontend/src/features/MobileNavigation/index.tsx",
+                                             "frontend/src/features/Settings/ApiSettings.tsx",
+                                             "frontend/src/features/Settings/AppearanceSettings.test.tsx",
+                                             "frontend/src/features/Settings/AppearanceSettings.tsx",
+                                             "frontend/src/features/Settings/DataSettings.test.tsx",
+                                             "frontend/src/features/Settings/DataSettings.tsx",
+                                             "frontend/src/features/Settings/MemorySettings.tsx",
+                                             "frontend/src/features/Settings/SettingsCenter.tsx",
+                                             "frontend/src/features/Settings/settingsOverlay.test.ts",
+                                             "frontend/src/features/Settings/settingsOverlay.ts",
+                                             "frontend/src/features/Sidebar/index.tsx",
+                                             "frontend/src/features/Theme/ThemeModeSwitcher.tsx",
+                                             "frontend/src/features/Theme/ThemeSwitcher.tsx",
+                                             "frontend/src/hooks/useChatHistory.test.tsx",
+                                             "frontend/src/hooks/useChatHistory.ts",
+                                             "frontend/src/hooks/useChatStreaming.ts",
+                                             "frontend/src/hooks/useMobileLayout.ts",
+                                             "frontend/src/lib/README.md",
+                                             "frontend/src/lib/chatDefaults.test.ts",
+                                             "frontend/src/lib/chatDefaults.ts",
+                                             "frontend/src/lib/chatHistory.test.ts",
+                                             "frontend/src/lib/chatHistory.ts",
+                                             "frontend/src/lib/fetcher.test.ts",
+                                             "frontend/src/lib/fetcher.ts",
+                                             "frontend/src/lib/processDisplayState.test.ts",
+                                             "frontend/src/lib/processDisplayState.ts",
+                                             "frontend/src/lib/rafBatcher.test.ts",
+                                             "frontend/src/lib/rafBatcher.ts",
+                                             "frontend/src/lib/textRevealBuffer.test.ts",
+                                             "frontend/src/lib/textRevealBuffer.ts",
+                                             "frontend/src/lib/timetableSlots.test.ts",
+                                             "frontend/src/lib/timetableSlots.ts",
+                                             "frontend/src/lib/utils.ts",
+                                             "frontend/src/services/CalendarService.test.ts",
+                                             "frontend/src/services/CalendarService.ts",
+                                             "frontend/src/services/README.md",
+                                             "frontend/src/services/auth.ts",
+                                             "frontend/src/services/bangumiService.ts",
+                                             "frontend/src/services/client.ts",
+                                             "frontend/src/services/collections.ts",
+                                             "frontend/src/services/dashboard.ts",
+                                             "frontend/src/services/rss.ts",
+                                             "frontend/src/services/scheduleService.ts",
+                                             "frontend/src/services/search.ts",
+                                             "frontend/src/store/README.md",
+                                             "frontend/src/store/models.ts",
+                                             "frontend/src/store/presetRoles.ts",
+                                             "frontend/src/store/useApiStore.ts",
+                                             "frontend/src/store/useHasHydrated.ts",
+                                             "frontend/src/store/useRoleStore.ts",
+                                             "frontend/src/stores/useChatStore.test.ts",
+                                             "frontend/src/stores/useChatStore.ts",
+                                             "frontend/tailwind.config.js",
+                                             "frontend/vitest.config.ts"
+                                         ],
+                               "shortstat":  "173 files changed, 23713 insertions(+), 5294 deletions(-)",
+                               "changed_path_count":  173
+                           },
+    "reference_worktree":  {
+                               "frontend_uncommitted_status":  [
+                                                                   " M docs/frontend-qa/acceptance-matrix.md",
+                                                                   " M docs/frontend-qa/audit-report.md",
+                                                                   " M docs/frontend-qa/feature-inventory.md",
+                                                                   " M frontend/e2e/memory.mock.spec.ts",
+                                                                   " M frontend/src/components/chat/ChatInput.test.tsx",
+                                                                   " M frontend/src/components/chat/ChatInput.tsx",
+                                                                   " M frontend/src/components/chat/MessageList.history.test.tsx",
+                                                                   " M frontend/src/components/chat/MessageList.tsx",
+                                                                   " M frontend/src/components/chat/index.tsx",
+                                                                   " M frontend/src/features/Memory/MemoryPanel.test.tsx",
+                                                                   " M frontend/src/features/Memory/MemoryPanel.tsx",
+                                                                   " M frontend/src/hooks/useChatStreaming.ts",
+                                                                   " M frontend/src/lib/fetcher.test.ts",
+                                                                   " M frontend/src/lib/fetcher.ts",
+                                                                   " M frontend/src/stores/useChatStore.test.ts",
+                                                                   " M frontend/src/stores/useChatStore.ts",
+                                                                   "?? frontend/e2e/ask-user.mock.spec.ts",
+                                                                   "?? frontend/src/features/AskUser/AskUserCard.module.css",
+                                                                   "?? frontend/src/features/AskUser/AskUserCard.test.tsx",
+                                                                   "?? frontend/src/features/AskUser/AskUserCard.tsx",
+                                                                   "?? frontend/src/features/AskUser/AskUserPromptPanel.module.css",
+                                                                   "?? frontend/src/features/AskUser/AskUserPromptPanel.test.tsx",
+                                                                   "?? frontend/src/features/AskUser/AskUserPromptPanel.tsx",
+                                                                   "?? frontend/src/features/AskUser/adapters.test.ts",
+                                                                   "?? frontend/src/features/AskUser/adapters.ts",
+                                                                   "?? frontend/src/features/AskUser/contract.test.ts",
+                                                                   "?? frontend/src/features/AskUser/contract.ts"
+                                                               ],
+                               "main_head":  "b595f03239f380aa2f534eab18022eecb78302e6",
+                               "branch":  "feature/frontend-agent-contracts",
+                               "path":  "<LEGACY_WORKSPACE>/.worktrees/frontend-agent-contracts",
+                               "head":  "5b02b73b568bd12f4914f44a988fdf1283dee2b3",
+                               "status_short_branch":  [
+                                                           "## feature/frontend-agent-contracts",
+                                                           " M docs/frontend-qa/acceptance-matrix.md",
+                                                           " M docs/frontend-qa/audit-report.md",
+                                                           " M docs/frontend-qa/feature-inventory.md",
+                                                           " M frontend/e2e/memory.mock.spec.ts",
+                                                           " M frontend/src/components/chat/ChatInput.test.tsx",
+                                                           " M frontend/src/components/chat/ChatInput.tsx",
+                                                           " M frontend/src/components/chat/MessageList.history.test.tsx",
+                                                           " M frontend/src/components/chat/MessageList.tsx",
+                                                           " M frontend/src/components/chat/index.tsx",
+                                                           " M frontend/src/features/Memory/MemoryPanel.test.tsx",
+                                                           " M frontend/src/features/Memory/MemoryPanel.tsx",
+                                                           " M frontend/src/hooks/useChatStreaming.ts",
+                                                           " M frontend/src/lib/fetcher.test.ts",
+                                                           " M frontend/src/lib/fetcher.ts",
+                                                           " M frontend/src/stores/useChatStore.test.ts",
+                                                           " M frontend/src/stores/useChatStore.ts",
+                                                           "?? frontend/e2e/ask-user.mock.spec.ts",
+                                                           "?? frontend/src/features/AskUser/"
+                                                       ],
+                               "merge_base":  "b595f03239f380aa2f534eab18022eecb78302e6"
+                           },
+    "capture_date":  "2026-11-16"
+}

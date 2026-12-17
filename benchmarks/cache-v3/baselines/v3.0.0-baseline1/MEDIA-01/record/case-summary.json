@@ -1,0 +1,174 @@
+{
+  "case_id": "MEDIA-01",
+  "duration_ms": 113,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：MEDIA-01。《银翼杀手》是一部赛博朋克科幻电影，符合你的收藏偏好。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "银翼杀手"
+      },
+      "arguments_digest": "sha256:0ea61a534213a2e218ac8c2cb245598acdbab941f24c0a7a811801a04616d2b5",
+      "attempt": 1,
+      "capability_id": "media_search",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:5bc4de2b6bd8034b1edd16b530ae87b59596fd9212c3a28ac7a879cc6de8a012",
+      "invocation_id": "inv-fc30c7e6cba1b8e7edecc2383d5b272cae9ab9661df67efd24ed70062c4aada9",
+      "run_id": "run-571fe95e281a4980a51ff4331b9bb76c",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"media_id\": \"media-001\"}"
+      },
+      "arguments_digest": "sha256:3d41d2e77cdde441c306d7363f4ba08d885341899a427c9e242c60cea76d081c",
+      "attempt": 1,
+      "capability_id": "media_detail",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:3f5ef1927691490da0af06eeb65c80d902994eca6654afe8928bb01fe766f42a",
+      "invocation_id": "inv-30cd5d4fbd0468b1de8aeb823f39c47b393f484d51236a86b9cea4e72d6d4c34",
+      "run_id": "run-571fe95e281a4980a51ff4331b9bb76c",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:529248de80de2902beaec0b592acf9f2d3ef6e5c0e35dec25e8bd6a93acc4bff",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1422888,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 2520,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 113,
+    "effects_applied": 0,
+    "event_count": 12,
+    "failed_tool_calls": 0,
+    "input_tokens": 3080,
+    "model_calls": 3,
+    "output_tokens": 104,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 5,
+    "successful_tool_calls": 2,
+    "tool_calls": 2,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-63534dc3ba094a2094dd7721dc1502dd",
+      "run_id": "run-571fe95e281a4980a51ff4331b9bb76c"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-728ac47e33b045709ed3ff257405d982",
+      "run_id": "run-571fe95e281a4980a51ff4331b9bb76c"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-d9799639928b4ac7b01ea18c469f6aea",
+      "run_id": "run-571fe95e281a4980a51ff4331b9bb76c"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-571fe95e281a4980a51ff4331b9bb76c"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-2a4bd1a6b38c4827b85f00614e21265a",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-fc30c7e6cba1b8e7edecc2383d5b272cae9ab9661df67efd24ed70062c4aada9",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-30cd5d4fbd0468b1de8aeb823f39c47b393f484d51236a86b9cea4e72d6d4c34",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

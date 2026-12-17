@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "external-tau2",
+  "kind": "external",
+  "title": "τ²-bench adapter (opt-in)",
+  "description": "Opt-in τ²-bench adapter. The official τ²-bench dataset and runner are NOT bundled with this repository and are never downloaded automatically; an operator must provide the local data directory and install the official environment/scorer separately. Without them this suite reports every task as NOT_RUN with the official runner unavailable reason.",
+  "version": "1.0.0",
+  "mode": "live",
+  "requires_live": true,
+  "repeat": 1,
+  "assembly": "external.adapter",
+  "reachability": "NOT_VERIFIED",
+  "external": {
+    "adapter": "tau2",
+    "config": {
+      "data_dir": "evals/harness/external/tau2",
+      "tasks_file": "sample-tasks.json",
+      "official_scorer": null,
+      "allow_network_downloads": false
+    }
+  },
+  "tags": ["external", "opt-in"]
+}

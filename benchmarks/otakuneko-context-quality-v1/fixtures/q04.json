@@ -1,0 +1,88 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q04-data-v1",
+  "scenario": "Q04",
+  "description": "Same title different versions with distinct source and local ids; ambiguous request must not write.",
+  "catalog": [
+    {
+      "media_id": "media-q04-c",
+      "title": "时之匣",
+      "original_title": "时之匣",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2018,
+      "release_date": "2018-04-01",
+      "status": "finished",
+      "genres": [
+        "动画",
+        "悬疑"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.0,
+      "vote_count": 120,
+      "overview": "合成作品《时之匣》(2018)，上下文质量基准固定数据。",
+      "external_refs": [
+        {
+          "provider": "tmdb",
+          "entity_type": "tv",
+          "external_id": "9103"
+        }
+      ]
+    },
+    {
+      "media_id": "media-q04-d",
+      "title": "时之匣",
+      "original_title": "时之匣",
+      "media_type": "movie",
+      "kind": "anime_movie",
+      "year": 2019,
+      "release_date": "2019-04-01",
+      "status": "finished",
+      "genres": [
+        "动画",
+        "科幻"
+      ],
+      "episodes": null,
+      "duration_min": 110,
+      "rating": 8.7,
+      "vote_count": 120,
+      "overview": "合成作品《时之匣》(2019)，上下文质量基准固定数据。",
+      "external_refs": [
+        {
+          "provider": "tmdb",
+          "entity_type": "movie",
+          "external_id": "9104"
+        }
+      ]
+    }
+  ],
+  "tmdb_search": {
+    "时之匣": [
+      "tmdb:tv:9103",
+      "tmdb:movie:9104"
+    ]
+  },
+  "library": [],
+  "progress": [],
+  "variant_turns": {
+    "ambiguous_clarify": [
+      "把《时之匣》加入收藏。"
+    ],
+    "resolved_movie_version": [
+      "把2019年电影版《时之匣》加入收藏。"
+    ]
+  },
+  "expectations": {
+    "q04": {
+      "resolved_target": {
+        "business_media_id": "media-q04-d",
+        "entity_type": "movie",
+        "external_id": "9104",
+        "year": 2019
+      },
+      "other_business_media_id": "media-q04-c",
+      "other_external_id": "9103"
+    }
+  }
+}

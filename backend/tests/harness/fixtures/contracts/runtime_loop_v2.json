@@ -1,0 +1,336 @@
+{
+  "contract_version": "2.1",
+  "implementation_status": "accepted_contract_status_is_batch_specific",
+  "versions": {
+    "run_state": "2.0",
+    "loop_fact": "2.0",
+    "loop_transition": "2.1",
+    "loop_intent": "2.1",
+    "checkpoint": "2.3",
+    "journal_schema": 6,
+    "legacy_run_state": "1.x",
+    "legacy_checkpoint": "1.0",
+    "legacy_journal_schemas": [3, 4]
+  },
+  "ownership": {
+    "runtime_is_only_run_state_writer": true,
+    "loop_is_pure": true,
+    "loop_may_create_authoritative_ids": false,
+    "loop_may_perform_io": false
+  },
+  "model_termination": {
+    "normalized_decision_is_exclusive": [
+      "invoke",
+      "final"
+    ],
+    "text_delta_is_terminal": false,
+    "final_requires_model_completed": true,
+    "decision_shapes": {
+      "final": {
+        "proposal_count": 0
+      },
+      "invoke": {
+        "minimum_proposals": 1
+      }
+    },
+    "same_call_final_after_proposal": "model_protocol_conflict",
+    "text_after_proposal_is_terminal": false,
+    "stream_failure_is_success": false,
+    "early_dispatch_enabled_before_w4": false
+  },
+  "accepted_facts": [
+    {
+      "fact_id": "fact-model-completed-01",
+      "fact_sequence": 4,
+      "kind": "ModelCompleted"
+    },
+    {
+      "fact_id": "fact-tool-result-01",
+      "fact_sequence": 5,
+      "kind": "ToolResultCommitted"
+    }
+  ],
+  "fact_acceptance": {
+    "unique_key": [
+      "run_id",
+      "fact_id"
+    ],
+    "same_id_same_digest": "return_existing_sequence",
+    "same_id_different_digest": "reject_fact_conflict",
+    "sequence_owner": "journal_monotonic_per_run"
+  },
+  "journal_last_durable_sequence": 9,
+  "transition": {
+    "expected_control_version": 12,
+    "consumed_fact_sequences": [
+      4,
+      5
+    ],
+    "last_consumed_loop_fact_sequence": 5,
+    "next_control_version": 13,
+    "atomic_commit_fields": [
+      "run_state",
+      "loop_state",
+      "consumed_fact_cursor",
+      "budget_reservations",
+      "intents",
+      "durable_event"
+    ],
+    "may_skip_unaccepted_or_unconsumed_facts": false,
+    "external_io_before_commit": false,
+    "recovery_before_dispatch": "recompute_pure_transition_and_reuse_committed_intent"
+  },
+  "finish": {
+    "same_transaction_fields": [
+      "terminal_run_state",
+      "run_result",
+      "optional_final_answer",
+      "checkpoint",
+      "final_loop_fact_cursor",
+      "durable_event"
+    ],
+    "commit_failure_leaves_run_nonterminal": true
+  },
+  "proposal_normalization": {
+    "adapter_parsed_arguments": {
+      "query": "science fiction"
+    },
+    "executor_normalized_arguments": {
+      "query": "science fiction",
+      "limit": 10
+    },
+    "adapter_applies_schema_defaults": false,
+    "proposal_digest_basis": "capability_action_and_parsed_arguments_before_defaults",
+    "invocation_digest_basis": "canonical_arguments_after_executor_schema_defaults",
+    "stable_proposal_key": [
+      "model_call_id",
+      "proposal_index"
+    ],
+    "same_key_same_digest": "reuse_existing_proposal",
+    "same_key_different_digest": "reject_without_second_dispatch"
+  },
+  "retry_matrix": [
+    {
+      "kind": "duplicate_request",
+      "automatic_retry": false,
+      "budget_accounting": "same_scoped_key_and_fingerprint_reuses_run_without_new_reservation",
+      "error_code": "request_content_conflict",
+      "replay_rule": "same_key_same_fingerprint_returns_existing_state_different_fingerprint_conflicts"
+    },
+    {
+      "kind": "process_recovery",
+      "automatic_retry": false,
+      "budget_accounting": "no_new_reservation_for_committed_fact_or_intent",
+      "error_code": "recovery_reconciliation_required",
+      "replay_rule": "replay_committed_facts_and_reuse_stable_intent_without_redispatch"
+    },
+    {
+      "kind": "logical_continue",
+      "automatic_retry": false,
+      "budget_accounting": "new_model_call_id_with_normal_reservation",
+      "error_code": "model_call_blocked_by_budget_or_state",
+      "replay_rule": "new_loop_intent_starts_a_distinct_model_call"
+    },
+    {
+      "kind": "model_request_retry",
+      "automatic_retry": false,
+      "budget_accounting": "possibly_sent_call_consumes_reservation_and_unknown_usage_debit",
+      "error_code": "model_outcome_unknown",
+      "replay_rule": "unknown_started_request_is_not_resent; explicit_recovery_uses_new_model_call_id_after_tools_settle"
+    },
+    {
+      "kind": "readonly_tool_retry",
+      "automatic_retry": true,
+      "eligibility": "declared_retryable_failure_and_READ_ONLY_RETRY",
+      "budget_accounting": "each_executor_attempt_consumes_tool_call_and_step_budget",
+      "error_code": "tool_retry_exhausted",
+      "replay_rule": "same_invocation_and_parameters_with_incremented_attempt"
+    },
+    {
+      "kind": "unknown_write",
+      "automatic_retry": false,
+      "blind_retry": false,
+      "budget_accounting": "original_attempt_consumed; retry_reserves_only_after_confirmed_not_applied_and_reauthorization",
+      "error_code": "waiting_reconciliation",
+      "replay_rule": "unknown_stays_pending; confirmed_succeeded_closes_original_invocation; confirmed_not_applied_may_retry_original_key_and_arguments"
+    },
+    {
+      "kind": "provider_adapter_retry",
+      "automatic_retry": false,
+      "budget_accounting": "each_actual_request_is_visible_to_runtime_accounting",
+      "error_code": "provider_request_failed_or_model_outcome_unknown",
+      "replay_rule": "hidden_adapter_resend_is_disabled; retry_only_if_not_sent_is_proven"
+    }
+  ],
+  "missing_usage_example": {
+    "reported_usage": {
+      "input_tokens": null,
+      "output_tokens": null
+    },
+    "estimated_unknown_input_tokens": 120,
+    "estimated_unknown_output_tokens": 300,
+    "admission_formula": "actual_known + estimated_unknown + reserved",
+    "over_budget_action": "record_actual_and_block_future_model_calls",
+    "is_proven_hard_cap": false
+  },
+  "budget_ledger": {
+    "implementation_status": "implemented_batch205",
+    "schema_version": "2.0",
+    "known_usage_fields": ["used_input_tokens", "used_output_tokens"],
+    "estimated_unknown_fields": [
+      "estimated_unknown_input_tokens",
+      "estimated_unknown_output_tokens"
+    ],
+    "reserved_fields": ["reserved_input_tokens", "reserved_output_tokens"],
+    "estimator_version_field": "reserved_token_estimator_version",
+    "admission_formula": "actual_known + estimated_unknown + reserved",
+    "unknown_settlement": "move_reservation_to_estimated_unknown",
+    "overage_rule": "record_actual_and_block_future_model_calls",
+    "legacy_checkpoint_version": "1.0",
+    "new_checkpoint_version": "2.3"
+  },
+  "observation": {
+    "implementation_status": "implemented_batch204",
+    "projection_version": "observation-projection-v2",
+    "digest_algorithm": "canonical-json-v1",
+    "digest_scope": "complete_safe_observation_without_digest",
+    "result_version_field": "output_projection_version",
+    "result_digest_scope": "projected_output",
+    "observation_digest_field": "observation_digest",
+    "legacy_missing_version": "preserve_v1_projection_and_digest",
+    "raw_output_validation": [
+      "capability_output_schema",
+      "capability_output_bounds"
+    ],
+    "projection": "recursive_sensitive_key_removal_only",
+    "post_projection_size_limit": "MAX_TOOL_OUTPUT_BYTES",
+    "post_projection_schema_rule": "do_not_revalidate_capability_schema",
+    "truncates_output": false,
+    "sensitive_key_filter": {
+      "scope": "recursive_key_names",
+      "case_sensitive": false,
+      "scans_arbitrary_text": false
+    },
+    "journal_before_loop": true,
+    "loop_and_context_use_same_projection": true,
+    "replay_rule": "reuse_stored_projection",
+    "legacy_replay_rule": "preserve_v1_projection_and_digest"
+  },
+  "migration": {
+    "legacy": {
+      "checkpoint_version": "1.0",
+      "journal_schemas": [3, 4]
+    },
+    "v2": {
+      "checkpoint_version": "2.3",
+      "journal_schema": 6
+    },
+    "database_upgrade": "additive_preserve_existing_facts",
+    "compatible_legacy_run": "continue_with_v1_recovery_or_verified_migration",
+    "incompatible_legacy_run": "refuse_and_preserve_pending_reconciliation",
+    "may_clear_pending_invocation_or_approval": false,
+    "may_reconstruct_invocation_as_not_executed": false,
+    "run_owner_changes": false
+  },
+  "single_worker_scope": {
+    "scheduler_scope": "one_composition_process",
+    "cross_process_fencing": false,
+    "exactly_once_external_effects_claimed": false
+  },
+  "tool_scheduler": {
+    "owner": "one_agent_runtime_instance",
+    "shared_across_runs_and_sessions": true,
+    "scope_key_source": "trusted_execution_context",
+    "scope_key_fields": ["tenant_id", "scheduler_scope_key"],
+    "missing_scope_behavior": "global_exclusive_barrier",
+    "checkpoint_scope_field": "scheduler_scope_key",
+    "checkpoint_scope_resume_policy": "same_key_or_global_exclusive",
+    "shared_lease_eligibility": ["READ", "PARALLEL_SAFE"],
+    "exclusive_lease_for": ["SERIAL", "WRITE", "EXTERNAL_SIDE_EFFECT"],
+    "scope_queue": "fifo_read_write_barrier",
+    "global_active_tool_limit": 4,
+    "approval_wait_holds_lease": false,
+    "executor_revalidates_authorization_after_lease": true,
+    "queued_cancellation_calls_adapter": false,
+    "queued_cancellation_increments_used_tool_calls": false,
+    "queue_persisted": false,
+    "cross_process_fencing": false,
+    "runtime_result_commit_order": "serialized",
+    "loop_and_context_result_order": "model_call_proposal_invocation",
+    "read_results_may_complete_out_of_order": true
+  },
+  "internal_proposal_example": {
+    "event_type": "internal_model_control",
+    "parsed_arguments": {
+      "query": "science fiction"
+    },
+    "visibility": "trusted_internal_consumer_only"
+  },
+  "public_progress_example": {
+    "event_type": "model_progress",
+    "text": "Searching the catalog",
+    "status": "in_progress"
+  },
+  "model_stream": {
+    "internal_facts": [
+      "ModelStreamOpened",
+      "ProviderToolBlockFinalityUnsupported",
+      "ModelTextDelta",
+      "ModelToolCallChunk",
+      "ModelToolCallBlockClosed",
+      "ToolProposalReady",
+      "ModelCompleted",
+      "ModelStreamFailed"
+    ],
+    "chat_completions_tool_finality": "response_end",
+    "max_sse_data_frame_bytes": 1048576,
+    "max_stream_buffer_bytes": 1048576,
+    "max_stream_frames": 4096,
+    "max_tool_proposals_per_response": 64,
+    "max_public_text_delta_bytes": 4096,
+    "progress_queue_capacity": 32,
+    "progress_queue_full_policy": "drop_oldest_queued_text_delta",
+    "runtime_terminal_fact": "ModelCompleted",
+    "safe_error_codes": [
+      "model_error",
+      "provider_error",
+      "provider_request_failed",
+      "provider_authentication_failed",
+      "provider_rate_limited",
+      "provider_timeout",
+      "provider_transport_error",
+      "provider_unavailable",
+      "provider_protocol_error",
+      "context_length_exceeded"
+    ],
+    "provider_http_status_range": [400, 599],
+    "runtime_dispatch_before_model_completed": false,
+    "public_event_kinds": ["text_delta", "completed", "failed"],
+    "public_tool_arguments": false,
+    "public_reasoning": false,
+    "public_provider_payload": false,
+    "public_disconnect_cancels_run": false
+  },
+  "continuation": {
+    "logical_next_turn_requires_all_proposals_settled": true,
+    "logical_next_turn_uses_new_model_call_id": true,
+    "context_overflow_error_code": "context_length_exceeded",
+    "context_overflow_requires_no_stream_output_or_proposal": true,
+    "max_context_overflow_recoveries_per_run": 1,
+    "context_recovery_input_budget": "halve_remaining_input_budget",
+    "context_recovery_preserves_output_reserve": true,
+    "context_recovery_applies_for_remainder_of_run": true,
+    "context_recovery_failure_code": "context_recovery_exhausted",
+    "length_auto_continue": "disabled_without_provider_resume_proof",
+    "never_auto_continue_finish_reasons": [
+      "content_filter",
+      "unknown",
+      "error"
+    ],
+    "restart_preserves_recovery_count_and_budget": true,
+    "checkpoint_version": "2.3",
+    "legacy_checkpoint_version": "2.2",
+    "journal_schema_change": false,
+    "unknown_model_usage": "move_reservation_to_estimated_unknown"
+  }
+}

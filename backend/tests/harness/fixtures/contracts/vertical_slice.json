@@ -1,0 +1,898 @@
+{
+  "session_ref": {
+    "schema_version": "1.0",
+    "session_id": "session-1",
+    "owner_ref": "user-1",
+    "created_at": "2026-10-28T00:00:00Z"
+  },
+  "command_actor": {
+    "schema_version": "1.0",
+    "principal_id": "user-1",
+    "principal_kind": "user",
+    "authorization_subject_ref": "user-1",
+    "delegation_ref": null,
+    "tenant_id": "tenant-1",
+    "session_id": "session-1",
+    "run_kind": "conversation",
+    "task_query_id": null
+  },
+  "approval_request": {
+    "schema_version": "1.0",
+    "approval_id": "approval-1",
+    "run_id": "run-1",
+    "invocation_id": "inv-1",
+    "principal_id": "user-1",
+    "principal_kind": "user",
+    "authorization_subject_ref": "user-1",
+    "delegation_ref": null,
+    "tenant_id": "tenant-1",
+    "session_id": "session-1",
+    "run_kind": "conversation",
+    "task_query_id": null,
+    "capability_id": "anime",
+    "capability_version": "1.0.0",
+    "action_id": "add",
+    "arguments_digest": "approval-json-v1:sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "resource_digest": "approval-json-v1:sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "policy_version": "policy-1",
+    "requested_at": "2026-10-28T00:00:00Z",
+    "expires_at": "2026-10-28T00:15:00Z",
+    "display_arguments": {"resource_id": "resource-1"},
+    "status": "pending",
+    "resolved_at": null,
+    "resolved_by": null,
+    "command_id": null
+  },
+  "submit_approval_command": {
+    "schema_version": "1.0",
+    "kind": "submit_approval",
+    "command_id": "approval-command-1",
+    "expected_state_version": 2,
+    "actor": {
+      "schema_version": "1.0",
+      "principal_id": "user-1",
+      "principal_kind": "user",
+      "authorization_subject_ref": "user-1",
+      "delegation_ref": null,
+      "tenant_id": "tenant-1",
+      "session_id": "session-1",
+      "run_kind": "conversation",
+      "task_query_id": null
+    },
+    "run_id": "run-1",
+    "approval_id": "approval-1",
+    "decision": "approve"
+  },
+  "approval_command_receipt": {
+    "schema_version": "1.0",
+    "command_id": "approval-command-1",
+    "command_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "run_id": "run-1",
+    "approval_id": "approval-1",
+    "status": "approved"
+  },
+  "create_run_command": {
+    "schema_version": "1.0",
+    "kind": "create_run",
+    "command_id": "client-request-1",
+    "expected_state_version": 0,
+    "actor": {
+      "schema_version": "1.0",
+      "principal_id": "user-1",
+      "principal_kind": "user",
+      "authorization_subject_ref": "user-1",
+      "delegation_ref": null,
+      "tenant_id": "tenant-1",
+      "session_id": "session-1",
+      "run_kind": "conversation",
+      "task_query_id": null
+    },
+    "request": {
+      "schema_version": "1.0",
+      "session_id": "session-1",
+      "input": {
+        "text": "帮我找一部科幻动画",
+        "input_ref": "input-1"
+      },
+      "agent_profile_ref": "anime-assistant-v1",
+      "client_request_id": "client-request-1",
+      "run_options": {
+        "maxRecommendations": 3,
+        "preferredTags": ["科幻"]
+      }
+    },
+    "execution_context": {
+      "schema_version": "1.0",
+      "principal_id": "user-1",
+      "principal_kind": "user",
+      "authorization_subject_ref": "user-1",
+      "delegation_ref": null,
+      "tenant_id": "tenant-1",
+      "roles": ["user"],
+      "scopes": ["anime:read"],
+      "run_id": "run-1",
+      "trace_id": "trace-1",
+      "session_id": "session-1",
+      "run_kind": "conversation",
+      "task_query_id": null,
+      "capability_allowlist": ["anime"],
+      "policy_version": "policy-1",
+      "deadline": "2026-10-28T00:05:00Z"
+    }
+  },
+  "cancel_run_command": {
+    "schema_version": "1.0",
+    "kind": "request_cancel",
+    "command_id": "cancel-1",
+    "expected_state_version": 1,
+    "actor": {
+      "schema_version": "1.0",
+      "principal_id": "user-1",
+      "principal_kind": "user",
+      "authorization_subject_ref": "user-1",
+      "delegation_ref": null,
+      "tenant_id": "tenant-1",
+      "session_id": "session-1",
+      "run_kind": "conversation",
+      "task_query_id": null
+    },
+    "run_id": "run-1"
+  },
+  "cancel_command_receipt": {
+    "schema_version": "1.0",
+    "command_id": "cancel-1",
+    "command_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "run_id": "run-1",
+    "state": {
+      "schema_version": "1.0",
+      "run_id": "run-1",
+      "state_version": 1,
+      "status": "running",
+      "current_step_id": "step-1",
+      "budget_snapshot": {
+        "max_model_calls": 4,
+        "max_tool_calls": 4,
+        "max_steps": 8,
+        "max_input_tokens": 4096,
+        "max_output_tokens": 1024,
+        "used_model_calls": 0,
+        "used_tool_calls": 0,
+        "used_steps": 0,
+        "reserved_model_calls": 0,
+        "reserved_tool_calls": 0,
+        "reserved_input_tokens": 0,
+        "reserved_output_tokens": 0
+      },
+      "pending_invocation_ref": null,
+      "pending_approval_ref": null,
+      "last_durable_sequence": 1,
+      "created_at": "2026-10-28T00:00:00Z",
+      "updated_at": "2026-10-28T00:00:01Z",
+      "terminal_error": null
+    }
+  },
+  "run_request": {
+    "schema_version": "1.0",
+    "session_id": "session-1",
+    "input": {
+      "text": "帮我找一部科幻动画",
+      "input_ref": "input-1"
+    },
+    "agent_profile_ref": "anime-assistant-v1",
+    "client_request_id": "client-request-1",
+    "run_options": {
+      "maxRecommendations": 3,
+      "preferredTags": [
+        "科幻"
+      ]
+    }
+  },
+  "execution_context": {
+    "schema_version": "1.0",
+    "principal_id": "user-1",
+    "principal_kind": "user",
+    "authorization_subject_ref": "user-1",
+    "delegation_ref": null,
+    "tenant_id": "tenant-1",
+    "roles": [
+      "user"
+    ],
+    "scopes": [
+      "anime:read"
+    ],
+    "run_id": "run-1",
+    "trace_id": "trace-1",
+    "session_id": "session-1",
+    "run_kind": "conversation",
+    "task_query_id": null,
+    "capability_allowlist": [
+      "anime"
+    ],
+    "policy_version": "policy-1",
+    "deadline": "2026-10-28T00:05:00Z"
+  },
+  "run_budget": {
+    "max_model_calls": 4,
+    "max_tool_calls": 4,
+    "max_steps": 8,
+    "max_input_tokens": 4096,
+    "max_output_tokens": 1024,
+    "used_model_calls": 0,
+    "used_tool_calls": 0,
+    "used_steps": 0,
+    "reserved_model_calls": 0,
+    "reserved_tool_calls": 0,
+    "reserved_input_tokens": 0,
+    "reserved_output_tokens": 0
+  },
+  "run_state": {
+    "schema_version": "1.0",
+    "run_id": "run-1",
+    "state_version": 1,
+    "status": "running",
+    "current_step_id": "step-1",
+    "budget_snapshot": {
+      "max_model_calls": 4,
+      "max_tool_calls": 4,
+      "max_steps": 8,
+      "max_input_tokens": 4096,
+      "max_output_tokens": 1024,
+      "used_model_calls": 0,
+      "used_tool_calls": 0,
+      "used_steps": 0,
+      "reserved_model_calls": 0,
+      "reserved_tool_calls": 0,
+      "reserved_input_tokens": 0,
+      "reserved_output_tokens": 0
+    },
+    "pending_invocation_ref": null,
+    "pending_approval_ref": null,
+    "last_durable_sequence": 1,
+    "created_at": "2026-10-28T00:00:00Z",
+    "updated_at": "2026-10-28T00:00:01Z",
+    "terminal_error": null
+  },
+  "step_record": {
+    "schema_version": "1.0",
+    "step_id": "step-1",
+    "run_id": "run-1",
+    "parent_step_id": null,
+    "kind": "tool",
+    "status": "succeeded",
+    "started_at": "2026-10-28T00:00:00Z",
+    "ended_at": "2026-10-28T00:00:01Z",
+    "correlation_ref": "inv-1"
+  },
+  "run_result": {
+    "schema_version": "1.0",
+    "run_id": "run-1",
+    "status": "succeeded",
+    "final_output_ref": "answer-1",
+    "safe_error_code": null,
+    "usage_summary": {
+      "input_tokens": 200,
+      "output_tokens": 42
+    },
+    "finished_at": "2026-10-28T00:00:01Z"
+  },
+  "capability_definition": {
+    "schema_version": "1.0",
+    "capability_id": "anime",
+    "capability_version": "1.0.0",
+    "action_id": "search",
+    "description": "按关键词搜索合成动画目录（只读）。",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "query",
+        "items"
+      ]
+    },
+    "effect_class": "read",
+    "risk_class": "low",
+    "permission_requirements": [
+      "anime:read"
+    ],
+    "approval_policy_ref": null,
+    "reconciliation_mode": "manual",
+    "timeout_seconds": 5.0,
+    "retry_class": "read_only_retry",
+    "idempotency_requirement": "none",
+    "concurrency_class": "parallel_safe",
+    "input_bounds": 65536,
+    "output_bounds": 262144
+  },
+  "tool_definition_projection": {
+    "schema_version": "1.0",
+    "capability_id": "anime",
+    "capability_version": "1.0.0",
+    "action_id": "search",
+    "description": "按关键词搜索合成动画目录（只读）。",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "tool_invocation": {
+    "schema_version": "1.0",
+    "invocation_id": "inv-1",
+    "run_id": "run-1",
+    "step_id": "step-1",
+    "model_call_id": "model-call-1",
+    "capability_id": "anime",
+    "capability_version": "1.0.0",
+    "action_id": "search",
+    "arguments": {
+      "query": "科幻"
+    },
+    "arguments_digest": "sha256:9c8ddf083f4a73def151442b6f91f7f5cb5101d2aeb0ee436878ba6ef92ca515",
+    "trusted_principal_id": "user-1",
+    "trusted_principal_kind": "user",
+    "trusted_authorization_subject_ref": "user-1",
+    "trusted_delegation_ref": null,
+    "trusted_tenant_id": "tenant-1",
+    "trusted_scopes": [
+      "anime:read"
+    ],
+    "idempotency_key": "idem-inv-1",
+    "attempt": 1,
+    "deadline": "2026-10-28T00:04:00Z",
+    "approval_ref": null
+  },
+  "tool_result": {
+    "schema_version": "1.0",
+    "invocation_id": "inv-1",
+    "status": "succeeded",
+    "attempt": 1,
+    "output": {
+      "query": "科幻",
+      "items": [
+        {
+          "title": "星际牛仔"
+        },
+        {
+          "title": "攻壳机动队"
+        }
+      ]
+    },
+    "output_digest": "sha256:adeec280cbb830b469b12a8e66e82de438af2ac0c49efccad41093399de171fe",
+    "error_category": null,
+    "error_code": null,
+    "retryable": false,
+    "latency_ms": 1,
+    "provider_correlation": null
+  },
+  "context_message": {
+    "schema_version": "1.0",
+    "role": "user",
+    "content": "帮我找一部科幻动画",
+    "trust": "untrusted_data",
+    "source": {
+      "schema_version": "1.0",
+      "kind": "user_input",
+      "ref_id": "input-1"
+    }
+  },
+  "context_snapshot": {
+    "schema_version": "1.0",
+    "snapshot_id": "snapshot-1",
+    "snapshot_hash": "sha256:1d766dbddb0be562cd37a4743a127a5a3bb822a138350c8a804dc513eb7c05f3",
+    "run_id": "run-1",
+    "model_call_id": "model-call-1",
+    "blocks": [
+      {
+        "schema_version": "1.0",
+        "role": "user",
+        "content": "帮我找一部科幻动画",
+        "trust": "untrusted_data",
+        "source": {
+          "schema_version": "1.0",
+          "kind": "user_input",
+          "ref_id": "input-1"
+        },
+        "token_estimate": 12
+      }
+    ],
+    "projected_tool_definitions": [
+      {
+        "schema_version": "1.0",
+        "capability_id": "anime",
+        "capability_version": "1.0.0",
+        "action_id": "search",
+        "description": "按关键词搜索合成动画目录（只读）。",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "estimated_input_tokens": 12,
+    "reserved_output_tokens": 256,
+    "included_refs": [
+      "input-1"
+    ],
+    "excluded_refs": [],
+    "truncation_actions": [],
+    "warnings": []
+  },
+  "memory_query": {
+    "schema_version": "1.0",
+    "domain": "anime",
+    "kinds": [
+      "preference"
+    ],
+    "subjects": [],
+    "tags": [
+      "科幻"
+    ],
+    "keywords": [
+      "科幻"
+    ],
+    "as_of": null,
+    "limit": 5,
+    "token_budget": 512
+  },
+  "memory_record": {
+    "schema_version": "1.0",
+    "memory_id": "m-1",
+    "owner_id": "user-1",
+    "tenant_id": "tenant-1",
+    "scope": "user",
+    "domain": "anime",
+    "kind": "preference",
+    "subjects": [
+      "subject-100"
+    ],
+    "tags": [
+      "科幻"
+    ],
+    "content": "用户偏爱科幻题材。",
+    "source_refs": [
+      "source-1"
+    ],
+    "source_kind": "explicit",
+    "confidence": 0.9,
+    "observed_at": "2026-10-28T00:00:00Z",
+    "updated_at": "2026-10-28T00:00:01Z",
+    "valid_until": null,
+    "status": "active",
+    "version": 1,
+    "supersedes_ref": null,
+    "retention_policy_ref": "retention-default"
+  },
+  "memory_query_result": {
+    "schema_version": "1.0",
+    "records": [
+      {
+        "schema_version": "1.0",
+        "memory_id": "m-1",
+        "owner_id": "user-1",
+        "tenant_id": "tenant-1",
+        "scope": "user",
+        "domain": "anime",
+        "kind": "preference",
+        "subjects": [
+          "subject-100"
+        ],
+        "tags": [
+          "科幻"
+        ],
+        "content": "用户偏爱科幻题材。",
+        "source_refs": [
+          "source-1"
+        ],
+        "source_kind": "explicit",
+        "confidence": 0.9,
+        "observed_at": "2026-10-28T00:00:00Z",
+        "updated_at": "2026-10-28T00:00:01Z",
+        "valid_until": null,
+        "status": "active",
+        "version": 1,
+        "supersedes_ref": null,
+        "retention_policy_ref": "retention-default"
+      }
+    ],
+    "source_refs": [
+      "source-1"
+    ],
+    "query_strategy": "keyword",
+    "truncated": false,
+    "warnings": [],
+    "retrieval_policy_version": "memory-v1"
+  },
+  "model_request": {
+    "schema_version": "1.0",
+    "model_call_id": "model-call-1",
+    "run_id": "run-1",
+    "trace_id": "trace-1",
+    "context_snapshot_ref": "snapshot-1",
+    "messages": [],
+    "tool_definitions": [
+      {
+        "schema_version": "1.0",
+        "capability_id": "anime",
+        "capability_version": "1.0.0",
+        "action_id": "search",
+        "description": "按关键词搜索合成动画目录（只读）。",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "model_policy": {
+      "temperature": 0.0
+    },
+    "required_provider_features": [
+      "tools"
+    ],
+    "output_reserve_tokens": 256,
+    "deadline": "2026-10-28T00:04:00Z",
+    "response_schema": null,
+    "stream": false,
+    "reasoning": {
+      "schema_version": "1.0",
+      "mode": "auto",
+      "effort": null
+    }
+  },
+  "model_response": {
+    "schema_version": "1.0",
+    "model_call_id": "model-call-1",
+    "provider_id": "fake-a",
+    "model_id": "scripted-a",
+    "decision": {
+      "schema_version": "1.0",
+      "kind": "invoke",
+      "final": null,
+      "proposals": [
+        {
+          "schema_version": "1.0",
+          "proposal_id": "proposal-1",
+          "capability_id": "anime",
+          "capability_version": "1.0.0",
+          "action_id": "search",
+          "arguments": {
+            "query": "科幻"
+          }
+        }
+      ]
+    },
+    "finish_reason": "tool_proposals",
+    "usage": {
+      "input_tokens": 120,
+      "output_tokens": 8,
+      "cache_read_tokens": null,
+      "cache_write_tokens": null,
+      "cache_miss_tokens": null,
+      "reasoning_tokens": null,
+      "cost_usd_micros": null
+    },
+    "latency_ms": 12,
+    "first_token_latency_ms": null,
+    "safe_error": null
+  },
+  "model_stream_event": {
+    "schema_version": "1.0",
+    "model_call_id": "model-call-1",
+    "kind": "completed",
+    "ordered_offset": 2,
+    "safe_payload": {
+      "finish_reason": "tool_proposals"
+    }
+  },
+  "event_envelope": {
+    "schema_version": "1.0",
+    "event_id": "evt-1",
+    "run_id": "run-1",
+    "sequence": 1,
+    "occurred_at": "2026-10-28T00:00:01Z",
+    "event_type": "tool.completed",
+    "payload_type": "ToolCompleted",
+    "durability": "durable_fact",
+    "step_id": "step-1",
+    "model_call_id": "model-call-1",
+    "invocation_id": "inv-1",
+    "causation_id": null,
+    "correlation_id": "trace-1",
+    "payload": {
+      "status": "succeeded",
+      "latency_ms": 1
+    }
+  },
+  "journal_commit": {
+    "schema_version": "1.0",
+    "run_id": "run-1",
+    "expected_state_version": 0,
+    "new_state": {
+      "schema_version": "1.0",
+      "run_id": "run-1",
+      "state_version": 1,
+      "status": "running",
+      "current_step_id": "step-1",
+      "budget_snapshot": {
+        "max_model_calls": 4,
+        "max_tool_calls": 4,
+        "max_steps": 8,
+        "max_input_tokens": 4096,
+        "max_output_tokens": 1024,
+        "used_model_calls": 0,
+        "used_tool_calls": 0,
+        "used_steps": 0,
+        "reserved_model_calls": 0,
+        "reserved_tool_calls": 0,
+        "reserved_input_tokens": 0,
+        "reserved_output_tokens": 0
+      },
+      "pending_invocation_ref": null,
+      "pending_approval_ref": null,
+      "last_durable_sequence": 1,
+      "created_at": "2026-10-28T00:00:00Z",
+      "updated_at": "2026-10-28T00:00:01Z",
+      "terminal_error": null
+    },
+    "events": [
+      {
+        "schema_version": "1.0",
+        "event_id": "evt-1",
+        "run_id": "run-1",
+        "sequence": 1,
+        "occurred_at": "2026-10-28T00:00:01Z",
+        "event_type": "tool.completed",
+        "payload_type": "ToolCompleted",
+        "durability": "durable_fact",
+        "step_id": "step-1",
+        "model_call_id": "model-call-1",
+        "invocation_id": "inv-1",
+        "causation_id": null,
+        "correlation_id": "trace-1",
+        "payload": {
+          "status": "succeeded",
+          "latency_ms": 1
+        }
+      }
+    ],
+    "steps": [],
+    "invocation_intents": [
+      {
+        "schema_version": "1.0",
+        "invocation_id": "inv-1",
+        "run_id": "run-1",
+        "step_id": "step-1",
+        "model_call_id": "model-call-1",
+        "capability_id": "anime",
+        "capability_version": "1.0.0",
+        "action_id": "search",
+        "arguments": {
+          "query": "科幻"
+        },
+        "arguments_digest": "sha256:9c8ddf083f4a73def151442b6f91f7f5cb5101d2aeb0ee436878ba6ef92ca515",
+        "trusted_principal_id": "user-1",
+        "trusted_principal_kind": "user",
+        "trusted_authorization_subject_ref": "user-1",
+        "trusted_delegation_ref": null,
+        "trusted_tenant_id": "tenant-1",
+        "trusted_scopes": [
+          "anime:read"
+        ],
+        "idempotency_key": "idem-inv-1",
+        "attempt": 1,
+        "deadline": "2026-10-28T00:04:00Z",
+        "approval_ref": null
+      }
+    ],
+    "invocation_results": [
+      {
+        "schema_version": "1.0",
+        "invocation_id": "inv-1",
+        "status": "succeeded",
+        "attempt": 1,
+        "output": {
+          "query": "科幻",
+          "items": [
+            {
+              "title": "星际牛仔"
+            },
+            {
+              "title": "攻壳机动队"
+            }
+          ]
+        },
+        "output_digest": "sha256:adeec280cbb830b469b12a8e66e82de438af2ac0c49efccad41093399de171fe",
+        "error_category": null,
+        "error_code": null,
+        "retryable": false,
+        "latency_ms": 1,
+        "provider_correlation": null
+      }
+    ],
+    "checkpoint": null,
+    "run_result": null,
+    "final_answer": null,
+    "approval_request": null,
+    "provider_continuation": null,
+    "question": null,
+    "user_input_receipt": null
+  },
+  "commit_result": {
+    "schema_version": "1.0",
+    "run_id": "run-1",
+    "state_version": 1,
+    "last_durable_sequence": 1,
+    "events_accepted": 1
+  },
+  "task_query_request": {
+    "schema_version": "1.0",
+    "submission_key": "contract-fixture-1",
+    "profile_id": "fixture-profile",
+    "profile_version": "1.0",
+    "input_ref": {
+      "kind": "fixture-input",
+      "ref": "input-1"
+    },
+    "input_version": "v1",
+    "budget": {
+      "max_model_calls": 2,
+      "max_tool_calls": 2,
+      "max_steps": 4,
+      "max_input_tokens": null,
+      "max_output_tokens": null,
+      "used_model_calls": 0,
+      "used_tool_calls": 0,
+      "used_steps": 0,
+      "reserved_model_calls": 0,
+      "reserved_tool_calls": 0,
+      "reserved_input_tokens": 0,
+      "reserved_output_tokens": 0
+    },
+    "deadline": "2026-10-28T00:05:00Z",
+    "dependencies": [],
+    "mutex_key": null,
+    "priority": 0
+  },
+  "task_run_start": {
+    "schema_version": "1.0",
+    "query_id": "query-1",
+    "profile_id": "fixture-profile",
+    "profile_version": "1.0",
+    "input_ref": {
+      "kind": "fixture-input",
+      "ref": "input-1"
+    },
+    "input_version": "v1",
+    "budget": {
+      "max_model_calls": 2,
+      "max_tool_calls": 2,
+      "max_steps": 4,
+      "max_input_tokens": null,
+      "max_output_tokens": null,
+      "used_model_calls": 0,
+      "used_tool_calls": 0,
+      "used_steps": 0,
+      "reserved_model_calls": 0,
+      "reserved_tool_calls": 0,
+      "reserved_input_tokens": 0,
+      "reserved_output_tokens": 0
+    },
+    "deadline": "2026-10-28T00:05:00Z"
+  },
+  "task_query_receipt": {
+    "schema_version": "1.0",
+    "query_id": "query-1",
+    "producer_id": "fixture-producer",
+    "tenant_id": "tenant-1",
+    "authorization_subject_ref": "user-1",
+    "submission_key": "contract-fixture-1",
+    "request_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "status": "accepted",
+    "run_id": null,
+    "result_ref": null
+  },
+  "profile_ref": {
+    "schema_version": "1.0",
+    "profile_id": "research",
+    "version": "1.0"
+  },
+  "profile": {
+    "schema_version": "1.0",
+    "profile_id": "research",
+    "version": "1.0",
+    "input_schema": {
+      "type": "object",
+      "properties": {"topic": {"type": "string"}},
+      "required": ["topic"],
+      "additionalProperties": false
+    },
+    "output_schema": {"type": "string"},
+    "system_instruction": "Research only the supplied topic.",
+    "context_policy": {
+      "schema_version": "1.0",
+      "source_allowlist": ["memory", "session"],
+      "include_session_history": true,
+      "max_history_messages": 8
+    },
+    "required_capabilities": ["search"],
+    "capability_allowlist": ["search"],
+    "child_delegation": {
+      "schema_version": "1.0",
+      "allowed_profiles": [{"schema_version": "1.0", "profile_id": "summarize", "version": "1.0"}],
+      "capability_allowlist": ["search"],
+      "source_allowlist": ["memory"],
+      "budget_limit": null,
+      "allow_recursive": false,
+      "max_depth": 1,
+      "max_duration_seconds": null
+    }
+  },
+  "child_run_intent": {
+    "schema_version": "1.0",
+    "intent_id": "child-intent:parent-run-1:model-call-1:proposal-1",
+    "parent_run_id": "parent-run-1",
+    "parent_step_id": "model-step-1",
+    "model_call_id": "model-call-1",
+    "proposal_id": "proposal-1",
+    "child_run_id": "child-run-1",
+    "profile_id": "summarize",
+    "profile_version": "1.0",
+    "input_text": "Summarize the accepted findings."
+  },
+  "child_run_observation": {
+    "schema_version": "1.0",
+    "child_run_id": "child-run-1",
+    "profile_ref": {"schema_version": "1.0", "profile_id": "summarize", "version": "1.0"},
+    "status": "succeeded",
+    "output": {"summary": "Accepted findings."},
+    "safe_error_code": null
+  }
+}

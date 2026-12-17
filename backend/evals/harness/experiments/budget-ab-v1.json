@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "experiment_id": "budget-ab-v1",
+  "description": "Compare the same scenarios-v2 dataset under the default unbounded Host run budget and the bounded offline template (bounded = 8 model calls / 16 tool calls / 16 steps).",
+  "suite_ids": ["scenarios-v2"],
+  "mode": "fake",
+  "repeat": 1,
+  "seed": 0,
+  "variants": [
+    {
+      "name": "unbounded",
+      "overrides": {
+        "budget_mode": "unbounded"
+      }
+    },
+    {
+      "name": "bounded",
+      "overrides": {
+        "budget_mode": "bounded"
+      }
+    }
+  ]
+}

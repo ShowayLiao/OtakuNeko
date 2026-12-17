@@ -1,0 +1,421 @@
+{
+  "baseline_id": "33bf0937b5c830d1568bab8d4ec3b8c72234f55a2cc56090e3c6a090a13e6eb9",
+  "case_count": 23,
+  "comparison": {
+    "benchmark_version": "2.0.0",
+    "budget": {
+      "max_cases": 23,
+      "max_cost_usd": null,
+      "max_total_duration_seconds": null,
+      "max_total_tokens": 400000,
+      "per_case_max_steps": null
+    },
+    "cache_config": {
+      "prompt_cache_key_scope": "run",
+      "prompt_cache_key_supported": false,
+      "provider_cache_observable": true
+    },
+    "dataset": {
+      "case_count": 23,
+      "dataset_id": "cache-v2",
+      "fixture_catalog_version": "fixture-v1",
+      "fixture_sha256": {
+        "fixture.answer": "e360356977484100dd6fcef696f595f2f0af9c23c0a186c981ad24cd48bec3ad",
+        "fixture_data.collections": "51eda37c1d8a4d9736e176b1cd251350a6d063a1ba23e8afa3732da96e6d9850",
+        "fixture_data.media_catalog": "b353686d7d6c08bf9286233f9bb42759114d775e0feef2889359520596f352e5",
+        "fixture_data.memories": "67bf6f3df1ddcdd105c61fbc79c4b6f2149d5f86b3d2cdb640fbc5d93e1a17df",
+        "fixture_data.preferences": "141862b5a64bc9dac80b53e476bf4b6eaaa916f6f84c89dbae799f1ed08c6b89",
+        "fixture_data.reviews": "e7ba653429f0f5741b44df2fcce1c2e6e2864d5eee33f1362b1b952f2b57d7b0",
+        "fixture_data.source_bangumi": "f89510ef58936fdf89085b98162d00be3037cca0f9ced3812e569d9605712fb6",
+        "fixture_data.source_tmdb": "d840912bcddf8c270ddae741a63c68534af03e5e00435785e0834871996e92b0",
+        "fixture_data.user": "9fd50f35202f15422f97f1ec4b3fa7befb0171f363345da8481f10999f9a5376"
+      },
+      "path": "../benchmarks/cache-v2/dataset.json",
+      "schema_version": "2.1",
+      "sha256": "63c53c8f7b9c563c30a5aaddf6f22df2d6f065ba3e55a7b71d9c9160b2169c3e",
+      "version": "1.0.0-business"
+    },
+    "execution_mode": "live",
+    "harness": {
+      "assembly": "host.control_api",
+      "compaction_policy": "deterministic-context-builder-v1",
+      "context_engine": "harness_core.context.builder",
+      "context_limit_tokens": 4096,
+      "context_limit_tokens_source": "host default; per-case context.context_window_limit overrides it",
+      "journal": "sqlite",
+      "model_id": "scripted-v2",
+      "model_profile": "external",
+      "profile": "full",
+      "provider_id": "benchmark.scripted",
+      "reserved_output_tokens": 256,
+      "runtime": "harness_core.runtime"
+    },
+    "mode": "live",
+    "profile": "full",
+    "request_params": {
+      "max_output_tokens": null,
+      "request_interval_ms": 0,
+      "response_format": null,
+      "seed": 0,
+      "stages": {
+        "measurement": "always",
+        "warmup": "executed per case cache config or --warmup",
+        "warmup_calls": 50
+      },
+      "streaming": false,
+      "warmup": 1
+    },
+    "sampling": {
+      "repeat": 1,
+      "request_interval_ms": 0,
+      "seed": 0,
+      "warmup": 1
+    },
+    "suite_id": "cache-v2"
+  },
+  "generated_at": "2026-12-07T07:45:46+00:00",
+  "labels": {},
+  "result_files": [
+    {
+      "bytes": 13894,
+      "path": "CACHE-APPEND/calls.jsonl",
+      "sha256": "1ac696258be277e0f3703f98241d4bcef1642e3bee5087a37780c8b43eccf2e4"
+    },
+    {
+      "bytes": 8524,
+      "path": "CACHE-APPEND/context-diff.json",
+      "sha256": "86e74f9a36070f188e16429fa385fc9e1d99cfe6d8a02bc0d2f4e9d8fbefb4a5"
+    },
+    {
+      "bytes": 8586,
+      "path": "CACHE-CROSS-SESSION/calls.jsonl",
+      "sha256": "e6e2b108568660e1019134754bdda21fae3ccc73d1e469cd1f7d0b7dfb293133"
+    },
+    {
+      "bytes": 3873,
+      "path": "CACHE-CROSS-SESSION/context-diff.json",
+      "sha256": "1e4ea31569c9d1974e81a81fb5a8876425c26254fd60d8802a3f8b83ef539fe7"
+    },
+    {
+      "bytes": 3854,
+      "path": "CACHE-IDENTICAL/calls.jsonl",
+      "sha256": "b1a3c4216802c4d7350892ea0c3a127c31da1dc4304791f9df13647d50a293ac"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-IDENTICAL/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 3866,
+      "path": "CACHE-MUTATE-EARLY/calls.jsonl",
+      "sha256": "20855e9561eb7990c8526ce2739fbb1ced73d6197fcefcb6e70813ca48b92abd"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-EARLY/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 3861,
+      "path": "CACHE-MUTATE-TAIL/calls.jsonl",
+      "sha256": "6eb5e007d241fb0c093156f0f0ea32024ed3844665835488d65a5d6adcbe8f5e"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-TAIL/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 8607,
+      "path": "CACHE-MUTATE-USER/calls.jsonl",
+      "sha256": "bdf476b12248ccf35f99a3ca9854978eb64018bee3bc69b39aa1a6c694afa4c1"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-USER/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 24248,
+      "path": "CHAT-01/calls.jsonl",
+      "sha256": "4c7bf3bc8b29b272cb0bcb6ade5012b6a248b47fb3214ab9074292a2c47ead8e"
+    },
+    {
+      "bytes": 11192,
+      "path": "CHAT-01/context-diff.json",
+      "sha256": "c16fc7f38e58ed6abb3c11f5da53998e4ea7a4f79928b8b3780f2cb062739b6d"
+    },
+    {
+      "bytes": 19853,
+      "path": "CHAT-02/calls.jsonl",
+      "sha256": "a7a256eaa83a0828207dbab168f1eaa3a8d354db80f5cdd08898430fc0ccc6b6"
+    },
+    {
+      "bytes": 14030,
+      "path": "CHAT-02/context-diff.json",
+      "sha256": "5aed95e5dca44cd06231ae667f4db5c2a4b9d4299c4af1060b5667f909299fcc"
+    },
+    {
+      "bytes": 26503,
+      "path": "CHAT-03/calls.jsonl",
+      "sha256": "ce944b24f46ff294b17be0cae4919560d57a81e171584d7e2858d1e2d1f8548d"
+    },
+    {
+      "bytes": 20429,
+      "path": "CHAT-03/context-diff.json",
+      "sha256": "92460084442651f9d5e6c2ad2666af6bf6162fbde6e696d2f5374bc0f08d5282"
+    },
+    {
+      "bytes": 15756,
+      "path": "COLLECTION-01/calls.jsonl",
+      "sha256": "93228e980a8438b45d676b97dd127e04f4a32d5f149618b78529ddb8956a76e0"
+    },
+    {
+      "bytes": 62,
+      "path": "COLLECTION-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 24107,
+      "path": "COLLECTION-02/calls.jsonl",
+      "sha256": "3dd13397964feaac06c2dab8b0534466b8d3643106328692b72b1e7739c11beb"
+    },
+    {
+      "bytes": 62,
+      "path": "COLLECTION-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 128370,
+      "path": "LONG-01/calls.jsonl",
+      "sha256": "887f25e67e1f196b1a30ec7984c4d41ede1ded0fd9c583ae382ef1e21cc86807"
+    },
+    {
+      "bytes": 102783,
+      "path": "LONG-01/context-diff.json",
+      "sha256": "473f24dcd9f70d008dfe6a11dd6f06aa7e2716a67b840564044e1005d1244b6b"
+    },
+    {
+      "bytes": 108654,
+      "path": "LONG-02/calls.jsonl",
+      "sha256": "30dfa12b483482716be7bf9f96d0b74bff433fc35d75ef9880a8dc9055786f6f"
+    },
+    {
+      "bytes": 88248,
+      "path": "LONG-02/context-diff.json",
+      "sha256": "85d628b26caff47a31f7d96c4f50bbed1013eff2e8c01f8ca8ed56713771837b"
+    },
+    {
+      "bytes": 16769,
+      "path": "MEDIA-01/calls.jsonl",
+      "sha256": "4cf1410616870f9ca6059ca7c16d675679eb40fed716ab78b63932459ba2b6ee"
+    },
+    {
+      "bytes": 62,
+      "path": "MEDIA-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 17590,
+      "path": "MEDIA-02/calls.jsonl",
+      "sha256": "68a5f1320b6cb891b9936072c0a63497b6df0d215f21edafe9667209dc60948a"
+    },
+    {
+      "bytes": 62,
+      "path": "MEDIA-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 9418,
+      "path": "MEMORY-01/calls.jsonl",
+      "sha256": "3deab302ffe1861990b72da29ff1b0d8b61ce43665d5beaaebd6f3f3d7c947cd"
+    },
+    {
+      "bytes": 62,
+      "path": "MEMORY-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 16032,
+      "path": "MEMORY-02/calls.jsonl",
+      "sha256": "5b64c93237a280940d572693af6bb49b1e9a96e1a3667e6b555c85ac018004b7"
+    },
+    {
+      "bytes": 62,
+      "path": "MEMORY-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 20668,
+      "path": "MEMORY-03/calls.jsonl",
+      "sha256": "db2ea6e9db7eb9178d062ec17c24698816b84b3f83143fe710053ffc164e7ae8"
+    },
+    {
+      "bytes": 6527,
+      "path": "MEMORY-03/context-diff.json",
+      "sha256": "3a7f47ce594cf97f18edd7be75043ee6668e66ea77fbe35efb5bc5a13847d81e"
+    },
+    {
+      "bytes": 24295,
+      "path": "REC-01/calls.jsonl",
+      "sha256": "bd157a2373d2060b52ed88c3b95c5b6a1c86c23559585d4c11b36d75d343afcc"
+    },
+    {
+      "bytes": 62,
+      "path": "REC-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 16485,
+      "path": "REC-02/calls.jsonl",
+      "sha256": "008542469fe72f69db5c7d6e5c5fc443a0467b68f0b44d6642a2222b1b528358"
+    },
+    {
+      "bytes": 62,
+      "path": "REC-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 25050,
+      "path": "TOOL-01/calls.jsonl",
+      "sha256": "3d8ab0fe2b8215d2d00ec23bbe225a45052b0c31ca354b94f0293a00a76055ba"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 9930,
+      "path": "TOOL-02/calls.jsonl",
+      "sha256": "6ecea67a21ceee2ae538acca27e25734e2d088292a67f3712e25e78b6dbbfa11"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 26289,
+      "path": "TOOL-03/calls.jsonl",
+      "sha256": "00550d8f694699dbf654740fb8d880f33630af597e9fb93d7fc7d9efa69c1291"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-03/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1380016,
+      "path": "context-report.json",
+      "sha256": "66db112820e3625bd0ace5721141c44ed6495c7f38e2c448e86d0d5832dd1709"
+    },
+    {
+      "bytes": 2698,
+      "path": "context-report.md",
+      "sha256": "1df65279c3825c7c9521c398bb2f5e0f671f7b46a6cc34a55c0d0de7d9479d1d"
+    }
+  ],
+  "sample_state": {
+    "attempts": 114,
+    "case_count": 23,
+    "complete": true,
+    "error_cases": 0,
+    "executed_cases": 23,
+    "failed_cases": 0,
+    "not_run_cases": 0,
+    "passed_cases": 23,
+    "warmup_calls_excluded": true
+  },
+  "schema_version": "context-baseline/1.0",
+  "source": {
+    "dirty_paths": [
+      "backend/benchmark/adapters/replay.py",
+      "backend/benchmark/adapters/scenario_agent.py",
+      "backend/benchmark/adapters/scripted.py",
+      "backend/benchmark/baselines.py",
+      "backend/benchmark/budget.py",
+      "backend/benchmark/context_cli.py",
+      "backend/benchmark/context_diff.py",
+      "backend/benchmark/context_runner.py",
+      "backend/benchmark/context_scenario.py",
+      "backend/benchmark/contracts.py",
+      "backend/benchmark/datasets.py",
+      "backend/benchmark/reporting/call_records.py",
+      "backend/benchmark/runner.py",
+      "backend/evals/harness/README.md",
+      "backend/evals/harness/datasets/context-v1.json",
+      "backend/scripts/batches.json",
+      "backend/scripts/evaluate.py",
+      "backend/scripts/ri10_inspector_benchmark.py",
+      "backend/src/harness_adapters/business/__init__.py",
+      "backend/src/harness_adapters/business/bundles.py",
+      "backend/src/harness_adapters/business/definitions.py",
+      "backend/src/harness_adapters/business/identity_mapping.py",
+      "backend/src/harness_adapters/fakes/context.py",
+      "backend/src/harness_adapters/fakes/models.py",
+      "backend/src/harness_adapters/host_time.py",
+      "backend/src/harness_adapters/mcp/provider.py",
+      "backend/src/harness_adapters/model/chat_completions.py",
+      "backend/src/harness_adapters/model/errors.py",
+      "backend/src/harness_adapters/personal_definitions.py",
+      "backend/src/harness_adapters/state/inspector_reads.py",
+      "backend/src/harness_adapters/state/sqlite.py",
+      "backend/src/harness_application/assist.py",
+      "backend/src/harness_application/sessions/service.py",
+      "backend/src/harness_core/context/window.py",
+      "backend/src/harness_core/contracts/__init__.py",
+      "backend/src/harness_core/contracts/debug_capture.py",
+      "backend/src/harness_core/contracts/events.py",
+      "backend/src/harness_core/contracts/models.py",
+      "backend/src/harness_core/events/projector.py",
+      "backend/src/harness_core/observability/metrics.py",
+      "backend/src/harness_core/runtime/engine.py",
+      "backend/src/harness_core/runtime/model_calls.py",
+      "backend/src/harness_core/tools/ask_user.py",
+      "backend/src/harness_host/composition.py",
+      "backend/src/harness_host/debug_capture.py",
+      "backend/src/harness_host/model_injection.py",
+      "backend/src/harness_host/run_inspector.py",
+      "backend/src/harness_host/run_inspector_contract.py",
+      "backend/tests/harness/acceptance/test_core_v2_architecture_e2e.py",
+      "backend/tests/harness/acceptance/test_personal_runtime_e2e.py",
+      "backend/tests/harness/benchmark/test_context_archive.py",
+      "backend/tests/harness/benchmark/test_context_baselines.py",
+      "backend/tests/harness/benchmark/test_context_benchmark.py",
+      "backend/tests/harness/benchmark/test_context_cache_pipeline.py",
+      "backend/tests/harness/benchmark/test_context_live.py",
+      "backend/tests/harness/contracts/test_agent_media_collect.py",
+      "backend/tests/harness/contracts/test_batch12_mcp.py",
+      "backend/tests/harness/contracts/test_batch15_tmdb_agent.py",
+      "backend/tests/harness/contracts/test_context_provider.py",
+      "backend/tests/harness/contracts/test_model_cache_usage.py",
+      "backend/tests/harness/contracts/test_model_request_evidence.py",
+      "backend/tests/harness/contracts/test_native_tool_bundles.py",
+      "backend/tests/harness/contracts/test_personal_mcp_capabilities.py",
+      "backend/tests/harness/fixtures/contracts/agent_media_collect_v1.json",
+      "backend/tests/harness/integration/test_ask_user.py",
+      "backend/tests/harness/integration/test_batch07_effect_windows.py",
+      "backend/tests/harness/integration/test_batch09_streaming.py",
+      "backend/tests/harness/integration/test_child_run_recovery.py",
+      "backend/tests/harness/integration/test_inspector_browser_support_app.py",
+      "backend/tests/harness/integration/test_model_call_telemetry.py",
+      "backend/tests/harness/integration/test_p8_debug_capture.py",
+      "backend/tests/harness/integration/test_personal_boundary.py",
+      "backend/tests/harness/integration/test_ri8_lifecycle_diagnostics.py",
+      "backend/tests/harness/integration/test_ri8_transport_boundary.py",
+      "backend/tests/harness/integration/test_run_inspector.py",
+      "backend/tests/harness/integration/test_run_inspector_evidence.py",
+      "backend/tests/harness/integration/test_run_inspector_filters.py",
+      "backend/tests/harness/integration/test_run_inspector_health_export.py",
+      "backend/tests/harness/integration/test_run_inspector_payloads.py",
+      "backend/tests/harness/integration/test_run_inspector_prefix.py",
+      "backend/tests/harness/integration/test_run_inspector_usage.py"
+    ],
+    "git_branch": "refactor/unified-tool-registration",
+    "git_commit": "ab2a1977e0ad3dbdfc3918b3a74899541e1d1fcf",
+    "source_digest": "15635961f75f0d3f71dcbaa3d2f025885813ee0f15e5f734a0df8187cb494541",
+    "worktree_dirty": true
+  }
+}

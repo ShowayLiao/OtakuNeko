@@ -1,0 +1,174 @@
+{
+  "schema_version": "context-diff/1.0",
+  "diffs": [
+    {
+      "entries": [
+        {
+          "component_id": "instruction:instruction:batch02#1",
+          "status": "unchanged",
+          "previous_index": 0,
+          "current_index": 0,
+          "previous_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "current_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:user#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 1,
+          "previous_sha256": null,
+          "current_sha256": "d19d98649f15c6ce578b517da25d3492f43524a6482b52ca3a58ff7feed3b6e6",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:assistant#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 2,
+          "previous_sha256": null,
+          "current_sha256": "959711582e4e6b94dd398c9fb3af335ff76df0b9d277adddfe3c01d6436a7867",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-MEMORY-03-turn-1#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 3,
+          "previous_sha256": null,
+          "current_sha256": "a72c74adb3a9c6d0a13525b374845c831793448e17a09cde6866e9e9fe99f6ac",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:anime:search",
+          "status": "moved",
+          "previous_index": 8,
+          "current_index": 4,
+          "previous_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "current_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:memory_search:search",
+          "status": "moved",
+          "previous_index": 9,
+          "current_index": 5,
+          "previous_sha256": "ef5243d40ef1fa2fa55b772032afe67cadcbc4dd3f880a21281224cc83632955",
+          "current_sha256": "ef5243d40ef1fa2fa55b772032afe67cadcbc4dd3f880a21281224cc83632955",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:synthetic:write",
+          "status": "moved",
+          "previous_index": 10,
+          "current_index": 6,
+          "previous_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "current_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-MEMORY-03-turn-0#1",
+          "status": "removed",
+          "previous_index": 1,
+          "current_index": null,
+          "previous_sha256": "d19d98649f15c6ce578b517da25d3492f43524a6482b52ca3a58ff7feed3b6e6",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "model_output:model-5d348b8412f842078b8b39244b499fb6#1",
+          "status": "removed",
+          "previous_index": 2,
+          "current_index": null,
+          "previous_sha256": "e04942d8a036d85d0baee5e2e7bfbaaf1370c8f130bb74979958c7ada9541468",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_result:inv-<id>#1",
+          "status": "removed",
+          "previous_index": 3,
+          "current_index": null,
+          "previous_sha256": "b840277f0b7464a937c1efa70d85e1d9a4b17c45ebb060d90d3671f367cab25a",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_result:inv-<id>#2",
+          "status": "removed",
+          "previous_index": 4,
+          "current_index": null,
+          "previous_sha256": "e6719bcc27f5bc083395e4c57bb8ae97fe4cc17eb304a64f4acfbe9ef93c49c7",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "model_output:model-b5b5f6c2d71a49cb98061ccc543d8483#1",
+          "status": "removed",
+          "previous_index": 5,
+          "current_index": null,
+          "previous_sha256": "91e8ffd5780f97fe0974c216d8d49776a333d706ebf6e19157b6e4298c126c4f",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_result:inv-<id>#3",
+          "status": "removed",
+          "previous_index": 6,
+          "current_index": null,
+          "previous_sha256": "4ee19855e28b55a3f21fec136f8f66c299f397c67118b4ca0eaa5aedfd4b4396",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_result:inv-<id>#4",
+          "status": "removed",
+          "previous_index": 7,
+          "current_index": null,
+          "previous_sha256": "be4e7d30a07e828694d154458fd90c3a07631f3c49b7d98b8ad701d0c7bb2552",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        }
+      ],
+      "counts": {
+        "added": 3,
+        "removed": 7,
+        "modified": 0,
+        "moved": 3,
+        "unchanged": 1
+      },
+      "identical": false,
+      "first_divergence_index": 1,
+      "stable_prefix_length": 1,
+      "previous_digest": "d2890a88f1e97a431cb4134d3bd112368653cd77e895201d6bc58928efac017a",
+      "current_digest": "c468c58c908fd3f2cced947243d76d6fb0d50b7822e612d8309d2afd6554535d",
+      "previous": {
+        "turn_index": 0,
+        "call_index": 2,
+        "request_sha256": "09561afa9cc09a095a636461b69b7eda642ac8045d10c404ec0da205c18d0af9"
+      },
+      "current": {
+        "turn_index": 1,
+        "call_index": 0,
+        "request_sha256": "40ea3564909b079bd2e70b8f789876f4debb70bffc631a434c81d85508bdd55a"
+      },
+      "from_turn": 0,
+      "to_turn": 1,
+      "summary": "first divergence at component index 1 (stable prefix 1); added=3 removed=7 modified=0 moved=3 unchanged=1"
+    }
+  ]
+}

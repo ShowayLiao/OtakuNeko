@@ -1,0 +1,17 @@
+{
+  "profiles": {
+    "deepseek": {
+      "provider_id": "deepseek",
+      "endpoint": "https://api.deepseek.com/v1/chat/completions",
+      "model": "deepseek-chat",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "api_key": "",
+      "supports_tools": true,
+      "supports_stream": true,
+      "max_context_tokens": 131072,
+      "timeout_seconds": 120,
+      "max_output_tokens": 128,
+      "notes": "Placeholder profile copied to benchmarks/store/local/providers.json. Keep real keys in the local store or in environment variables; never commit them."
+    }
+  }
+}

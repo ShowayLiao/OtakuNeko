@@ -1,0 +1,77 @@
+# 09 — Hook / Future Extension Compatibility (cache optimization must not break contract flexibility)
+
+- **Task**: CCO-P0 `task-5`, Audit-09. Read-only contract-impact analysis; no implementation changes.
+- **HEAD**: `bde3333618d14c3e7185208fc6a38da454cd1b73` (dirty worktree, 47 paths).
+- **Normative source**: `docs/contracts/context-management-v1.md` (v1 contract; §6–§10, §16, §17, §19) + `CONTRACTS.md` (Context protocol). Implementation evidence: `backend/src/harness_core/context/builder.py`, `backend/src/harness_core/lifecycle/kernel.py`, `backend/src/harness_core/runtime/engine.py`, `backend/src/harness_host/composition.py`.
+- **Labels**: RECORDED = source/config read; RECONSTRUCTED = derived by audit; ESTIMATE = named estimator; PROVIDER UNKNOWN / UNRECOVERABLE where applicable.
+
+## 0. Answer
+
+**Yes — a cache optimization can preserve engineers' legal injection-point choice and still prevent ordinary dynamic injection from rewriting Static/Semi-static, provided the fix operates on assembly ordering/identity/rendering rather than on the position model.** The current contract already gives the needed separation: the 9 injection positions are *internal metadata* ("位置是内部元数据，不发送给模型", `contracts/context.py:82-97`), the builder assembles a deterministic ordered sequence (`builder.py:918-973`), static/semi-static sources are pinned and lifecycle-validated (`builder.py:96-139`, `897-911`), and dynamic defaults to the tail (`builder.py:971`). A cache fix must **not**: force all dynamic contributions to `dynamic.append`; forbid legal non-tail positions; reorder already-emitted components; or cache across immutable lifecycle-registry changes. It **can** add component-class/stability-aware ordering, byte-prefix diagnostics, and pre-registered segment identity — these are additive and invisible to the provider. Details in §4 constraints C1–C8.
+
+## 1. What the contract promises (v1) — extracted requirements
+
+| Promise | Contract location | Intent |
+|---|---|---|
+| 9 legal injection points; engineer chooses any legal position; positions are internal metadata, default `dynamic.append`; static/semi-static positions pre-registered | `docs/contracts/context-management-v1.md` §6 (lines 273-311); `contracts/context.py:82-97` | Position choice is a contract feature, not an implementation detail |
+| Static/Semi-static updates allowed only if registered, reasoned, and identity-identifiable; ordinary dynamic injection must not rewrite Static/Semi-static content | §6 lines 302-310 | Cache-safety boundary is *content class*, not request position alone |
+| Contribution hooks (write, pre-registered / ExtensionRegistration.context_rule) vs read-only observation hooks; deterministic ordering, timeouts, idempotency | §7 lines 314-359 | Extension authors get scoped write authority; observers cannot mutate |
+| Native mailbox message reservation; mailbox keeps reserved native message slot | §8 lines 363-394; `SourceKind.MAILBOX` `contracts/context.py:55-80` | Reserved channel must not be consumed by cache features |
+| `FROZEN / APPEND / SUPERSEDE / REPLACE / REMOVE` lifecycle update semantics, scopes GLOBAL/PROFILE/SESSION/RUN, updates need stable identity + reason; security revocation must not be delayed for cache | §9 lines 398-421 | Update policy is semantic (identity), not positional |
+| Builder assembly contract: deterministic steps, no side effects; static/semi-static/dynamic ordering responsibilities | §10 lines 425-451 | Assembly is where prefix stability is decided |
+| Benchmark must cover static/semi hooks, dynamic tail, mailbox, dedupe/snip/...; real usage vs local estimate separated; local prefix analysis is NOT provider-cache evidence | §16 lines 735-761 | Measurement honesty requirement |
+| Invariants: cache optimization must not precede safety/correctness; hook rules pre-registered; committed snapshot immutable | §17 lines 765-781 | Safety-over-cache |
+| Compliance tracker is source of truth; completion only from `docs/reports/` facts | §19 lines 799-801 | No silent semantic drift |
+
+## 2. What is actually wired in the live path (RECORDED)
+
+- **Injection positions are honored by `_ordered_sequence`** (`backend/src/harness_core/context/builder.py:918-973`): fixed point order `static.system.before → instructions → static.system.after → static.tools.extensions → semi_static.before_history → collapsed_blocks → turns (current user inside) → semi_static.after_history → dynamic.before_user_input → current/tail → dynamic.append (default, `:971`)`. Contributions are sorted **within each point** by `(order, source_id)` (`:949-954`). `_validate_source_rules` (`:96-139`) requires STATIC sources to be `global/profile` lifecycle with FROZEN policy, SEMI_STATIC to be session-or-wider; only *placeable* sources (`memory` candidates + `fragments`) may request a custom point; pinned sources (`instruction`, current user, reference, tool, history; `:897-911`) cannot move.
+- **Static/semi-static baselines are enforced fail-closed at runtime** (`backend/src/harness_core/runtime/engine.py`): `_context_baseline_fields` (`7003-7054`) digests `instruction_fingerprint`, profile, `visible_tool_definitions_version`, `policy_template_version`, `compaction_policy_version`; any change must carry a recorded cause (`instruction_baseline_changed`/`tool_baseline_changed`/`context_baseline_rebased`). During a Run: lifecycle registry digest must not change (`7105-7170`, `ContractValidationError("Context lifecycle registry changed during the Run")`), tool baseline change in durable history is rejected (`"Run tool baseline changed in durable history"`), a baseline change without recorded reason is rejected, and session-history order may only change through `compaction_rebased` (`7144-7157`). `_source_manifest` (`6928-7001`) records instruction fingerprint, tools digest, policy template, compaction policy, session history/order versions, journal cursor, fragment versions.
+- **Extension registration path**: `composition.py:283-374` registers tools; extension contributions enter only through `ContextContributionProvider` registration (`composition.py:365-374`), merged in the runtime (`engine.py:6833-6926`): required contributor failure → `FAIL invalid_context_sources`; duplicate `ref_id` → `context_contribution_conflict` warning; removed/expired/truncated sources → warnings; retained rules are filtered per contribution.
+- **Rule binding for pre-registered `context_rule`**: `_bind_context_rule` (`backend/src/harness_core/lifecycle/kernel.py:1184-1219`) requires the rule to match exactly one contributor-returned fragment source (or a wildcard that claims every accepted source); otherwise `context_contribution_conflict`. No extension can rewrite another source's content.
+- **Update policies**: only `ContextUpdatePolicy.SUPERSEDE` is projected (collapse blocks, `builder.py:1347`); there is **no** engine implementation of `REMOVE`/`REPLACE` projection and `FROZEN` is enforced via pinned sources/lifecycle validation only. This is a contract-vs-implementation gap that a cache design must not paper over (would require a contract/ADR change, not a cache feature).
+- **Mailbox reservation**: `SourceKind.MAILBOX` exists and the local benchmark profile allowlist includes `mailbox` (`backend/benchmark/context_scenario.py:803-854`); the runtime scopes sources per kind (`engine.py:483-486`). No live case exercised mailbox messages in the audited run → reservation is intact but **unexercised** (and thus unproven end-to-end).
+
+## 3. Cache-optimization compatibility matrix
+
+| Feature | Current wiring | A cache fix must preserve | Can it break prefix? |
+|---|---|---|---|
+| Static pre-registered injection (before instructions / system) | builder fixed slots + rule validation `builder.py:96-139,918-973` | component identity + order stability across calls; no mid-run registry changes (`engine.py:7105-7170`) | yes, if a fix moves static components or re-keys identity |
+| Semi-static pre-registered injection (history boundary) | semi slots + lifecycle scope validation | same component identity across SESSION/RUN; APPEND may extend semi-static but must not rewrite existing body (`§9`) | yes |
+| Dynamic tail injection (default) | default point `dynamic.append` `builder.py:971` | default stays tail; tail mutations cannot retroactively change earlier components | no (by construction) |
+| Engineer-chosen legal position (any of 9) | builder honors per-point sequence; `_validate_source_rules` permits placeable sources at chosen points | must remain legal — a fix must not require `dynamic.append` for all | yes, if a fix rejects non-tail or reorders by class |
+| Contribution hooks | `ContextContributionProvider` + `kernel._bind_context_rule` 1184-1219; conflict warnings | write authority stays component-scoped; late/ordered contributions deterministic | yes, if a fix batches contributions by hash |
+| Read-only observation hooks | kernel binding, no writes to other sources | must stay read-only; cannot be turned into cache-mutation hooks | no |
+| Dynamic prompt / workflow / mailbox native message | dynamic tail, reserved mailbox source kind | reservation untouched; mailbox message keeps its slot | yes, if cache compacts the tail |
+| Lifecycles GLOBAL/PROFILE/SESSION/RUN | scope validation; registry immutable during run | no mid-run lifecycle registry change; pre-registered | yes, if a fix registers lifecycles lazily |
+| FROZEN/APPEND | pinned sources; default append | FROZEN content byte-identical; APPEND only appends | yes, if APPEND rewrites earlier components |
+| SUPERSEDE/REPLACE/REMOVE | only SUPERSEDE collapse implemented (`builder.py:1347`) | do not implement missing projection inside cache work; needs contract/ADR | yes (semantics undefined today) |
+| Crash recovery | journal replay + manifest checks `engine.py:6928-7001,7105-7170`; committed snapshot immutable (§17) | cache state must be derivable from journal/manifest, never in-memory-only | yes, if cache state is authoritative |
+| Runtime permission changes | trusted `ExecutionContext` + source scope guards `engine.py:483-486`; security revocation must not be delayed by cache (§9) | permission/authority changes invalidate or land after mutable boundary; never serve stale authority from cache | yes |
+
+## 4. Constraints any cache optimization design must satisfy (contract-impact)
+
+- **C1 — Keep the position model.** `InjectionPoint` remains internal metadata and every one of the 9 legal positions stays selectable; optimization must not collapse dynamic content into a single tail position (this contradicts §6 and would remove engineer choice).
+- **C2 — Class-aware, not position-only, protection.** Static/Semi-static content must be protected by *class + identity + lifecycle*, not merely by "it was placed early". Ordinary dynamic injection must be prevented from rewriting Static/Semi-static bytes regardless of the injection point chosen; conversely, static content may legitimately change only through the registered reasoned path (§6 lines 302-310) and the engine baseline rules (`engine.py:7003-7054,7105-7170`).
+- **C3 — Deterministic order preservation.** Within a point, keep the `(order, source_id)` sort (`builder.py:949-954`); a cache fix must not reorder already-emitted components or renumber positional tool names (`chat_completions.py:1059-1070` uses `tool_{index}`).
+- **C4 — Identity stability.** Component ids/hashes used for cache arbitration must be derived from semantic content and stable across calls; the audit found derived fields (snip-v1 stub digest, turn-number text) that change every call — fixes belong in component identity/derivation, not in a cache layer that hides them (see 07 §3, LONG-01/LONG-02).
+- **C5 — Pre-registration and immutability.** ExtensionRegistration/context_rule and lifecycle registry stay pre-registered; committed snapshots immutable (§17); no cache-driven registry mutation (engine `7105-7170` would reject it).
+- **C6 — Safety over cache.** Security revocation, authority bearing, and correctness wins over cache reuse (§9 last sentence, §17). Cached prefix reuse must never carry stale authority or skip a revocation.
+- **C7 — Recoverability.** Any cache/segment state must be derivable from the journal/manifest (`_source_manifest` 6928-7001) or recomputable; crash recovery must not depend on in-memory cache state.
+- **C8 — Preserve reserved slots.** Mailbox native-message reservation (`SourceKind.MAILBOX`, profile allowlist) and the dynamic tail slot must not be consumed/reordered by cache compaction.
+
+## 5. Findings
+
+| ID | Sev | Finding |
+|---|---|---|
+| F-EXT-01 | INFO | Position model is implemented and honored end-to-end; default dynamic tail at `builder.py:971`; legal positions are not forced to append. |
+| F-EXT-02 | P2 | `(order, source_id)` sort is applied at build time: a dynamic contribution with a smaller `order` can be inserted before previously emitted dynamic components within the same point, moving existing components and rewriting the suffix; a cache fix must freeze sort keys / restrict mid-run order changes (`builder.py:944-954,971`). |
+| F-EXT-03 | P2 | Contract lifecycle policies `REMOVE`/`REPLACE` (and per-component `FROZEN` enforcement) are not projected in the builder; only `SUPERSEDE` collapse exists (`builder.py:1347`). Cache work must not silently implement these semantics — contract/ADR change required (contract §9 lines 398-421). |
+| F-EXT-04 | P1 | "Static/Semi-static not rewritten by ordinary dynamic injection" is enforced today by pinned sources + rule validation (`builder.py:96-139,897-911`) + fail-closed baseline/recovery checks (`engine.py:7003-7054,7105-7170`); a position-based cache fix (e.g. "protect first N messages") would not preserve the contract class boundary. |
+| F-EXT-05 | INFO | Contribution hooks are component-scoped: cross-source overwrite is impossible; conflicts surface as warnings (`kernel.py:1184-1219`, `engine.py:6891-6896`); cache optimization can be implemented as *observation* + assembly ordering without new write authority. |
+| F-EXT-06 | P1 | Lifecycle registry is immutable during a Run (`engine.py:7105-7170`; `ContractValidationError` otherwise). Any cache feature that registers/re-keys lifecycles lazily would break crash-recovery invariants. |
+| F-EXT-07 | P2 | Mailbox native-message reservation exists in contract and profile allowlist (`context.py:55-80`, `context_scenario.py:803-854`, `engine.py:483-486`) but no live case exercises it; reservation must stay carved out (slot + scope guard). |
+| F-EXT-08 | INFO | `_source_manifest`/journal-based recovery means cache state must be derivable, not authoritative; otherwise crash recovery and committed-snapshot immutability (§17) are violated. |
+| F-EXT-09 | INFO | The 9 positions are internal metadata and never rendered into the provider request (07 F-ADP-08), so preserving them costs nothing on the wire; only order/content stability is provider-visible. |
+
+**Bottom line for design (Audit-11/12 input)**: implement cache optimization at the *component/assembly identity* layer (stable ids, class-aware ordering, deterministic derived fields, full-prefix diagnostics), keeping every legal injection point available and the default append tail; do not change lifecycle/update-policy semantics, do not force positions, do not rely on position alone to protect static/semi-static, and keep cache state recoverable from journal. That is contract-compatible with v1; anything beyond it needs a contract/ADR revision.

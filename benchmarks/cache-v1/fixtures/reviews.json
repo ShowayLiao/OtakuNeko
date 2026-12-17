@@ -1,0 +1,141 @@
+{
+  "items": [
+    {
+      "created_at": "2023-01-29",
+      "is_synthetic": true,
+      "media_id": "media-001",
+      "review_id": "review-001",
+      "score": 10,
+      "summary": "重看依旧震撼：把机甲战斗拍成心理剧，每个角色都在用自己的方式逃避与人相处。最后两集把意识流推到极致，愿意反复咀嚼。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-01-10",
+      "is_synthetic": true,
+      "media_id": "media-031",
+      "review_id": "review-002",
+      "score": 10,
+      "summary": "1995年的剧场版把赛博朋克与哲学结合得近乎完美。城市、义体与灵魂的意象层层叠叠，素子最后的独白至今仍是科幻动画的高峰。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-01-15",
+      "is_synthetic": true,
+      "media_id": "media-032",
+      "review_id": "review-003",
+      "score": 9,
+      "summary": "押井守的续作更冷更晦涩，人偶与记忆的讨论贯穿全片。画面细节极其奢侈，叙事故意留白，需要带着耐心去看，但余味很长。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-02-03",
+      "is_synthetic": true,
+      "media_id": "media-002",
+      "review_id": "review-004",
+      "score": 9,
+      "summary": "玲音的影像与声音设计非常先锋，Wired与现实的界线一点点溶解。它不太解释，把不安感直接塞给观众，看完会重新想一遍“我”是什么。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-02-06",
+      "is_synthetic": true,
+      "media_id": "media-033",
+      "review_id": "review-005",
+      "score": 9,
+      "summary": "阿基拉的力量失控写得很有压迫感，作画密度和都市废墟的想象力惊人。铁雄与金田的关系撑起了整部电影的情绪，结尾的留白很有力。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-03-09",
+      "is_synthetic": true,
+      "media_id": "media-003",
+      "review_id": "review-006",
+      "score": 9,
+      "summary": "星际牛仔最强的是气质：爵士、太空与孤独的赏金猎人。单元剧质量稳定，主线收得克制，斯派克最后那段走廊戏值得放进收藏反复看。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-04-02",
+      "is_synthetic": true,
+      "media_id": "media-005",
+      "review_id": "review-007",
+      "score": 9,
+      "summary": "心理测量者的设定如今看依然锋利，犯罪系数量化人心带来的压抑感贯穿全季。常守朱的成长线与狡啮的执念对照得很好，反派也立得住。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-05-01",
+      "is_synthetic": true,
+      "media_id": "media-006",
+      "review_id": "review-008",
+      "score": 10,
+      "summary": "命运石之门前期的慢热是必要的，后半程每一次世界线跳跃都在收紧因果。冈部独自背负记忆的孤独感很痛，结局的回收让人心甘情愿。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-05-27",
+      "is_synthetic": true,
+      "media_id": "media-026",
+      "review_id": "review-009",
+      "score": 4,
+      "summary": "冲着 VR 设定来的，但剧情很快变成开后宫和打怪升级，死亡游戏的压力被消解了。作画还行，故事推进太依赖巧合，看完没什么回味。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-06-11",
+      "is_synthetic": true,
+      "media_id": "media-025",
+      "review_id": "review-010",
+      "score": 6,
+      "summary": "恋爱喜剧的节奏不错，笑点密度高，但看多了会觉得人物关系在原地打转。作为放松可以，和我的口味不太合，追完一季没有继续。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2023-12-20",
+      "is_synthetic": true,
+      "media_id": "media-001",
+      "review_id": "review-011",
+      "score": 9,
+      "summary": "第二次重看更注意真嗣与明日香、绫波丽之间的互不理解。它不是热血机甲番，而是把“人与人的距离”拆开给你看，情绪后劲很大。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2024-02-14",
+      "is_synthetic": true,
+      "media_id": "media-031",
+      "review_id": "review-012",
+      "score": 10,
+      "summary": "每次重看攻壳1995都会注意新的细节：街景、玻璃反光、素子在水中的独白。它把科幻拍得很安静，却比大多数动作片更有冲击力。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2024-06-08",
+      "is_synthetic": true,
+      "media_id": "media-003",
+      "review_id": "review-013",
+      "score": 10,
+      "summary": "星际牛仔的配乐是灵魂，菅野洋子把爵士、蓝调与乡村揉在一起。最喜欢的是那种“每个人都有过去但不必说尽”的分寸感。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2025-03-02",
+      "is_synthetic": true,
+      "media_id": "media-002",
+      "review_id": "review-014",
+      "score": 8,
+      "summary": "玲音适合在深夜一个人看，噪音与静默交替的声场很有代入感。这次补完更理解它为什么难以复述剧情——它本来就拒绝被完整解释。",
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "created_at": "2025-11-20",
+      "is_synthetic": true,
+      "media_id": "media-026",
+      "review_id": "review-015",
+      "score": 3,
+      "summary": "又试着看了一遍还是不太行：异世界设定和数值化战斗不是我的菜，人物动机也单薄。看过前几集后放弃，不打算再补。",
+      "user_id": "benchmark-user-01"
+    }
+  ],
+  "review_count": 15,
+  "user_id": "benchmark-user-01"
+}

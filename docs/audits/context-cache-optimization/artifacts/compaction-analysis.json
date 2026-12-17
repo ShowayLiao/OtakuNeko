@@ -1,0 +1,189 @@
+{
+  "schema_version": "cco-p0.audit-05/1",
+  "audit": "Audit-05 Compaction & Projection Stability",
+  "owner": "compaction-auditor (teammate, shared task task-3)",
+  "repo": ".",
+  "git": {
+    "head": "bde3333618d14c3e7185208fc6a38da454cd1b73",
+    "branch": "refactor/unified-tool-registration"
+  },
+  "generated_at": "2026-12-11T16:05:00+08:00",
+  "rules_honored": {
+    "production_code_edited": false,
+    "paid_or_network_model_calls": false,
+    "git_commit_checkout_clean": false,
+    "findings_have_path_line_and_probe_or_live_evidence": true,
+    "token_estimator_label": "chars-calibrated-v2 (TokenEstimator.calibrated(), production composition default)"
+  },
+  "deliverables": {
+    "markdown": "docs/audits/context-cache-optimization/05-compaction-projection-audit.md",
+    "probes": "backend/.artifacts/cco-p0/compaction/",
+    "probe_script": "backend/.artifacts/cco-p0/compaction/probe_compaction.py",
+    "probe_results": "backend/.artifacts/cco-p0/compaction/probe-results.json",
+    "long01_replica": "backend/.artifacts/cco-p0/compaction/probe-long01-replica.json",
+    "live_evidence_root": "benchmarks/cache-v2/runs/20261210T133745Z-30638f70/cache-v2"
+  },
+  "verdict": {
+    "deterministic_l1_l2_l3": "Mode A — projection re-derived from full raw history on every model call; no reusable/persisted compacted projection, no cross-step artifact identity.",
+    "l4_llm_summary": "Mode-B-capable only at application layer (SessionContextProjection summary reuse) and within a single Run (session.history replacement); not durable across turns in the live Runtime path and unreachable for single-call runs.",
+    "builder_reuse_input": false,
+    "effective_projection_persisted": false,
+    "effective_projection_identity": "per-trigger-fact operation id cmp:{run_id}:{strategy}:{trigger_ref}; snapshot hash per call; neither is a reusable projection pointer",
+    "repeated_compaction_possible": true,
+    "baseline_version_detects_compaction": false
+  },
+  "mechanism": {
+    "entry_point": "backend/src/harness_core/context/builder.py:763 ContextBuilder._plan",
+    "execution_order": [
+      {"order": 0, "level": "tool-body microcompact", "candidates": "current tool exchange bodies (associations/identities mandatory)", "trigger": "always, before optional compaction", "code": "builder.py:1056-1087"},
+      {"order": 1, "level": "L2 microcompact", "candidates": "optional history turns newest-first, then memory, then fragments", "trigger": "component does not fit", "code": "builder.py:1127-1156"},
+      {"order": 2, "level": "L1 snip", "candidates": "pending components after L2", "trigger": "fits() and cost_of(snip) < cost_of(original)", "code": "builder.py:1225-1298; guards :1264,:1277,:1290"},
+      {"order": 3, "level": "L3 collapse", "candidates": "remaining pending turns/memory/fragments", "trigger": "fits() and collapse saving > collapse block cost", "code": "builder.py:1300-1374; guard :1350"},
+      {"order": 4, "level": "L4 LLM summary", "candidates": "older history when untrimmed > allowed and excluded_optional", "trigger": "in-run model_calls>0, pressure LLM_SUMMARY_REQUIRED, attempts<3, remaining budget>1", "code": "engine.py:5036-5132 (:5061,:5065,:5067,:5074,:5104), :5208, commit :5560-5689"}
+    ],
+    "thresholds": {
+      "allowed_input_tokens": "model_context_limit - reserved_output_tokens",
+      "trigger_threshold_tokens": "allowed * 80 // 100 (SUMMARY_TRIGGER_PERCENT=80, budget.py:62,102)",
+      "l2_l1_l3_target": "fits(): cost + reserved <= limit (builder.py:1019-1020)",
+      "pressure_classification": "budget.py:104-110 (UNCONTAINABLE / LLM_SUMMARY_REQUIRED / DETERMINISTIC_COMPACTION_AVAILABLE / OK); needs_llm_summary=llm_summary_required :125; required_uncontainable :126",
+      "l4_gate": "engine.py:5104 pressure must be LLM_SUMMARY_REQUIRED"
+    },
+    "candidate_selection": {
+      "history_grouping": "history_turns: new turn starts at each USER message (selection policy recent-turns-v1)",
+      "l2_iteration": "reversed(range(len(full_turns))) newest-first; failures deferred to L1/L3, not excluded immediately (builder.py:1127-1156)",
+      "l1_iteration": "pending list insertion order (newest-first)",
+      "l3": "remaining after L1; one collapse block",
+      "required_refs": "required_history_refs pinned before L2 (builder.py:792,864-868); current user input is a separate block, never a compaction candidate",
+      "protocol_protection": "validate raw history+exchange before budget (builder.py:790) and ordered projection after (builder.py:1377)",
+      "tool_exchange": "associations mandatory, only bodies reduced (builder.py:1056,1089)"
+    },
+    "original_text_retention": {
+      "snapshot_sources": "all originals recorded in snapshot.sources (builder.py:1386-1400)",
+      "metadata_index": "build_metadata.compaction.original_index (builder.py:1410-1433; contracts/context_index.py)",
+      "consumers_of_original_index": "none found (grep: original_index only in context/builder.py and contracts/context_index.py; no journal writer/reader)",
+      "snip_placeholder": "snip-v1 placeholder with original_ref/original_chars/sha256 digest; no expand API from builder artifacts; application-layer search/expand works on transcript only (probe I)"
+    },
+    "baseline_fields": {
+      "covered": "instruction fingerprint, profile id+version, visible tool definitions version, policy template version, compaction policy version (engine.py:7003-7054, digest :7023-7042)",
+      "not_covered": "session history, effective projection, snapshot hash, compaction artifacts",
+      "change_reasons": "instruction_baseline_changed / tool_baseline_changed / context_baseline_rebased (engine.py:7044-7051)",
+      "restore_rule": "history order change accepted only with completed L4 summary + SESSION_SUMMARY present (engine.py:7073-7157)"
+    }
+  },
+  "mode_evidence": [
+    {"id": "E1", "claim": "build() has no previous-projection parameter and is a pure function of inputs", "evidence": "builder.py:560-608 signature; builder.py:763 _plan"},
+    {"id": "E2", "claim": "history re-read from raw transcript every step", "evidence": "history_reader.py:50-160; service.py:584,601,2767,2808; engine.py:6335"},
+    {"id": "E3", "claim": "snapshot not persisted; only hash/ref/count/source_versions journaled", "evidence": "engine.py:6499,6529-6529,6535-6546"},
+    {"id": "E4", "claim": "raw history re-enters candidates and untrimmed grows while emitted projection stays small", "evidence": "live LONG-01: untrimmed 1022->5653+, message_count 4 on calls 1-29"},
+    {"id": "E5", "claim": "same content rotates full -> snip -> exclude across calls (no consumed marker)", "evidence": "probe-long01-replica.json: n=2 snips t0 pair; n=3 snips t1 pair, keeps t2; est constant 938-939; excluded 2->54"},
+    {"id": "E6", "claim": "durable summary reuse exists only at application projection layer", "evidence": "context_projection.py:67-140; probe H: summary reused after appending entries; summary_request stays None"},
+    {"id": "E7", "claim": "single-call runs can never reach L4", "evidence": "engine.py:5061 loop.model_calls<=0; benchmark one Run per turn (scenario_agent._run_flow); 0 llm-summary events in 53 live turns"}
+  ],
+  "live_runs": {
+    "LONG-01": {
+      "window_tokens": 1024,
+      "reserved_output_tokens": 64,
+      "turns": 30,
+      "model_calls": 30,
+      "compaction_events": 29,
+      "compaction_event_strategy": "extractive-v1",
+      "compaction_levels": "snip",
+      "entry_count_per_event": 2,
+      "message_count_calls_1_29": 4,
+      "compaction_count_metric_per_call": 2,
+      "estimated_tokens_after_range": [918, 927],
+      "untrimmed_tokens_before_growth": [1022, "5653 (call 10, grows further)"],
+      "first_changed_message_index": 1,
+      "first_changed_segment": "messages",
+      "common_prefix_bytes": 257,
+      "distinct_session_history_versions": 30,
+      "baseline_version": "sha256:ed806501ac802fbd3b1205c6b2743831381b6ba1bb9dbf270bc8ad00fe513414 (constant all calls)",
+      "baseline_change_reason": "",
+      "compaction_policy_version": "recent-turns-v1:extractive-v1",
+      "provider_cache_read_tokens": "384 flat on all calls",
+      "llm_summary_events": 0
+    },
+    "LONG-02": {
+      "window_tokens": 1536,
+      "turns": 24,
+      "model_calls": 23,
+      "run_starts": 24,
+      "compaction_events": 3,
+      "compaction_calls": [2, 3, 4],
+      "compaction_event_strategy": "extractive-v1",
+      "compaction_levels": "collapse (L3; collapse:<sha256> blocks in replay, cover entries 2->4->6) plus deterministic path",
+      "entry_count_per_event": 1,
+      "untrimmed_tokens_before": [1660, 2166, 2672],
+      "estimated_tokens_after": [1286, 1389, 1465],
+      "message_counts": [3, 5, 6, 6, 6, 5, 5, 5],
+      "first_changed_message_index": [0, 3, 1],
+      "distinct_session_history_versions": 24,
+      "baseline_version_constant": true,
+      "failed_model_calls": 1,
+      "retry_after_failure": true,
+      "llm_summary_events": 0,
+      "observed_anomaly": "model-visible history shrinks to 3 entries after the failed/retry turn (turn 6 onward); not explained by inspected code paths — flagged SUSPECTED gap (history_reader _logical_turns/_committed_runs with retry artifacts)"
+    },
+    "cross_run": {
+      "total_live_turns_inspected": 53,
+      "total_compaction_events": 32,
+      "llm_summary_events": 0,
+      "old_baseline_comparison": "lead-provided: OLD LONG-01 0 compaction / 3 messages, OLD LONG-02 0 compaction / 4 messages per call; not re-measured in this audit"
+    }
+  },
+  "probes": {
+    "harness": "real ContextBuilder + DeterministicCompactor + TokenEstimator.calibrated() + real SessionContextProjection/InMemoryTranscript; no model/network",
+    "token_estimator": "chars-calibrated-v2",
+    "scenarios": [
+      {"id": "A", "description": "large window append, no compaction", "window": 200000, "reserved": 1024, "messages": 82, "estimated_tokens": 11475, "untrimmed_tokens": 11475, "actions": 0, "levels": [], "excluded": 0, "result": "control — projection = full history + current"},
+      {"id": "B", "description": "medium window: one compaction then continue", "window": 1500, "reserved": 64, "build1": {"messages": 8, "estimated_tokens": 1306, "untrimmed_tokens": 3223, "actions": 0, "levels": [], "excluded": 14, "snapshot_hash_prefix": "c700f6683600"}, "build2_after_append": {"messages": 8, "estimated_tokens": 1308, "untrimmed_tokens": 3500, "actions": 0, "levels": [], "excluded": 16, "snapshot_hash_prefix": "e317bb8aced8"}, "same_input_rebuild_hash_equal": true, "result": "no lossy action materialised; projection fits while 7 of 10 turns are silently dropped; next call re-drops a different slice"},
+      {"id": "C", "description": "tight window", "window": 900, "reserved": 64, "messages": 4, "estimated_tokens": 761, "untrimmed_tokens": 5975, "pressure": "llm_summary_required", "actions": 0, "levels": [], "excluded": 38, "index_entries": 0, "result": "silent truncation to newest pair + current; no artifact/index for dropped turns"},
+      {"id": "D", "description": "large tool result microcompacted before entry", "window": 900, "reserved": 64, "messages": 6, "estimated_tokens": 830, "untrimmed_tokens": 3893, "levels": ["microcompact", "snip"], "actions": 2, "index_entries": 2, "excluded": 6, "result": "tool-body reduction then L1 in one build; mandatory tool identities preserved"},
+      {"id": "E", "description": "microcompact an already-entered large tool result", "window": 900, "reserved": 64, "result": "not representable", "error": "ContractValidationError: history must contain untrusted session messages", "gap": "history accepts session messages only (builder.py:790); tool results exist only in the live exchange channel"},
+      {"id": "F", "description": "snip a completed tool exchange", "window": 900, "reserved": 64, "result": "not representable", "error": "ContractValidationError: history must contain untrusted session messages", "gap": "transcript stores USER/ASSISTANT only; completed tool exchanges never re-enter history"},
+      {"id": "G", "description": "collapse related history (attempted)", "window": 850, "reserved": 64, "build1": {"messages": 4, "estimated_tokens": 759, "untrimmed_tokens": 3773, "actions": 0, "excluded": 22}, "build2": {"messages": 4, "estimated_tokens": 762, "untrimmed_tokens": 4051, "actions": 0, "excluded": 24}, "result": "collapse candidate rejected by saving guard (builder.py:1350); fallback to exclusion; no Mode-B artifact"},
+      {"id": "H", "description": "summary then continue (application projection)", "base_message_count": 8, "after_summary_message_count": 4, "after_growth_message_count": 6, "summary_reused_after_growth": true, "summary_request_after_growth": false, "result": "only durable reuse found — application layer SessionContextProjection"},
+      {"id": "I", "description": "search/expand restore after compaction", "search_hits": 3, "expand_available": true, "expand_matches_raw": true, "result": "transcript remains searchable/expandable; no expand path for builder snips/collapse blocks (original_index unconsumed)"}
+    ],
+    "long01_replica": {
+      "description": "LONG-01-shaped CJK turns, window 1024/reserved 64, continuation token cost 250 per assistant block, production estimator",
+      "rows": [
+        {"history_turns": 1, "messages": 4, "estimated_tokens": 753, "untrimmed_tokens": 753, "levels": [], "index_entries": 0, "excluded": 0},
+        {"history_turns": 2, "messages": 6, "estimated_tokens": 938, "untrimmed_tokens": 995, "levels": ["snip"], "index_entries": 2, "excluded": 0},
+        {"history_turns": 3, "messages": 6, "estimated_tokens": 938, "untrimmed_tokens": 1237, "levels": ["snip"], "index_entries": 2, "excluded": 2},
+        {"history_turns": 5, "messages": 6, "estimated_tokens": 938, "untrimmed_tokens": 1721, "levels": ["snip"], "index_entries": 2, "excluded": 6},
+        {"history_turns": 10, "messages": 6, "estimated_tokens": 938, "untrimmed_tokens": 2931, "levels": ["snip"], "index_entries": 2, "excluded": 16},
+        {"history_turns": 20, "messages": 6, "estimated_tokens": 939, "untrimmed_tokens": 5351, "levels": ["snip"], "index_entries": 2, "excluded": 36},
+        {"history_turns": 29, "messages": 6, "estimated_tokens": 939, "untrimmed_tokens": 7529, "levels": ["snip"], "index_entries": 2, "excluded": 54}
+      ],
+      "interpretation": "every build re-reads full raw history; retained set rotates (newest 2 turns full, pair before them snip, all older excluded); snapshot_hash differs each n => per-step churn without reuse"
+    }
+  },
+  "findings": [
+    {"id": "F-CMP-01", "severity": "HIGH", "class": "CONFIRMED", "title": "Deterministic compaction is Mode A: every call re-derives L1-L3 from full raw history; build() has no previous-projection input", "evidence": "builder.py:763-1461; history_reader.py:50-160; service.py:584,601,2767,2808; engine.py:6335; live LONG-01 untrimmed 1022->5653 with 1 event/call"},
+    {"id": "F-CMP-02", "severity": "HIGH", "class": "CONFIRMED", "title": "No persisted/reusable effective projection: snapshot ephemeral; journal keeps only hash/ref/count/source_versions; retry/crash rebuilds from raw", "evidence": "engine.py:6499,6535-6546; grep original_index/truncation_actions have no journal writer"},
+    {"id": "F-CMP-03", "severity": "HIGH", "class": "CONFIRMED", "title": "Same raw content repeatedly compacted (full -> snip -> exclude rotation) with no consumed marker", "evidence": "live LONG-01 29 events/30 calls; LONG-02 collapse re-emitted 3x growing cover; probe-long01-replica.json"},
+    {"id": "F-CMP-04", "severity": "HIGH", "class": "CONFIRMED", "title": "Trim range drifts per step: newest-first selection + silent exclusion changes projection every call despite stable instructions", "evidence": "builder.py:1127-1156; calls.jsonl first_changed_message_index=1, common_prefix_bytes=257"},
+    {"id": "F-CMP-05", "severity": "MEDIUM", "class": "CONFIRMED", "title": "Silent exclusion is the common terminal state: excluded_refs only, no compaction event/artifact/index when no lossy action is feasible", "evidence": "probes B (14 refs), C (38), G (22); budget.py:107-108; builder.py:1410-1443"},
+    {"id": "F-CMP-06", "severity": "HIGH", "class": "CONFIRMED", "title": "L4 LLM summarize unreachable for single-call runs (model_calls<=0 guard); benchmark creates one Run per turn -> 0 L4 events in 53 live turns", "evidence": "engine.py:5036-5132 (:5061,:5067,:5104); _MAX_PROACTIVE_SUMMARIES=3 at engine.py:522; live events"},
+    {"id": "F-CMP-07", "severity": "HIGH", "class": "CONFIRMED", "title": "L4 replacement not durable across turns in live path: summary replaces session.history only for rest of Run; next turn re-reads raw transcript; durable summary projection only at application layer", "evidence": "engine.py:5600-5689; service.py:601,830,1501 vs 2767,2808; context_projection.py:67-140"},
+    {"id": "F-CMP-08", "severity": "MEDIUM-HIGH", "class": "CONFIRMED", "title": "baseline_version blind to compaction: digest covers static sources only; identical across 30/23 calls while projection changed; change_reason empty", "evidence": "engine.py:7003-7054, restore :7073-7157; live section of this artifact"},
+    {"id": "F-CMP-09", "severity": "MEDIUM", "class": "CONFIRMED", "title": "Compaction artifact identity is per trigger fact (cmp:{run}:{strategy}:{trigger_ref}), not per effective projection; no projection version/hash to reuse", "evidence": "contracts/compaction.py; engine.py:4894-4940,6501-6529"},
+    {"id": "F-CMP-10", "severity": "MEDIUM", "class": "CONFIRMED", "title": "Counter vs event semantic mismatch: calls.compaction_count=len(truncation_actions) (=2) while journal emits 1 event/call (29); aggregates misstate event counts", "evidence": "engine.py:6544; live calls/events"},
+    {"id": "F-CMP-11", "severity": "MEDIUM", "class": "CONFIRMED", "title": "Original-text retention not production-ready: original_index never persisted/consumed; no expand API from snip/collapse artifacts; app-layer search/expand is transcript-only", "evidence": "builder.py:1410-1433; contracts/context_index.py; probe I"},
+    {"id": "F-CMP-12", "severity": "MEDIUM", "class": "CONFIRMED", "title": "Repeat-compaction protection local only: min-gain/pending guards within one build; no per-session L1-L3 cap/consumed state (only L4 attempts cap=3)", "evidence": "builder.py:1264,1277,1290,1350; engine.py:522,5067; live 29/30"},
+    {"id": "F-CMP-13", "severity": "LOW", "class": "SUSPECTED", "title": "Estimator inconsistency: builder uses calibrated estimator while L4 candidate split and L4 commit estimates use legacy estimate_text_tokens (chars/2) -> before/after not comparable", "evidence": "engine.py:5002-5034 (split), :5608 (L4 after), :6527 (main after)"},
+    {"id": "F-CMP-14", "severity": "MEDIUM", "class": "SUSPECTED/PROVIDER-DEPENDENT", "title": "Adapter continuation replay can bypass snip placeholders (replays original payload content, ignoring snipped message content) -> wire prompt may include original text while snapshot estimate counts snip; not exercised in live replay", "evidence": "backend/src/harness_adapters/model/chat_completions.py:963-1035; replay.jsonl messages contain placeholders"},
+    {"id": "F-CMP-15", "severity": "LOW", "class": "GAP/NOT IMPLEMENTED", "title": "Probes E/F not representable by design: history contract rejects non-session messages; transcript stores USER/ASSISTANT only, so already-entered tool results / completed tool exchanges cannot be compaction candidates", "evidence": "probe E/F ContractValidationError; builder.py:790; transcript roles"}
+  ],
+  "gaps": [
+    "LONG-02 model-visible history shrink to 3 entries after failed/retry turn is SUSPECTED and unresolved; needs targeted history_reader/journal probe with retry artifacts.",
+    "L3 collapse isolated unit probe not produced (synthetic collapse rejected by saving guard at probe size); live LONG-02 calls 2-4 are the only collapse evidence.",
+    "Wire-vs-snapshot measurement under compatible provider continuation replay (F-CMP-14) not measured.",
+    "Audit did not re-run benchmark suite (lead instruction: stop probes and write deliverables); live metrics read from existing run archive."
+  ],
+  "recommendation_needs": {
+    "do_not": "append a compaction artifact at the tail while keeping the full old body — would re-derive every call and never establish a stable projection.",
+    "audit_question_answered": "One effective compaction must establish a new stable projection that subsequent steps reuse: currently absent at builder level (Mode A). The minimum seam observed: application-layer SessionContextProjection summary reuse + engine session.history replacement; a builder-level persistent projection identity would need a journaled projection artifact (hash, covered originals, representation, source versions) and a build() input to reuse it instead of full history."
+  }
+}

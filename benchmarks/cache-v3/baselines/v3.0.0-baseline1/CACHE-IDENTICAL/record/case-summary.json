@@ -1,0 +1,79 @@
+{
+  "case_id": "CACHE-IDENTICAL",
+  "duration_ms": 79,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：IDENTICAL。记忆与身份在科幻作品中常常互为前提。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:f57a4bc947237f54926571ee6512ca244a2ebf283517cbe1fe0bf864279b25db",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1113158,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 512,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 79,
+    "effects_applied": 0,
+    "event_count": 4,
+    "failed_tool_calls": 0,
+    "input_tokens": 900,
+    "model_calls": 1,
+    "output_tokens": 40,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 1,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-d52be093da8c423f97c78de4234d0f99",
+      "run_id": "run-0e7f930f76d64e3c9aeed7cfc924f702"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-0e7f930f76d64e3c9aeed7cfc924f702"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-3464c2b0a2f348b3b65b22f75f1a6a2b",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

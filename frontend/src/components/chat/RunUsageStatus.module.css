@@ -1,0 +1,80 @@
+/* 独立于对话框的一行摘要，水平居中；默认不占背景、不加边框。 */
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-width: 0;
+  margin-top: 6px;
+  padding: 0 4px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ant-color-text-secondary, #595959);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.trigger:hover {
+  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.03));
+  color: var(--ant-color-text, #1f1f1f);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: 2px;
+}
+
+.value {
+  flex: none;
+}
+
+.secondary {
+  flex: none;
+}
+
+/* 窄屏只保留总用量与入口：命中率、部分统计与耗时都属于次要信息，避免挤压
+   发送按钮或触发换行。 */
+@container chat-composer (max-width: 480px) {
+  .status {
+    gap: 6px;
+  }
+
+  .time {
+    display: none;
+  }
+
+  .secondary {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    transition: none;
+  }
+}

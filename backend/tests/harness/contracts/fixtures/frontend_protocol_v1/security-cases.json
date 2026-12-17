@@ -1,0 +1,215 @@
+{
+  "execution_status": "browser_selected_model_target_and_model_check_implemented",
+  "network_requests_performed": false,
+  "cases": {
+    "unauthenticated_session_read": {
+      "request": "GET /api/v2/agent/sessions",
+      "authenticated": false,
+      "expected": {
+        "status_code": 401,
+        "error_code": "unauthenticated"
+      }
+    },
+    "run_without_model_credential": {
+      "request": "POST /api/v2/agent/sessions/session-fixture-001/runs",
+      "authenticated": true,
+      "secure_transport": true,
+      "model_credential_present": false,
+      "expected": {
+        "status_code": 401,
+        "error_code": "authentication_required"
+      }
+    },
+    "run_over_untrusted_http": {
+      "request": "POST /api/v2/agent/sessions/session-fixture-001/runs",
+      "authenticated": true,
+      "secure_transport": false,
+      "trusted_frontend_proxy": false,
+      "model_credential_present": true,
+      "expected": {
+        "status_code": 403,
+        "error_code": "secure_transport_required"
+      }
+    },
+    "run_without_model_target": {
+      "request": "POST /api/v2/agent/sessions/session-fixture-001/runs",
+      "authenticated": true,
+      "secure_transport": true,
+      "model_credential_present": true,
+      "body": {
+        "schema_version": "1.0",
+        "client_request_id": "req-missing-model-001",
+        "input": {
+          "text": "hello"
+        }
+      },
+      "expected": {
+        "status_code": 400,
+        "error_code": "invalid_request"
+      }
+    },
+    "run_with_invalid_model_target": {
+      "request": "POST /api/v2/agent/sessions/session-fixture-001/runs",
+      "authenticated": true,
+      "secure_transport": true,
+      "model_credential_present": true,
+      "body": {
+        "schema_version": "1.0",
+        "client_request_id": "req-invalid-model-001",
+        "input": {
+          "text": "hello"
+        },
+        "model": {
+          "name": "model with spaces",
+          "endpoint": "http://provider.example/v1"
+        }
+      },
+      "expected": {
+        "status_code": 400,
+        "error_code": "invalid_request"
+      }
+    },
+    "run_with_model_credential_in_body": {
+      "request": "POST /api/v2/agent/sessions/session-fixture-001/runs",
+      "authenticated": true,
+      "secure_transport": true,
+      "model_credential_present": true,
+      "body": {
+        "schema_version": "1.0",
+        "client_request_id": "req-body-credential-001",
+        "input": {
+          "text": "hello"
+        },
+        "model": {
+          "name": "deepseek-chat",
+          "endpoint": "https://api.deepseek.com",
+          "api_key": "forged-body-credential"
+        }
+      },
+      "expected": {
+        "status_code": 400,
+        "error_code": "invalid_request"
+      }
+    },
+    "model_check_without_model_credential": {
+      "request": "POST /api/v2/agent/models/check",
+      "authenticated": true,
+      "secure_transport": true,
+      "model_credential_present": false,
+      "expected": {
+        "status_code": 401,
+        "error_code": "authentication_required"
+      }
+    },
+    "model_check_over_untrusted_http": {
+      "request": "POST /api/v2/agent/models/check",
+      "authenticated": true,
+      "secure_transport": false,
+      "trusted_frontend_proxy": false,
+      "model_credential_present": true,
+      "expected": {
+        "status_code": 403,
+        "error_code": "secure_transport_required"
+      }
+    },
+    "model_check_unauthenticated": {
+      "request": "POST /api/v2/agent/models/check",
+      "authenticated": false,
+      "secure_transport": true,
+      "model_credential_present": true,
+      "expected": {
+        "status_code": 401,
+        "error_code": "unauthenticated"
+      }
+    },
+    "model_check_invalid_model_target": {
+      "request": "POST /api/v2/agent/models/check",
+      "authenticated": true,
+      "secure_transport": true,
+      "model_credential_present": true,
+      "body": {
+        "schema_version": "1.0",
+        "model": {
+          "name": "deepseek-chat",
+          "endpoint": "https://provider.example/v1?redirect=1"
+        }
+      },
+      "expected": {
+        "status_code": 400,
+        "error_code": "invalid_request"
+      }
+    },
+    "foreign_session_transcript": {
+      "request": "GET /api/v2/agent/sessions/session-owned-by-another-user/transcript",
+      "authenticated": true,
+      "expected": {
+        "status_code": 404,
+        "error_code": "not_found"
+      }
+    },
+    "foreign_run_status": {
+      "request": "GET /api/v2/agent/sessions/session-owned-by-another-user/runs/run-owned-by-another-user",
+      "authenticated": true,
+      "expected": {
+        "status_code": 404,
+        "error_code": "not_found"
+      }
+    },
+    "mismatched_session_run_events": {
+      "request": "GET /api/v2/agent/sessions/session-fixture-001/runs/run-owned-by-another-session/events",
+      "authenticated": true,
+      "expected": {
+        "status_code": 404,
+        "error_code": "not_found"
+      }
+    },
+    "identity_fields_in_request_body": {
+      "request": "POST /api/v2/agent/sessions/session-fixture-001/runs",
+      "body": {
+        "schema_version": "1.0",
+        "client_request_id": "req-spoof-001",
+        "input": {
+          "text": "hello"
+        },
+        "model": {
+          "name": "deepseek-chat",
+          "endpoint": "https://api.deepseek.com"
+        },
+        "principal_id": "forged-actor",
+        "authorization_subject_ref": "forged-subject",
+        "tenant_id": "forged-tenant",
+        "scopes": [
+          "*"
+        ]
+      },
+      "expected": {
+        "status_code": 400,
+        "error_code": "invalid_request"
+      }
+    },
+    "revoked_delegation_events": {
+      "request": "GET /api/v2/agent/sessions/session-fixture-001/runs/run-fixture-001/events",
+      "delegation_valid": false,
+      "expected": {
+        "status_code": 404,
+        "error_code": "not_found"
+      }
+    },
+    "sensitive_event_projection": {
+      "internal_source": {
+        "reasoning_content": "reasoning-canary-private-001",
+        "api_key": "private-canary-secret-001",
+        "provider_payload": {
+          "raw_response": "private-canary-payload-001"
+        },
+        "answer": "safe answer"
+      },
+      "expected_public_event": {
+        "event": "run.event",
+        "payload": {
+          "text": "safe answer"
+        }
+      }
+    }
+  }
+}

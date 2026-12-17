@@ -1,0 +1,63 @@
+{
+  "counts": {
+    "bangumi_responses": 20,
+    "collections": 30,
+    "histories": 5,
+    "media": 50,
+    "memories": 10,
+    "preferences": 12,
+    "reviews": 15,
+    "tmdb_responses": 32
+  },
+  "files": [
+    {
+      "bytes": 8665,
+      "path": "collections.json",
+      "sha256": "bb40fe25d25bce5540689593014dcbca0c36b224527f875cc2f85043acf71577"
+    },
+    {
+      "bytes": 7848,
+      "path": "histories.json",
+      "sha256": "812b2cb070a40ae0cc57531d4e01514083c47de19d604a0b3532a0ee12f4c9f0"
+    },
+    {
+      "bytes": 45673,
+      "path": "media_catalog.json",
+      "sha256": "b71417f0d71c904f9fbaadd905e11bfde468a26ce9be74da51a1f17ac310ad63"
+    },
+    {
+      "bytes": 4982,
+      "path": "memories.json",
+      "sha256": "85b71f28a75969ebe5926143846e9a2ca55b4c069ad7cb569e1cc4001bc0ef7e"
+    },
+    {
+      "bytes": 3399,
+      "path": "preferences.json",
+      "sha256": "aaa2320642c62301388336caf6dd562fc062abc40e2dca970873771b5f47133a"
+    },
+    {
+      "bytes": 5924,
+      "path": "reviews.json",
+      "sha256": "26123db0839deef0b46c0c82412c121bf92dacb8d683a844028975412ea138d7"
+    },
+    {
+      "bytes": 13591,
+      "path": "source_responses/bangumi.json",
+      "sha256": "5902a879c298f61e52339f261169331eadfefcc2af8206655aaaf577d7c0229e"
+    },
+    {
+      "bytes": 21234,
+      "path": "source_responses/tmdb.json",
+      "sha256": "e050c66af4f28b2fb7ecf44fc3a31da6b6ba49c5ae24796a3593ee50423db651"
+    },
+    {
+      "bytes": 773,
+      "path": "user.json",
+      "sha256": "a60c761e09f1efde4331093c2913066070a9914cd85e27d158c1c473f8437a82"
+    }
+  ],
+  "fixture_version": "1.0.0",
+  "generated_for": "cache-v1",
+  "schema_version": "cache-benchmark-fixtures/1.0",
+  "user_id": "benchmark-user-01"
+}

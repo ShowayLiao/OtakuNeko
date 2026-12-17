@@ -1,541 +1,3477 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
-import { v4 as uuidv4 } from 'uuid';
-// 1. 引入图标并重命名，防止命名冲突
-import { User as UserIcon, Bot as BotIcon, Plus, Trash2, MessageSquare, Copy, Loader2, CheckCircle2, XCircle } from 'lucide-react';
-import { theme } from 'antd';
-import { ChatItem } from '@lobehub/ui/chat';
-import { ActionIcon, ActionIconGroup, DraggablePanel, Avatar } from '@lobehub/ui';
-import { useAppTheme } from '@/components/providers/LobeProvider';
-import { ModelSelector } from './ModelSelector';
-import SearchTrigger, { SearchResultItem } from './SearchBar';
-import ChatInput from './ChatInput';
-import ApiKeyModal from '../Modal/ApiKeyModal';
-import { chatWithBackend } from '@/lib/fetcher';
-import useChatStore, { Message, ToolCall } from '../../stores/useChatStore';
-import { useRoleStore } from '@/store/useRoleStore';
-import presetRoles from '@/store/presetRoles';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
+import { Drawer } from "antd";
+import { useRouter } from "next/navigation";
+import { useAppTheme } from "@/components/providers/LobeProvider";
+import { useChatNavigation } from "@/features/ChatNavigation";
+import {
+  CHAT_RESULT_READABLE_EVENT,
+  sessionMetaFromActivity,
+} from "@/features/GlobalEvents";
+import { consumeNewChatIntent } from "@/features/MediaAssist/chatReference";
+import { IDENTITY_CHANGED_EVENT } from "@/services/agent/identity";
+import { useApiStore } from "@/store/useApiStore";
+import {
+  useChatModelStore,
+  type ReasoningSelection,
+} from "@/store/useChatModelStore";
+import { ApiError } from "@/services/v2/http";
+import { AskUserPanel } from "./AskUserPanel";
+import { ApprovalPanel } from "./ApprovalPanel";
+import {
+  ChatInput,
+  type ChatDraftRestore,
+  type WebRetrievalComposerState,
+} from "./ChatInput";
+import {
+  InteractionSummary,
+  type ResolvedInteraction,
+} from "./InteractionSummary";
+import MessageList from "./MessageList";
+import {
+  createFollowScrollWriter,
+  resolveFollowAfterScroll,
+} from "./followScroll";
+import SessionPanel from "./SessionPanel";
+import { queueComposerReference } from "./composerReferenceQueue";
+import {
+  referenceDisplayOf,
+  toAgentReferences,
+  type ComposerReference,
+} from "./references";
+import {
+  chatDraftScope,
+  clearChatDraftsForEpoch,
+  migrateChatDraft,
+  readChatSessionId,
+  rememberChatSessionId,
+} from "./sessionResume";
+import type { Message, Session } from "@/stores/useChatStore";
+import useRunExecutionStore, {
+  TERMINAL_RUN_STATUSES as RUN_EXECUTION_TERMINAL_STATUSES,
+  type RunExecutionStatus,
+  type SessionActivityMeta,
+} from "@/stores/useRunExecutionStore";
+import type { RunTerminalStatus, RunView } from "./chatDisplayTypes";
+import {
+  applyActivityEvent,
+  toolSummary,
+  type ChatActivity,
+} from "@/lib/activityTimeline";
+import {
+  applyModelCallEvent,
+  emptyRunUsage,
+  type RunUsageSummary as RunUsageState,
+} from "@/lib/agentRunUsage";
+import { knownFailureMessage } from "@/lib/runFailure";
+import { clearGenuiSelectionsForReferences } from "@/components/genui/cardState";
+import { GENUI_COMPOSE_PROMPT } from "@/components/genui/prompt";
+import {
+  invalidateGenuiSupport,
+  isGenuiCapabilityChangeError,
+  resolveGenuiSupport,
+} from "@/services/agent/genuiCapability";
+import {
+  agentClient,
+  WEB_RETRIEVAL_UNAVAILABLE_REASON_LABELS,
+  type AgentApprovalDetail,
+  type AgentEventEnvelope,
+  type AgentModelTarget,
+  type AgentReferenceDisplayItem,
+  type AgentReferenceItem,
+  type AgentRunAccepted,
+  type AgentRunStatus,
+  type AgentSessionSummary,
+  type PermissionMode,
+  type PendingQuestionAnswer,
+  type TranscriptEntry,
+  type WebRetrievalConfig,
+} from "@/services/agent/client";
+
+const TERMINAL_STATUSES = new Set([
+  "succeeded",
+  "failed",
+  "cancelled",
+  "timed_out",
+]);
+const RECOVERABLE_STATUSES = new Set(["interrupted", "recovering"]);
+// A decided interaction stays readable for a moment after the decision: the
+// resumed Run can report its first activity within a few frames of the command
+// returning, which used to erase the summary before it could be read.
+const RESOLVED_INTERACTION_MIN_VISIBLE_MS = 2000;
+
+// The execution store speaks the backend's RunStatus vocabulary; page-level
+// statuses that are not Run execution statuses collapse onto their nearest
+// projection without pretending a Run reached a terminal state.
+function toRunExecutionStatus(status: string): RunExecutionStatus {
+  if (
+    status === "interrupted" ||
+    status === "recovering" ||
+    status === "waiting_child"
+  ) {
+    return "running";
+  }
+  return status as RunExecutionStatus;
+}
+
+function durableRunStatus(eventType: string): RunExecutionStatus | undefined {
+  if (eventType === "run.completed") return "succeeded";
+  if (eventType === "run.failed") return "failed";
+  if (eventType === "run.cancelled") return "cancelled";
+  return undefined;
+}
+
+function missingModelKeyMessage(provider: string): string {
+  return `请先在 API 设置中填写 ${provider} 的 API Key。`;
+}
+
+function missingModelEndpointMessage(provider: string): string {
+  return `请先在 API 设置中填写 ${provider} 的 Endpoint。`;
+}
+
+type ActiveRun = AgentRunStatus & { sessionId: string };
+type IdentityRequest = {
+  epoch: number;
+  principalEpoch: number;
+  controller: AbortController;
+};
+type SessionOperation = {
+  identity: IdentityRequest;
+  sessionId: string;
+  runId?: string;
+};
+
+function newId(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+function sessionView(summary: AgentSessionSummary): Session {
+  const title = summary.title?.trim();
+  const fallback = summary.fallback_title?.trim();
+  // The sidebar shows the newest activity, not the Session creation time.
+  const activityAt = summary.last_run?.updated_at ?? summary.created_at;
+  return {
+    id: summary.session_id,
+    title: title || fallback || "新对话",
+    updatedAt: activityAt ? new Date(activityAt) : null,
+  };
+}
+
+type ProjectedTurn = {
+  turnId: string;
+  attemptNo: number;
+  /** Entries of the latest attempt, in transcript order. */
+  latestEntries: TranscriptEntry[];
+  user: TranscriptEntry | null;
+  assistant: TranscriptEntry | null;
+  latestRunId: string;
+};
+
+// One logical turn per user request: retries append a new attempt but the chat
+// shows the original user message and only the latest attempt's answer.
+function transcriptTurns(entries: TranscriptEntry[]): ProjectedTurn[] {
+  const byTurn = new Map<string, TranscriptEntry[]>();
+  const order: string[] = [];
+  for (const entry of entries) {
+    const turnId = entry.turn_id || entry.run_id;
+    const existing = byTurn.get(turnId);
+    if (existing) {
+      existing.push(entry);
+    } else {
+      byTurn.set(turnId, [entry]);
+      order.push(turnId);
+    }
+  }
+  const turns: ProjectedTurn[] = [];
+  for (const turnId of order) {
+    const turnEntries = byTurn.get(turnId) ?? [];
+    const latestAttempt = Math.max(
+      ...turnEntries.map((entry) => entry.attempt_no || 1),
+    );
+    const latest = turnEntries.filter(
+      (entry) => (entry.attempt_no || 1) === latestAttempt,
+    );
+    const user = latest.find((entry) => entry.role === "user") ?? null;
+    const latestRunId =
+      user?.run_id ??
+      latest.find((entry) => entry.role === "assistant")?.run_id ??
+      turnId;
+    turns.push({
+      turnId,
+      attemptNo: latestAttempt,
+      latestEntries: latest,
+      user,
+      assistant: latest.find((entry) => entry.role === "assistant") ?? null,
+      latestRunId,
+    });
+  }
+  return turns;
+}
+
+/**
+ * Map a transcript's negotiated interactive-output version to the renderer tag:
+ * v2 rich content gets the v2 renderer, v1 history keeps the v1 renderer.
+ * Unknown/absent versions stay plain Markdown.
+ */
+function interactiveUiFromSpecVersion(
+  specVersion: number | null | undefined,
+): 1 | 2 | undefined {
+  if (specVersion === null || specVersion === undefined) return undefined;
+  if (specVersion === 2) return 2;
+  if (specVersion === 1) return 1;
+  return undefined;
+}
+
+function transcriptAssistantMessage(
+  entry: TranscriptEntry,
+  turnId: string,
+  attemptNo: number,
+): Message {
+  const interactiveUi = interactiveUiFromSpecVersion(entry.genui?.spec_version);
+  return {
+    id: entry.entry_id,
+    entryId: entry.entry_id,
+    sourceVersion: entry.source_version ?? null,
+    role: "assistant",
+    content: entry.content,
+    createdAt: null,
+    runId: entry.run_id,
+    turnId,
+    attemptNo,
+    activityTerminalStatus: null,
+    citations: entry.citations,
+    unresolvedCitationCount: entry.unresolved_citation_count ?? null,
+    // GENUI: only answers whose Run negotiated the format are parsed/rendered;
+    // historical/pre-capability answers keep the Markdown fast path.
+    ...(interactiveUi === undefined ? {} : { interactiveUi }),
+  };
+}
+
+function transcriptMessages(entries: TranscriptEntry[]): Message[] {
+  const messages: Message[] = [];
+  for (const turn of transcriptTurns(entries)) {
+    if (!turn.user) {
+      // Legacy transcripts may not carry the user entry; keep their answers.
+      for (const entry of turn.latestEntries) {
+        if (entry.role === "assistant") {
+          messages.push(
+            transcriptAssistantMessage(entry, turn.turnId, turn.attemptNo),
+          );
+        }
+      }
+      continue;
+    }
+    messages.push({
+      id: turn.user.entry_id,
+      entryId: turn.user.entry_id,
+      sourceVersion: turn.user.source_version ?? null,
+      role: "user",
+      content: turn.user.content,
+      createdAt: null,
+      runId: turn.user.run_id,
+      turnId: turn.turnId,
+      attemptNo: turn.attemptNo,
+      // History refs render from the server display snapshot; the submitted
+      // references only supply the target needed by "查看来源".
+      extra:
+        turn.user.display?.length || turn.user.references?.length
+          ? {
+              references: turn.user.references,
+              referenceDisplay: turn.user.display,
+            }
+          : undefined,
+    });
+    messages.push(
+      turn.assistant
+        ? transcriptAssistantMessage(
+            turn.assistant,
+            turn.turnId,
+            turn.attemptNo,
+          )
+        : {
+            // A failed attempt persists no assistant entry; keep its placeholder
+            // bound to the attempt so activity replay can report the failure.
+            id: `assistant-${turn.latestRunId}`,
+            role: "assistant",
+            content: "",
+            createdAt: null,
+            runId: turn.latestRunId,
+            turnId: turn.turnId,
+            attemptNo: turn.attemptNo,
+            activityTerminalStatus: null,
+          },
+    );
+  }
+  return messages;
+}
+
+function transcriptVisibleRunIds(entries: TranscriptEntry[]): Set<string> {
+  const visible = new Set<string>();
+  for (const message of transcriptMessages(entries)) {
+    if (message.role === "assistant" && message.runId)
+      visible.add(message.runId);
+  }
+  return visible;
+}
+
+function runView(run: ActiveRun): RunView {
+  const terminalStatus: RunView["terminalStatus"] =
+    run.status === "succeeded" ||
+    run.status === "failed" ||
+    run.status === "cancelled"
+      ? run.status
+      : run.status === "timed_out"
+        ? "timeout"
+        : null;
+  const phase: RunView["phase"] =
+    run.status === "recovering" || run.status === "interrupted"
+      ? "recovering"
+      : run.status === "failed"
+        ? "failed"
+        : run.status === "cancelled"
+          ? "cancelled"
+          : run.status === "timed_out"
+            ? "timeout"
+            : run.status === "succeeded"
+              ? "completed"
+              : run.status === "waiting_approval"
+                ? "executing"
+                : "thinking";
+  return {
+    runId: run.run_id,
+    lastSequence: run.last_durable_sequence,
+    durable: true,
+    phase,
+    terminalStatus,
+    // The Run is parked until a resume reconciles the unknown tool result.
+    waitingReconciliation: run.status === "waiting_reconciliation",
+    safeErrorCode: run.safe_error_code ?? null,
+    budgetDimension: run.budget_dimension ?? null,
+  };
+}
+
+function ensureTerminalAssistant(
+  messages: Message[],
+  run: ActiveRun,
+): Message[] {
+  if (!new Set(["failed", "cancelled", "timed_out"]).has(run.status))
+    return messages;
+  if (
+    messages.some(
+      (message) => message.role === "assistant" && message.runId === run.run_id,
+    )
+  ) {
+    return messages;
+  }
+  return [
+    ...messages,
+    {
+      id: `assistant-${run.run_id}`,
+      runId: run.run_id,
+      role: "assistant",
+      content: "",
+      createdAt: null,
+      activityTerminalStatus: runTerminalStatus(run.status),
+    },
+  ];
+}
+
+function safeErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    const modelMessage = knownFailureMessage(error.code);
+    if (modelMessage) return modelMessage;
+  }
+  if (error && typeof error === "object" && "status" in error) {
+    const status = (error as { status?: unknown }).status;
+    if (status === 401) return "登录状态已失效，请重新登录后继续。";
+    if (status === 404) return "会话或 Run 已不可用。";
+    if (status === 409) return "状态已变化，请刷新后再操作。";
+  }
+  return "Agent 服务暂时不可用，请稍后查看会话状态。";
+}
+
+function isTerminal(status: string): boolean {
+  return TERMINAL_STATUSES.has(status);
+}
+
+type ModelCommandTarget = {
+  modelCredential: string;
+  model: AgentModelTarget;
+};
+
+function resolveMaxContextTokens(
+  providerConfig: { contextWindow?: number } | undefined,
+): number | undefined {
+  const value = providerConfig?.contextWindow;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 1024 ||
+    value > 2_000_000
+  ) {
+    return undefined;
+  }
+  return value;
+}
+
+function resolveMaxOutputTokens(
+  providerConfig: { maxOutputTokens?: number } | undefined,
+): number | undefined {
+  const value = providerConfig?.maxOutputTokens;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > 2_000_000
+  ) {
+    return undefined;
+  }
+  return value;
+}
+
+function resolveModelCommandTarget():
+  | { target: ModelCommandTarget }
+  | { error: string } {
+  const state = useChatModelStore.getState();
+  const selection = state.selection;
+  if (!selection) {
+    return { error: "请先在 API 设置中选择聊天模型。" };
+  }
+  const config = useApiStore.getState().config;
+  const providerConfig = config[selection.provider as keyof typeof config];
+  const apiKey = providerConfig?.apiKey.trim();
+  const endpoint = providerConfig?.endpoint?.trim();
+  const modelCredential =
+    selection.provider === "ollama" ? apiKey || "ollama" : apiKey;
+  if (!modelCredential) {
+    return { error: missingModelKeyMessage(selection.provider) };
+  }
+  if (!endpoint) {
+    return { error: missingModelEndpointMessage(selection.provider) };
+  }
+  return {
+    target: {
+      modelCredential,
+      model: {
+        name: selection.modelId,
+        endpoint,
+        max_context_tokens: resolveMaxContextTokens(providerConfig),
+        max_output_tokens: resolveMaxOutputTokens(providerConfig),
+      },
+    },
+  };
+}
+
+function resolveReasoningSelection(): ReasoningSelection {
+  const state = useChatModelStore.getState();
+  if (
+    state.reasoningStatus === "ready" &&
+    !state.reasoningSelections.includes(state.reasoning)
+  ) {
+    return "auto";
+  }
+  return state.reasoning;
+}
+
+function appendDraft(
+  messages: Message[],
+  text: string,
+  runId: string,
+  references?: {
+    references: AgentReferenceItem[];
+    referenceDisplay: AgentReferenceDisplayItem[];
+  },
+): Message[] {
+  return [
+    ...messages,
+    {
+      id: `user-${runId}`,
+      runId,
+      turnId: runId,
+      attemptNo: 1,
+      role: "user",
+      content: text,
+      createdAt: null,
+      extra: references,
+    },
+    {
+      id: `assistant-${runId}`,
+      runId,
+      turnId: runId,
+      attemptNo: 1,
+      role: "assistant",
+      content: "",
+      createdAt: null,
+    },
+  ];
+}
+
+function findAssistantIndex(messages: Message[], runId: string): number {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === "assistant" && message.runId === runId) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function appendDelta(
+  messages: Message[],
+  runId: string,
+  text: string,
+): Message[] {
+  const assistantId = `assistant-${runId}`;
+  // After a transcript reload the same turn is keyed by its transcript entry id,
+  // so fall back to the last assistant message of this run instead of starting a
+  // second bubble.
+  const byId = messages.findIndex((message) => message.id === assistantId);
+  const index = byId >= 0 ? byId : findAssistantIndex(messages, runId);
+  if (index < 0) {
+    return [
+      ...messages,
+      {
+        id: assistantId,
+        runId,
+        role: "assistant",
+        content: text,
+        createdAt: null,
+      },
+    ];
+  }
+  const next = [...messages];
+  next[index] = { ...next[index], content: next[index].content + text };
+  return next;
+}
+
+// Activity rows are projected from durable public run events (model calls,
+// tool invocations, approvals). The journal keeps those events, so a refresh
+// that replays the run can rebuild the same timeline without extra persistence.
+function applyActivityEventToMessages(
+  messages: Message[],
+  runId: string,
+  event: AgentEventEnvelope,
+): Message[] {
+  const assistantId = `assistant-${runId}`;
+  const byId = messages.findIndex((message) => message.id === assistantId);
+  const assistantIndex = byId >= 0 ? byId : findAssistantIndex(messages, runId);
+  if (assistantIndex < 0) {
+    const assistant: Message = {
+      id: assistantId,
+      runId,
+      role: "assistant",
+      content: "",
+      createdAt: null,
+    };
+    const activities = applyActivityEvent([], event);
+    return activities ? [...messages, { ...assistant, activities }] : messages;
+  }
+  const assistant = messages[assistantIndex];
+  const activities = applyActivityEvent(assistant.activities ?? [], event);
+  if (!activities) return messages;
+  const next = [...messages];
+  next[assistantIndex] = { ...assistant, activities };
+  return next;
+}
+
+function mergeRunActivities(
+  messages: Message[],
+  runId: string,
+  activities: ChatActivity[],
+): Message[] {
+  if (activities.length === 0) return messages;
+  let assistantIndex = -1;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === "assistant" && message.runId === runId) {
+      assistantIndex = index;
+      break;
+    }
+  }
+  if (assistantIndex < 0) {
+    return [
+      ...messages,
+      {
+        id: `assistant-${runId}`,
+        runId,
+        role: "assistant",
+        content: "",
+        createdAt: null,
+        activities,
+      },
+    ];
+  }
+  const next = [...messages];
+  next[assistantIndex] = { ...next[assistantIndex], activities };
+  return next;
+}
+
+function applyActivityTerminalStatus(
+  messages: Message[],
+  runId: string,
+  terminalStatus: RunTerminalStatus | null,
+): Message[] {
+  let assistantIndex = -1;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === "assistant" && message.runId === runId) {
+      assistantIndex = index;
+      break;
+    }
+  }
+  if (assistantIndex < 0) return messages;
+  const next = [...messages];
+  next[assistantIndex] = {
+    ...next[assistantIndex],
+    activityTerminalStatus: terminalStatus,
+  };
+  return next;
+}
+
+function rememberActivity(
+  byRun: Map<string, ChatActivity[]>,
+  runId: string,
+  event: AgentEventEnvelope,
+): void {
+  const activities = applyActivityEvent(byRun.get(runId) ?? [], event);
+  if (activities) byRun.set(runId, activities);
+}
+
+/**
+ * 按 Run 累积公开模型用量；只有 durable 的 model.* 事件会生效，
+ * 重复/乱序事件由 applyModelCallEvent 按 model_call_id 幂等合并。
+ */
+function rememberRunUsage(
+  setRunUsages: Dispatch<SetStateAction<Map<string, RunUsageState>>>,
+  runId: string,
+  event: AgentEventEnvelope,
+): void {
+  setRunUsages((current) => {
+    const previous = current.get(runId) ?? emptyRunUsage(runId);
+    const next = applyModelCallEvent(previous, event);
+    if (next === previous) return current;
+    const updated = new Map(current);
+    updated.set(runId, next);
+    return updated;
+  });
+}
+
+function runTerminalStatus(status: string): RunTerminalStatus | null {
+  if (status === "succeeded") return "succeeded";
+  if (status === "failed") return "failed";
+  if (status === "cancelled") return "cancelled";
+  if (status === "timed_out") return "timeout";
+  return null;
+}
+
+/**
+ * Keep the error code carried by a durable `run.failed` event when the status
+ * endpoint does not give a specific one (older backends masked every failure as
+ * `run_failed`). The status response stays the primary source.
+ */
+function withObservedRunError(
+  status: AgentRunStatus,
+  observedErrorCode: string | undefined,
+): AgentRunStatus {
+  if (status.status !== "failed" || !observedErrorCode) return status;
+  if (status.safe_error_code && status.safe_error_code !== "run_failed") {
+    return status;
+  }
+  return { ...status, safe_error_code: observedErrorCode };
+}
 
 export default function ChatPage() {
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  // 记住当前会话，离开聊天页面（如进入自定义设置）再返回时可恢复原会话。
+  // 初始挂载时 activeSessionId 为 null，此时不能清空已保存的会话，
+  // 否则恢复记录会在 initialize 读取之前被抹掉。
+  useEffect(() => {
+    if (activeSessionId) rememberChatSessionId(activeSessionId);
+  }, [activeSessionId]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [activeRun, setActiveRun] = useState<ActiveRun | null>(null);
   const [loading, setLoading] = useState(false);
-  // 模型选择相关状态
-  const [selectedModel, setSelectedModel] = useState('gpt-3.5-turbo');
-  const [selectedProvider, setSelectedProvider] = useState('openai');
-  // 角色选择相关状态
-  const [selectedRole, setSelectedRole] = useState('preset-1'); // 默认选择第一个预设角色
-  // API 管理模态框状态
-  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
-
-  const { token } = theme.useToken();
-  const { isDarkMode } = useAppTheme();
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  // 使用聊天存储
-  const {
-    sessions,
-    chatMessages: rawChatMessages,
+  const [cancelling, setCancelling] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [answeringQuestion, setAnsweringQuestion] = useState(false);
+  const [answerError, setAnswerError] = useState<string | null>(null);
+  const [decidingApproval, setDecidingApproval] = useState(false);
+  // Set once the approval receipt is durable: the decision is recorded and the
+  // execution it authorized now runs on its own. The approval card is already
+  // collapsed, so the bottom bar carries the execution state instead.
+  const [authorizedExecution, setAuthorizedExecution] = useState<string | null>(
+    null,
+  );
+  const [reconciling, setReconciling] = useState(false);
+  const [resolvedInteraction, setResolvedInteraction] =
+    useState<ResolvedInteraction | null>(null);
+  // Approvals whose command receipt is already durable. The cached Run status can
+  // keep naming a decided approval while the resume command it authorized runs, so
+  // this local receipt record decides whether the approval form is still actionable.
+  const [decidedApprovalIds, setDecidedApprovalIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [approvalDetail, setApprovalDetail] = useState<AgentApprovalDetail | null>(
+    null,
+  );
+  const [approvalDetailLoading, setApprovalDetailLoading] = useState(false);
+  const [permissionMode, setPermissionMode] =
+    useState<PermissionMode>("manual");
+  // 网页检索配置来自服务端；choice 是尚未发送的“下一次 Run”意愿，
+  // preferences.allow_paid_calls 只是默认值，发送后不再受运行中的切换影响。
+  const [webRetrievalConfig, setWebRetrievalConfig] =
+    useState<WebRetrievalConfig | null>(null);
+  const [webRetrievalConfigLoading, setWebRetrievalConfigLoading] =
+    useState(true);
+  const [webRetrievalChoice, setWebRetrievalChoice] = useState<boolean | null>(
+    null,
+  );
+  const webRetrievalRunsRef = useRef<Set<string>>(new Set());
+  const [answeredQuestionKey, setAnsweredQuestionKey] = useState<string | null>(
+    null,
+  );
+  const [sessionSearch, setSessionSearch] = useState("");
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const nearBottomRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  const scrollSessionRef = useRef<string | null>(null);
+  const forceScrollRef = useRef(false);
+  const activeSessionRef = useRef<string | null>(null);
+  const activeRunRef = useRef<ActiveRun | null>(null);
+  const watchControllerRef = useRef<AbortController | null>(null);
+  const watchGenerationRef = useRef(0);
+  const restoreGenerationRef = useRef(0);
+  const identityEpochRef = useRef(0);
+  const principalEpochRef = useRef(0);
+  const identityRequestRef = useRef<IdentityRequest | null>(null);
+  const busyTokenSequenceRef = useRef(0);
+  const workingTokenRef = useRef<number | null>(null);
+  const cancellationTokenRef = useRef<number | null>(null);
+  const runActivitiesRef = useRef<Map<string, ChatActivity[]>>(new Map());
+  // 当前页面按 Run 保存公开用量摘要；Session 切换时清空，由 durable 重放重建。
+  const [runUsages, setRunUsages] = useState<Map<string, RunUsageState>>(
+    () => new Map(),
+  );
+  const messagesRef = useRef<Message[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+  const resolvedInteractionShownAtRef = useRef(0);
+  const resolvedInteractionDismissTimerRef = useRef<number | null>(null);
+  // Per-Session / per-Run projections live outside this page so a Session
+  // switch neither loses the other Sessions' state nor aborts their Runs.
+  const cachedSessions = useRunExecutionStore((state) => state.sessions);
+  const cachedRuns = useRunExecutionStore((state) => state.runs);
+  // Server-owned Session activity + unread watermark, kept in the same store so
+  // the sidebar does not need a second source of truth.
+  const cachedSessionMeta = useRunExecutionStore((state) => state.sessionMeta);
+  const sessionRunStatuses = useMemo(() => {
+    const statuses = new Map<string, RunExecutionStatus>();
+    for (const [sessionId, view] of cachedSessions) {
+      if (!view.activeRunId) continue;
+      const run = cachedRuns.get(view.activeRunId);
+      if (!run || RUN_EXECUTION_TERMINAL_STATUSES.has(run.status)) continue;
+      statuses.set(sessionId, run.status);
+    }
+    const currentRun = activeRun;
+    if (
+      activeSessionId &&
+      currentRun &&
+      currentRun.sessionId === activeSessionId &&
+      !TERMINAL_STATUSES.has(currentRun.status)
+    ) {
+      statuses.set(activeSessionId, toRunExecutionStatus(currentRun.status));
+    }
+    return statuses;
+  }, [activeRun, activeSessionId, cachedRuns, cachedSessions]);
+  const runEventErrorsRef = useRef<Map<string, string>>(new Map());
+  // Historical attempt replays each get their own controller so a session switch
+  // or a newer restore can stop them before they touch the current view.
+  const replayControllersRef = useRef<Set<AbortController>>(new Set());
+  const [composerIdentityEpoch, setComposerIdentityEpoch] = useState(0);
+  // 发送确定失败后回填到 Composer 的输入快照；token 保证只恢复一次，
+  // 且 Composer 只填充仍为空的部分，不覆盖用户较新的编辑。
+  const [draftRestore, setDraftRestore] = useState<ChatDraftRestore | null>(null);
+  // 草稿按「身份代次 + Session」隔离；activeSessionId 为空时用临时作用域。
+  const draftScope = chatDraftScope(
+    principalEpochRef.current,
     activeSessionId,
-    createSession,
-    sendMessage,
-    updateMessage,
-    switchSession,
-    deleteSession,
-    updateSessionTitle,
-  } = useChatStore();
-
-  // 确保 chatMessages 是一个 Map 对象
-  const chatMessages = rawChatMessages && typeof rawChatMessages.get === 'function' 
-    ? rawChatMessages 
-    : new Map();
-
-  // 确保有一个活跃会话
+  );
   useEffect(() => {
-    if (!activeSessionId && sessions.length === 0) {
-      createSession();
-    }
-  }, [activeSessionId, sessions.length, createSession]);
-
-  // 获取当前会话的消息
-  const currentMessages = activeSessionId && chatMessages && typeof chatMessages.get === 'function' 
-    ? chatMessages.get(activeSessionId) || [] 
-    : [];
-
-  // 处理模型选择变化
-  const handleModelChange = (modelId: string, provider: string) => {
-    setSelectedModel(modelId);
-    setSelectedProvider(provider);
-  };
-
-  // 从 Store 获取所有自定义角色
-  const customRoles = useRoleStore((s) => s.customRoles);
-
-  // 处理角色选择变化
-  const handleRoleChange = (roleId: string) => {
-    setSelectedRole(roleId);
-  };
-
-  // 获取当前选中角色的详细信息
-  const getSelectedRole = () => {
-    // 合并预设角色和自定义角色
-    const allRoles = [...presetRoles, ...customRoles];
-    // 查找选中的角色
-    return allRoles.find(role => role.id === selectedRole);
-  };
-
-  // 打开 API 管理模态框
-  const handleOpenSettings = () => {
-    setIsApiKeyModalOpen(true);
-  };
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [currentMessages, loading]);
-
-  const handleSend = async (text: string, contextItems: SearchResultItem[]) => {
-    if (!text.trim() && contextItems.length === 0) return;
-    if (!activeSessionId) return;
-
-    // 1. UI 消息构建
-    // 创建 userMessage
-    const userMessage = {
-      id: uuidv4(),
-      role: 'user' as const,
-      content: text, // 仅存放纯文本，保持界面整洁
-      createdAt: new Date(),
-      extra: { contextItems } // 将 contextItems 存入 extra 字段，用于元数据持久化
-    };
-
-    // 添加用户消息到存储中
-    sendMessage(activeSessionId, userMessage);
-
-    // 2. 后端 Payload 构建 (RAG)
-    // 准备格式化的消息
-    const formattedMessages = [
-      ...currentMessages.map((msg: Message) => ({
-        role: msg.role,
-        content: msg.content
-      }))
-    ];
-
-    // 构建用户消息
-    let userContent = text;
-    if (contextItems.length > 0) {
-      // 将 contextItems 格式化为 XML 字符串
-      const contextXml = contextItems.map(item => {
-        return `<Entity id="${item.id}" source="${item.source}" sourceId="${item.sourceId}">${item.title}</Entity>`;
-      }).join('\n');
-      
-      // 将格式化后的 Context 拼接到 Prompt 中
-      userContent = `Context:\n${contextXml}\n\nUser Question:\n${text}`;
-    }
-    
-    formattedMessages.push({ role: 'user', content: userContent });
-
-    // 3. 请求发送
+    setDraftRestore(null);
+  }, [activeSessionId, composerIdentityEpoch]);
+  const { isDarkMode } = useAppTheme();
+  const router = useRouter();
+  // 重新读取服务端网页检索配置。403/不可读时清空本地投影并给出可读原因；
+  // 网络错误保留旧值，避免把“暂时读不到”误判成“未配置”。
+  const refreshWebRetrievalConfig = useCallback(async (signal?: AbortSignal) => {
     try {
-      // 开始加载状态
-      setLoading(true);
-      
-      // 为 AI 回复创建一个占位消息
-      const aiMessageId = uuidv4();
-      const aiMessage = {
-        id: aiMessageId,
-        role: 'assistant' as const,
-        content: '',
-        createdAt: new Date()
-      };
-      sendMessage(activeSessionId, aiMessage);
-
-      // Get the selected role's prompt config
-      const selectedRoleObj = getSelectedRole();
-      const prompt_config = selectedRoleObj ? selectedRoleObj.promptConfig : undefined;
-
-      // 工具调用 ID 映射，用于跟踪正在运行的工具调用
-      const toolCallMap = new Map<string, string>();
-      
-      // 🌟 核心修复 1：在内存中创建一个变量，用来不断累加后端传来的碎片文本
-      let accumulatedContent = '';
-
-      // Call the backend API
-      await chatWithBackend({
-        messages: formattedMessages,
-        provider: selectedProvider,
-        model: selectedModel,
-        temperature: selectedRoleObj?.temperature || 0.7,
-        prompt_config,
-        onMessageChunk: (chunk) => {
-          // 🌟 每次收到新字，拼接到完整字符串上
-          accumulatedContent += chunk;
-          // 把拼接好的【完整文本】交给 Store 去渲染
-          updateMessage(activeSessionId, accumulatedContent, aiMessageId);
-        },
-        onToolStart: (name, inputs) => {
-          // 生成工具调用 ID
-          const toolCallId = `${name}-${Date.now()}`;
-          toolCallMap.set(name, toolCallId);
-          
-          // 创建工具调用对象
-          const toolCall: ToolCall = {
-            id: toolCallId,
-            name,
-            inputs,
-            status: 'running'
-          };
-          
-          // 🌟 核心修复 2：传入 accumulatedContent 而不是 ''，防止工具调用时清空已有正文
-          updateMessage(activeSessionId, accumulatedContent, aiMessageId, toolCall);
-        },
-        onToolEnd: (name, output) => {
-          // 获取工具调用 ID
-          const toolCallId = toolCallMap.get(name);
-          if (toolCallId) {
-            // 更新工具调用状态
-            const toolCall: ToolCall = {
-              id: toolCallId,
-              name,
-              status: 'success',
-              output
-            };
-            
-            // 🌟 核心修复 3：同样传入 accumulatedContent
-            updateMessage(activeSessionId, accumulatedContent, aiMessageId, toolCall);
-          }
-        },
-        onError: (error) => {
-          // 更新 AI 消息的错误内容
-          updateMessage(activeSessionId, `Error: ${error}`);
-        },
-        onComplete: () => {
-          // 完成加载状态
-          setLoading(false);
-        }
-      });
+      const config = await agentClient.getWebRetrievalConfig(signal);
+      if (signal?.aborted) return null;
+      setWebRetrievalConfig(config);
+      setWebRetrievalConfigLoading(false);
+      return config;
     } catch (error) {
-      console.error('Error sending message:', error);
-      
-      // Update the AI message with the error content
-      updateMessage(activeSessionId, `Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
-      setLoading(false);
+      if (signal?.aborted) return null;
+      setWebRetrievalConfigLoading(false);
+      if (error instanceof ApiError && (error.status === 403 || error.status === 401)) {
+        setWebRetrievalConfig(null);
+        setErrorMessage("无法读取网页检索配置：当前账号没有权限。");
+      }
+      return null;
     }
-  };
+  }, []);
+  const selection = useChatModelStore((state) => state.selection);
+  const setChatSelection = useChatModelStore((state) => state.setSelection);
+  const apiConfig = useApiStore((state) => state.config);
+  const {
+    isHistoryOpen,
+    closeHistory,
+    registerNewChatAction,
+    registerOpenSession,
+  } = useChatNavigation();
+
+  const selectedProviderConfig = selection
+    ? apiConfig[selection.provider as keyof typeof apiConfig]
+    : undefined;
+  const selectionUsable = Boolean(
+    selection &&
+      selectedProviderConfig?.enabled &&
+      (selectedProviderConfig.apiKey || selection.provider === "ollama") &&
+      selectedProviderConfig.endpoint,
+  );
+  // Resuming a parked Run sends a model command, so the action is only offered
+  // when the same credential/model resolution the resume path uses succeeds.
+  const reconcileModelTarget = useMemo(
+    () => resolveModelCommandTarget(),
+    [selection, apiConfig],
+  );
+  const reconcileBlockedReason =
+    "error" in reconcileModelTarget ? reconcileModelTarget.error : null;
+
+  // GENUI availability follows the currently selected model/deployment. Start
+  // fail-closed and force-revalidate on mount, session switches and whenever the
+  // model or its API config changes, bypassing the process-wide capability cache
+  // so switching the server's GenUI deployment flag is observed without a reload.
+  const [genuiAvailable, setGenuiAvailable] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const sessionId = activeSessionId;
+    setGenuiAvailable(false);
+    const providerConfig = selection
+      ? apiConfig[selection.provider as keyof typeof apiConfig]
+      : undefined;
+    if (!selection || !providerConfig) return;
+    const modelCommand = resolveModelCommandTarget();
+    if ("error" in modelCommand) return;
+    void resolveGenuiSupport(modelCommand.target.model, { force: true }).then(
+      (support) => {
+        if (cancelled || activeSessionRef.current !== sessionId) return;
+        setGenuiAvailable(support.supported && support.specVersion !== null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSessionId, selection, apiConfig]);
+
+  const handleModelChange = useCallback(
+    (modelId: string, provider: string) => {
+      setChatSelection(modelId, provider);
+    },
+    [setChatSelection],
+  );
+
+  const updateActiveRun = useCallback(
+    (status: AgentRunStatus, sessionId: string) => {
+      const run = { ...status, sessionId };
+      activeRunRef.current = run;
+      setActiveRun(run);
+      // Mirror the authoritative Run status so the sidebar keeps showing it
+      // while the user is looking at another Session.
+      const store = useRunExecutionStore.getState();
+      const projection = toRunExecutionStatus(status.status);
+      store.saveRunSnapshot({
+        runId: status.run_id,
+        sessionId,
+        status: projection,
+        stateVersion: status.state_version,
+        activities: runActivitiesRef.current.get(status.run_id) ?? [],
+        durableSequence: status.last_durable_sequence ?? 0,
+      });
+    },
+    [],
+  );
+
+  const isCurrentIdentity = useCallback((identity: IdentityRequest) => {
+    return (
+      identityEpochRef.current === identity.epoch &&
+      !identity.controller.signal.aborted
+    );
+  }, []);
+
+  // Background Run state lives in the application-level projection: the global
+  // event client and its reconciler own that projection, ChatPage only reports
+  // which Session the user is currently looking at (used for read + policy).
+  useEffect(() => {
+    useRunExecutionStore.getState().setActiveSession(activeSessionId);
+  }, [activeSessionId]);
+
+  const operationForSession = useCallback(
+    (sessionId: string, runId?: string): SessionOperation | null => {
+      const identity = identityRequestRef.current;
+      if (
+        !identity ||
+        !isCurrentIdentity(identity) ||
+        activeSessionRef.current !== sessionId
+      ) {
+        return null;
+      }
+      return { identity, sessionId, runId };
+    },
+    [isCurrentIdentity],
+  );
+
+  const isCurrentOperation = useCallback(
+    (operation: SessionOperation) =>
+      isCurrentIdentity(operation.identity) &&
+      activeSessionRef.current === operation.sessionId &&
+      (operation.runId === undefined ||
+        activeRunRef.current?.run_id === operation.runId),
+    [isCurrentIdentity],
+  );
+
+  const acquireWorkingToken = useCallback(() => {
+    const token = ++busyTokenSequenceRef.current;
+    workingTokenRef.current = token;
+    setWorking(true);
+    return token;
+  }, []);
+
+  const releaseWorkingToken = useCallback((token: number) => {
+    if (workingTokenRef.current !== token) return;
+    workingTokenRef.current = null;
+    setWorking(false);
+  }, []);
+
+  const acquireCancellationToken = useCallback(() => {
+    const token = ++busyTokenSequenceRef.current;
+    cancellationTokenRef.current = token;
+    setCancelling(true);
+    return token;
+  }, []);
+
+  const releaseCancellationToken = useCallback((token: number) => {
+    if (cancellationTokenRef.current !== token) return;
+    cancellationTokenRef.current = null;
+    setCancelling(false);
+  }, []);
+
+  const markResolvedInteractionShown = useCallback(() => {
+    resolvedInteractionShownAtRef.current = Date.now();
+    if (resolvedInteractionDismissTimerRef.current !== null) {
+      window.clearTimeout(resolvedInteractionDismissTimerRef.current);
+      resolvedInteractionDismissTimerRef.current = null;
+    }
+  }, []);
+
+  const clearResolvedInteraction = useCallback(() => {
+    if (resolvedInteractionDismissTimerRef.current !== null) {
+      window.clearTimeout(resolvedInteractionDismissTimerRef.current);
+      resolvedInteractionDismissTimerRef.current = null;
+    }
+    setResolvedInteraction(null);
+    setAuthorizedExecution(null);
+  }, []);
+
+  // Both a decided approval and an answered question leave a read-only
+  // summary in the composer slot. The resumed Run reports activity almost
+  // immediately, so honoring the first activity event verbatim made the
+  // summary unreadable; keep it on screen for a short minimum instead.
+  const requestResolvedInteractionDismiss = useCallback(() => {
+    setAuthorizedExecution(null);
+    if (resolvedInteractionDismissTimerRef.current !== null) return;
+    const remaining =
+      RESOLVED_INTERACTION_MIN_VISIBLE_MS -
+      (Date.now() - resolvedInteractionShownAtRef.current);
+    if (remaining <= 0) {
+      setResolvedInteraction(null);
+      return;
+    }
+    resolvedInteractionDismissTimerRef.current = window.setTimeout(() => {
+      resolvedInteractionDismissTimerRef.current = null;
+      setResolvedInteraction(null);
+    }, remaining);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (resolvedInteractionDismissTimerRef.current !== null) {
+        window.clearTimeout(resolvedInteractionDismissTimerRef.current);
+        resolvedInteractionDismissTimerRef.current = null;
+      }
+    },
+    [],
+  );
+
+  const acknowledgeRead = useCallback(
+    async (sessionId: string, position: number, signal?: AbortSignal) => {
+      if (position <= 0) return;
+      try {
+        const state = await agentClient.markSessionRead(
+          sessionId,
+          position,
+          signal,
+        );
+        // The server owns the watermark: mirror its monotonic answer, never the
+        // requested position, so a stale tab cannot roll the read cursor back.
+        useRunExecutionStore
+          .getState()
+          .markSessionRead(sessionId, state.read_position, {
+            maxPosition: state.max_position,
+            unreadCount: state.unread_count,
+            unreadRunId: state.unread_run_id ?? null,
+          });
+      } catch {
+        // A failed acknowledgement must leave the unread marker in place.
+      }
+    },
+    [],
+  );
+
+  const loadTranscript = useCallback(
+    async (
+      sessionId: string,
+      identity?: IdentityRequest,
+      restoreGeneration?: number,
+      // A terminal transcript must not overwrite the view of a newer attempt.
+      expectedRunId?: string,
+    ): Promise<TranscriptEntry[] | null> => {
+      const isCurrentLoad = () =>
+        (!identity ||
+          (isCurrentIdentity(identity) &&
+            activeSessionRef.current === sessionId)) &&
+        (restoreGeneration === undefined ||
+          restoreGenerationRef.current === restoreGeneration) &&
+        (expectedRunId === undefined ||
+          activeRunRef.current?.run_id === expectedRunId);
+      if (!isCurrentLoad()) return null;
+      const transcript = await agentClient.getTranscript(
+        sessionId,
+        identity?.controller.signal,
+      );
+      if (!isCurrentLoad()) return null;
+      setMessages((current) =>
+        isCurrentLoad() ? transcriptMessages(transcript) : current,
+      );
+      // The Transcript loaded, so this Session's readable results have actually
+      // been shown. Only now is it safe to advance the durable read watermark.
+      if (activeSessionRef.current === sessionId) {
+        const position = transcript.reduce(
+          (max, entry) => Math.max(max, entry.position ?? 0),
+          0,
+        );
+        void acknowledgeRead(sessionId, position, identity?.controller.signal);
+      }
+      return transcript;
+    },
+    [acknowledgeRead, isCurrentIdentity],
+  );
+
+  const watchRun = useCallback(
+    async (
+      sessionId: string,
+      runId: string,
+      afterSequence: number,
+      requestedIdentity?: IdentityRequest,
+      // Deltas that already landed in the transcript before a reload are replayed
+      // by the event log; skip them so the answer text is not duplicated.
+      skipAnswerChars = 0,
+    ): Promise<void> => {
+      const identity = requestedIdentity ?? identityRequestRef.current;
+      if (!identity) return;
+      const operation = { identity, sessionId, runId };
+      if (!isCurrentOperation(operation)) return;
+      watchControllerRef.current?.abort();
+      const controller = new AbortController();
+      const abortForIdentityChange = () => controller.abort();
+      identity.controller.signal.addEventListener(
+        "abort",
+        abortForIdentityChange,
+        {
+          once: true,
+        },
+      );
+      if (identity.controller.signal.aborted) controller.abort();
+      if (controller.signal.aborted) {
+        identity.controller.signal.removeEventListener(
+          "abort",
+          abortForIdentityChange,
+        );
+        return;
+      }
+      watchControllerRef.current = controller;
+      const generation = ++watchGenerationRef.current;
+      const subscriptionId = `${runId}:${generation}`;
+      const executionStore = useRunExecutionStore.getState();
+      executionStore.saveRunSnapshot({ runId, sessionId, status: "running" });
+      executionStore.registerSubscription(runId, subscriptionId);
+      setLoading(true);
+      setErrorMessage(null);
+      const isCurrentWatch = () =>
+        generation === watchGenerationRef.current &&
+        !controller.signal.aborted &&
+        isCurrentOperation(operation);
+
+      const applyStatus = (status: AgentRunStatus) => {
+        if (!isCurrentWatch()) return;
+        updateActiveRun(status, sessionId);
+      };
+
+      let deltaCharsToSkip = skipAnswerChars;
+
+      try {
+        const status = await agentClient.watchRun(sessionId, runId, {
+          afterSequence,
+          signal: controller.signal,
+          onEvent: (event: AgentEventEnvelope) => {
+            if (!isCurrentWatch()) return;
+            if (event.event_type === "run.failed") {
+              const errorCode = event.payload.error_code;
+              if (typeof errorCode === "string" && errorCode.length > 0) {
+                runEventErrorsRef.current.set(runId, errorCode);
+              }
+            }
+            if (
+              event.durability === "ephemeral_delta" &&
+              event.event_type === "message.delta" &&
+              typeof event.payload.text === "string"
+            ) {
+              const delta = event.payload.text;
+              let text = delta;
+              if (deltaCharsToSkip > 0) {
+                if (delta.length <= deltaCharsToSkip) {
+                  deltaCharsToSkip -= delta.length;
+                  return;
+                }
+                text = delta.slice(deltaCharsToSkip);
+                deltaCharsToSkip = 0;
+              }
+              const execution = useRunExecutionStore.getState();
+              const currentExecution = execution.runFor(runId);
+              if (currentExecution) {
+                execution.applyProgressDelta({
+                  runId,
+                  progressVersion: currentExecution.progressVersion + 1,
+                  delta: text,
+                });
+              }
+              setMessages((current) =>
+                isCurrentWatch() ? appendDelta(current, runId, text) : current,
+              );
+            }
+            if (event.event_type === "approval.requested") {
+              void agentClient
+                .getRunStatus(sessionId, runId, controller.signal)
+                .then((status) => {
+                  if (isCurrentWatch()) applyStatus(status);
+                })
+                .catch(() => {
+                  if (isCurrentWatch()) {
+                    setErrorMessage("无法读取审批状态，请刷新会话。");
+                  }
+                });
+            }
+            if (
+              event.event_type === "user_input.requested" ||
+              event.event_type === "user_input.answered"
+            ) {
+              void agentClient
+                .getRunStatus(sessionId, runId, controller.signal)
+                .then((status) => {
+                  if (isCurrentWatch()) applyStatus(status);
+                })
+                .catch(() => {
+                  if (isCurrentWatch()) {
+                    setErrorMessage("无法读取提问状态，请刷新会话。");
+                  }
+                });
+            }
+            if (event.durability === "durable_fact") {
+              // The recorded approval already continued the run; keep its
+              // read-only summary readable for a moment before dismissing it.
+              requestResolvedInteractionDismiss();
+              rememberActivity(runActivitiesRef.current, runId, event);
+              rememberRunUsage(setRunUsages, runId, event);
+              if (typeof event.sequence === "number") {
+                useRunExecutionStore.getState().applyDurableEvent({
+                  runId,
+                  sequence: event.sequence,
+                  status: durableRunStatus(event.event_type),
+                  activities: runActivitiesRef.current.get(runId) ?? [],
+                });
+              }
+              setMessages((current) =>
+                isCurrentWatch()
+                  ? applyActivityEventToMessages(current, runId, event)
+                  : current,
+              );
+            }
+          },
+          onStatus: applyStatus,
+        });
+        if (!isCurrentWatch()) return;
+        const observedErrorCode = runEventErrorsRef.current.get(runId);
+        runEventErrorsRef.current.delete(runId);
+        const reconciled = withObservedRunError(status, observedErrorCode);
+        updateActiveRun(reconciled, sessionId);
+        await loadTranscript(sessionId, identity, undefined, runId);
+        if (!isCurrentWatch()) return;
+        const collectedActivities = runActivitiesRef.current.get(runId) ?? [];
+        runActivitiesRef.current.delete(runId);
+        const terminal = runTerminalStatus(reconciled.status);
+        setMessages((current) => {
+          if (!isCurrentOperation(operation)) return current;
+          return applyActivityTerminalStatus(
+            mergeRunActivities(current, runId, collectedActivities),
+            runId,
+            terminal,
+          );
+        });
+        if (!isCurrentWatch()) return;
+        setMessages((current) => {
+          const latestRun = activeRunRef.current;
+          if (
+            !isCurrentOperation(operation) ||
+            latestRun?.run_id !== runId ||
+            latestRun.state_version !== reconciled.state_version ||
+            latestRun.status !== reconciled.status
+          ) {
+            return current;
+          }
+          return ensureTerminalAssistant(current, { ...reconciled, sessionId });
+        });
+      } catch (error) {
+        if (!isCurrentWatch()) return;
+        setErrorMessage(safeErrorMessage(error));
+      } finally {
+        controller.abort();
+        useRunExecutionStore
+          .getState()
+          .clearSubscription(runId, subscriptionId);
+        if (generation === watchGenerationRef.current) {
+          watchGenerationRef.current += 1;
+          setLoading(false);
+          watchControllerRef.current = null;
+        }
+        identity.controller.signal.removeEventListener(
+          "abort",
+          abortForIdentityChange,
+        );
+      }
+    },
+    [
+      isCurrentOperation,
+      loadTranscript,
+      requestResolvedInteractionDismiss,
+      updateActiveRun,
+    ],
+  );
+
+  // Rebuild the activity timeline for a run that already finished. The journal
+  // keeps its durable events, so replaying them from sequence 0 is enough; live
+  // deltas are ignored here because the transcript already has the final text.
+  const replayRunActivities = useCallback(
+    async (
+      sessionId: string,
+      runId: string,
+      identity: IdentityRequest,
+      restoreGeneration?: number,
+      visibleRunIds?: Set<string>,
+    ): Promise<void> => {
+      // Only the attempt currently displayed for its turn may decorate messages.
+      if (visibleRunIds && !visibleRunIds.has(runId)) return;
+      const controller = new AbortController();
+      const abortForIdentityChange = () => controller.abort();
+      identity.controller.signal.addEventListener(
+        "abort",
+        abortForIdentityChange,
+        {
+          once: true,
+        },
+      );
+      if (identity.controller.signal.aborted) return;
+      replayControllersRef.current.add(controller);
+      const isCurrentReplay = () =>
+        !controller.signal.aborted &&
+        isCurrentIdentity(identity) &&
+        activeSessionRef.current === sessionId &&
+        (restoreGeneration === undefined ||
+          restoreGenerationRef.current === restoreGeneration) &&
+        (!visibleRunIds || visibleRunIds.has(runId));
+      try {
+        const status = await agentClient.watchRun(sessionId, runId, {
+          afterSequence: 0,
+          signal: controller.signal,
+          onEvent: (event: AgentEventEnvelope) => {
+            if (!isCurrentReplay()) return;
+            if (event.durability !== "durable_fact") return;
+            if (event.event_type === "run.failed") {
+              const errorCode = event.payload.error_code;
+              if (typeof errorCode === "string" && errorCode.length > 0) {
+                runEventErrorsRef.current.set(runId, errorCode);
+              }
+            }
+            // Rows are applied together with the Run outcome below: rendering a
+            // partially replayed timeline would advertise an unknown result for
+            // a Run whose outcome the journal already knows.
+            rememberActivity(runActivitiesRef.current, runId, event);
+            rememberRunUsage(setRunUsages, runId, event);
+          },
+        });
+        if (!isCurrentReplay()) return;
+        const observedErrorCode = runEventErrorsRef.current.get(runId);
+        runEventErrorsRef.current.delete(runId);
+        const currentRun = activeRunRef.current;
+        if (currentRun?.run_id === runId) {
+          const reconciled = withObservedRunError(
+            currentRun,
+            observedErrorCode,
+          );
+          if (reconciled !== currentRun) {
+            updateActiveRun(reconciled, currentRun.sessionId);
+          }
+        }
+        const activities = runActivitiesRef.current.get(runId) ?? [];
+        runActivitiesRef.current.delete(runId);
+        const terminal = runTerminalStatus(status.status);
+        setMessages((current) =>
+          isCurrentReplay()
+            ? applyActivityTerminalStatus(
+                mergeRunActivities(current, runId, activities),
+                runId,
+                terminal,
+              )
+            : current,
+        );
+      } catch {
+        // Best effort: a failed replay leaves the timeline empty, not broken.
+      } finally {
+        identity.controller.signal.removeEventListener(
+          "abort",
+          abortForIdentityChange,
+        );
+        replayControllersRef.current.delete(controller);
+        runActivitiesRef.current.delete(runId);
+      }
+    },
+    [isCurrentIdentity, updateActiveRun],
+  );
+
+  const restoreSession = useCallback(
+    async (sessionId: string, requestedIdentity?: IdentityRequest) => {
+      const identity =
+        requestedIdentity ?? identityRequestRef.current ?? undefined;
+      if (!identity || !isCurrentIdentity(identity)) return;
+      // Hand the outgoing Session's projection to the cache before clearing it,
+      // so returning to that Session later restores messages and activity
+      // timeline while its backend Run keeps executing.
+      const outgoingSessionId = activeSessionRef.current;
+      if (outgoingSessionId && outgoingSessionId !== sessionId) {
+        const store = useRunExecutionStore.getState();
+        store.ensureSession(outgoingSessionId);
+        store.setSessionMessages(outgoingSessionId, messagesRef.current);
+        const outgoingRun = activeRunRef.current;
+        if (outgoingRun && outgoingRun.sessionId === outgoingSessionId) {
+          store.saveRunSnapshot({
+            runId: outgoingRun.run_id,
+            sessionId: outgoingSessionId,
+            status: toRunExecutionStatus(outgoingRun.status),
+            activities: runActivitiesRef.current.get(outgoingRun.run_id) ?? [],
+            durableSequence: outgoingRun.last_durable_sequence ?? 0,
+          });
+        }
+      }
+      const restoreGeneration = ++restoreGenerationRef.current;
+      const isCurrentRestore = () =>
+        restoreGenerationRef.current === restoreGeneration &&
+        isCurrentIdentity(identity) &&
+        activeSessionRef.current === sessionId;
+      activeSessionRef.current = sessionId;
+      setActiveSessionId(sessionId);
+      activeRunRef.current = null;
+      setActiveRun(null);
+      setMessages([]);
+      runActivitiesRef.current.clear();
+      setRunUsages(new Map());
+      setErrorMessage(null);
+      setAnswerError(null);
+      setAnsweringQuestion(false);
+      watchControllerRef.current?.abort();
+      watchControllerRef.current = null;
+      watchGenerationRef.current += 1;
+      for (const controller of replayControllersRef.current) controller.abort();
+      replayControllersRef.current.clear();
+      setLoading(false);
+      cancellationTokenRef.current = null;
+      setCancelling(false);
+      // Paint the cached projection immediately; the transcript fetch below
+      // remains authoritative for durable messages.
+      const cachedStore = useRunExecutionStore.getState();
+      const cachedView = cachedStore.sessions.get(sessionId);
+      if (cachedView && cachedView.messages.length > 0) {
+        setMessages(cachedView.messages);
+      }
+      let cachedRunActive = false;
+      for (const [runId, cachedRun] of cachedStore.runs) {
+        if (cachedRun.sessionId !== sessionId) continue;
+        if (cachedRun.activities.length > 0) {
+          runActivitiesRef.current.set(runId, cachedRun.activities);
+        }
+        // The cached projection carries no per-message outcome: apply the last
+        // observed Run status so a finished attempt never renders as an unknown
+        // result while its activity replay is still in flight.
+        const cachedTerminal = runTerminalStatus(cachedRun.status);
+        if (cachedTerminal) {
+          setMessages((current) =>
+            applyActivityTerminalStatus(current, runId, cachedTerminal),
+          );
+        } else {
+          cachedRunActive = true;
+        }
+      }
+      // A Run in this Session was still executing when the projection was
+      // cached: stay in the streaming state from the first paint so the
+      // composer and timeline do not present an unresolved result.
+      if (cachedRunActive) setLoading(true);
+      const entries = await loadTranscript(
+        sessionId,
+        identity,
+        restoreGeneration,
+      );
+      if (!isCurrentRestore()) return;
+      if (!entries) return;
+      const lastEntry = entries.at(-1);
+      if (!lastEntry) return;
+      const visibleRunIds = transcriptVisibleRunIds(entries);
+
+      const status = await agentClient.getRunStatus(
+        sessionId,
+        lastEntry.run_id,
+        identity?.controller.signal,
+      );
+      if (!isCurrentRestore()) return;
+      const currentRun = activeRunRef.current as ActiveRun | null;
+      if (currentRun && currentRun.run_id !== status.run_id) {
+        return;
+      }
+      updateActiveRun(status, sessionId);
+      setMessages((current) => {
+        const latestRun = activeRunRef.current as ActiveRun | null;
+        if (
+          !isCurrentRestore() ||
+          latestRun?.run_id !== status.run_id ||
+          latestRun.state_version !== status.state_version ||
+          latestRun.status !== status.status
+        ) {
+          return current;
+        }
+        return ensureTerminalAssistant(current, { ...status, sessionId });
+      });
+      if (isTerminal(status.status)) {
+        setLoading(false);
+        void replayRunActivities(
+          sessionId,
+          lastEntry.run_id,
+          identity,
+          restoreGeneration,
+          visibleRunIds,
+        );
+      } else {
+        // The live run is replayed from sequence 0 so the timeline that the
+        // transcript does not carry is rebuilt; streamed text already present in
+        // the transcript is skipped to avoid duplicating the partial answer.
+        const restoredAnswer =
+          [...entries]
+            .reverse()
+            .find(
+              (entry) =>
+                entry.role === "assistant" && entry.run_id === lastEntry.run_id,
+            )?.content ?? "";
+        void watchRun(
+          sessionId,
+          lastEntry.run_id,
+          0,
+          identity,
+          restoredAnswer.length,
+        );
+      }
+      // Older runs in the session were committed before this page loaded; their
+      // timelines are restored from the journal too, newest first and bounded.
+      const earlierRunIds: string[] = [];
+      const seen = new Set<string>([lastEntry.run_id]);
+      for (let index = entries.length - 1; index >= 0; index -= 1) {
+        const runId = entries[index].run_id;
+        if (seen.has(runId)) continue;
+        seen.add(runId);
+        earlierRunIds.push(runId);
+        if (earlierRunIds.length >= 20) break;
+      }
+      void (async () => {
+        for (const runId of earlierRunIds) {
+          if (!isCurrentRestore()) return;
+          await replayRunActivities(
+            sessionId,
+            runId,
+            identity,
+            restoreGeneration,
+            visibleRunIds,
+          );
+        }
+      })();
+    },
+    [
+      isCurrentIdentity,
+      loadTranscript,
+      replayRunActivities,
+      updateActiveRun,
+      watchRun,
+    ],
+  );
+
+  const refreshSessions = useCallback(
+    async (requestedIdentity?: IdentityRequest) => {
+      const identity =
+        requestedIdentity ?? identityRequestRef.current ?? undefined;
+      const summaries = await agentClient.listSessions(
+        identity?.controller.signal,
+      );
+      if (identity && !isCurrentIdentity(identity)) return [];
+      const nextSessions = summaries.map(sessionView);
+      setSessions(nextSessions);
+      // Session activity and the durable unread watermark are server-owned:
+      // replace the projection instead of deriving it from local timestamps.
+      const meta = new Map<string, SessionActivityMeta>();
+      for (const summary of summaries) {
+        meta.set(
+          summary.session_id,
+          sessionMetaFromActivity({
+            session_id: summary.session_id,
+            created_at: summary.created_at,
+            title: summary.title ?? null,
+            fallback_title: summary.fallback_title ?? null,
+            active_run_id: summary.active_run_id ?? null,
+            read_position: summary.read_position ?? 0,
+            max_position: summary.max_position ?? 0,
+            unread_count: summary.unread_count ?? 0,
+            unread_run_id: summary.unread_run_id ?? null,
+            last_run: summary.last_run ?? null,
+          }),
+        );
+      }
+      useRunExecutionStore.getState().replaceSessionMeta([...meta.values()]);
+      return nextSessions;
+    },
+    [isCurrentIdentity],
+  );
+
+  const refreshTitleWhenReady = useCallback(
+    (sessionId: string, identity: IdentityRequest) => {
+      void (async () => {
+        // The transcript commit now registers the title job server side, so a couple of bounded
+        // refreshes pick up the generated title without any global polling.
+        for (const delay of [2000, 6000, 12000]) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          if (!isCurrentIdentity(identity)) return;
+          try {
+            const summaries = await agentClient.listSessions(
+              identity.controller.signal,
+            );
+            if (!isCurrentIdentity(identity)) return;
+            setSessions(summaries.map(sessionView));
+            if (
+              summaries.some(
+                (summary) =>
+                  summary.session_id === sessionId &&
+                  Boolean(summary.title?.trim()),
+              )
+            ) {
+              return;
+            }
+          } catch {
+            return;
+          }
+        }
+      })();
+    },
+    [isCurrentIdentity],
+  );
+
+  // Shared by the "新建对话" entry and the "在新对话中讨论作品" intent:
+  // create the Session, refresh the sidebar list, then make it active.
+  const createSession = useCallback(
+    async (identity?: IdentityRequest) => {
+      const created = await agentClient.createSession(
+        newId(),
+        identity?.controller.signal,
+      );
+      if (identity && !isCurrentIdentity(identity)) return;
+      // 新会话确认后把临时草稿迁移到该 Session 的键，避免输入丢失。
+      migrateChatDraft(
+        chatDraftScope(principalEpochRef.current),
+        chatDraftScope(principalEpochRef.current, created.session_id),
+      );
+      await refreshSessions(identity);
+      if (identity && !isCurrentIdentity(identity)) return;
+      await restoreSession(created.session_id, identity);
+    },
+    [isCurrentIdentity, refreshSessions, restoreSession],
+  );
+
+  const initialize = useCallback(async () => {
+    const resumeSessionId = readChatSessionId();
+    identityRequestRef.current?.controller.abort();
+    const controller = new AbortController();
+    const identity: IdentityRequest = {
+      epoch: ++identityEpochRef.current,
+      principalEpoch: principalEpochRef.current,
+      controller,
+    };
+    identityRequestRef.current = identity;
+    watchControllerRef.current?.abort();
+    watchGenerationRef.current += 1;
+    restoreGenerationRef.current += 1;
+    workingTokenRef.current = null;
+    cancellationTokenRef.current = null;
+    activeSessionRef.current = null;
+    activeRunRef.current = null;
+    setActiveSessionId(null);
+    setActiveRun(null);
+    setMessages([]);
+    runActivitiesRef.current.clear();
+    setRunUsages(new Map());
+    setSessions([]);
+    setLoading(false);
+    setCancelling(false);
+    setWorking(false);
+    setErrorMessage(null);
+    setAnswerError(null);
+    setAnsweringQuestion(false);
+    // A different identity must never see the previous principal's Run
+    // projections or cached messages.
+    useRunExecutionStore.getState().clearIdentityScope();
+    // 网页检索配置随身份切换重新读取；旧身份的偏好与 Run 记录不能复用。
+    setWebRetrievalConfig(null);
+    setWebRetrievalConfigLoading(true);
+    setWebRetrievalChoice(null);
+    webRetrievalRunsRef.current.clear();
+    void agentClient
+      .getWebRetrievalConfig(controller.signal)
+      .then((config) => {
+        if (!isCurrentIdentity(identity)) return;
+        setWebRetrievalConfig(config);
+      })
+      .catch(() => {
+        if (!isCurrentIdentity(identity)) return;
+        setWebRetrievalConfig(null);
+      })
+      .finally(() => {
+        if (!isCurrentIdentity(identity)) return;
+        setWebRetrievalConfigLoading(false);
+      });
+    const hydrationToken = acquireWorkingToken();
+    try {
+      const nextSessions = await refreshSessions(identity);
+      if (!isCurrentIdentity(identity)) return;
+      // 「与 AI 讨论作品」要求引用落在新对话：不恢复上次会话，直接建一个空会话。
+      if (consumeNewChatIntent()) {
+        await createSession(identity);
+        return;
+      }
+      if (nextSessions.length > 0) {
+        const resumed = resumeSessionId
+          ? nextSessions.find((session) => session.id === resumeSessionId)
+          : undefined;
+        await restoreSession((resumed ?? nextSessions[0]).id, identity);
+      }
+    } catch (error) {
+      if (!isCurrentIdentity(identity)) return;
+      setErrorMessage(safeErrorMessage(error));
+    } finally {
+      releaseWorkingToken(hydrationToken);
+    }
+  }, [
+    acquireWorkingToken,
+    createSession,
+    isCurrentIdentity,
+    refreshSessions,
+    releaseWorkingToken,
+    restoreSession,
+  ]);
+
+  // 重新聚焦或回到页面时重读网页检索配置；运行中不会改写已冻结的 Run 意愿。
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void refreshWebRetrievalConfig();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, [refreshWebRetrievalConfig]);
+
+  // 单次网页检索意愿只属于当前会话，切会话/另起会话时不携带。
+  useEffect(() => {
+    setWebRetrievalChoice(null);
+  }, [activeSessionId]);
+
+  useEffect(() => {
+    void initialize();
+    const identityChanged = () => {
+      // 旧身份代次的草稿不能带到新身份；临时作用域与各 Session 键一起清理。
+      clearChatDraftsForEpoch(principalEpochRef.current);
+      principalEpochRef.current += 1;
+      setComposerIdentityEpoch((current) => current + 1);
+      setDraftRestore(null);
+      setSessionSearch("");
+      void initialize();
+    };
+    window.addEventListener(IDENTITY_CHANGED_EVENT, identityChanged);
+    return () => {
+      window.removeEventListener(IDENTITY_CHANGED_EVENT, identityChanged);
+      identityRequestRef.current?.controller.abort();
+      identityEpochRef.current += 1;
+      identityRequestRef.current = null;
+      watchControllerRef.current?.abort();
+      watchGenerationRef.current += 1;
+    };
+  }, [initialize]);
+
+  const followWriterRef = useRef<ReturnType<
+    typeof createFollowScrollWriter
+  > | null>(null);
+
+  useEffect(() => {
+    const writer = createFollowScrollWriter(
+      () => {
+        const container = scrollContainerRef.current;
+        if (!container) return;
+        // 单次读 scrollHeight、单次写 scrollTop；统一调度点避免同一帧两个写入者。
+        container.scrollTop = container.scrollHeight;
+        lastScrollTopRef.current = container.scrollTop;
+      },
+      () => nearBottomRef.current,
+    );
+    followWriterRef.current = writer;
+    return () => {
+      writer.dispose();
+      followWriterRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const writer = followWriterRef.current;
+    const sessionChanged = scrollSessionRef.current !== activeSessionId;
+    scrollSessionRef.current = activeSessionId;
+    const userJustSent = messages.at(-1)?.role === "user";
+    const forceScroll = forceScrollRef.current;
+    forceScrollRef.current = false;
+    if (sessionChanged || forceScroll || userJustSent) {
+      nearBottomRef.current = true;
+      // 会话切换/发送/主动回底保持立即定位；先取消在途跟随帧，防止旧目标覆盖。
+      writer?.cancel();
+      const container = scrollContainerRef.current;
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+        lastScrollTopRef.current = container.scrollTop;
+      }
+      return;
+    }
+    if (!nearBottomRef.current) return;
+    writer?.schedule();
+  }, [activeSessionId, messages]);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    const content = container?.firstElementChild;
+    if (!container || !content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (!nearBottomRef.current) return;
+      // 内容高度变化与消息更新合并到同一帧的同一个写入点。
+      followWriterRef.current?.schedule();
+    });
+    observer.observe(content);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [activeSessionId]);
+
+  const handleCreateSession = useCallback(async () => {
+    if (working || workingTokenRef.current !== null) return;
+    const identity = identityRequestRef.current ?? undefined;
+    const workingToken = acquireWorkingToken();
+    setErrorMessage(null);
+    try {
+      await createSession(identity);
+    } catch (error) {
+      if (!identity || isCurrentIdentity(identity))
+        setErrorMessage(safeErrorMessage(error));
+    } finally {
+      releaseWorkingToken(workingToken);
+    }
+  }, [
+    acquireWorkingToken,
+    createSession,
+    isCurrentIdentity,
+    releaseWorkingToken,
+    working,
+  ]);
+
+  const handleSwitchSession = useCallback(
+    async (sessionId: string) => {
+      if (
+        sessionId === activeSessionRef.current ||
+        working ||
+        workingTokenRef.current !== null
+      ) {
+        return;
+      }
+      const identity = identityRequestRef.current ?? undefined;
+      const workingToken = acquireWorkingToken();
+      try {
+        await restoreSession(sessionId, identity);
+      } catch (error) {
+        if (!identity || isCurrentIdentity(identity))
+          setErrorMessage(safeErrorMessage(error));
+      } finally {
+        releaseWorkingToken(workingToken);
+      }
+    },
+    [
+      acquireWorkingToken,
+      isCurrentIdentity,
+      releaseWorkingToken,
+      restoreSession,
+      working,
+    ],
+  );
+
+  const handleDeleteSession = useCallback(
+    async (sessionId: string) => {
+      if (working || workingTokenRef.current !== null) return;
+      const currentRun = activeRunRef.current;
+      if (
+        activeSessionRef.current === sessionId &&
+        currentRun &&
+        !isTerminal(currentRun.status)
+      ) {
+        setErrorMessage("当前会话正在生成回复，请稍后再删除。");
+        return;
+      }
+      if (!window.confirm("确定删除该会话吗？删除后无法恢复。")) return;
+      const identity = identityRequestRef.current ?? undefined;
+      setErrorMessage(null);
+      const workingToken = acquireWorkingToken();
+      try {
+        try {
+          await agentClient.deleteSession(
+            sessionId,
+            identity?.controller.signal,
+          );
+        } catch (error) {
+          const alreadyDeleted =
+            error instanceof ApiError &&
+            error.status === 404 &&
+            error.code === "not_found";
+          if (!alreadyDeleted) {
+            if (!identity || isCurrentIdentity(identity)) {
+              setErrorMessage(
+                error instanceof ApiError && error.status === 404
+                  ? "删除会话失败，请刷新页面后重试。"
+                  : safeErrorMessage(error),
+              );
+            }
+            return;
+          }
+        }
+        if (identity && !isCurrentIdentity(identity)) return;
+        const nextSessions = await refreshSessions(identity);
+        if (identity && !isCurrentIdentity(identity)) return;
+        if (activeSessionRef.current !== sessionId) return;
+        activeSessionRef.current = null;
+        activeRunRef.current = null;
+        setActiveSessionId(null);
+        setActiveRun(null);
+        setMessages([]);
+        if (nextSessions.length > 0) {
+          await restoreSession(nextSessions[0].id, identity);
+        }
+      } catch (error) {
+        if (!identity || isCurrentIdentity(identity))
+          setErrorMessage(safeErrorMessage(error));
+      } finally {
+        releaseWorkingToken(workingToken);
+      }
+    },
+    [
+      acquireWorkingToken,
+      isCurrentIdentity,
+      refreshSessions,
+      releaseWorkingToken,
+      restoreSession,
+      working,
+    ],
+  );
+
+  useEffect(() => {
+    registerNewChatAction(() => void handleCreateSession());
+    return () => registerNewChatAction(null);
+  }, [handleCreateSession, registerNewChatAction]);
+
+  // A notification (or any other feature) can ask this page to open a Session.
+  // The action is only registered while the Chat page is mounted, and it
+  // validates the target against the Sessions this identity can see.
+  useEffect(() => {
+    registerOpenSession((sessionId: string) => {
+      if (!identityRequestRef.current) return true;
+      if (activeSessionRef.current === sessionId) return true;
+      if (!sessions.some((session) => session.id === sessionId)) {
+        setErrorMessage("该会话不存在或已被删除。");
+        void refreshSessions().catch(() => undefined);
+        return true;
+      }
+      void handleSwitchSession(sessionId);
+      return true;
+    });
+    return () => registerOpenSession(null);
+  }, [handleSwitchSession, refreshSessions, registerOpenSession, sessions]);
+
+  // The Session being viewed became readable: reload it and acknowledge the
+  // read position only after the Transcript load succeeds.
+  useEffect(() => {
+    const onResultReadable = (event: Event) => {
+      const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
+      const sessionId = detail?.sessionId;
+      if (!sessionId || activeSessionRef.current !== sessionId) return;
+      const identity = identityRequestRef.current;
+      if (!identity || !isCurrentIdentity(identity)) return;
+      void loadTranscript(sessionId, identity).catch(() => undefined);
+    };
+    window.addEventListener(CHAT_RESULT_READABLE_EVENT, onResultReadable);
+    return () =>
+      window.removeEventListener(CHAT_RESULT_READABLE_EVENT, onResultReadable);
+  }, [isCurrentIdentity, loadTranscript]);
+
+  async function recoverUnknownRun(
+    operation: SessionOperation,
+    clientRequestId: string,
+  ): Promise<string | null> {
+    const { identity, sessionId } = operation;
+    try {
+      if (!isCurrentOperation(operation)) return null;
+      const entries = await agentClient.getTranscript(
+        sessionId,
+        identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return null;
+      const matches = entries.filter(
+        (entry) =>
+          entry.role === "user" && entry.client_request_id === clientRequestId,
+      );
+      if (matches.length !== 1) return null;
+      const matchedEntry = matches[0];
+      if (!isCurrentOperation(operation)) return null;
+      const status = await agentClient.getRunStatus(
+        sessionId,
+        matchedEntry.run_id,
+        identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return null;
+      if (status.run_id !== matchedEntry.run_id) return null;
+      updateActiveRun(status, sessionId);
+      setMessages((current) =>
+        isCurrentOperation(operation) &&
+        activeRunRef.current?.run_id === status.run_id &&
+        activeRunRef.current.state_version === status.state_version
+          ? ensureTerminalAssistant(transcriptMessages(entries), {
+              ...status,
+              sessionId,
+            })
+          : current,
+      );
+      if (!isTerminal(status.status) && isCurrentOperation(operation)) {
+        void watchRun(
+          sessionId,
+          matchedEntry.run_id,
+          status.last_durable_sequence,
+          identity,
+        );
+      }
+      return matchedEntry.run_id;
+    } catch {
+      // The original POST outcome stays unknown; this recovery path performs GETs only.
+      return null;
+    }
+  }
+
+  async function handleSend(
+    text: string,
+    references: ComposerReference[] = [],
+  ) {
+    const inputText = text.trim();
+    // 发送用不可变快照：Composer 清空或失败回填都不影响在途请求的输入。
+    const composerSnapshot = JSON.parse(
+      JSON.stringify(references),
+    ) as ComposerReference[];
+    const referenceSnapshot = toAgentReferences(composerSnapshot);
+    const referenceDisplay = composerSnapshot.map(referenceDisplayOf);
+    if (
+      (!inputText && referenceSnapshot.length === 0) ||
+      loading ||
+      working ||
+      workingTokenRef.current !== null
+    ) {
+      return;
+    }
+    // 确定失败时把快照交还 Composer；只填充仍为空的部分，不覆盖较新编辑。
+    const restoreComposerDraft = () => {
+      setDraftRestore({
+        token: newId(),
+        text: inputText,
+        references: composerSnapshot,
+      });
+    };
+    const modelCommand = resolveModelCommandTarget();
+    if ("error" in modelCommand) {
+      restoreComposerDraft();
+      setErrorMessage(modelCommand.error);
+      return;
+    }
+
+    const identity = identityRequestRef.current;
+    if (!identity || !isCurrentIdentity(identity)) return;
+
+    // 在首次 await 前取得发送操作锁并绑定发起时的会话；刷新检索配置
+    // 期间切换会话或新建会话不能把这条消息改投到其他会话。
+    const boundSessionId = activeSessionRef.current;
+    let draftSessionId = boundSessionId;
+    const workingToken = acquireWorkingToken();
+    const restoreBoundDraft = () => {
+      if (activeSessionRef.current === draftSessionId) restoreComposerDraft();
+    };
+    clearResolvedInteraction();
+    const clientRequestId = newId();
+    const requestedWebRetrievalChoice = webRetrievalChoice;
+    let webRetrievalIntent: { enabled: true } | null = null;
+    let operation: SessionOperation | null = null;
+    try {
+      // 发送前重读一次配置：避免用过期投影把付费检索意愿带进 Run，也处理
+      // 打开页面期间配置被暂停、移除密钥或权限收回的情况。
+      let effectiveWebRetrievalConfig = webRetrievalConfig;
+      if (webRetrievalChoice === true || !webRetrievalConfig) {
+        effectiveWebRetrievalConfig =
+          (await refreshWebRetrievalConfig()) ?? webRetrievalConfig;
+        if (!isCurrentIdentity(identity)) return;
+        if (webRetrievalChoice === true && !effectiveWebRetrievalConfig) {
+          restoreBoundDraft();
+          setErrorMessage("无法读取网页检索配置，请稍后重试或前往设置检查。");
+          return;
+        }
+      }
+      if (
+        webRetrievalChoice === true &&
+        !effectiveWebRetrievalConfig?.deployment.available
+      ) {
+        restoreBoundDraft();
+        setErrorMessage("网页检索当前不可用，请先在设置中检查配置。");
+        return;
+      }
+      // 网页检索意愿在发送时冻结；运行中 Composer 的后续切换只影响下一次 Run。
+      webRetrievalIntent =
+        effectiveWebRetrievalConfig?.deployment.available &&
+        webRetrievalChoice === true
+          ? { enabled: true }
+          : null;
+      setErrorMessage(null);
+      let sessionId = boundSessionId;
+      if (!sessionId) {
+        const created = await agentClient.createSession(
+          newId(),
+          identity.controller.signal,
+        );
+        if (!isCurrentIdentity(identity)) return;
+        sessionId = created.session_id;
+        activeSessionRef.current = sessionId;
+        draftSessionId = sessionId;
+        activeRunRef.current = null;
+        setActiveSessionId(sessionId);
+        setActiveRun(null);
+        setMessages([]);
+        runActivitiesRef.current.clear();
+        setRunUsages(new Map());
+        await refreshSessions(identity);
+        if (!isCurrentIdentity(identity)) return;
+        if (activeSessionRef.current !== sessionId) return;
+      }
+      const resolvedOperation = operationForSession(sessionId);
+      if (!resolvedOperation) {
+        restoreBoundDraft();
+        return;
+      }
+      operation = resolvedOperation;
+      forceScrollRef.current = true;
+      setMessages((current) =>
+        isCurrentOperation(resolvedOperation)
+          ? appendDraft(current, inputText, clientRequestId, {
+              references: referenceSnapshot,
+              referenceDisplay,
+            })
+          : current,
+      );
+      if (!isCurrentOperation(resolvedOperation)) return;
+      // GENUI：只有能力端点协商出双方共有的最高 spec 版本后才发送顶层 genui；
+      // 未确认时请求体与旧版完全一致（纯文本降级）。
+      const genuiSupport = await resolveGenuiSupport(modelCommand.target.model);
+      if (!isCurrentOperation(resolvedOperation)) return;
+      setGenuiAvailable(genuiSupport.supported && genuiSupport.specVersion !== null);
+      const genuiSpecVersion = genuiSupport.specVersion;
+      const accepted: AgentRunAccepted = await agentClient.acceptRun(
+        resolvedOperation.sessionId,
+        inputText,
+        clientRequestId,
+        {
+          ...modelCommand.target,
+          reasoning: resolveReasoningSelection(),
+          permissionMode,
+          ...(webRetrievalIntent ? { webRetrieval: webRetrievalIntent } : {}),
+          ...(genuiSpecVersion ? { genuiSpecVersion } : {}),
+          // 纯文本消息不携带 references 键，保持与旧请求体一致。
+          ...(referenceSnapshot.length > 0
+            ? { references: referenceSnapshot }
+            : {}),
+          signal: resolvedOperation.identity.controller.signal,
+        },
+      );
+      // 202 回显优先；未回显时以能力协商结果为准（后端仅在协商通过后接受）。
+      const acceptedSpecVersion =
+        accepted.genui?.spec_version ?? genuiSpecVersion ?? 0;
+      const interactiveUiAccepted =
+        genuiSpecVersion !== null && acceptedSpecVersion === genuiSpecVersion;
+      const interactiveUi = interactiveUiAccepted
+        ? interactiveUiFromSpecVersion(acceptedSpecVersion) ?? null
+        : null;
+      if (webRetrievalIntent) {
+        webRetrievalRunsRef.current.add(accepted.run_id);
+      }
+      // 成功接纳后消费本次单次意愿；请求期间用户重新勾选则保留给下一次 Run。
+      setWebRetrievalChoice((current) =>
+        current === requestedWebRetrievalChoice ? null : current,
+      );
+      // 完全允许只作用于本次 Run；其余模式保留为用户为下一次 Run 选定的配置。
+      setPermissionMode((mode) => (mode === "full_access" ? "manual" : mode));
+      if (!isCurrentOperation(resolvedOperation)) return;
+      setMessages((current) =>
+        current.map((message) =>
+          message.runId === clientRequestId
+            ? {
+                ...message,
+                id: `${message.role}-${accepted.run_id}`,
+                runId: accepted.run_id,
+                turnId: accepted.run_id,
+                attemptNo: 1,
+                ...(interactiveUi !== null && message.role === "assistant"
+                  ? { interactiveUi }
+                  : {}),
+              }
+            : message,
+        ),
+      );
+      // 发送成功：本次连同文本提交的卡片选择不再留在 Composer 引用区。
+      if (interactiveUiAccepted) {
+        clearGenuiSelectionsForReferences(composerSnapshot);
+      }
+      updateActiveRun(accepted, resolvedOperation.sessionId);
+      releaseWorkingToken(workingToken);
+      if (!isCurrentOperation(resolvedOperation)) return;
+      await watchRun(
+        resolvedOperation.sessionId,
+        accepted.run_id,
+        accepted.last_durable_sequence,
+        resolvedOperation.identity,
+      );
+      if (!isCurrentOperation(resolvedOperation)) return;
+      refreshTitleWhenReady(
+        resolvedOperation.sessionId,
+        resolvedOperation.identity,
+      );
+    } catch (error) {
+      if (!isCurrentIdentity(identity)) return;
+      if (isGenuiCapabilityChangeError(error)) {
+        // Server-side capability changed while this tab stayed open: drop the
+        // stale support cache immediately, degrade existing cards to readable
+        // summaries, and keep the user's draft via restoreComposerDraft below.
+        invalidateGenuiSupport(modelCommand.target.model);
+        setGenuiAvailable(false);
+      }
+      if (!operation) {
+        setMessages((current) =>
+          current.filter((message) => message.runId !== clientRequestId),
+        );
+        restoreBoundDraft();
+        setErrorMessage(safeErrorMessage(error));
+        return;
+      }
+      if (!isCurrentOperation(operation)) return;
+      if (
+        error instanceof ApiError &&
+        (error.status < 500 ||
+          error.code === "agent_unavailable" ||
+          error.code === "agent_model_unavailable")
+      ) {
+        setMessages((current) =>
+          current.filter((message) => message.runId !== clientRequestId),
+        );
+        restoreComposerDraft();
+        setErrorMessage(safeErrorMessage(error));
+        return;
+      }
+      setErrorMessage(
+        "Run 提交结果暂时无法确认，正在读取服务端状态。不会重复提交。 ",
+      );
+      if (!isCurrentOperation(operation)) return;
+      const recoveredRunId = await recoverUnknownRun(
+        operation,
+        clientRequestId,
+      );
+      if (!isCurrentOperation(operation)) return;
+      if (recoveredRunId) {
+        if (webRetrievalIntent) {
+          webRetrievalRunsRef.current.add(recoveredRunId);
+        }
+        // 服务端已确认接纳本次 Run：单次选择同样在恢复成功后被消费。
+        setWebRetrievalChoice((current) =>
+          current === requestedWebRetrievalChoice ? null : current,
+        );
+        setPermissionMode((mode) => (mode === "full_access" ? "manual" : mode));
+        setErrorMessage(null);
+      } else {
+        setErrorMessage(
+          "Run 状态未知；本次消息已保留，请刷新会话查看服务端记录。不会重复提交。 ",
+        );
+      }
+    } finally {
+      releaseWorkingToken(workingToken);
+    }
+  }
+
+  /**
+   * 「用交互卡片回答」空态入口：只把固定 prompt 预填进 Composer 草稿，
+   * 不发送、不创建 Run、不覆盖已有引用/附件（ChatInput 的恢复语义只填空）。
+   */
+  const composeGenuiDraft = useCallback(() => {
+    setDraftRestore({
+      token: newId(),
+      text: GENUI_COMPOSE_PROMPT,
+      references: [],
+    });
+  }, []);
+
+  /**
+   * Retry the logical turn whose latest attempt failed. The retry is a new Run
+   * bound to the same turn through `retry_of_run_id`, so the backend appends an
+   * attempt while the chat keeps a single user message and only the latest
+   * attempt's answer.
+   */
+  async function handleRetry() {
+    const failedRun = activeRunRef.current;
+    if (!failedRun || failedRun.status !== "failed") return;
+    if (loading || working || workingTokenRef.current !== null) return;
+
+    const failedAnswer = [...messages]
+      .reverse()
+      .find(
+        (message) =>
+          message.role === "assistant" && message.runId === failedRun.run_id,
+      );
+    const turnId = failedAnswer?.turnId ?? failedRun.run_id;
+    const userMessage = [...messages]
+      .reverse()
+      .find(
+        (message) =>
+          message.role === "user" &&
+          (message.turnId ?? message.runId) === turnId,
+      );
+    const originalText = userMessage?.content?.trim() ?? "";
+    // Retry must resend the exact structured input of the original attempt,
+    // otherwise the backend reports retry_conflict(input_mismatch).
+    const originalReferences: AgentReferenceItem[] = Array.isArray(
+      userMessage?.extra?.references,
+    )
+      ? (userMessage.extra.references as AgentReferenceItem[])
+      : [];
+    if (!originalText && originalReferences.length === 0) return;
+
+    const modelCommand = resolveModelCommandTarget();
+    if ("error" in modelCommand) {
+      setErrorMessage(modelCommand.error);
+      return;
+    }
+    const identity = identityRequestRef.current;
+    if (!identity || !isCurrentIdentity(identity)) return;
+    const operation = operationForSession(failedRun.sessionId);
+    if (!operation) return;
+
+    const clientRequestId = newId();
+    // 重试会创建新 Run：与发送一致，先重读配置再冻结本次意愿。
+    let effectiveWebRetrievalConfig = webRetrievalConfig;
+    if (webRetrievalChoice === true || !webRetrievalConfig) {
+      effectiveWebRetrievalConfig =
+        (await refreshWebRetrievalConfig()) ?? webRetrievalConfig;
+      if (!isCurrentIdentity(identity)) return;
+      if (webRetrievalChoice === true && !effectiveWebRetrievalConfig) {
+        setErrorMessage("无法读取网页检索配置，请稍后重试或前往设置检查。");
+        return;
+      }
+    }
+    if (
+      webRetrievalChoice === true &&
+      !effectiveWebRetrievalConfig?.deployment.available
+    ) {
+      setErrorMessage("网页检索当前不可用，请先在设置中检查配置。");
+      return;
+    }
+    const requestedWebRetrievalChoice = webRetrievalChoice;
+    // 单次网页检索意愿只属于被重试的那次提交；重试不复用历史勾选。
+    const webRetrievalIntent: { enabled: true } | null = null;
+    const workingToken = acquireWorkingToken();
+    setRetrying(true);
+    setErrorMessage(null);
+    try {
+      const genuiSupport = await resolveGenuiSupport(modelCommand.target.model);
+      if (!isCurrentOperation(operation)) return;
+      setGenuiAvailable(genuiSupport.supported && genuiSupport.specVersion !== null);
+      const genuiSpecVersion = genuiSupport.specVersion;
+      const accepted = await agentClient.acceptRun(
+        operation.sessionId,
+        originalText,
+        clientRequestId,
+        {
+          ...modelCommand.target,
+          reasoning: resolveReasoningSelection(),
+          ...(webRetrievalIntent ? { webRetrieval: webRetrievalIntent } : {}),
+          ...(genuiSpecVersion ? { genuiSpecVersion } : {}),
+          ...(originalReferences.length > 0
+            ? { references: originalReferences }
+            : {}),
+          retryOfRunId: failedRun.run_id,
+          signal: operation.identity.controller.signal,
+        },
+      );
+      if (!isCurrentOperation(operation)) return;
+      const acceptedSpecVersion =
+        accepted.genui?.spec_version ?? genuiSpecVersion ?? 0;
+      const interactiveUiAccepted =
+        genuiSpecVersion !== null && acceptedSpecVersion === genuiSpecVersion;
+      const interactiveUi = interactiveUiAccepted
+        ? interactiveUiFromSpecVersion(acceptedSpecVersion) ?? null
+        : null;
+      if (webRetrievalIntent) {
+        webRetrievalRunsRef.current.add(accepted.run_id);
+      }
+      // 接纳后消费本次单次意愿；期间重新勾选保留给下一次 Run。
+      setWebRetrievalChoice((current) =>
+        current === requestedWebRetrievalChoice ? null : current,
+      );
+      // Replace the failed answer in place; the user message is shared by the turn.
+      setMessages((current) => {
+        let replaced = false;
+        const next = current.map((message) => {
+          if (
+            message.role !== "assistant" ||
+            message.runId !== failedRun.run_id
+          ) {
+            return message;
+          }
+          replaced = true;
+          return {
+            id: `assistant-${accepted.run_id}`,
+            runId: accepted.run_id,
+            turnId: message.turnId ?? turnId,
+            attemptNo: (message.attemptNo ?? 1) + 1,
+            role: "assistant" as const,
+            content: "",
+            createdAt: null,
+            ...(interactiveUi !== null ? { interactiveUi } : {}),
+          };
+        });
+        if (replaced) return next;
+        return [
+          ...next,
+          {
+            id: `assistant-${accepted.run_id}`,
+            runId: accepted.run_id,
+            turnId,
+            attemptNo: 1,
+            role: "assistant" as const,
+            content: "",
+            createdAt: null,
+            ...(interactiveUi !== null ? { interactiveUi } : {}),
+          },
+        ];
+      });
+      updateActiveRun(accepted, operation.sessionId);
+      releaseWorkingToken(workingToken);
+      if (!isCurrentOperation(operation)) return;
+      await watchRun(
+        operation.sessionId,
+        accepted.run_id,
+        accepted.last_durable_sequence,
+        operation.identity,
+      );
+      if (!isCurrentOperation(operation)) return;
+      refreshTitleWhenReady(operation.sessionId, operation.identity);
+    } catch (error) {
+      if (!isCurrentIdentity(identity)) return;
+      if (isGenuiCapabilityChangeError(error)) {
+        invalidateGenuiSupport(modelCommand.target.model);
+        setGenuiAvailable(false);
+      }
+      const conflicted =
+        error instanceof ApiError &&
+        (error.code === "retry_conflict" || error.status === 409);
+      if (conflicted && activeSessionRef.current === operation.sessionId) {
+        // A concurrent attempt changed the turn. Prefer adopting the newest Run
+        // so its stream and approvals stay reachable; only fall back to a
+        // transcript resync when there is no newer Run to bind to.
+        const adopted = await adoptLatestRunAfterRetryConflict(operation);
+        if (!isCurrentIdentity(identity)) return;
+        if (adopted) {
+          setErrorMessage("该回复的状态已变化，已重新同步到最新一次尝试。");
+        } else {
+          await loadTranscript(operation.sessionId, identity);
+          setErrorMessage("该回复的状态已变化，已刷新为服务端最新状态。");
+        }
+      } else {
+        setErrorMessage(safeErrorMessage(error));
+      }
+    } finally {
+      releaseWorkingToken(workingToken);
+      setRetrying(false);
+    }
+  }
+
+  async function refreshRunAfterConflict(operation: SessionOperation) {
+    const { identity, sessionId } = operation;
+    try {
+      if (!isCurrentOperation(operation)) return null;
+      const status = await agentClient.getRunStatus(
+        sessionId,
+        operation.runId ?? "",
+        identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return null;
+      updateActiveRun(status, sessionId);
+      if (isTerminal(status.status)) {
+        if (!isCurrentOperation(operation)) return null;
+        const entries = await loadTranscript(
+          sessionId,
+          identity,
+          undefined,
+          operation.runId,
+        );
+        if (!isCurrentOperation(operation)) return null;
+        if (entries) {
+          setMessages((current) =>
+            isCurrentOperation(operation)
+              ? ensureTerminalAssistant(current, { ...status, sessionId })
+              : current,
+          );
+        }
+      }
+      return status;
+    } catch (error) {
+      if (isCurrentOperation(operation))
+        setErrorMessage(safeErrorMessage(error));
+      return null;
+    }
+  }
+
+  /**
+   * `retry_conflict` means another attempt already owns the turn. Rebind the
+   * page to the newest Run of this Session so its stream and approvals stay
+   * reachable instead of leaving the failed Run selected forever.
+   */
+  async function adoptLatestRunAfterRetryConflict(
+    operation: SessionOperation,
+  ): Promise<boolean> {
+    const { identity, sessionId } = operation;
+    try {
+      if (!isCurrentOperation(operation)) return false;
+      const sessions = await agentClient.listSessions(
+        identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return false;
+      const summary = sessions.find(
+        (session) => session.session_id === sessionId,
+      );
+      let runId = summary?.last_run?.run_id;
+      if (!runId) {
+        const activeRuns = await agentClient.getActiveRuns({
+          signal: identity.controller.signal,
+        });
+        if (!isCurrentOperation(operation)) return false;
+        runId = activeRuns.find((run) => run.session_id === sessionId)?.run_id;
+      }
+      // No newer Run to adopt: fall back to the transcript resync.
+      if (!runId || runId === activeRunRef.current?.run_id) return false;
+      const status = await agentClient.getRunStatus(
+        sessionId,
+        runId,
+        identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return false;
+      updateActiveRun(status, sessionId);
+      await loadTranscript(sessionId, identity, undefined, runId);
+      if (!isCurrentOperation(operation)) return false;
+      if (isTerminal(status.status)) {
+        setMessages((current) =>
+          isCurrentOperation(operation)
+            ? ensureTerminalAssistant(
+                applyActivityTerminalStatus(
+                  current,
+                  runId,
+                  runTerminalStatus(status.status),
+                ),
+                { ...status, sessionId },
+              )
+            : current,
+        );
+      } else {
+        await watchRun(
+          sessionId,
+          runId,
+          status.last_durable_sequence,
+          identity,
+        );
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function handleCancel() {
+    const run = activeRunRef.current;
+    if (
+      !run ||
+      isTerminal(run.status) ||
+      cancelling ||
+      cancellationTokenRef.current !== null
+    ) {
+      return;
+    }
+    const operation = operationForSession(run.sessionId, run.run_id);
+    if (!operation) return;
+    const cancellationToken = acquireCancellationToken();
+    setErrorMessage(null);
+    try {
+      if (!isCurrentOperation(operation)) return;
+      const latest = await agentClient.getRunStatus(
+        operation.sessionId,
+        run.run_id,
+        operation.identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(latest, operation.sessionId);
+      if (isTerminal(latest.status)) return;
+      if (!isCurrentOperation(operation)) return;
+      const status = await agentClient.cancelRun(
+        operation.sessionId,
+        run.run_id,
+        newId(),
+        latest.state_version,
+        operation.identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(status, operation.sessionId);
+    } catch (error) {
+      if (!isCurrentOperation(operation)) return;
+      await refreshRunAfterConflict(operation);
+      if (!isCurrentOperation(operation)) return;
+      setErrorMessage(
+        error &&
+          typeof error === "object" &&
+          "status" in error &&
+          (error as { status?: unknown }).status === 409
+          ? "Run 状态已变化，已刷新当前状态。"
+          : "取消结果尚未确认，正在继续观察 Run 状态。",
+      );
+    } finally {
+      releaseCancellationToken(cancellationToken);
+    }
+  }
+
+  async function handleApproval(
+    decision: "approve" | "reject",
+    displayedRun: ActiveRun | null,
+  ) {
+    const run = displayedRun;
+    const approvalId = run?.pending_approval_ref;
+    if (
+      !run ||
+      run.status !== "waiting_approval" ||
+      !approvalId ||
+      working ||
+      workingTokenRef.current !== null
+    ) {
+      return;
+    }
+    const expectedStateVersion = run.state_version;
+    const operation = operationForSession(run.sessionId, run.run_id);
+    if (!operation) return;
+    const workingToken = acquireWorkingToken();
+    setErrorMessage(null);
+    setDecidingApproval(true);
+    try {
+      if (!isCurrentOperation(operation)) return;
+      const latest = await agentClient.getRunStatus(
+        operation.sessionId,
+        run.run_id,
+        operation.identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(latest, operation.sessionId);
+      if (
+        latest.status !== "waiting_approval" ||
+        latest.pending_approval_ref !== approvalId ||
+        latest.state_version !== expectedStateVersion
+      ) {
+        setErrorMessage("审批状态已变化，已刷新当前状态。请重新确认后操作。");
+        return;
+      }
+      if (!isCurrentOperation(operation)) return;
+      const receipt = await agentClient.approveRun(
+        operation.sessionId,
+        run.run_id,
+        approvalId,
+        newId(),
+        latest.state_version,
+        decision,
+        operation.identity.controller.signal,
+      );
+      // The receipt is the durable commit of the decision: whatever the cached Run
+      // status still says, this approval must not present an actionable form again
+      // while the resume command runs.
+      setDecidedApprovalIds((current) => new Set(current).add(approvalId));
+      if (!isCurrentOperation(operation)) return;
+      let status = await agentClient.getRunStatus(
+        operation.sessionId,
+        run.run_id,
+        operation.identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(status, operation.sessionId);
+      const decidedActivity = useRunExecutionStore
+        .getState()
+        .runs.get(run.run_id)
+        ?.activities?.find(
+          (activity) => activity.kind === "approval" && activity.id === approvalId,
+        );
+      const capabilityId = approvalDetail?.capability_id ?? decidedActivity?.capabilityId;
+      // Only the collection import is labelled as an import; other approvals keep
+      // the generic "executing" wording.
+      const importApproval = capabilityId === "otakuneko.library_sync_apply";
+      markResolvedInteractionShown();
+      setResolvedInteraction({
+        kind: "approval",
+        toolName: toolSummary(capabilityId),
+        decision: decision === "approve" ? "approved" : "rejected",
+        approvalId,
+      });
+      setApprovalDetail(null);
+      // The receipt is the durable commit of the decision: collapse the approval
+      // card and free the composer now, before the authorized execution starts.
+      setDecidingApproval(false);
+      if (
+        (receipt.status === "approved" || receipt.status === "rejected") &&
+        status.status === "waiting_approval" &&
+        status.pending_approval_ref === approvalId
+      ) {
+        const modelCommand = resolveModelCommandTarget();
+        if ("error" in modelCommand) {
+          setErrorMessage(modelCommand.error);
+          return;
+        }
+        if (!isCurrentOperation(operation)) return;
+        setAuthorizedExecution(
+          decision === "approve"
+            ? importApproval
+              ? "已批准，正在导入..."
+              : "已批准，正在执行..."
+            : "已拒绝，正在继续...",
+        );
+        // The resume command commits durable model events before it returns its
+        // final status, so watching from that returned cursor would skip them
+        // (and the usage settlement with them). Remember where the projection
+        // stood before the command and replay from there instead.
+        const resumeAfterSequence = status.last_durable_sequence ?? 0;
+        try {
+          status = await agentClient.resumeRun(
+            operation.sessionId,
+            run.run_id,
+            newId(),
+            status.state_version,
+            {
+              ...modelCommand.target,
+              signal: operation.identity.controller.signal,
+            },
+          );
+          if (!isCurrentOperation(operation)) return;
+          updateActiveRun(status, operation.sessionId);
+        } catch {
+          if (!isCurrentOperation(operation)) return;
+          await refreshRunAfterConflict(operation);
+          if (!isCurrentOperation(operation)) return;
+          setErrorMessage(
+            decision === "approve" && importApproval
+              ? "审批已记录，但执行结果尚未确认；可稍后用「核对结果并继续」查询原导入回执。"
+              : "审批已记录，但执行结果尚未确认；状态已刷新。",
+          );
+          return;
+        } finally {
+          setAuthorizedExecution(null);
+        }
+        releaseWorkingToken(workingToken);
+        setDecidingApproval(false);
+        await watchRun(
+          operation.sessionId,
+          run.run_id,
+          resumeAfterSequence,
+          operation.identity,
+        );
+      }
+    } catch (error) {
+      if (!isCurrentOperation(operation)) return;
+      const modelMessage =
+        error instanceof ApiError ? knownFailureMessage(error.code) : null;
+      if (modelMessage) {
+        setErrorMessage(modelMessage);
+        return;
+      }
+      if (
+        error &&
+        typeof error === "object" &&
+        "status" in error &&
+        (error as { status?: unknown }).status === 409
+      ) {
+        await refreshRunAfterConflict(operation);
+        if (!isCurrentOperation(operation)) return;
+        setErrorMessage("审批状态已变化，已刷新当前状态。请确认后再操作。");
+      } else {
+        await refreshRunAfterConflict(operation);
+        if (!isCurrentOperation(operation)) return;
+        setErrorMessage("审批结果尚未确认，状态已刷新；不会自动重发审批命令。");
+      }
+    } finally {
+      releaseWorkingToken(workingToken);
+      setDecidingApproval(false);
+    }
+  }
+
+  async function handleResume() {
+    const run = activeRunRef.current;
+    if (
+      !run ||
+      !RECOVERABLE_STATUSES.has(run.status) ||
+      working ||
+      workingTokenRef.current !== null
+    ) {
+      return;
+    }
+    const operation = operationForSession(run.sessionId, run.run_id);
+    if (!operation) return;
+    const modelCommand = resolveModelCommandTarget();
+    if ("error" in modelCommand) {
+      setErrorMessage(modelCommand.error);
+      return;
+    }
+    const workingToken = acquireWorkingToken();
+    setErrorMessage(null);
+    try {
+      if (!isCurrentOperation(operation)) return;
+      const latest = await agentClient.getRunStatus(
+        operation.sessionId,
+        run.run_id,
+        operation.identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(latest, operation.sessionId);
+      if (!RECOVERABLE_STATUSES.has(latest.status)) return;
+      if (!isCurrentOperation(operation)) return;
+      // Resume commits durable events before it returns, so the live watch must
+      // start from the cursor observed before the command, not the returned one.
+      const resumeAfterSequence = latest.last_durable_sequence ?? 0;
+      const status = await agentClient.resumeRun(
+        operation.sessionId,
+        run.run_id,
+        newId(),
+        latest.state_version,
+        {
+          ...modelCommand.target,
+          signal: operation.identity.controller.signal,
+        },
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(status, operation.sessionId);
+      releaseWorkingToken(workingToken);
+      await watchRun(
+        operation.sessionId,
+        run.run_id,
+        resumeAfterSequence,
+        operation.identity,
+      );
+    } catch (error) {
+      if (!isCurrentOperation(operation)) return;
+      const modelMessage =
+        error instanceof ApiError ? knownFailureMessage(error.code) : null;
+      if (modelMessage) {
+        setErrorMessage(modelMessage);
+        return;
+      }
+      await refreshRunAfterConflict(operation);
+      if (!isCurrentOperation(operation)) return;
+      setErrorMessage(
+        error &&
+          typeof error === "object" &&
+          "status" in error &&
+          (error as { status?: unknown }).status === 409
+          ? "Run 状态已变化，已刷新当前状态。"
+          : "恢复结果尚未确认，状态已刷新；不会自动重发恢复命令。",
+      );
+    } finally {
+      releaseWorkingToken(workingToken);
+    }
+  }
+
+  // A Run parked on WAITING_RECONCILIATION is alive but idle: the backend only
+  // reconciles the unknown tool result when the Run is resumed. This reuses the
+  // resume command; it never retries the tool call itself.
+  async function handleReconcile() {
+    const run = activeRunRef.current;
+    if (
+      !run ||
+      run.status !== "waiting_reconciliation" ||
+      reconciling ||
+      working ||
+      workingTokenRef.current !== null
+    ) {
+      return;
+    }
+    const operation = operationForSession(run.sessionId, run.run_id);
+    if (!operation) return;
+    const modelCommand = resolveModelCommandTarget();
+    if ("error" in modelCommand) {
+      setErrorMessage(modelCommand.error);
+      return;
+    }
+    const workingToken = acquireWorkingToken();
+    setErrorMessage(null);
+    setReconciling(true);
+    try {
+      if (!isCurrentOperation(operation)) return;
+      const latest = await agentClient.getRunStatus(
+        operation.sessionId,
+        run.run_id,
+        operation.identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(latest, operation.sessionId);
+      if (latest.status !== "waiting_reconciliation") return;
+      if (!isCurrentOperation(operation)) return;
+      // Reconciliation resumes the Run synchronously, so replay from the cursor
+      // captured before the command just like the approval path.
+      const resumeAfterSequence = latest.last_durable_sequence ?? 0;
+      const status = await agentClient.resumeRun(
+        operation.sessionId,
+        run.run_id,
+        newId(),
+        latest.state_version,
+        {
+          ...modelCommand.target,
+          signal: operation.identity.controller.signal,
+        },
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(status, operation.sessionId);
+      if (status.status === "waiting_reconciliation") {
+        // The receipt is still pending because the original execution has not
+        // stopped: the Run stays parked so the retry cannot import twice.
+        setErrorMessage("原执行仍在进行，未继续导入；请稍后再次核对。");
+        releaseWorkingToken(workingToken);
+        return;
+      }
+      releaseWorkingToken(workingToken);
+      await watchRun(
+        operation.sessionId,
+        run.run_id,
+        resumeAfterSequence,
+        operation.identity,
+      );
+    } catch (error) {
+      if (!isCurrentOperation(operation)) return;
+      const modelMessage =
+        error instanceof ApiError ? knownFailureMessage(error.code) : null;
+      if (modelMessage) {
+        setErrorMessage(modelMessage);
+        return;
+      }
+      await refreshRunAfterConflict(operation);
+      if (!isCurrentOperation(operation)) return;
+      setErrorMessage(
+        error &&
+          typeof error === "object" &&
+          "status" in error &&
+          (error as { status?: unknown }).status === 409
+          ? "Run 状态已变化，已刷新当前状态。"
+          : "核对结果尚未确认，状态已刷新；不会自动重复核对。",
+      );
+    } finally {
+      releaseWorkingToken(workingToken);
+      setReconciling(false);
+    }
+  }
+
+  async function handleAnswerQuestion(answers: PendingQuestionAnswer[]) {
+    const run = activeRunRef.current;
+    const question = run?.pending_question ?? null;
+    if (
+      !run ||
+      run.status !== "waiting_input" ||
+      !question ||
+      working ||
+      workingTokenRef.current !== null
+    ) {
+      return;
+    }
+    const operation = operationForSession(run.sessionId, run.run_id);
+    if (!operation) return;
+    const modelCommand = resolveModelCommandTarget();
+    if ("error" in modelCommand) {
+      setAnswerError(modelCommand.error);
+      return;
+    }
+    const workingToken = acquireWorkingToken();
+    setAnswerError(null);
+    setAnsweringQuestion(true);
+    try {
+      const latest = await agentClient.getRunStatus(
+        operation.sessionId,
+        run.run_id,
+        operation.identity.controller.signal,
+      );
+      if (!isCurrentOperation(operation)) return;
+      updateActiveRun(latest, operation.sessionId);
+      const latestQuestion =
+        latest.status === "waiting_input" ? latest.pending_question : null;
+      if (
+        !latestQuestion ||
+        latestQuestion.question_id !== question.question_id
+      ) {
+        setAnswerError("问题状态已变化，已刷新当前状态。请确认后再回答。");
+        return;
+      }
+      // Answering resumes the Run synchronously on the server; capture the
+      // pre-command cursor so the watch replays durable events (including
+      // model usage) committed while the answer was being processed.
+      const answerAfterSequence = latest.last_durable_sequence ?? 0;
+      const answerResult = await agentClient.answerQuestion(
+        operation.sessionId,
+        run.run_id,
+        latestQuestion,
+        newId(),
+        latest.state_version,
+        answers,
+        {
+          ...modelCommand.target,
+          signal: operation.identity.controller.signal,
+        },
+      );
+      if (!isCurrentOperation(operation)) return;
+      setAnsweredQuestionKey(`${run.run_id}:${latestQuestion.question_id}`);
+      updateActiveRun(answerResult, operation.sessionId);
+      const items = latestQuestion.questions ?? [];
+      const describeAnswer = (answer: PendingQuestionAnswer): string => {
+        const item = items.find((entry) => entry.question_id === answer.question_id);
+        const parts = (answer.option_ids ?? []).map(
+          (optionId) =>
+            item?.options.find((option) => option.option_id === optionId)?.label ??
+            optionId,
+        );
+        if (answer.option_id) {
+          parts.push(
+            item?.options.find((option) => option.option_id === answer.option_id)
+              ?.label ?? answer.option_id,
+          );
+        }
+        if (answer.text) parts.push(answer.text);
+        return parts.join("、");
+      };
+      const answerText =
+        items.length > 1
+          ? items
+              .map((item) => {
+                const matched = answers.find(
+                  (answer) => answer.question_id === item.question_id,
+                );
+                return `${item.question}：${matched ? describeAnswer(matched) : "未回答"}`;
+              })
+              .join("；")
+          : answers.length > 0
+            ? describeAnswer(answers[0])
+            : "";
+      markResolvedInteractionShown();
+      setResolvedInteraction({
+        kind: "question",
+        question:
+          items.length > 1
+            ? items.map((item) => item.question).join(" / ")
+            : (items[0]?.question ?? latestQuestion.question ?? ""),
+        answer: answerText,
+      });
+      releaseWorkingToken(workingToken);
+      void watchRun(
+        operation.sessionId,
+        run.run_id,
+        answerAfterSequence,
+        operation.identity,
+      );
+    } catch (error) {
+      if (!isCurrentOperation(operation)) return;
+      const modelMessage =
+        error instanceof ApiError ? knownFailureMessage(error.code) : null;
+      if (modelMessage) {
+        setAnswerError(modelMessage);
+        return;
+      }
+      if (
+        error &&
+        typeof error === "object" &&
+        "status" in error &&
+        (error as { status?: unknown }).status === 409
+      ) {
+        await refreshRunAfterConflict(operation);
+        if (!isCurrentOperation(operation)) return;
+        setAnswerError("问题状态已变化，已刷新当前状态。请确认后再回答。");
+      } else {
+        setAnswerError("回答提交失败，请重试。");
+      }
+    } finally {
+      releaseWorkingToken(workingToken);
+      setAnsweringQuestion(false);
+    }
+  }
+
+  const currentRun =
+    activeRun?.sessionId === activeSessionId ? activeRun : null;
+  // A restored projection paints its cached Run state before the transcript
+  // reload resolves; keep the streaming presentation during that window so the
+  // rows of a still-executing Run are not settled as an unknown outcome.
+  const loadingRun =
+    loading && (currentRun === null || !isTerminal(currentRun.status));
+  const currentRunView = currentRun ? runView(currentRun) : undefined;
+  // 用量摘要只展示当前选中 Run 的公开结算：受理后未结算且未终态保持空态，
+  // 终态但没有可用结算时提示「用量不可用」。
+  const currentRunTerminal =
+    currentRun !== null && isTerminal(currentRun.status);
+  const currentRunUsage = currentRun
+    ? (runUsages.get(currentRun.run_id) ?? emptyRunUsage(currentRun.run_id))
+    : null;
+  // 状态栏由 ChatInput 内的 RunUsageStatus 渲染：运行中显示实时累计，终态保留
+  // 最后一次结算口径；从未有模型调用时整栏隐藏。
+  const runUsageRunning = currentRun !== null && !currentRunTerminal;
+  // 权限模式始终表示「下一次发送时生效」的选择。Run 进行中仍可修改，但当前
+  // Run 使用提交时的权限快照，修改只影响下一轮，界面不暴露「新 Run / 当前 Run」。
+  const pendingQuestion =
+    currentRun?.status === "waiting_input" &&
+    currentRun.pending_question &&
+    `${currentRun.run_id}:${currentRun.pending_question.question_id}` !==
+      answeredQuestionKey
+      ? currentRun.pending_question
+      : null;
+
+  const pendingQuestionId = pendingQuestion?.question_id;
+  const pendingApprovalRef =
+    currentRun?.status === "waiting_approval"
+      ? (currentRun.pending_approval_ref ?? null)
+      : null;
+  const pendingApprovalActivity = pendingApprovalRef
+    ? cachedRuns
+        .get(currentRun!.run_id)
+        ?.activities?.find(
+          (activity) =>
+            activity.kind === "approval" && activity.id === pendingApprovalRef,
+        )
+    : undefined;
+  // The cached Run status can lag behind the durable decision while the resume
+  // command runs; a decided approval is never offered for a second decision.
+  const pendingApprovalId =
+    pendingApprovalRef && !decidedApprovalIds.has(pendingApprovalRef)
+      ? pendingApprovalRef
+      : null;
+  const toolExecuting = Boolean(
+    currentRun &&
+      (cachedRuns.get(currentRun.run_id)?.activities ?? []).some(
+        (activity) => activity.kind === "tool" && activity.status === "running",
+      ),
+  );
+  // 网页检索：仅在能确认时展示本 Run 状态（发送时记录或已出现调用事件）；
+  // 无法确认时不猜测，避免把历史 Run 误标为「已关闭」。
+  const currentRunWebRetrievalCalls = currentRun
+    ? (cachedRuns.get(currentRun.run_id)?.activities ?? []).filter(
+        (activity) =>
+          activity.kind === "tool" &&
+          activity.capabilityId === "web-retrieval",
+      ).length
+    : 0;
+  const currentRunWebRetrieval: WebRetrievalComposerState["currentRun"] =
+    currentRun &&
+    (webRetrievalRunsRef.current.has(currentRun.run_id) ||
+      currentRunWebRetrievalCalls > 0)
+      ? { allowed: true, calledCount: currentRunWebRetrievalCalls }
+      : null;
+  const webRetrievalDeployment = webRetrievalConfig?.deployment ?? null;
+  const webRetrievalAvailable = webRetrievalDeployment?.available ?? false;
+  // 未配置/已暂停：chat 里的网页检索 chip 可以跳到应用内可信设置页修复；
+  // 部署禁用或未授权无法在设置里解决，保持禁用。跳转不会自动发送或付费。
+  const webRetrievalNeedsSetup =
+    webRetrievalDeployment !== null &&
+    !webRetrievalAvailable &&
+    (webRetrievalDeployment.unavailable_reason === "web_retrieval_unconfigured" ||
+      webRetrievalDeployment.unavailable_reason === "web_retrieval_paused" ||
+      !webRetrievalDeployment.configured);
+  // Composer 开关只表示下一次发送的意愿：单次选择，默认不启用。
+  const webRetrievalSelected =
+    webRetrievalAvailable && webRetrievalChoice === true;
+  const webRetrievalUnavailableReason = webRetrievalDeployment?.unavailable_reason
+    ? WEB_RETRIEVAL_UNAVAILABLE_REASON_LABELS[
+        webRetrievalDeployment.unavailable_reason
+      ]
+    : webRetrievalConfig
+      ? "网页检索当前不可用"
+      : webRetrievalConfigLoading
+        ? "正在读取网页检索配置"
+        : "网页检索配置不可用";
+  const composerPlaceholder = authorizedExecution
+    ? authorizedExecution
+    : answeringQuestion || decidingApproval
+      ? "正在提交..."
+      : pendingQuestion
+        ? "等待你回答上方问题..."
+        : pendingApprovalId
+          ? "等待你的授权..."
+          : currentRun?.status === "waiting_reconciliation"
+            ? "等待核对结果，请点击「核对结果并继续」..."
+            : loadingRun
+            ? toolExecuting
+              ? "正在处理..."
+              : "正在生成回复..."
+            : undefined;
+
+  useEffect(() => {
+    setAnswerError(null);
+  }, [activeSessionId, currentRun?.run_id, pendingQuestionId]);
+
+  const lastPendingInteractionRef = useRef<string | null>(null);
+  useEffect(() => {
+    const pendingId = pendingQuestionId ?? pendingApprovalId;
+    if (pendingId && lastPendingInteractionRef.current !== pendingId) {
+      clearResolvedInteraction();
+    }
+    lastPendingInteractionRef.current = pendingId ?? null;
+  }, [clearResolvedInteraction, pendingApprovalId, pendingQuestionId]);
+
+  useEffect(() => {
+    clearResolvedInteraction();
+  }, [activeSessionId, clearResolvedInteraction]);
+
+  // A resumed Run that settles without streaming any further activity (for
+  // example a rejected approval that ends the turn) must not leave the
+  // completed interaction summary on screen. The same holds for a question the
+  // answer already resumed: the summary is feedback, not a permanent part of
+  // the composer. The dismissal still honors the minimum readable time
+  // measured from the decision.
+  useEffect(() => {
+    if (!resolvedInteraction || !currentRun) return;
+    if (
+      currentRun.status === "waiting_approval" ||
+      currentRun.status === "waiting_input"
+    ) {
+      return;
+    }
+    requestResolvedInteractionDismiss();
+  }, [currentRun, requestResolvedInteractionDismiss, resolvedInteraction]);
+
+  useEffect(() => {
+    setApprovalDetail(null);
+    if (!pendingApprovalId || !currentRun) {
+      setApprovalDetailLoading(false);
+      return;
+    }
+    let cancelled = false;
+    const sessionId = currentRun.sessionId;
+    const runId = currentRun.run_id;
+    setApprovalDetailLoading(true);
+    void agentClient
+      .approvalDetail(sessionId, runId, pendingApprovalId)
+      .then((response) => {
+        if (!cancelled) setApprovalDetail(response.approval);
+      })
+      .catch(() => {
+        if (!cancelled) setApprovalDetail(null);
+      })
+      .finally(() => {
+        if (!cancelled) setApprovalDetailLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // currentRun is captured for its identity fields only; status updates must
+    // not refetch the approval detail on every state bump.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingApprovalId, currentRun?.run_id, currentRun?.sessionId]);
+
+  // A refreshed terminal approval is rendered as read-only history instead of
+  // an actionable form; the panel never invites a decision the server rejects.
+  const terminalApprovalSummary: ResolvedInteraction | null =
+    !resolvedInteraction &&
+    approvalDetail &&
+    approvalDetail.status !== "pending"
+      ? {
+          kind: "approval",
+          toolName: toolSummary(approvalDetail.capability_id),
+          decision:
+            approvalDetail.status === "approved" ||
+            approvalDetail.status === "consumed"
+              ? "approved"
+              : approvalDetail.status === "rejected"
+                ? "rejected"
+                : approvalDetail.status === "expired"
+                  ? "expired"
+                  : "revoked",
+          approvalId: approvalDetail.approval_id,
+        }
+      : null;
 
   return (
-    <div 
-      className="flex-1 flex min-h-0 w-full relative overflow-hidden"
-      style={{ background: 'transparent' }} 
-    >
-      {/* 侧边栏：会话列表 */}
-      <DraggablePanel
-        defaultExpand={true}
-        expandable={true}
-        minWidth={200}
-        mode="fixed"
-        pin={true}
-        placement="left"
-        showBorder={true}
-        style={{
-          background: isDarkMode ? '#1e1e1e' : '#ffffff',
-        }}
-      >
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: 16 }}>
-          {/* 侧边栏标题和新建按钮 */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 'bold' }}>会话</h3>
-            <ActionIcon 
-              icon={Plus} 
-              title="新建会话" 
-              onClick={createSession}
-              style={{ cursor: 'pointer' }}
-            />
-          </div>
+    <div className="chat-page flex min-h-0 w-full flex-1 relative overflow-hidden">
+      <div className="chat-sidebar-surface hidden h-full w-60 shrink-0 md:block">
+        <SessionPanel
+          sessions={sessions}
+          activeSessionId={activeSessionId}
+          sessionSearch={sessionSearch}
+          isDarkMode={isDarkMode}
+          runStatuses={sessionRunStatuses}
+          sessionMeta={cachedSessionMeta}
+          onSearchChange={setSessionSearch}
+          onCreateSession={() => void handleCreateSession()}
+          onSwitchSession={(id) => void handleSwitchSession(id)}
+          onDeleteSession={(id) => void handleDeleteSession(id)}
+          embedded
+        />
+      </div>
 
-          {/* 会话列表 */}
-          <div style={{ flex: 1, overflowY: 'auto', gap: 8, display: 'flex', flexDirection: 'column' }}>
-            {sessions.map((session) => (
+      <div className="chat-canvas relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto px-3 pt-4 pb-8 sm:px-4"
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            const previousTop = lastScrollTopRef.current;
+            lastScrollTopRef.current = element.scrollTop;
+            const distance =
+              element.scrollHeight - element.scrollTop - element.clientHeight;
+            // A deliberate upward drag wins even inside the near-bottom band:
+            // content growth must not pull the reader back down. Returning to
+            // the band (or scrolling further down) resumes following.
+            const next = resolveFollowAfterScroll(
+              previousTop,
+              element.scrollTop,
+              distance,
+            );
+            if (next !== null) nearBottomRef.current = next;
+          }}
+        >
+          <div className="chat-reading-column flex flex-col gap-4">
+            {errorMessage && (
               <div
-                key={session.id}
-                style={{
-                  padding: 12,
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  backgroundColor: activeSessionId === session.id 
-                    ? (isDarkMode ? 'rgba(75, 85, 99, 0.5)' : 'rgba(229, 231, 235, 0.8)')
-                    : 'transparent',
-                  border: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
-                  transition: 'all 0.2s ease',
-                }}
-                onClick={() => switchSession(session.id)}
+                role="alert"
+                className="rounded-lg border border-red-500/30 p-3 text-sm"
               >
-                <div style={{ flex: 1, marginRight: 8 }}>
-                  <div style={{ fontWeight: '500', fontSize: 14, marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {session.title}
-                  </div>
-                  <div style={{ fontSize: 12, color: isDarkMode ? '#9ca3af' : '#6b7280' }}>
-                    {new Date(session.updatedAt).toLocaleString()}
-                  </div>
-                </div>
-                <ActionIcon 
-                  icon={Trash2} 
-                  title="删除会话" 
-                  size={16}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteSession(session.id);
-                  }}
-                  style={{ color: isDarkMode ? '#ef4444' : '#dc2626', cursor: 'pointer' }}
-                />
-              </div>
-            ))}
-
-            {/* 空会话提示 */}
-            {sessions.length === 0 && (
-              <div style={{ textAlign: 'center', padding: 24, color: isDarkMode ? '#9ca3af' : '#6b7280' }}>
-                <MessageSquare size={24} style={{ margin: '0 auto 8px' }} />
-                <p>没有会话</p>
-                <p style={{ fontSize: 12 }}>点击上方按钮创建新会话</p>
+                {errorMessage}
               </div>
             )}
+            {currentRun && RECOVERABLE_STATUSES.has(currentRun.status) && (
+              <button
+                type="button"
+                disabled={working}
+                onClick={() => void handleResume()}
+              >
+                继续执行
+              </button>
+            )}
+            <MessageList
+              messages={messages}
+              loading={Boolean(loadingRun)}
+              activeRun={currentRunView}
+              onRetry={() => void handleRetry()}
+              retryPending={retrying}
+              onReconcile={() => void handleReconcile()}
+              reconcilePending={reconciling || working}
+              reconcileBlockedReason={reconcileBlockedReason}
+              onQuoteReference={queueComposerReference}
+              onComposeGenuiDraft={composeGenuiDraft}
+              genuiAvailable={genuiAvailable}
+              sessionId={activeSessionId}
+            />
           </div>
         </div>
-      </DraggablePanel>
 
-      {/* 主聊天区域 */}
-      <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden">
-        <div 
-          className="flex-1 overflow-y-auto p-4"
-          style={{ paddingBottom: 200 }} 
-        >
-          <div className="max-w-3xl mx-auto space-y-6">
-            
-              {/* 显示空消息提示 */}
-              {currentMessages.length === 0 && (
-                <div style={{ textAlign: 'center', padding: 48, color: isDarkMode ? '#9ca3af' : '#6b7280' }}>
-                  <MessageSquare size={32} style={{ margin: '0 auto 16px' }} />
-                  <p style={{ fontSize: 16, marginBottom: 8 }}>没有消息</p>
-                  <p style={{ fontSize: 14 }}>开始与 OtakuNeko 聊天吧</p>
-                </div>
-              )}
-
-              {/* 显示消息列表 */}
-              {currentMessages.length > 0 && currentMessages.map((msg: Message) => {
-                // 复制功能处理
-                const handleCopy = () => {
-                  navigator.clipboard.writeText(msg.content);
-                };
-                
-                // 定义actions项目
-                const items = [
-                  {
-                    key: 'copy',
-                    icon: Copy,
-                    label: '复制',
-                  },
-                ];
-                
-                return (
-                  <ChatItem
-                    key={msg.id}
-                    placement={msg.role === 'user' ? 'right' : 'left'}
-                    
-                    // 1. 核心修复：这里必须老老实实传纯字符串，为空时传个空格占位，防止 LobeHub 报错
-                    message={msg.content || ' '}
-                    
-                    // 2. 魔法在这里：使用 renderMessage 劫持内部渲染逻辑
-                    // 这里的 defaultMessageNode 已经是 LobeHub 帮你用 Markdown 渲染好的 React 节点了
-                    renderMessage={(defaultMessageNode) => (
-                      <div className="flex flex-col gap-2">
-                        
-                        {/* === A. 在上方渲染大模型的“工具调用/思考过程” === */}
-                        {msg.toolCalls && msg.toolCalls.length > 0 && (
-                          <div className="flex flex-col gap-2 mb-2">
-                            {msg.toolCalls.map((tool: ToolCall) => (
-                              <details
-                                key={tool.id}
-                                className="bg-black/5 dark:bg-white/5 rounded-lg border border-gray-200 dark:border-gray-800 text-sm overflow-hidden"
-                              >
-                                <summary className="cursor-pointer select-none p-2 font-medium text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center gap-2">
-                                  {tool.status === 'running' && <Loader2 className="animate-spin" size={16} />}
-                                  {tool.status === 'success' && <CheckCircle2 size={16} />}
-                                  {tool.status === 'error' && <XCircle size={16} />}
-                                  {tool.status === 'running' ? `正在调用工具: ${tool.name}...` : `调用完毕: ${tool.name}`}
-                                </summary>
-                                
-                                <div className="p-3 bg-black/5 dark:bg-white/5 border-t border-gray-200 dark:border-gray-800">
-                                  <div className="text-xs text-gray-500 mb-1">输入参数:</div>
-                                  <pre className="text-xs overflow-x-auto bg-white dark:bg-black/50 p-2 rounded mt-2 font-mono whitespace-pre-wrap">
-                                    {/* 修复可能出现的参数二次 stringify 问题 */}
-                                    {typeof tool.inputs === 'string'
-                                      ? tool.inputs
-                                      : JSON.stringify(tool.inputs, null, 2)}
-                                  </pre>
-                                  {tool.output && (
-                                    <>
-                                      <div className="text-xs text-gray-500 mb-1 mt-3">返回结果:</div>
-                                      <pre className="text-xs overflow-x-auto bg-white dark:bg-black/50 p-2 rounded mt-2 font-mono whitespace-pre-wrap">
-                                        {typeof tool.output === 'string'
-                                          ? tool.output
-                                          : JSON.stringify(tool.output, null, 2)}
-                                      </pre>
-                                    </>
-                                  )}
-                                </div>
-                              </details>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* === B. 在下方渲染正常的正文 === */}
-                        {/* 只有当正文有内容时才渲染，避免出现一个空的气泡块 */}
-                        {msg.content && (
-                          <div className="w-full">
-                            {defaultMessageNode}
-                          </div>
-                        )}
-                        
-                      </div>
-                    )}
-                    
-                    time={msg.createdAt instanceof Date ? msg.createdAt.getTime() : Number(msg.createdAt)}
-                    
-                    // 使用图标作为头像
-                    avatar={{
-                      title: msg.role === 'user' ? '用户' : 'OtakuNeko',
-                      avatar: '/Icon.png',
-                    }}
-                    
-                    avatarProps={{
-                      size: 40,
-                      style: {
-                        imageRendering: 'auto',
-                        WebkitFontSmoothing: 'antialiased',
-                        objectFit: 'cover',
-                        backgroundColor: msg.role === 'user' ? token.colorWarning : undefined,
+        <ChatInput
+          key={`${composerIdentityEpoch}:${activeSessionId ?? "new"}`}
+          draftScope={draftScope}
+          restoreDraft={draftRestore}
+          agentMode
+          ready={selectionUsable && !working}
+          onSend={handleSend}
+          onStop={() => void handleCancel()}
+          loading={Boolean(loadingRun)}
+          cancelling={cancelling}
+          selectedModel={selection?.modelId ?? ""}
+          selectedProvider={selection?.provider ?? ""}
+          onModelChange={handleModelChange}
+          onOpenSettings={() => router.push("/console/models")}
+          selectedRole="agent"
+          onRoleChange={() => {}}
+          permissionMode={permissionMode}
+          onPermissionModeChange={setPermissionMode}
+          webRetrieval={
+            webRetrievalConfig || webRetrievalConfigLoading
+              ? {
+                  available: webRetrievalAvailable,
+                  unavailableReason: webRetrievalUnavailableReason,
+                  loading: webRetrievalConfigLoading,
+                  checked: webRetrievalSelected,
+                  onCheckedChange: (checked) => setWebRetrievalChoice(checked),
+                  unconfigured: webRetrievalNeedsSetup,
+                  onConfigure: () =>
+                    router.push("/console/settings/web-retrieval"),
+                  currentRun: currentRunWebRetrieval,
+                }
+              : undefined
+          }
+          placeholder={composerPlaceholder}
+          topSlot={
+            pendingQuestion ? (
+              <AskUserPanel
+                key={pendingQuestion.question_id}
+                question={pendingQuestion}
+                submitting={answeringQuestion}
+                error={answerError}
+                onSubmit={(answers) => void handleAnswerQuestion(answers)}
+              />
+            ) : terminalApprovalSummary ? (
+              <InteractionSummary summary={terminalApprovalSummary} />
+            ) : resolvedInteraction ? (
+              <InteractionSummary summary={resolvedInteraction} />
+            ) : pendingApprovalId ? (
+              <ApprovalPanel
+                key={pendingApprovalId}
+                approvalId={pendingApprovalId}
+                invocationId={currentRun?.pending_invocation_ref ?? null}
+                capabilityId={pendingApprovalActivity?.capabilityId ?? null}
+                actionId={pendingApprovalActivity?.actionId ?? null}
+                detail={approvalDetail}
+                detailLoading={approvalDetailLoading}
+                webRetrievalPricing={
+                  webRetrievalDeployment
+                    ? {
+                        estimatedUnitPrice:
+                          webRetrievalDeployment.estimated_unit_price,
+                        maxCallsPerModelCall:
+                          webRetrievalDeployment.parameters.max_calls_per_run,
                       }
-                    }}
-                    
-                    // 🌟 优化点 1: 将引用胶囊移到 messageExtra，作为消息的附件显示
-                    messageExtra={
-                      msg.role === 'user' && msg.extra?.contextItems?.length > 0 && (
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                          {msg.extra.contextItems.map((ref: any) => (
-                            <div
-                              key={ref.id}
-                              title={ref.title}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '6px 12px',
-                                borderRadius: 16,
-                                // 使用与输入框一致的毛玻璃与半透明质感
-                                backgroundColor: isDarkMode ? 'rgba(75, 85, 99, 0.4)' : 'rgba(229, 231, 235, 0.6)',
-                                border: `1px solid ${isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'}`,
-                                backdropFilter: 'saturate(180%) blur(12px)',
-                                cursor: 'pointer',
-                                transition: 'all 0.2s ease',
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.backgroundColor = isDarkMode ? 'rgba(75, 85, 99, 0.6)' : 'rgba(229, 231, 235, 0.9)';
-                                e.currentTarget.style.transform = 'translateY(-1px)';
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.backgroundColor = isDarkMode ? 'rgba(75, 85, 99, 0.4)' : 'rgba(229, 231, 235, 0.6)';
-                                e.currentTarget.style.transform = 'translateY(0)';
-                              }}
-                              onClick={() => {
-                                // 如果胶囊有链接，可以在这里处理跳转逻辑
-                                // if (ref.url) window.open(ref.url, '_blank');
-                              }}
-                            >
-                              {/* 🌟 优化点 2: 使用 Avatar 组件替代原生 img，自带 fallback 和统一尺寸管理 */}
-                              <Avatar
-                                size={18}
-                                avatar={ref.cover || '/Icon.png'}
-                                style={{ borderRadius: 4, objectFit: 'cover' }}
-                              />
-                              {/* 🌟 优化点 3: 添加文本截断，防止超长标题撑爆气泡 */}
-                              <span style={{
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: isDarkMode ? '#e5e7eb' : '#374151',
-                                maxWidth: 180,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap'
-                              }}>
-                                {ref.title}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )
-                    }
-                    
-                    // 🌟 优化点 4: 让 actions 纯粹只保留复制等操作按钮
-                    actions={
-                      <ActionIconGroup
-                        items={items}
-                        onActionClick={(action) => {
-                          if (action.key === 'copy') {
-                            handleCopy();
-                          }
-                        }}
-                      />
-                    }
-                  />
-                );
-              })}
+                    : null
+                }
+                submitting={decidingApproval}
+                onApprove={() => {
+                  if (currentRun) void handleApproval("approve", currentRun);
+                }}
+                onReject={() => {
+                  if (currentRun) void handleApproval("reject", currentRun);
+                }}
+              />
+            ) : resolvedInteraction ? (
+              <InteractionSummary summary={resolvedInteraction} />
+            ) : undefined
+          }
+          runUsage={currentRunUsage}
+          runUsageRunning={runUsageRunning}
+          runUsageTerminal={currentRunTerminal}
+          sendPaused={Boolean(pendingQuestion)}
+        />
 
-              {/* 修复：只有当消息列表最后一条不是 assistant 角色时，才显示 Loading 气泡 */}
-              {loading && currentMessages.length > 0 && currentMessages[currentMessages.length - 1].role !== 'assistant' && (
-                <ChatItem
-                  placement="left"
-                  loading={true}
-                  
-                  // 使用图标作为头像，避免 Image 组件警告
-                  avatar={{ 
-                    title: 'OtakuNeko',
-                    avatar: '/Icon.png',
-                  }}
-                  
-                  avatarProps={{
-                    size: 40,
-                  }}
-                  
-                  // 添加actions接口
-                  actions={
-                    <ActionIconGroup
-                      items={[]}
-                    />
-                  }
-                />
-              )}
-
-              <div ref={messagesEndRef} />
-            </div>
-          </div>
-
-          <ChatInput
-            onSend={handleSend}
-            loading={loading}
-            selectedModel={selectedModel}
-            selectedProvider={selectedProvider}
-            onModelChange={handleModelChange}
-            onOpenSettings={handleOpenSettings}
-            selectedRole={selectedRole}
-            onRoleChange={handleRoleChange}
+        <Drawer
+          aria-label="会话历史"
+          placement="left"
+          open={isHistoryOpen}
+          onClose={closeHistory}
+          size={340}
+          styles={{
+            body: { padding: 0 },
+            header: {
+              background: "var(--surface-navigation)",
+              borderBottom: "none",
+            },
+          }}
+        >
+          <SessionPanel
+            sessions={sessions}
+            activeSessionId={activeSessionId}
+            sessionSearch={sessionSearch}
+            isDarkMode={isDarkMode}
+            runStatuses={sessionRunStatuses}
+            sessionMeta={cachedSessionMeta}
+            onSearchChange={setSessionSearch}
+            onCreateSession={() => {
+              void handleCreateSession();
+              closeHistory();
+            }}
+            onSwitchSession={(id) => {
+              void handleSwitchSession(id);
+              closeHistory();
+            }}
+            onDeleteSession={(id) => {
+              closeHistory();
+              void handleDeleteSession(id);
+            }}
+            embedded
           />
-
-          {/* API Key 管理模态框 */}
-          <ApiKeyModal
-            open={isApiKeyModalOpen}
-            onClose={() => setIsApiKeyModalOpen(false)}
-          />
-        </div>
+        </Drawer>
       </div>
+    </div>
   );
 }

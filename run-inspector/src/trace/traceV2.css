@@ -1,0 +1,260 @@
+/*
+ * Trace V2 (V2-1 / V2-7) layout and interaction styles.
+ * Base waterfall classes live in styles.css (owned elsewhere); this file only adds
+ * the run-relative axis, overview/range controls and V2 tables.
+ */
+
+.trace-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 6px 0 4px;
+}
+
+.trace-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.trace-inline select,
+.trace-inline input {
+  background: var(--bg-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.trace-inline select:focus-visible,
+.trace-inline input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.trace-search {
+  min-width: 180px;
+}
+
+.trace-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 2px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.trace-stat {
+  display: inline-flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.trace-stat-label {
+  color: var(--text-muted);
+}
+
+.trace-stat-value {
+  color: var(--text);
+}
+
+.trace-stat.is-partial .trace-stat-value {
+  color: var(--amber);
+}
+
+.trace-domain {
+  margin: 2px 0 10px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.trace-timeline {
+  margin-top: 4px;
+}
+
+.trace-overview-row,
+.trace-ticks-row {
+  display: grid;
+  grid-template-columns: 280px minmax(160px, 1fr) 176px;
+  gap: 8px;
+  align-items: center;
+}
+
+.trace-overview-row {
+  margin-bottom: 8px;
+}
+
+.trace-overview-label {
+  color: var(--text-muted);
+}
+
+.trace-overview {
+  position: relative;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  cursor: crosshair;
+  overflow: hidden;
+}
+
+.trace-overview-bar {
+  position: absolute;
+  top: 8px;
+  height: 10px;
+  border-radius: 2px;
+  opacity: 0.55;
+  background: var(--blue);
+}
+
+.trace-overview-bar.kind-tool {
+  background: var(--green);
+}
+
+.trace-overview-bar.kind-compaction {
+  background: var(--accent);
+}
+
+.trace-overview-bar.kind-run,
+.trace-overview-bar.kind-context {
+  background: var(--violet);
+}
+
+.trace-overview-bar.kind-approval_wait,
+.trace-overview-bar.kind-user_input_wait,
+.trace-overview-bar.kind-child_wait,
+.trace-overview-bar.kind-pause_wait,
+.trace-overview-bar.kind-reconciliation_wait {
+  background: var(--amber);
+}
+
+.trace-overview-window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.trace-brush {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--amber);
+  border-right: 1px solid var(--amber);
+  background: rgba(232, 180, 90, 0.22);
+  pointer-events: none;
+}
+
+.trace-range {
+  justify-self: end;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-size: 10.5px;
+}
+
+.trace-ticks {
+  position: relative;
+  height: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.trace-tick {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.trace-plot {
+  position: relative;
+  user-select: none;
+}
+
+.trace-plot.is-panning {
+  cursor: grabbing;
+}
+
+.trace-row-meta,
+.trace-row-latency {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.trace-row-latency {
+  color: var(--text-muted);
+}
+
+.trace-bar-button {
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  appearance: none;
+}
+
+.trace-bar-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.waterfall-bar.is-incomplete {
+  border: 1px dashed var(--amber);
+  background: rgba(232, 180, 90, 0.35);
+}
+
+.waterfall-bar.is-skew {
+  border: 1px dashed var(--red);
+  background: rgba(239, 107, 107, 0.4);
+}
+
+.waterfall-milestone.trace-bar-button {
+  padding: 0;
+  border: 1px solid var(--bg);
+}
+
+.trace-untimed,
+.trace-anomalies {
+  margin-top: 16px;
+}
+
+.trace-untimed h3,
+.trace-anomalies h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.trace-section-note {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.trace-table-wrap {
+  overflow-x: auto;
+}
+
+.trace-anomaly-skew {
+  color: var(--amber);
+}
+
+@media (max-width: 1280px) {
+  .trace-overview-row,
+  .trace-ticks-row {
+    grid-template-columns: 220px minmax(140px, 1fr) 168px;
+  }
+}

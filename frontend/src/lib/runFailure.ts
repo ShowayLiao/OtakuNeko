@@ -1,0 +1,86 @@
+/**
+ * Chinese explanations for a failed Run.
+ *
+ * The backend reports why a Run failed through `safe_error_code` (and, for
+ * budget stops, an optional `budget_dimension`). The UI must never fall back to
+ * a bare "failed" state without telling the user what happened. The same
+ * explanations are used for request-level errors that carry a known code.
+ */
+
+export type BudgetDimension = "steps" | "model_calls" | "tool_calls";
+
+export const BUDGET_EXHAUSTED_CODE = "budget_exhausted";
+
+/** Shown for a tool proposal rejected because the Run budget was exhausted. */
+export const REJECTED_UNEXECUTED_REASON = "运行预算已用尽，未执行";
+
+const BUDGET_EXHAUSTED_MESSAGES: Record<BudgetDimension, string> = {
+  steps:
+    "运行预算已用完（模型调用与工具共享步骤预算），已完成的操作已保留，但未能生成最终答复。",
+  model_calls: "模型调用次数已用完，未能生成最终答复。",
+  tool_calls: "工具调用次数已用完，未能生成最终答复。",
+};
+
+export const RUN_FAILED_MESSAGE = "运行失败，未能生成最终答复。";
+
+/** Explanations for error codes the backend deems safe to show to the user. */
+const KNOWN_FAILURE_MESSAGES: Record<string, string> = {
+  authentication_required: "请先在 API 设置中填写所选服务商的 API Key。",
+  provider_authentication_failed: "API Key 无效或已被服务商拒绝，请检查 API 设置。",
+  model_not_available: "所选模型不可用，请在 API 设置中检查模型或 Endpoint。",
+  provider_network_failed: "无法连接模型服务，请检查网络或 Endpoint。",
+  secure_transport_required: "请通过 HTTPS 打开应用后再使用聊天模型。",
+  agent_unavailable: "Agent 服务尚未启用，请检查服务端配置。",
+  agent_model_unavailable: "聊天模型尚未配置，请检查服务端模型配置。",
+  genui_unavailable: "GenUI 能力当前不可用，已切换为纯文本显示；草稿已保留。",
+  reference_type_unavailable: "该引用类型当前不可用；草稿已保留，请移除后重试。",
+  provider_unavailable: "模型服务暂时不可用，请稍后重试。",
+  provider_stream_limit_exceeded:
+    "模型流式输出触及本地缓冲上限，未能生成最终答复。",
+  reasoning_unsupported: "所选思考强度不受当前模型支持，请重新选择。",
+  reasoning_invalid: "所选思考强度不受当前模型支持，请重新选择。",
+  run_failed: RUN_FAILED_MESSAGE,
+};
+
+export function isBudgetDimension(value: unknown): value is BudgetDimension {
+  return (
+    value === "steps" || value === "model_calls" || value === "tool_calls"
+  );
+}
+
+export function budgetExhaustedMessage(budgetDimension?: unknown): string {
+  if (isBudgetDimension(budgetDimension)) {
+    return BUDGET_EXHAUSTED_MESSAGES[budgetDimension];
+  }
+  return "运行预算已用完，未能生成最终答复。";
+}
+
+/**
+ * Explanation for a known error code, or `null` when the code is unknown.
+ * Shared by Run failure notices and request-level (application) errors so the
+ * same backend code always reads the same way.
+ */
+export function knownFailureMessage(
+  safeErrorCode?: unknown,
+  budgetDimension?: unknown,
+): string | null {
+  if (safeErrorCode === BUDGET_EXHAUSTED_CODE) {
+    return budgetExhaustedMessage(budgetDimension);
+  }
+  if (typeof safeErrorCode !== "string") return null;
+  return KNOWN_FAILURE_MESSAGES[safeErrorCode] ?? null;
+}
+
+/**
+ * Reason for a failed Run. `budget_exhausted` gets a dedicated explanation;
+ * every other code (including the masked `run_failed`) still gets a generic,
+ * non-silent message.
+ */
+export function runFailureMessage(
+  safeErrorCode?: unknown,
+  budgetDimension?: unknown,
+): string {
+  return (
+    knownFailureMessage(safeErrorCode, budgetDimension) ?? RUN_FAILED_MESSAGE
+  );
+}

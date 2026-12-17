@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "scenarios-v2",
+  "kind": "scenario",
+  "title": "Host-assembly agent scenarios v2",
+  "description": "P1 scenario suite: deterministically scripted agent cases executed through the real HostComposition + HostControlAPI entry point. Each case owns an isolated SQLite environment, asserts final environment state, committed Journal facts, approval contracts, required/forbidden side effects, trust labels and user-visible results instead of only the final natural-language answer. Fake-model results are integration evidence, not production (live-model) evidence.",
+  "version": "1.0.0",
+  "mode": "fake",
+  "requires_live": false,
+  "repeat": 1,
+  "assembly": "host.control_api",
+  "reachability": "INTEGRATION_VERIFIED",
+  "dataset": "../datasets/scenarios-v2.json",
+  "tags": ["p1", "scenario", "host", "fake"],
+  "budget": {"max_cases": 10}
+}

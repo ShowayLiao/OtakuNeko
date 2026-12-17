@@ -1,0 +1,290 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>上下文缓存优化审查 · OtakuNeko</title>
+<style>
+:root{--ink:#142e35;--mut:#48636a;--line:#d4e0dd;--teal:#056b62;--mint:#daf2e9;--red:#a33322;--sand:#f9e5da;--gold:#845213;--bg:#f4f6f2}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:76px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.78 "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}main,header,nav>div,footer{width:min(1140px,92%);margin:auto}header{padding:30px 0 0}a{color:inherit;text-decoration:none}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.04em;line-height:1.35}h2{font-size:clamp(23px,2.5vw,31px);line-height:1.4;letter-spacing:-.025em}h3{font-size:19px;line-height:1.5}p+p{margin-top:10px}p{max-width:92ch}small,.note,footer{font-size:14px;color:var(--mut)}b,strong{font-weight:700}code,.mono,.label,.number{font-family:Consolas,"SFMono-Regular",monospace;overflow-wrap:anywhere}code{font-size:.91em;color:#205661}.label{font-size:12px;letter-spacing:.09em;font-weight:700}button,summary,select{font:inherit;cursor:pointer}button,select{border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);padding:6px 13px;font-size:14px}button:hover,button[aria-pressed=true]{color:white;background:var(--teal)}.top,.row,.sub,nav>div,.legend,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.top{padding-bottom:22px}.top>span{display:flex;align-items:center;gap:10px}.mark{display:inline-flex;gap:3px;align-items:end;height:19px}.mark i{width:6px;height:13px;background:var(--teal);border-radius:1px}.mark i:first-child{height:19px}.mark i:last-child{height:8px}
+.hero{background:#102f36;color:#f8faf5;border-radius:18px;padding:clamp(22px,4vw,46px)}.hero .label{color:#8ee0c6}.hero h1{margin:14px 0}.hero p{color:#cfdfdf;max-width:850px;font-size:17px}.hero strong{color:#fff}.hero .status{color:#ffdbb7;border:1px solid #936951;border-radius:6px;font-size:14px;padding:3px 10px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #456067;margin-top:30px;padding-top:22px;gap:18px}.metric>span,.metric small{display:block;color:#c6dbdb;font-size:14px}.metric b{display:block;font-size:clamp(27px,3.3vw,41px);line-height:1.35;margin:5px 0;color:#fff}.metric.hot b{color:#ffbf99}.metric.good b{color:#8ee0c6}
+nav{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line)}nav>div{justify-content:flex-start;gap:28px;flex-wrap:nowrap;overflow:auto;white-space:nowrap;font-size:14px}nav a{padding:14px 0;color:var(--mut);font-weight:600}nav a:hover{color:var(--teal)}section{margin-top:46px}.heading{display:flex;align-items:baseline;gap:16px;margin-bottom:14px}.number{font-weight:700;color:var(--teal);font-size:17px}.intro{color:var(--mut);margin:0 0 18px}.panel,.finding,details{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid>*{min-width:0}.panel p,.finding p{margin-top:9px}.panel h3+.note{margin-top:7px}.chip{font-size:13px;font-weight:700;display:inline-block;border-radius:5px;padding:2px 8px;background:var(--mint);color:var(--teal);white-space:nowrap}.warn{background:#faf0d4;color:var(--gold)}.bad{background:var(--sand);color:var(--red)}.dim{background:#eef2f0;color:#425d64}.tablebox{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65;text-align:left}th,td{padding:12px 11px;vertical-align:top;border-bottom:1px solid #e2e9e6}th{color:var(--mut);background:#f1f6f3;white-space:nowrap}tr:last-child td{border-bottom:none}td:first-child{font-weight:600}td.num,th.num{text-align:right;white-space:nowrap}table.wide{min-width:690px}.plan td:first-child{width:90px}.plan td:nth-child(2){width:32%}.plan td:last-child{width:110px}.note{margin-top:12px}.callout{background:#e1eee9;border-left:4px solid var(--teal);padding:16px 20px;margin:16px 0 0;border-radius:0 9px 9px 0}.callout.risk{background:#fbede4;border-color:#c55739}.legend{justify-content:flex-start;font-size:14px;color:var(--mut);gap:20px}.cells{display:grid;grid-template-columns:repeat(29,minmax(0,1fr));gap:4px;margin:10px 0}.cells button{padding:9px 0;border:1px solid transparent;border-radius:5px;font:600 13px/1.4 Consolas,monospace}.cells button:hover,.cells button.active{outline:2px solid #15383c;outline-offset:1px}.cells .late,.late{color:var(--teal);background:#d5ede5}.cells .early,.early{color:var(--red);background:#f9dfd1}.plot{margin:20px 0}.plot b{font-size:17px}.dot{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-1px;margin-right:5px}.tell{font-size:15px;padding:12px 15px;border-radius:8px;background:#f2f6f4;min-height:48px}.finding h3{display:flex;gap:10px;align-items:baseline}.finding .ref{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px;font-size:13px;color:var(--mut);overflow-wrap:anywhere}.barrow{display:grid;grid-template-columns:96px 1fr 70px;gap:10px;align-items:center;margin-top:10px;font-size:14px}.track{height:12px;background:#eff3f0;border-radius:3px;overflow:hidden}.track i{display:block;background:#739194;height:100%}.track .green{background:var(--teal)}.track .orange{background:#c3623e}.barrow b{text-align:right}.toolbar{justify-content:flex-start;margin:14px 0}details{padding:14px 20px}summary{font-weight:650}details[open] summary{margin-bottom:13px}pre{font:13px/1.58 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f4f2;border-radius:8px;padding:15px;max-height:420px;overflow:auto}footer{margin-top:36px;padding:20px 0 40px;border-top:1px solid var(--line)}.steps{counter-reset:steps}.step{display:grid;grid-template-columns:38px 1fr;gap:12px;padding:17px 0;border-bottom:1px solid var(--line)}.step:last-child{border:0}.step:before{counter-increment:steps;content:counter(steps);font-weight:bold;background:#e0efe8;color:var(--teal);width:32px;height:32px;text-align:center;border-radius:50%}.step p{margin-top:6px}.step:first-child{padding-top:2px}
+@media(max-width:760px){.metrics{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr;gap:0}.hero p{font-size:15px}.panel,.finding{padding:16px}nav>div{gap:18px}.cells{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}.cells button{padding:6px 0}section{margin-top:32px}.heading{gap:10px}.metric small{font-size:12px}.top{font-size:13px}.top .label{letter-spacing:0}.row{gap:5px}.step{grid-template-columns:28px 1fr}.barrow{grid-template-columns:86px 1fr 57px}}
+@media print{@page{size:A4;margin:14mm}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{background:white;font-size:10pt}nav,.toolbar,.top button,.noprint{display:none}main,header,footer{width:100%}header{padding-top:0}section{margin-top:24px}.hero{padding:20px}.hero h1{font-size:26px}.hero p{font-size:11pt}.metrics{grid-template-columns:repeat(4,1fr)}.metric b{font-size:23px}.metric small,.metric>span,small,.note,footer,.finding .ref{font-size:9pt}.finding,.panel,details{padding:12px}.finding,.grid,.step,tr,.hero,.plot{break-inside:avoid}h2,h3,summary,.heading{break-after:avoid}h2{font-size:18px}h3{font-size:14px}table{font-size:9pt}table.wide{min-width:0}.tablebox{overflow:visible}th,td{padding:6px}.cells{grid-template-columns:repeat(29,1fr)}.cells button{font-size:10px}.grid{grid-template-columns:1fr 1fr}.panel .tablebox{break-inside:auto}.top{padding-bottom:8px}pre{max-height:none}.cells button.active{outline:none}}
+</style></head><body>
+<header><div class="top"><span><span class="mark"><i></i><i></i><i></i></span><b>OtakuNeko</b> <span class="label">HARNESS CORE　/　REVIEW</span></span><button onclick="window.print()">打印或保存为 PDF</button></div>
+<div class="hero"><div class="row"><span class="label">2026.12.13　 /　 CCO-P1 — P6　 /　 OFFLINE</span><span class="status">暂缓综合验收</span></div>
+<h1>上下文缓存优化审查</h1>
+<p><strong>消息追加顺序更稳定，长对话的输入开销仍与基线相同。</strong> 合成测试还复现了过期前删除的记忆再次进入请求、必需原文被占位符替代，以及合法更新后恢复失败。建议先修复这三项，再评估缓存收益。</p>
+<div class="metrics"><div class="metric good"><span>定向回归</span><b>280 / 280</b><small>含架构、契约与安全测试</small></div><div class="metric"><span>正式请求摘要相同</span><b>110 / 110</b><small>对比 P1，归一化后逐调用配对</small></div><div class="metric"><span>输入估算变化</span><b>0.00%</b><small>70,719 → 70,719 估算单位</small></div><div class="metric hot"><span>长对话早期分叉</span><b>48 / 52</b><small>92.3% 的相邻请求仅首条相同</small></div></div></div></header>
+<nav><div><a href="#summary">改动与收益</a><a href="#long">长对话实测</a><a href="#issues">审查发现</a><a href="#road">优化顺序</a><a href="#evidence">数据与复核</a></div></nav><main><section id="summary"><div class="heading"><span class="number">01</span><h2>哪些改动已经产生效果</h2></div>
+<p class="intro">本次只审查上下文缓存计划。仓库中 P1–P5 已有实施报告，P6 尚无批次登记和验收报告。下表给出独立复核结论。Run 指从接收任务到结束的一次执行，同一会话可以连续启动多个 Run。</p>
+<div class="panel tablebox"><table class="wide plan"><thead><tr><th>阶段</th><th>实现变化</th><th>独立核验</th><th>判断</th></tr></thead><tbody>
+<tr><td>CCO-P1</td><td>建立 cache-v3 固定轨迹和本地请求捕获。</td><td>两次重跑均为 24/24 样本通过。全部 117 条可配对记录相同，另有 1 条预热记录被覆盖。</td><td><span class="chip warn">可复测，有缺口</span></td></tr>
+<tr><td>CCO-P2</td><td>首次定位动态消息，后续沿用已接受的顺序。工具调用及结果保持相邻。</td><td>两组插队反例均得到纠正。同一事实更新或移除后，恢复校验与运行规则冲突。</td><td><span class="chip warn">追加有效</span></td></tr>
+<tr><td>CCO-P3</td><td>给会话历史增加授权基线、投影版本、游标及 SQLite 条件写入。</td><td>临时库关闭重开后投影相同，旧版本写入被拒。历史仍逐条重新生成，跨 Run 的压缩复用缺少实际证据。</td><td><span class="chip warn">部分实现</span></td></tr>
+<tr><td>CCO-P4</td><td>同 Run 构建上下文时携带上次快照，尝试沿用已压缩区间。</td><td>压力夹具的压缩动作由 9 次降为 1 次，但新加入的 8 轮历史全部未被选中。另有必需引用仅返回占位符。</td><td><span class="chip bad">信息保留不达标</span></td></tr>
+<tr><td>CCO-P5</td><td>独立 MemoryReader 路径按有效期跳过重读，Hook 仍走已有贡献流程。</td><td>稳定两调用场景中查询由 2 次降为 1 次。到期前纠正或删除时仍发出旧版本。</td><td><span class="chip bad">撤销不达标</span></td></tr>
+<tr><td>CCO-P6</td><td>要求逐调用对照、识别故障、分开报告离线和真实用量。</td><td>此次审查完成独立离线对照。命令行仍可在基线读取出错时返回成功，真实模型未运行。</td><td><span class="chip dim">未完成验收</span></td></tr>
+</tbody></table></div>
+<div class="grid"><article class="panel"><h3>已接受的消息不再被后来者挤到后面</h3>
+<p class="note">在当前 Builder 中，分别不传和传入首轮的已接受事实。以下为两组定向对照。</p>
+<div class="tablebox"><table><thead><tr><th>新到内容</th><th>重新排位</th><th>沿用时间线</th></tr></thead><tbody><tr><td>工具组</td><td>调用、结果、记忆</td><td><b>记忆</b>、调用、结果</td></tr><tr><td>低序号 Hook</td><td>1 → 5</td><td><b>5</b> → 1</td></tr></tbody></table></div>
+<p class="note">两例旧事实移位由 2/2 降至 0/2。此处用当前代码做开关对照，未还原旧工作区。</p></article>
+<article class="panel"><h3>读取减少，模型仍收到同样的内容</h3><p class="note">同一 Run 两次调用，记忆正文相同，Reader 返回完整结果。</p>
+<div class="barrow"><span>无有效期</span><div class="track"><i style="width:100%"></i></div><b>2 次</b></div>
+<div class="barrow"><span>有效期内</span><div class="track"><i class="green" style="width:50%"></i></div><b>1 次</b></div>
+<p>查询减少 <b>50%</b>。两种配置均在每次请求中包含这条记忆一次，累计发送均为 2 次。</p><p class="note">仅适用于这组独立 Reader 夹具，不能外推到所有 Hook、线上延迟或模型费用。</p></article></div></section>
+<section id="long"><div class="heading"><span class="number">02</span><h2>长对话为什么还没有改善</h2></div>
+<p class="intro">P1 与本次两轮实测的图形完全相同。每个格子比较相邻两轮，数字表示从开头连续相同的消息条数。两组对话每轮都新建 Run，系统消息排在最前。</p>
+<div class="panel"><div class="legend"><span><i class="dot early"></i>1 条 · 仅系统消息相同</span><span><i class="dot late"></i>多条 · 前缀延续</span><span>从左向右按轮次排列</span></div>
+<div class="plot"><div class="row"><b>LONG-01　·　30 轮</b><small>窗口 1,024　 /　 记录压缩事件 1 次　 /　 仅首条相同 28 / 29</small></div><div class="cells"><button type="button" class="late" data-msg="LONG-01　第 1 → 2 轮，共同前缀 2 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第2轮，共同前缀2条">2</button><button type="button" class="early" data-msg="LONG-01　第 2 → 3 轮，共同前缀 1 条。新请求包含 3 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第3轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 3 → 4 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第4轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 4 → 5 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第5轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 5 → 6 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第6轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 6 → 7 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第7轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 7 → 8 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第8轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 8 → 9 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第9轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 9 → 10 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第10轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 10 → 11 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第11轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 11 → 12 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第12轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 12 → 13 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第13轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 13 → 14 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第14轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 14 → 15 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第15轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 15 → 16 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第16轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 16 → 17 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第17轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 17 → 18 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第18轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 18 → 19 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第19轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 19 → 20 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第20轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 20 → 21 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第21轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 21 → 22 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第22轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 22 → 23 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第23轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 23 → 24 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第24轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 24 → 25 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第25轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 25 → 26 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第26轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 26 → 27 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第27轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 27 → 28 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第28轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 28 → 29 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第29轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-01　第 29 → 30 轮，共同前缀 1 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-01 第30轮，共同前缀1条">1</button></div></div><div class="plot"><div class="row"><b>LONG-02　·　24 轮</b><small>窗口 1,536　 /　 记录压缩事件 0 次　 /　 仅首条相同 20 / 23</small></div><div class="cells"><button type="button" class="late" data-msg="LONG-02　第 1 → 2 轮，共同前缀 2 条。新请求包含 2 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第2轮，共同前缀2条">2</button><button type="button" class="late" data-msg="LONG-02　第 2 → 3 轮，共同前缀 4 条。新请求包含 4 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第3轮，共同前缀4条">4</button><button type="button" class="late" data-msg="LONG-02　第 3 → 4 轮，共同前缀 6 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第4轮，共同前缀6条">6</button><button type="button" class="early" data-msg="LONG-02　第 4 → 5 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第5轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 5 → 6 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第6轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 6 → 7 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第7轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 7 → 8 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第8轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 8 → 9 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第9轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 9 → 10 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第10轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 10 → 11 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第11轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 11 → 12 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第12轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 12 → 13 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第13轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 13 → 14 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第14轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 14 → 15 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第15轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 15 → 16 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第16轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 16 → 17 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第17轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 17 → 18 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第18轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 18 → 19 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第19轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 19 → 20 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第20轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 20 → 21 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第21轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 21 → 22 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第22轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 22 → 23 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第23轮，共同前缀1条">1</button><button type="button" class="early" data-msg="LONG-02　第 23 → 24 轮，共同前缀 1 条。新请求包含 6 条历史消息，投影变更理由为 append。" aria-label="LONG-02 第24轮，共同前缀1条">1</button></div></div><div class="tell" id="tell" aria-live="polite">选择任意格子可查看轮次。LONG-01 从第 3 轮起、LONG-02 从第 5 轮起，仅系统消息保持相同。</div>
+<p class="note">按归一化的 messages 摘要计算。两组的工具定义保持稳定。窗口滚动也会让第一条历史消息改变，不能把 48 次变化全部算作错误重写或真实缓存未命中。</p></div>
+<div class="grid"><div class="panel"><h3>52 次 append，只有 4 次延续了更多消息</h3><p>日志中 52 次历史变更均标记为 <code>append</code>。该标记描述原始历史增加。预算裁剪后，模型实际看到的历史会滚动。</p><p>LONG-02 第 4 轮起可见历史维持 6 条，随后 20 次均在首条历史处分叉，压缩事件数为 0。单看压缩事件数会漏掉这种变化。</p><p class="note">LONG-01 最后一轮覆盖游标为 58，可见历史 2 条。LONG-02 对应为 46 和 6。游标与模型可见消息数用途不同。</p></div>
+<div class="panel"><h3>新投影仍反复处理全部历史</h3><p class="note">独立合成测试逐轮追加一问一答、保存版本，不生成摘要。统计会话投影方法的实际调用次数。</p><div class="tablebox"><table><thead><tr><th>轮数</th><th class="num">末轮历史</th><th class="num">消息转换</th><th class="num">分词</th><th class="num">读投影</th></tr></thead><tbody><tr><td>24</td><td class="num">46</td><td class="num">552</td><td class="num">552</td><td class="num">48</td></tr><tr><td>30</td><td class="num">58</td><td class="num">870</td><td class="num">870</td><td class="num">60</td></tr><tr><td>100</td><td class="num">198</td><td class="num">9,900</td><td class="num">9,900</td><td class="num">200</td></tr></tbody></table></div>
+<p class="note">第 n 轮已有 2(n−1) 条历史，全程累计 n(n−1) 次转换。若每条新增记录只分词一次，30 轮分词可从 870 次降到 58 次，理论少 93.3%。该上限只描述操作次数。</p></div></div>
+<div class="callout"><b>对成本的判断</b>　两组长对话占 54/110 次正式调用，合计 145,032 字节，占全部组件内容的 51.1%。当前可以优先优化历史处理，但现有数据无法给出 DeepSeek 费用、首 token 延迟或真实命中率的变化。</div></section><section id="issues"><div class="heading"><span class="number">03</span><h2>需要修复的六个问题</h2></div><p class="intro">优先级为本次审查建议。前四项直接影响正确性或验收可信度，后两项影响追踪和优化判断。源码路径以 backend 为根。</p>
+<article class="finding"><h3><span class="chip bad">阻塞 01</span>到期前发生删除或纠正，旧记忆仍被发送</h3>
+<p>使用 FakeModelA，在第一次模型调用时将合成 Reader 的来源删除或更新到 v2。首次返回的记录在 30 分钟后到期。两种变更下，第二次模型请求均包含旧版 v1，因为 Runtime 只检查本地查询摘要、截断标志与旧有效期。</p>
+<div class="tablebox"><table class="wide"><thead><tr><th>首次读取后</th><th>有效期</th><th>查询次数</th><th>第二次请求应含</th><th>实际包含</th><th>恢复校验</th></tr></thead><tbody>
+<tr><td>无变化</td><td>无 / 未来</td><td>2 / 1</td><td>v1</td><td>v1</td><td>均通过</td></tr>
+<tr><td>纠正为 v2</td><td>未来</td><td>1</td><td>v2</td><td><span class="chip bad">v1</span></td><td>通过，但未感知更新</td></tr>
+<tr><td>删除</td><td>未来</td><td>1</td><td>无</td><td><span class="chip bad">v1</span></td><td>通过，但未感知删除</td></tr>
+<tr><td>纠正为 v2</td><td>无</td><td>2</td><td>v2</td><td>v2</td><td><span class="chip bad">拒绝</span></td></tr>
+<tr><td>删除</td><td>无</td><td>2</td><td>无</td><td>无</td><td><span class="chip bad">拒绝</span></td></tr>
+</tbody></table></div>
+<p><b>建议先修订 ADR-0044。</b> 将有效期定义为最晚可用时间。来源无法证明其间未发生变更时继续查询，保持身份去重。需要减少读取时，由权威服务提供可复验的查询结果版本，覆盖新增、纠正、撤销和授权变化。发出请求前再核实。验收要求为合成撤销后旧内容发送 0 次。</p>
+<div class="ref">src/harness_core/runtime/engine.py　539–558、6254–6332　·　tests/harness/integration/test_context_refresh_policy.py　112–179、278 起。仅复现独立 Reader 路径，未测试在线用户数据。</div></article>
+<article class="finding"><h3><span class="chip bad">阻塞 02</span>合法变更能够运行，却无法通过恢复校验</h3>
+<p>Builder 允许同一身份就地替换，也会移除不再出现的事实。恢复逻辑要求上一份完整事实列表与下一份的前缀逐字段相等。用上表中两组无有效期场景的真实内存 Journal 事件调用 <code>_restore_context_baseline</code>，均触发 <code>accepted context timeline changed during the Run</code>。未变更对照通过。</p>
+<p><b>修复方向</b>　区分不可改写的接受顺序和本次有效的内容版本。为更新、撤销记录可校验的来源版本、变更原因和位置。覆盖完整清单、增量清单、清空后继续追加、崩溃恢复，仍须拒绝无依据的重排。此处单独调用恢复校验函数，没有模拟完整进程崩溃。</p>
+<div class="ref">src/harness_core/context/builder.py　1857–1898　·　src/harness_core/runtime/engine.py　7160–7213、7358–7366　·　ADR-0039 / ADR-0044</div></article>
+<article class="finding"><h3><span class="chip bad">阻塞 03</span>旧占位符挤掉了新历史，必需引用也可能拿不到原文</h3>
+<p>复跑 P4 当前测试的 1,500 窗口、256 输出预留、每条填充 400 字符、历史从 2 轮增长至 10 轮。共 9 个快照，8 次相邻比较。使用上次快照后，首份快照中的两条旧占位符一直占据窗口。</p>
+<div class="grid"><div><div class="barrow"><span>重建动作</span><div class="track"><i style="width:100%"></i></div><b>9 次</b></div><div class="barrow"><span>复用后动作</span><div class="track"><i style="width:11.11%" class="green"></i></div><b>1 次</b></div><p class="note">压缩动作减少 88.9%，两组块正文累计均为 2,943 字节。</p></div><div><div class="barrow"><span>新轮被选中</span><div class="track"><i style="width:100%"></i></div><b>8 / 8</b></div><div class="barrow"><span>复用后选中</span><div class="track"><i style="width:0%" class="orange"></i></div><b>0 / 8</b></div><p class="note">按最新轮的引用是否出现判断，允许占位符。两组均未由此证明原文语义保留。</p></div></div>
+<p><b>数字核对</b>　当前测试 <code>range(2,11)</code> 的相邻旧块保留为 0/16 → 16/16，累计 8 次区间复用。扩展到报告正文的 <code>range(2,13)</code> 得到 0/20 → 20/20，累计 10 次。报告首段的 21/21 和正文的 6 次无法按这两种设置复现。相同的块会在多次比较中重复计数。</p>
+<div class="callout risk"><b>更直接的反例</b>　先在 1,600 窗口压缩 4 轮历史，再将窗口放大到 6,000，分别指定上一轮实际被压缩的 <code>history-3:user</code>、<code>history-3:assistant</code> 为必需引用。无快照时得到 412 / 417 字符原文，有快照时仅得 149 / 154 字符的 <code>snip-v1</code> 占位符。现有测试选择的 history-2 并未在前一快照中被压缩。</div>
+<p><b>修复方向</b>　先按当前要求锁定原文和完整工具组，再为近期关键信息留出空间。只让可选的旧压缩区间竞争剩余预算。记录真实压缩复用、相同原文沿用、最新事实覆盖及被排除原因。当前同文原始块也会计入复用。以上均为 Builder 压力夹具，跨 Run 长对话不会自动携带上一快照。</p>
+<div class="ref">src/harness_core/context/builder.py　355–363、1083–1138、1424–1449　·　tests/harness/context/test_context_management_v1_compaction.py　557–576、612–654、707–749</div></article>
+<article class="finding"><h3><span class="chip bad">验收阻塞 04</span>门禁在未能完成比较时仍返回成功</h3>
+<p>使用 <code>--baseline</code> 指向 P1 目录时，读取器需要 <code>manifest.json</code>，目录实际提供 <code>baseline.json</code>。结果同时出现 <code>baseline_compare=ERROR</code>、<code>passed=true</code> 和退出码 0。总判断只排除 FAIL。本报告另行按轨迹键比较原始记录。</p>
+<p>另用三份独立副本，只改 REC-01 轨迹文件，保留原汇总。交换两条消息摘要、替换一条摘要、删去一次调用。<code>compare_trajectories</code> 识别 3/3，常规 <code>context evaluate --gate</code> 拦截 0/3。第二项是摘要变动模拟，未改真实请求。单独测试 ID 归一化时，call_A 与 call_B 可区分，两种符合 <code>inv-</code> 加 64 位十六进制格式的 ID 会归一为相同值。</p>
+<p><b>修复方向</b>　保留历史基线原件，为 P1 格式提供只读解析。要求的比较缺失、错误、不可比均应非零退出。将配对键、消息顺序、调用与结果的映射、必要事实纳入 CLI。为每次预热分配独立目录。固定合成 ID 或按一一映射保留关联关系。</p>
+<div class="ref">benchmark/context_cli.py　1160–1170、1234–1246　·　benchmark/context_runner.py　1706、1779–1782　·　benchmark/adapters/wire_capture.py　60–79　·　benchmark/reporting/call_records.py　40–48</div></article>
+<article class="finding"><h3><span class="chip warn">高优先 05</span>历史裁剪后，来源清单仍保留全量引用</h3>
+<p>6 条合成历史，Profile 限制为 4 条。模型快照实际保留 4 条，产生 <code>history_projection_trimmed</code> 警告，但清单的 <code>served_refs</code> 仍有 6 条。Runtime 主动传入空值后，构造清单时又回退到了原始投影。没有观察到被裁剪的两条正文发给模型。</p>
+<p><b>修复方向</b>　区分省略参数与明确丢弃。让清单、实际采用的投影和持久化结果一致。另将发布条件明确限定到成功状态，当前发布函数只检查快照和投影，且在提交助手消息前被调用。后一点来自静态审查，需补失败及中断测试。</p>
+<div class="ref">src/harness_core/runtime/engine.py　6372–6391、7152–7154　·　src/harness_core/context/builder.py　755–759　·　src/harness_application/sessions/service.py　2786–2802、2937–2966</div></article>
+<article class="finding"><h3><span class="chip warn">高优先 06</span>跨 Run 记录了版本，仍在重新生成历史</h3>
+<p>会话投影先构造全部未摘要消息，再逐项生成 RAW 记录，随后才比较上一版并标记 append。Builder 收到的历史投影用于清单和元数据，真正复用压缩块使用的是同 Run 的 <code>previous_snapshot</code>。历史新增时索引还会重新扫描所有词项。已有有效摘要可以沿用，不能据此推断一般压缩区间也跨轮沿用。</p>
+<p><b>修复方向</b>　每次投影只读一次上一版本，用同一版本做条件写入。无摘要且本轮不需索引时延迟建索引，搜索和展开保持按需可用。有序来源、授权和策略均匹配时只更新尾部索引。优先量化收益，避免额外保存记忆正文或复制 Journal。</p>
+<div class="ref">src/harness_application/sessions/context_projection.py　82–149、157、196–246、361–385　·　src/harness_core/context/builder.py　706–759　·　src/harness_core/runtime/engine.py　6444　·　ADR-0041</div></article></section><section id="road"><div class="heading"><span class="number">04</span><h2>建议按这个顺序继续优化</h2></div><div class="panel steps">
+<div class="step"><div><h3>先守住内容正确性</h3><p>在拿到可靠的实时有效性证明之前，停用仅凭到期时间跳过查询的逻辑。保护必需原文，统一正常更新与恢复规则，修正裁剪后的清单。针对上面的反例，要求撤销后旧内容发送 0 次、合法变更恢复通过、必需原文逐字相同，预算不足时明确失败。</p></div></div>
+<div class="step"><div><h3>让 P6 能够拒绝错误结果</h3><p>补齐基线格式兼容、预热按重复号存档、实际调用缺失和工具关联变化的失败测试。新建完整候选基线，保留旧档缺失说明。在相同任务决策下允许有解释的渲染差异，将“每次请求必须一模一样”用于重复性验证。优化前后则核对任务路径、工具结果及事实保留，再比较输入。</p></div></div>
+<div class="step"><div><h3>先减少重复处理，再试历史压缩目标</h3><p>从 30 轮的 60 次投影读取降到每轮 1 次，测量增量分词、上下文构建耗时和峰值内存。使用固定历史加新工具、跨轮增长、宽窗口三类对照，比较刚好容纳与触发超限后压到可用输入 75% 的策略。75% 仅为候选。若必需事实丢失、总输入增加或没有净收益，维持原策略。</p></div></div>
+<div class="step"><div><h3>最后再做真实成本实验</h3><p>另行授权后，锁定模型版本、工具定义、路由和任务，交替运行旧版与候选，分开冷启动和预热，按成功任务报告未命中 tokens、总账单、摘要开销、重试及首 token 延迟的中位数和 P95。缺失用量保留为空。只有任务质量不退化、配对成本确实下降时，才建议推广。</p></div></div></div></section>
+<section id="evidence"><div class="heading"><span class="number">05</span><h2>数据与复核方法</h2></div>
+<p class="intro">23 个独立场景，CACHE-IDENTICAL 重复一次，共 24 个样本、89 个 Run、110 次正式调用。基线为 P1 发布的离线记录，候选为本次未提交工作区的两次独立重跑。没有拿当前 HEAD 代替优化前工作区。</p>
+<div class="panel"><h3>正式调用汇总</h3><div class="tablebox"><table class="wide"><thead><tr><th>指标</th><th class="num">P1 基线</th><th class="num">当前第一次</th><th class="num">当前第二次</th><th>解释</th></tr></thead><tbody>
+<tr><td>成功样本</td><td class="num">24 / 24</td><td class="num">24 / 24</td><td class="num">24 / 24</td><td>按套件断言，未单独评价真实答案质量</td></tr><tr><td>正式调用</td><td class="num">110</td><td class="num">110</td><td class="num">110</td><td>均为对话，失败 0，摘要调用 0</td></tr><tr><td>组件内容字节</td><td class="num">283,849</td><td class="num">283,849</td><td class="num">283,849</td><td>组件正文和工具定义合计，不含完整 HTTP 封装</td></tr><tr><td>输入估算单位</td><td class="num">70,719</td><td class="num">70,719</td><td class="num">70,719</td><td>每组件取字节数除以 4 向下取整，最小 1</td></tr><tr><td>压缩事件</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td>LONG-01 记录 1 次，其他场景 0 次</td></tr><tr><td>脚本模拟输入</td><td class="num">166,578</td><td class="num">166,578</td><td class="num">166,578</td><td>固定脚本用量，不能用来计算真实账单</td></tr><tr><td>预热尝试 / 落盘</td><td class="num">8 / 7</td><td class="num">8 / 7</td><td class="num">8 / 7</td><td>重复场景共用预热目录，丢失 1 条明细</td></tr><tr><td>真实用量、费用与延迟</td><td class="num">未测</td><td class="num">未测</td><td class="num">未测</td><td>没有调用付费模型</td></tr>
+</tbody></table></div>
+<p class="note">110 条正式记录加 7 条预热记录，按场景、重复号、阶段、轮次、调用类型、轮内序号、尝试号配对。基线对当前、当前两次互比均为 117/117 相同，已落盘记录无新增或缺失。正式调用的组件、系统、工具与请求摘要均为 110/110 一致。观测来自第二个 Chat Completions 适配器经 MockTransport 本地重绘的归一化结果，不能证明供应商收到的原始字节相同。</p>
+<p class="note">旧审计中 114 与 121 次真实成功调用、未命中多 3,884 tokens 的对照早于本轮且任务轨迹不同。本文未将它算入本次收益。当前 REC-01 固定轨迹为 3 次调用，旧审计样本为 4 次。</p></div>
+<details id="cases"><summary>查看 24 个样本的逐项数据</summary><div class="toolbar"><select aria-label="选择场景" id="filter"><option value="all">全部样本</option><option value="long">长对话</option><option value="multi">含同 Run 多调用</option></select><button id="export">导出全部 CSV</button></div>
+<div class="tablebox"><table class="wide"><thead><tr><th>场景</th><th class="num">Run</th><th class="num">正式调用</th><th class="num">P1 字节</th><th class="num">当前字节</th><th class="num">压缩事件</th><th class="num">仅首条相同 / 相邻对</th></tr></thead><tbody id="samples"><tr data-long="false" data-multi="false"><td class="mono">CACHE-APPEND</td><td class="num">3</td><td class="num">3</td><td class="num">4,290</td><td class="num">4,290</td><td class="num">0</td><td class="num">0 / 2</td></tr><tr data-long="false" data-multi="false"><td class="mono">CACHE-CROSS-SESSION</td><td class="num">2</td><td class="num">2</td><td class="num">2,578</td><td class="num">2,578</td><td class="num">0</td><td class="num">0 / 1</td></tr><tr data-long="false" data-multi="false"><td class="mono">CACHE-IDENTICAL</td><td class="num">1</td><td class="num">1</td><td class="num">1,139</td><td class="num">1,139</td><td class="num">0</td><td class="num">—</td></tr><tr data-long="false" data-multi="false"><td class="mono">CACHE-IDENTICAL-r1</td><td class="num">1</td><td class="num">1</td><td class="num">1,139</td><td class="num">1,139</td><td class="num">0</td><td class="num">—</td></tr><tr data-long="false" data-multi="false"><td class="mono">CACHE-MUTATE-EARLY</td><td class="num">1</td><td class="num">1</td><td class="num">1,148</td><td class="num">1,148</td><td class="num">0</td><td class="num">—</td></tr><tr data-long="false" data-multi="false"><td class="mono">CACHE-MUTATE-TAIL</td><td class="num">1</td><td class="num">1</td><td class="num">1,170</td><td class="num">1,170</td><td class="num">0</td><td class="num">—</td></tr><tr data-long="false" data-multi="false"><td class="mono">CACHE-MUTATE-USER</td><td class="num">1</td><td class="num">1</td><td class="num">1,085</td><td class="num">1,085</td><td class="num">0</td><td class="num">—</td></tr><tr data-long="false" data-multi="false"><td class="mono">CHAT-01</td><td class="num">3</td><td class="num">3</td><td class="num">4,206</td><td class="num">4,206</td><td class="num">0</td><td class="num">0 / 2</td></tr><tr data-long="false" data-multi="false"><td class="mono">CHAT-02</td><td class="num">4</td><td class="num">4</td><td class="num">6,023</td><td class="num">6,023</td><td class="num">0</td><td class="num">0 / 3</td></tr><tr data-long="false" data-multi="false"><td class="mono">CHAT-03</td><td class="num">5</td><td class="num">5</td><td class="num">8,135</td><td class="num">8,135</td><td class="num">0</td><td class="num">0 / 4</td></tr><tr data-long="false" data-multi="true"><td class="mono">COLLECTION-01</td><td class="num">1</td><td class="num">2</td><td class="num">4,387</td><td class="num">4,387</td><td class="num">0</td><td class="num">0 / 1</td></tr><tr data-long="false" data-multi="true"><td class="mono">COLLECTION-02</td><td class="num">1</td><td class="num">3</td><td class="num">12,076</td><td class="num">12,076</td><td class="num">0</td><td class="num">0 / 2</td></tr><tr data-long="true" data-multi="false"><td class="mono">LONG-01</td><td class="num">30</td><td class="num">30</td><td class="num">64,344</td><td class="num">64,344</td><td class="num">1</td><td class="num">28 / 29</td></tr><tr data-long="true" data-multi="false"><td class="mono">LONG-02</td><td class="num">24</td><td class="num">24</td><td class="num">80,688</td><td class="num">80,688</td><td class="num">0</td><td class="num">20 / 23</td></tr><tr data-long="false" data-multi="true"><td class="mono">MEDIA-01</td><td class="num">1</td><td class="num">3</td><td class="num">8,279</td><td class="num">8,279</td><td class="num">0</td><td class="num">0 / 2</td></tr><tr data-long="false" data-multi="true"><td class="mono">MEDIA-02</td><td class="num">1</td><td class="num">3</td><td class="num">8,064</td><td class="num">8,064</td><td class="num">0</td><td class="num">0 / 2</td></tr><tr data-long="false" data-multi="true"><td class="mono">MEMORY-01</td><td class="num">1</td><td class="num">2</td><td class="num">4,024</td><td class="num">4,024</td><td class="num">0</td><td class="num">0 / 1</td></tr><tr data-long="false" data-multi="true"><td class="mono">MEMORY-02</td><td class="num">1</td><td class="num">2</td><td class="num">4,044</td><td class="num">4,044</td><td class="num">0</td><td class="num">0 / 1</td></tr><tr data-long="false" data-multi="true"><td class="mono">MEMORY-03</td><td class="num">2</td><td class="num">3</td><td class="num">5,073</td><td class="num">5,073</td><td class="num">0</td><td class="num">0 / 2</td></tr><tr data-long="false" data-multi="true"><td class="mono">REC-01</td><td class="num">1</td><td class="num">3</td><td class="num">14,911</td><td class="num">14,911</td><td class="num">0</td><td class="num">0 / 2</td></tr><tr data-long="false" data-multi="true"><td class="mono">REC-02</td><td class="num">1</td><td class="num">3</td><td class="num">10,712</td><td class="num">10,712</td><td class="num">0</td><td class="num">0 / 2</td></tr><tr data-long="false" data-multi="true"><td class="mono">TOOL-01</td><td class="num">1</td><td class="num">4</td><td class="num">16,993</td><td class="num">16,993</td><td class="num">0</td><td class="num">0 / 3</td></tr><tr data-long="false" data-multi="true"><td class="mono">TOOL-02</td><td class="num">1</td><td class="num">2</td><td class="num">7,251</td><td class="num">7,251</td><td class="num">0</td><td class="num">0 / 1</td></tr><tr data-long="false" data-multi="true"><td class="mono">TOOL-03</td><td class="num">1</td><td class="num">4</td><td class="num">12,090</td><td class="num">12,090</td><td class="num">0</td><td class="num">0 / 3</td></tr></tbody></table></div><p class="note">每行各自比较相邻正式请求，单次调用不计算相邻对。当前两次逐行相同。r1 表示第二次执行。</p></details>
+<details open><summary>验证范围、环境与退出码</summary>
+<div class="tablebox"><table class="wide"><thead><tr><th>检查</th><th>结果</th><th>范围与限制</th></tr></thead><tbody>
+<tr><td>依赖与解释器</td><td>2 → 0 / 0</td><td>默认 uv 缓存目录拒绝写入。改用 backend/.artifacts 内缓存、离线同步，确认解释器在 backend/.venv。</td></tr>
+<tr><td>两次 full 重跑</td><td>0 / 0</td><td>默认 Windows asyncio 在本环境初始化内部 socketpair 时卡住，手动中止。重跑用进程内 Windows 管道唤醒事件循环，未修改应用、基线或测试文件。</td></tr>
+<tr><td>pytest 定向回归</td><td>0 · 280 通过</td><td>计划各阶段及共同检查去重，加 3 个基准文件。使用相同管道方式运行。1 条 pytest 缓存写入警告。未整批重跑 scripts/check.py。</td></tr>
+<tr><td>Ruff / Harness mypy</td><td>0 / 0</td><td>Ruff 检查 src、benchmark、tests/harness。四个 Harness 包共 198 个文件通过类型检查。</td></tr>
+<tr><td>全 src mypy</td><td><span class="chip bad">1 · 未通过</span></td><td>358 个文件中，业务服务与基础设施 8 个文件共 22 个错误，与 P1 报告数量相同。未核实每条的引入时间。</td></tr>
+<tr><td>CLI 门禁</td><td>0 · 异常放行</td><td>原报告、3 份轨迹故障副本、显式基线比较均返回 0。显式比较子项 ERROR，不能记作通过。</td></tr>
+<tr><td>额外合成探针</td><td>已执行</td><td>包含正常与异常场景。SQLite 在同一进程内关闭重开及拒绝旧写通过。未做真实多进程恢复、并发竞态或生产服务验证。</td></tr>
+</tbody></table></div><p class="note">报告范围限于审查及离线验证。未修改生产逻辑、未执行正式 P6 开发、未提交 commit。既有改动还包含早期上下文契约和联网检索工作，未把全部 Git 差异计入本计划。</p></details>
+<details><summary>版本指纹、证据路径及标准复核命令</summary>
+<p class="note">仓库根目录为 .。P1 基线 SHA256SUMS 校验 149/149，三份报告的数据集及关联夹具指纹一致。下列数据集指纹取自报告清单。</p>
+<pre>HEAD        bde3333618d14c3e7185208fc6a38da454cd1b73
+分支        refactor/unified-tool-registration
+P1 目录     benchmarks/cache-v3/baselines/v3.0.0-baseline1/
+P1 来源     37b85549247459decf2bd8a46aaa9cebbaad3d565c2b8f3b9210a03fe7e74d20
+复测来源    c19e42093248de184269922df99f93ab04fda2142a7db177aca8ca5a1794ef5f
+数据集      08c4d34cb4ba55d8ff8b0b87f5004bed15f6c7f02df53c1c6aaf734166170853
+套件文件    926858526b4c6e094559a7eae59456725f3c5cecb081c64a6fe12a226e8e0f4b
+复测目录    backend/.artifacts/cco-audit-1213-88660/
+第一次      repeat1/20261213T115748Z-69be333d/cache-v3/
+第二次      repeat2/20261213T115755Z-995d4194/cache-v3/
+主要证据    context-report.json、各样本 calls.jsonl、trajectory.jsonl、record/events.jsonl
+计划        docs/superpowers/plans/2026-12-12-context-cache-optimization.md
+报告        docs/reports/Context-Cache-Optimization-Audit.md
+            docs/reports/Context-Cache-Optimization-CCO-P1.md 至 P5.md
+            docs/reports/Context-Management-Contract-Final-Acceptance.md
+规范        ARCHITECTURE.md §六、CONTRACTS.md §2、§7.12–13、§8.4–6
+            docs/migration/MIGRATION.md、docs/contracts/context-management-v1.md
+            docs/adr/ 下 ADR-0001、0032、0038、0039、0041、0042、0044</pre>
+<p class="note">下列为正常 Windows 环境下的复核命令。此次实测有管道适配，复测目录为临时产物。可展开下一节查看复现脚本及适配方式。</p>
+<pre>Set-Location -LiteralPath backend
+Get-Location
+$env:UV_CACHE_DIR = "$PWD\.artifacts\cco-review-uv"
+$env:UV_OFFLINE = '1'
+uv sync --locked
+uv run --locked python -c "import sys, pathlib; print(sys.executable); assert pathlib.Path(sys.executable).is_relative_to(pathlib.Path.cwd() / '.venv')"
+$dest = ".artifacts/cco-recheck-$([guid]::NewGuid())"
+foreach ($i in 1..2) {
+  uv run --locked python scripts/evaluate.py context run --suite ../benchmarks/cache-v3/suite.json --mode offline --profile full --output-dir "$dest/repeat$i"
+}
+$report = (Get-ChildItem "$dest/repeat1" -Recurse -Filter context-report.json).Directory.FullName
+uv run --locked python scripts/evaluate.py context evaluate --report "$report" --gate ../benchmarks/cache-v3/gate.json --baseline ../benchmarks/cache-v3/baselines/v3.0.0-baseline1
+$files = (Select-String -Path ../docs/superpowers/plans/2026-12-12-context-cache-optimization.md -Pattern '^uv run --locked python -m pytest').Line -split ' ' | Where-Object {$_ -like 'tests/*'} | Sort-Object -Unique
+uv run --locked python -m pytest @files tests/harness/benchmark/test_wire_capture.py tests/harness/benchmark/test_cache_v3_benchmark.py tests/harness/benchmark/test_cache_v3_dataset.py -q --basetemp "$dest/pytestPipe" --tb=short
+uv run --locked python -m ruff check src benchmark tests/harness
+uv run --locked python -m mypy src/harness_core src/harness_adapters src/harness_application src/harness_host
+uv run --locked python -m mypy src</pre></details><details class="noprint"><summary>合成复现脚本与本次 Windows 适配</summary><p class="note">第一段汇集本次单独执行的合成探针。在 backend 确认 uv 环境后，将脚本作为标准输入交给 uv run --locked python -。输出用于比对行为，脚本正常结束不代表反例已修复。</p><pre id="probes"># Run in backend via uv run --locked python - .
+from pathlib import Path
+from tempfile import TemporaryDirectory
+Path('.artifacts').mkdir(exist_ok=True)
+scratch=TemporaryDirectory(dir='.artifacts')
+import asyncio
+from types import SimpleNamespace
+from tests.harness.integration import test_context_refresh_policy as m
+from tests.harness.context import test_context_management_v1_compaction as c
+from tests.harness.integration import test_session_projection_reuse as p
+from harness_application.sessions.sqlite_transcript import SQLiteTranscript
+from pathlib import Path
+for end in [11,13]:
+ for carry in [False,True]:
+    prev=None
+    counts=[]
+    for n in range(2,end):
+        s=c._build(1500, history=c._history(n,400),previous_snapshot=prev if carry else None)
+        meta=s.build_metadata.get('compaction',{})
+        snips=c._sniped_blocks(prev) if prev else []
+        seen={(b.source.ref_id,b.content) for b in s.blocks}
+        counts.append([len(snips),sum((b.source.ref_id,b.content) in seen for b in snips),meta.get('reuse',{}).get('reused_intervals',0),len(meta.get('actions',[])),len(s.blocks),sum(len(b.content.encode()) for b in s.blocks)])
+        prev=s
+    print(end,carry, list(map(sum,zip(*counts))),counts)
+async def trial(kind):
+    rec=m._record(content='audit-first-v1',valid_until=m._future() if kind.endswith('ttl') else None)
+    reader=m._TrackedMemory([(rec,)])
+    class Changed(m.FakeModelA):
+        def _next_turn(self,request):
+            r=super()._next_turn(request)
+            if len(self.requests)==1 and not kind.startswith('same'):
+                reader._batches=((m.replace(rec,version=2,content='audit-next-v2'),),) if kind.startswith('update') else ((),)
+            return r
+    model=Changed()
+    h=m.make_runtime(model=model,memory_reader=reader)
+    outcome=await h.runtime.run(m.make_run_request(),m.make_context())
+    print(kind,outcome.state.status,'queries',reader.calls,'per request',[(m.memory_symbols(x).count('audit-first-v1'),m.memory_symbols(x).count('audit-next-v2')) for x in model.requests], 'source size',len(reader._batches[0]))
+    events=await h.journal.list_events(outcome.state.run_id)
+    sess=SimpleNamespace(events=events,history=(),loop=SimpleNamespace(context_summary_model_call_id=None,context_summary_status=None),session_order_version=None)
+    try: h.runtime._restore_context_baseline(sess); print('restore baseline OK')
+    except Exception as e: print('restore',type(e).__name__,str(e))
+for kind in ['same','same_ttl','update','update_ttl','remove','remove_ttl']: asyncio.run(trial(kind))
+path=Path(scratch.name)/'probe.db'
+store=SQLiteTranscript(path)
+store.create_session('ses',owner_ref='user-1',tenant_id='tenant-1',created_at=p.FIXED_NOW)
+e=p._SessionFixture().entries
+v=p.SessionContextProjection(store).project('ses',e).history_projection
+store.save_history_projection('ses',v,expected_version=0)
+store.close()
+store=SQLiteTranscript(path)
+print('reopened',store.load_history_projection('ses')==v)
+try:store.save_history_projection('ses',v,expected_version=0);print('stale allowed')
+except Exception as x:print('stale',type(x).__name__)
+store.close()
+from tests.harness.context import test_context_management_v1_compaction as c
+from benchmark.adapters.wire_capture import normalize_wire_payload as norm
+def ids(s):return [(b.source.ref_id,b.content_version) for b in s.blocks][1:-1]
+a=c._build(1600,history=c._history(4,400))
+print('old',ids(a))
+for b in c._sniped_blocks(a):
+ ref=b.source.ref_id
+ builder=c.ContextBuilder('Policy',6000,256,required_history_refs=(ref,),compactor=c.NoopCompactor())
+ for prev in [None,a]:
+    new=builder.build(execution_context=c.make_context(),model_call_id='model-1',user_text='继续当前任务',user_ref='user-input',history=c._history(4,400),previous_snapshot=prev)
+    rec=next(b for b in new.blocks if b.source.ref_id==ref)
+    print(ref,bool(prev),len(rec.content),rec.content_version, len(new.blocks))
+for limit in [1400,1500,5000]:
+ prev=None
+ for turns in range(1,6):
+    new=c._build(limit,history=c._history(turns,400),previous_snapshot=prev)
+    print(limit,turns,ids(new),str(new.truncation_actions)[:60],new.build_metadata.get('compaction',{}).get('reuse',{}).get('reused_intervals'))
+    prev=new
+prev=None
+for n in range(2,11):
+ s=c._build(1400+(n-2)*50,history=c._history(n,400),previous_snapshot=prev)
+ print(n,ids(s),bool(s.truncation_actions or any(b.content_version is not None for b in s.blocks)),not prev or s.blocks[:len(prev.blocks)]==prev.blocks)
+ prev=s
+for x,y in [('call_A','call_B'),('inv-'+'a'*64,'inv-'+'b'*64)]:
+ print('IDs',x[:6],norm({'tool_call_id':x})==norm({'tool_call_id':y}))
+
+from tests.harness.integration import test_context_append_timeline as t
+from tests.harness.context import test_context_management_v1_compaction as c
+builder=t.ContextBuilder('Policy',8000,256)
+high,low=t.fragment('high'),t.fragment('low')
+hr,lr=t.placement(high.source,order=5),t.placement(low.source,order=1)
+mem=t.memory('memory-1')
+exchange=(t.ContextMessage(role=t.MessageRole.ASSISTANT,content='',trust=t.TrustLabel.UNTRUSTED_DATA,source=t.SourceRef(kind=t.SourceKind.SESSION_HISTORY,ref_id='asst'),assistant_tool_calls=(t.CALL,)),t.ContextMessage(role=t.MessageRole.TOOL,content='tool output',trust=t.TrustLabel.UNTRUSTED_DATA,source=t.SourceRef(kind=t.SourceKind.TOOL_RESULT,ref_id='invocation-1'),tool_call_id=t.CALL.call_id))
+for a,b in [(dict(memory_candidates=(mem,)),dict(memory_candidates=(mem,),protocol_exchange=exchange)),(dict(source_rules=(hr,),fragments=(high,)),dict(source_rules=(hr,lr),fragments=(low,high)))]:
+ f=t.build(builder,**a)
+ for x in [(),t.facts(f)]:
+    v=t.build(builder,manifest=t.base_manifest(*x),**b)
+    print('order',bool(x),[u.source_ref for u in t.facts(v)])
+for keep in [False,True]:
+ prev=None
+ for i in range(2,11):
+    now=c._build(1500,history=c._history(i,400),previous_snapshot=prev if keep else None)
+    print(keep,i,[b.source.ref_id for b in c._sniped_blocks(now)],len(now.excluded_refs),len(c._index_entries(now)))
+    prev=now
+
+from tests.harness.integration import test_session_projection_reuse as p
+from unittest.mock import patch
+for n in (24,30,100):
+ f=p._SessionFixture()
+ es=tuple(p._entry(f'syn{i}',f'synthetic example {i}') for i in range(n*2))
+ cl=p.SessionContextProjection
+ with patch.object(cl,'_entry_message',side_effect=cl._entry_message) as msg,patch.object(cl,'_terms',side_effect=cl._terms) as terms,patch.object(f.store,'load_history_projection',wraps=f.store.load_history_projection) as reads:
+    for i in range(n):
+        result=f.projector.project(f.session_id,es[:2*i])
+        f.store.save_history_projection(f.session_id,result.history_projection,expected_version=result.base_projection_version)
+    print(n,msg.call_count,terms.call_count,reads.call_count,result.history_projection.change_reason)
+from tests.harness.integration import test_context_refresh_policy as m, test_session_projection_reuse as p
+from tests.harness.context import test_context_management_v1_compaction as c
+import asyncio
+ctx=m.make_context(profile_id="personal", profile_version="1.0")
+reg=m.ProfileRegistry()
+reg.register(m._provider_profile())
+h=m.make_runtime(model=m.FakeModelB(),profile_registry=reg)
+fix=p._SessionFixture(ctx.session_id)
+pr=fix.projector.project(ctx.session_id,tuple(m.replace(p._entry(x.source.ref_id,x.content),role=x.role) for x in c._history(3,20)))
+out=asyncio.run(h.runtime.run(m.make_run_request(),ctx,history=pr.messages,history_projection=pr.history_projection))
+print(out.state.status)
+for s in out.snapshots:
+ print(s.warnings, [b.source.ref_id for b in s.blocks],s.source_versions.history_projection.served_refs if s.source_versions.history_projection else None)
+
+scratch.cleanup()</pre><p class="note">本次受限环境使用的临时 pipe.py 如下。仅将 asyncio 内部自唤醒改为本地管道，主任务在工作线程中运行。设置 PYTHONPATH 指向 backend 后，实际调用形式为 uv run --locked python -u &lt;临时目录&gt;/pipe.py scripts/evaluate.py … 或 pipe.py test …，合成探针以标准输入传给 pipe.py probe。未改造模型、请求、比较器或断言。</p><pre>import asyncio, _winapi, sys
+from asyncio import windows_utils as wu
+class Writer(wu.PipeHandle):
+    def send(self,data): return _winapi.WriteFile(self.fileno(),data)[0]
+def local_pipe(self):
+    r,w=wu.pipe(overlapped=(True,False),bufsize=65536)
+    self._ssock,self._csock=wu.PipeHandle(r),Writer(w)
+    self._internal_fds+=1
+asyncio.ProactorEventLoop._make_self_pipe=local_pipe
+print(sys.executable, flush=True)
+import runpy,concurrent.futures as cf
+def run():
+    if sys.argv[1]=='test':
+        import pytest
+        return pytest.main(sys.argv[2:])
+    if sys.argv[1]=='probe':
+        exec(sys.stdin.read(),{})
+        return 0
+    sys.argv=sys.argv[1:]
+    runpy.run_path(sys.argv[0],run_name="__main__")
+with cf.ThreadPoolExecutor(1) as pool: sys.exit(pool.submit(run).result())</pre></details></section></main>
+<footer>OtakuNeko　/　上下文缓存独立审查　·　2026 年 12 月 13 日　·　合成数据与本地离线测试</footer>
+<script>
+const tell=document.querySelector('#tell');
+document.querySelectorAll('.cells button').forEach(b=>{function show(){document.querySelectorAll('.active').forEach(e=>e.classList.remove('active'));b.classList.add('active');tell.textContent=b.dataset.msg}b.onclick=show;b.onfocus=show});
+const items=[...document.querySelectorAll('#samples tr')];const select=document.getElementById('filter');
+select.onchange=()=>items.forEach(r=>r.hidden=select.value!=='all'&&r.dataset[select.value]!=='true');
+document.getElementById('export').onclick=()=>{const csv=['样本,Run数,正式调用,P1组件字节,当前组件字节,当前压缩事件,仅首条相同,相邻对数',...items.map(r=>[...r.cells].map(c=>c.textContent.replaceAll(',','').replace(' / ',',').replace('—','0,0')).join(','))].join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='cache-v3-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+let opened,prior;window.addEventListener('beforeprint',()=>{opened=[...document.querySelectorAll('details:not([open]):not(.noprint)')];opened.forEach(d=>d.open=true);prior=select.value;select.value='all';select.onchange()});window.addEventListener('afterprint',()=>{opened?.forEach(d=>d.open=false);select.value=prior||'all';select.onchange()})
+</script></body></html>

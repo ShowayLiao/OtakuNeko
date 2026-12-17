@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "version": "1.0.0",
+  "suite_id": "cache-long-v1",
+  "kind": "context",
+  "title": "Long-session cache-engineering suite",
+  "description": "Append-only, compaction-pressure and tool-loop groups for real-provider prompt-cache evaluation.",
+  "dataset": "dataset.json",
+  "reachability": "INTEGRATION_VERIFIED",
+  "assembly": "host.control_api",
+  "repeat": 1,
+  "budget": {
+    "max_cases": 7
+  },
+  "tags": [
+    "cache",
+    "long_context",
+    "context"
+  ]
+}

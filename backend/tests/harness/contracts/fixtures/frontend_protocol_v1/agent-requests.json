@@ -1,0 +1,44 @@
+{
+  "create_session": {},
+  "create_session_headers": {
+    "Idempotency-Key": "session-create-fixture-001"
+  },
+  "create_run": {
+    "schema_version": "1.0",
+    "client_request_id": "req-fixture-001",
+    "input": {
+      "text": "Summarize my current reading plan."
+    },
+    "model": {
+      "name": "deepseek-chat",
+      "endpoint": "https://api.deepseek.com"
+    }
+  },
+  "create_run_headers": {
+    "Idempotency-Key": "req-fixture-001",
+    "X-Model-Credential": "synthetic-in-memory-model-key"
+  },
+  "resume_run": {
+    "schema_version": "1.0",
+    "command_id": "resume-fixture-001",
+    "expected_state_version": 3,
+    "model": {
+      "name": "deepseek-chat",
+      "endpoint": "https://api.deepseek.com"
+    }
+  },
+  "resume_run_headers": {
+    "Idempotency-Key": "resume-fixture-001",
+    "X-Model-Credential": "synthetic-in-memory-model-key"
+  },
+  "check_model": {
+    "schema_version": "1.0",
+    "model": {
+      "name": "deepseek-chat",
+      "endpoint": "https://api.deepseek.com"
+    }
+  },
+  "check_model_headers": {
+    "X-Model-Credential": "synthetic-in-memory-model-key"
+  }
+}

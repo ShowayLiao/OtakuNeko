@@ -1,0 +1,180 @@
+{
+  "items": [
+    {
+      "confidence": 0.92,
+      "content": "明确偏好严肃科幻与哲学向作品，喜欢完整世界观和克制的表达，不太吃爽文式推进。",
+      "is_synthetic": true,
+      "kind": "preference",
+      "memory_id": "mem-001",
+      "observed_at": "2023-02-01",
+      "source_refs": [
+        "collection:c-001",
+        "review:review-001"
+      ],
+      "tags": [
+        "科幻",
+        "哲学",
+        "严肃叙事"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.86,
+      "content": "和朋友讨论过押井守与今敏的差异：一个冷峻偏哲学，一个在虚实之间玩剪辑与梦境。",
+      "is_synthetic": true,
+      "kind": "experience",
+      "memory_id": "mem-002",
+      "observed_at": "2023-03-15",
+      "source_refs": [
+        "history:history-001",
+        "review:review-002"
+      ],
+      "tags": [
+        "押井守",
+        "今敏",
+        "讨论"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.88,
+      "content": "对套路化异世界作品兴趣很低，看到龙傲天、后宫和数值膨胀就容易出戏。",
+      "is_synthetic": true,
+      "kind": "preference",
+      "memory_id": "mem-003",
+      "observed_at": "2023-11-12",
+      "source_refs": [
+        "review:review-009",
+        "collection:c-027"
+      ],
+      "tags": [
+        "异世界",
+        "低兴趣"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.78,
+      "content": "发现自己对慢节奏作品的容忍度较高，只要氛围和主题成立，不急着推进剧情也可以。",
+      "is_synthetic": true,
+      "kind": "observation",
+      "memory_id": "mem-004",
+      "observed_at": "2023-12-05",
+      "source_refs": [
+        "review:review-004",
+        "review:review-014"
+      ],
+      "tags": [
+        "慢节奏",
+        "氛围"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.9,
+      "content": "计划补完今敏的全部剧场版，已把千年女优、红辣椒和未麻的部屋加入待看。",
+      "is_synthetic": true,
+      "kind": "plan",
+      "memory_id": "mem-005",
+      "observed_at": "2024-01-10",
+      "source_refs": [
+        "collection:c-020",
+        "collection:c-021",
+        "collection:c-022"
+      ],
+      "tags": [
+        "今敏",
+        "补完计划"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.83,
+      "content": "重看攻壳机动队1995，注意到素子关于身体与灵魂的独白其实贯穿了整部电影。",
+      "is_synthetic": true,
+      "kind": "experience",
+      "memory_id": "mem-006",
+      "observed_at": "2024-02-20",
+      "source_refs": [
+        "history:history-002",
+        "review:review-012"
+      ],
+      "tags": [
+        "攻壳机动队",
+        "重看"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.72,
+      "content": "看片前会确认是否完结、单集时长和平台观看成本，避免追到一半发现没有结尾。",
+      "is_synthetic": true,
+      "kind": "preference",
+      "memory_id": "mem-007",
+      "observed_at": "2024-04-02",
+      "source_refs": [
+        "collection:c-015",
+        "collection:c-016"
+      ],
+      "tags": [
+        "完结状态",
+        "观看成本"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.76,
+      "content": "在选片时越来越看重“能否留下思考空间”，过度解释设定的作品反而容易失去兴趣。",
+      "is_synthetic": true,
+      "kind": "observation",
+      "memory_id": "mem-008",
+      "observed_at": "2024-07-18",
+      "source_refs": [
+        "review:review-003",
+        "review:review-013"
+      ],
+      "tags": [
+        "留白",
+        "审美"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.84,
+      "content": "打算按押井守、今敏、科幻电影三条线整理一个补完清单，先从攻壳与银翼杀手开始。",
+      "is_synthetic": true,
+      "kind": "plan",
+      "memory_id": "mem-009",
+      "observed_at": "2025-01-06",
+      "source_refs": [
+        "history:history-003",
+        "collection:c-002"
+      ],
+      "tags": [
+        "补完清单",
+        "科幻电影"
+      ],
+      "user_id": "benchmark-user-01"
+    },
+    {
+      "confidence": 0.8,
+      "content": "和同好聊到玲音与电脑线圈的赛博预演，发现90年代到00年代动画对网络的想象各有侧重。",
+      "is_synthetic": true,
+      "kind": "experience",
+      "memory_id": "mem-010",
+      "observed_at": "2025-06-21",
+      "source_refs": [
+        "history:history-004",
+        "history:history-005"
+      ],
+      "tags": [
+        "玲音",
+        "电脑线圈",
+        "网络"
+      ],
+      "user_id": "benchmark-user-01"
+    }
+  ],
+  "memory_count": 10,
+  "user_id": "benchmark-user-01"
+}

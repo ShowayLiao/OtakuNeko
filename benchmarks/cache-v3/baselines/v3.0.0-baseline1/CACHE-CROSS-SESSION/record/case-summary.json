@@ -1,0 +1,106 @@
+{
+  "case_id": "CACHE-CROSS-SESSION",
+  "duration_ms": 100,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：CROSS-2。克隆人的例子说明记忆复制与身份唯一性冲突。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:ee0bf17d060720eb34dc820742c3b347af62df92d02f9e18dac87f861e2eaa6b",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1526430,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 1792,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 100,
+    "effects_applied": 0,
+    "event_count": 8,
+    "failed_tool_calls": 0,
+    "input_tokens": 2150,
+    "model_calls": 2,
+    "output_tokens": 88,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 2,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-b34da350b6354391906c4701a8ae6a09",
+      "run_id": "run-e28e7cf035924450b904b84d36f57063"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-402712400cda44cc850f9225343afe9e",
+      "run_id": "run-5e71b75636be442d920efc3fd0f8c008"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-e28e7cf035924450b904b84d36f57063",
+    "run-5e71b75636be442d920efc3fd0f8c008"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-0242f9554eb4430a932706aa50c9886e",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

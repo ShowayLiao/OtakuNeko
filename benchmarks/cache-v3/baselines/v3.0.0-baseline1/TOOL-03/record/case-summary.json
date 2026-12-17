@@ -1,0 +1,228 @@
+{
+  "case_id": "TOOL-03",
+  "duration_ms": 158,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：TOOL-03。两个外部源都显示高评分，《玲音》是实验性科幻动画。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"media_id\": \"media-006\"}"
+      },
+      "arguments_digest": "sha256:cd3b0d042e3b0577a0280090932f0c7fb606e4411962f48106fe30b5be1f317b",
+      "attempt": 1,
+      "capability_id": "source_bangumi",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:88d13cf91adb91622121181c9d4828bfb4dae077da53d287e3d76d74e7b26161",
+      "invocation_id": "inv-66942e6ead6ada61a470dbc91817ac6b9ff4bf06e090acbe7987b9afcc432c87",
+      "run_id": "run-2efb376e352a433683c473c5d74d8b04",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"media_id\": \"media-006\"}"
+      },
+      "arguments_digest": "sha256:cd3b0d042e3b0577a0280090932f0c7fb606e4411962f48106fe30b5be1f317b",
+      "attempt": 1,
+      "capability_id": "source_tmdb",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:75d9a3ba64bc872e40c12a3e97101fb64e1c162d8f1af3fab112c019a8e1f6c7",
+      "invocation_id": "inv-0431ec9cc4a1911a1c41f4bb07a7db4ceb93b35215521e71701b8feb19e27e42",
+      "run_id": "run-2efb376e352a433683c473c5d74d8b04",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"title\": \"玲音\"}"
+      },
+      "arguments_digest": "sha256:ba009a035116503ed6372167adf69bdb3d4fce78b5a74e73aaa17aa26e82f329",
+      "attempt": 1,
+      "capability_id": "media_detail",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:a220a94780237513441327fd86f0d7aa5872b7a2357ee0270b81e2a3f59e782d",
+      "invocation_id": "inv-b6d3a0765a807adadf7b8f94a6f8a9918ce214e4767704c2173339fd58874a9b",
+      "run_id": "run-2efb376e352a433683c473c5d74d8b04",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:e3f633d4cf9d41148e6953f55b24441a182afbc143c404e6383dd3e85237838c",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1579796,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 3820,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 158,
+    "effects_applied": 0,
+    "event_count": 16,
+    "failed_tool_calls": 0,
+    "input_tokens": 4760,
+    "model_calls": 4,
+    "output_tokens": 134,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 7,
+    "successful_tool_calls": 3,
+    "tool_calls": 3,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-74f326707fd542dfb4c44c074f0da8df",
+      "run_id": "run-2efb376e352a433683c473c5d74d8b04"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-9ad4a5d23cbb4eb9b06d6bda212e9e27",
+      "run_id": "run-2efb376e352a433683c473c5d74d8b04"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-eb3ae59e2c194254825fde6c3572d9f6",
+      "run_id": "run-2efb376e352a433683c473c5d74d8b04"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-87e98184af6c46e59008efd075bc9047",
+      "run_id": "run-2efb376e352a433683c473c5d74d8b04"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-2efb376e352a433683c473c5d74d8b04"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-cd1f5c12408d441cad85482fe1ac979c",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-66942e6ead6ada61a470dbc91817ac6b9ff4bf06e090acbe7987b9afcc432c87",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-0431ec9cc4a1911a1c41f4bb07a7db4ceb93b35215521e71701b8feb19e27e42",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-b6d3a0765a807adadf7b8f94a6f8a9918ce214e4767704c2173339fd58874a9b",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

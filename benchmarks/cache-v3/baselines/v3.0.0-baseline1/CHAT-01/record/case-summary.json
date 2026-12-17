@@ -1,0 +1,143 @@
+{
+  "case_id": "CHAT-01",
+  "duration_ms": 125,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：CHAT-01-3。综合来看，可以建立三个筛选条件：科幻、完结、叙事严肃。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:54894bca8b0663b15a9883e9afdf355b905c6d44d1e0ae3a2294b630da162f2d",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1935577,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 1540,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 125,
+    "effects_applied": 0,
+    "event_count": 12,
+    "failed_tool_calls": 0,
+    "input_tokens": 2920,
+    "model_calls": 3,
+    "output_tokens": 120,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 3,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-6e3a14b0b7aa47bdaa2bd0290849f077",
+      "run_id": "run-7a0110bf290d4e6b8123bc13b195fe5e"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-177743c3172e486fb7c5e50739285476",
+      "run_id": "run-d4c032f5828743819012cdd185181caa"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-247d75e59fbd424f8c407f187cb8e2c3",
+      "run_id": "run-446be5c023624a108be1f6aa141e15d8"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-7a0110bf290d4e6b8123bc13b195fe5e",
+    "run-d4c032f5828743819012cdd185181caa",
+    "run-446be5c023624a108be1f6aa141e15d8"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-0b8a5297e1e24d2981f3847c59f97581",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

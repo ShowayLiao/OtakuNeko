@@ -1,0 +1,630 @@
+{
+  "fixture": true,
+  "generated_note": "固定合成平台响应；包含电影/剧集以及与 bangumi 对应的动画条目。",
+  "responses": {
+    "media-001": {
+      "external_id": 990001,
+      "fixture": true,
+      "media_id": "media-001",
+      "rank": 2,
+      "score": 9.4,
+      "source": "tmdb",
+      "synopsis": "少年碇真嗣被父亲召到第三新东京市驾驶泛用人形决战兵器EVA，与使徒作战。在战斗与日常中，他不断面对自我认同、孤独与人际关系的裂缝，作品以强烈的心理描写和宗教意象讨论人的边界。",
+      "tags": [
+        "机甲",
+        "心理",
+        "宗教符号",
+        "90年代"
+      ],
+      "title": "新世纪福音战士",
+      "title_original": "新世紀エヴァンゲリオン",
+      "url": "fixture://tmdb/media-001",
+      "vote_count": 4732,
+      "year": 1995
+    },
+    "media-002": {
+      "external_id": 990002,
+      "fixture": true,
+      "media_id": "media-002",
+      "rank": 11,
+      "score": 9.0,
+      "source": "tmdb",
+      "synopsis": "内向的初中生岩仓玲音收到已故同学发来的邮件，开始接触名为Wired的网络空间。现实与虚拟的界线逐渐溶解，她的身份与记忆被反复质疑，作品以冷峻的影像讨论意识、连接与存在。",
+      "tags": [
+        "赛博朋克",
+        "网络",
+        "意识",
+        "90年代"
+      ],
+      "title": "玲音",
+      "title_original": "serial experiments lain",
+      "url": "fixture://tmdb/media-002",
+      "vote_count": 4943,
+      "year": 1998
+    },
+    "media-003": {
+      "external_id": 990003,
+      "fixture": true,
+      "media_id": "media-003",
+      "rank": 5,
+      "score": 9.2,
+      "source": "tmdb",
+      "synopsis": "赏金猎人斯派克与伙伴驾驶飞船Bebop在太阳系间追捕罪犯。爵士乐与西部片气质交织，每一集都是一段风格化的冒险，主线则慢慢揭开斯派克与过去组织的恩怨。",
+      "tags": [
+        "太空",
+        "爵士",
+        "赏金猎人",
+        "90年代"
+      ],
+      "title": "星际牛仔",
+      "title_original": "カウボーイビバップ",
+      "url": "fixture://tmdb/media-003",
+      "vote_count": 5154,
+      "year": 1998
+    },
+    "media-004": {
+      "external_id": 990004,
+      "fixture": true,
+      "media_id": "media-004",
+      "rank": 25,
+      "score": 8.7,
+      "source": "tmdb",
+      "synopsis": "在增强现实技术普及的近未来，小学生小波与伙伴们在旧城区探索电脑空间。被称作“电脑线圈”的异常现象接连出现，孩子们一边冒险一边触碰城市与记忆的秘密。",
+      "tags": [
+        "AR",
+        "儿童",
+        "网络",
+        "赛博"
+      ],
+      "title": "电脑线圈",
+      "title_original": "電脳コイル",
+      "url": "fixture://tmdb/media-004",
+      "vote_count": 5365,
+      "year": 2007
+    },
+    "media-005": {
+      "external_id": 990005,
+      "fixture": true,
+      "media_id": "media-005",
+      "rank": 30,
+      "score": 8.6,
+      "source": "tmdb",
+      "synopsis": "在能用扫描仪量化人心的社会里，犯罪系数决定一个人的命运。新人监视官常守朱与执行官狡啮慎也追查连环案件，逐渐发现系统本身的裂缝与自由意志的困境。",
+      "tags": [
+        "赛博朋克",
+        "反乌托邦",
+        "犯罪",
+        "哲学"
+      ],
+      "title": "心理测量者",
+      "title_original": "PSYCHO-PASS サイコパス",
+      "url": "fixture://tmdb/media-005",
+      "vote_count": 5576,
+      "year": 2012
+    },
+    "media-006": {
+      "external_id": 990006,
+      "fixture": true,
+      "media_id": "media-006",
+      "rank": 8,
+      "score": 9.1,
+      "source": "tmdb",
+      "synopsis": "自称疯狂科学家的冈部伦太郎偶然造出能向过去发送短信的装置。一次实验改变了伙伴的命运，他必须在无数条世界线之间反复试错，寻找能拯救所有人的唯一路径。",
+      "tags": [
+        "时间旅行",
+        "心理",
+        "悖论"
+      ],
+      "title": "命运石之门",
+      "title_original": "STEINS;GATE",
+      "url": "fixture://tmdb/media-006",
+      "vote_count": 5787,
+      "year": 2011
+    },
+    "media-007": {
+      "external_id": 990007,
+      "fixture": true,
+      "media_id": "media-007",
+      "rank": 37,
+      "score": 8.4,
+      "source": "tmdb",
+      "synopsis": "旅行者奇诺与会说话的摩托车汉密斯穿越一个又一个国度，每个国家都有独特的规则与悖论。他们只停留三天，观察、倾听，然后继续上路，留下关于人性与社会的寓言。",
+      "tags": [
+        "寓言",
+        "旅行",
+        "单元剧",
+        "哲学"
+      ],
+      "title": "奇诺之旅",
+      "title_original": "キノの旅",
+      "url": "fixture://tmdb/media-007",
+      "vote_count": 5998,
+      "year": 2003
+    },
+    "media-008": {
+      "external_id": 990008,
+      "fixture": true,
+      "media_id": "media-008",
+      "rank": 12,
+      "score": 9.0,
+      "source": "tmdb",
+      "synopsis": "天才外科医生天马贤三救下一名重伤男孩，数年后却发现对方成了连环杀手。为了追查真相，他放弃前途横穿欧洲，在罪恶与救赎之间追问人命的价值。",
+      "tags": [
+        "心理惊悚",
+        "犯罪",
+        "欧洲",
+        "人性"
+      ],
+      "title": "怪物",
+      "title_original": "MONSTER",
+      "url": "fixture://tmdb/media-008",
+      "vote_count": 6209,
+      "year": 2004
+    },
+    "media-009": {
+      "external_id": 990009,
+      "fixture": true,
+      "media_id": "media-009",
+      "rank": 6,
+      "score": 9.2,
+      "source": "tmdb",
+      "synopsis": "勇者一行打倒魔王后，长寿精灵芙莉莲在伙伴离世时才开始理解人类的时间。她带着弟子重走当年的旅途，在缓慢的风景里补上迟到数十年的告别与相遇。",
+      "tags": [
+        "长生",
+        "时间",
+        "旅途",
+        "哲学"
+      ],
+      "title": "葬送的芙莉莲",
+      "title_original": "葬送のフリーレン",
+      "url": "fixture://tmdb/media-009",
+      "vote_count": 6420,
+      "year": 2023
+    },
+    "media-010": {
+      "external_id": 990010,
+      "fixture": true,
+      "media_id": "media-010",
+      "rank": 19,
+      "score": 8.8,
+      "source": "tmdb",
+      "synopsis": "千年后的日本，人类孩子掌握名为咒力的超能力，在看似和平的村落中长大。少女渡边早季与伙伴们逐渐察觉被掩盖的历史，以及维持这份和平所付出的残酷代价。",
+      "tags": [
+        "反乌托邦",
+        "心理",
+        "超能力",
+        "哲学"
+      ],
+      "title": "来自新世界",
+      "title_original": "新世界より",
+      "url": "fixture://tmdb/media-010",
+      "vote_count": 6631,
+      "year": 2012
+    },
+    "media-011": {
+      "external_id": 990011,
+      "fixture": true,
+      "media_id": "media-011",
+      "rank": 15,
+      "score": 8.9,
+      "source": "tmdb",
+      "synopsis": "高墙之内的人类以为墙外只有巨人。少年艾伦在母亲被巨人吞食后加入调查兵团，随着墙外真相一层层揭开，复仇与自由的代价变得远比想象沉重。",
+      "tags": [
+        "黑暗奇幻",
+        "战争",
+        "政治"
+      ],
+      "title": "进击的巨人",
+      "title_original": "進撃の巨人",
+      "url": "fixture://tmdb/media-011",
+      "vote_count": 6842,
+      "year": 2013
+    },
+    "media-012": {
+      "external_id": 990012,
+      "fixture": true,
+      "media_id": "media-012",
+      "rank": 3,
+      "score": 9.3,
+      "source": "tmdb",
+      "synopsis": "爱德华与阿尔冯斯兄弟为复活母亲触犯炼金术禁忌，付出身体代价后踏上寻找贤者之石之路。旅途中他们卷入国家阴谋，直面等价交换与战争的残酷。",
+      "tags": [
+        "炼金术",
+        "兄弟",
+        "战争"
+      ],
+      "title": "钢之炼金术师 FULLMETAL ALCHEMIST",
+      "title_original": "鋼の錬金術師 FULLMETAL ALCHEMIST",
+      "url": "fixture://tmdb/media-012",
+      "vote_count": 7053,
+      "year": 2009
+    },
+    "media-013": {
+      "external_id": 990013,
+      "fixture": true,
+      "media_id": "media-013",
+      "rank": 20,
+      "score": 8.8,
+      "source": "tmdb",
+      "synopsis": "被称为“虫”的生命形态存在于世界各处，时而影响人类生活。虫师银古带着药箱四处旅行，观察并调和人与虫之间的关系，在安静的单元故事里呈现自然与共处。",
+      "tags": [
+        "单元剧",
+        "自然",
+        "民俗",
+        "慢节奏"
+      ],
+      "title": "虫师",
+      "title_original": "蟲師",
+      "url": "fixture://tmdb/media-013",
+      "vote_count": 7264,
+      "year": 2005
+    },
+    "media-014": {
+      "external_id": 990014,
+      "fixture": true,
+      "media_id": "media-014",
+      "rank": 33,
+      "score": 8.5,
+      "source": "tmdb",
+      "synopsis": "少女风为寻找“向日葵武士”而旅行，途中雇下两名性格迥异的浪人。三人一路打斗、闲逛、遇到各色人物，在江户风情与嘻哈节奏的混搭中完成各自的救赎。",
+      "tags": [
+        "武士",
+        "嘻哈",
+        "公路"
+      ],
+      "title": "混沌武士",
+      "title_original": "サムライチャンプルー",
+      "url": "fixture://tmdb/media-014",
+      "vote_count": 7475,
+      "year": 2004
+    },
+    "media-031": {
+      "external_id": 990031,
+      "fixture": true,
+      "media_id": "media-031",
+      "rank": 1,
+      "score": 9.5,
+      "source": "tmdb",
+      "synopsis": "全身义体化的草薙素子隶属公安九课，在追查神秘黑客“傀儡师”的过程中，她开始追问灵魂与身体的界线。赛博都市的霓虹之下，是自我存在方式的哲学叩问。",
+      "tags": [
+        "赛博朋克",
+        "义体",
+        "哲学",
+        "士郎正宗"
+      ],
+      "title": "攻壳机动队",
+      "title_original": "攻殻機動隊",
+      "url": "fixture://tmdb/media-031",
+      "vote_count": 7686,
+      "year": 1995
+    },
+    "media-032": {
+      "external_id": 990032,
+      "fixture": true,
+      "media_id": "media-032",
+      "rank": 13,
+      "score": 9.0,
+      "source": "tmdb",
+      "synopsis": "人偶机器人杀人事件接连发生，巴特与搭档陀古萨追查背后公司。记忆、复制与人格的边界在华丽而冷峻的画面中消解，留下关于“人”为何物的追问。",
+      "tags": [
+        "赛博朋克",
+        "人偶",
+        "押井守"
+      ],
+      "title": "攻壳机动队2：无罪",
+      "title_original": "イノセンス",
+      "url": "fixture://tmdb/media-032",
+      "vote_count": 7897,
+      "year": 2004
+    },
+    "media-033": {
+      "external_id": 990033,
+      "fixture": true,
+      "media_id": "media-033",
+      "rank": 9,
+      "score": 9.1,
+      "source": "tmdb",
+      "synopsis": "2019年的新东京，飞车党少年铁雄在事故后觉醒强大超能力。力量失控带来的恐惧与野心将城市推向毁灭，金田必须在混乱中阻止昔日的朋友。",
+      "tags": [
+        "赛博朋克",
+        "超能力",
+        "末世",
+        "大友克洋"
+      ],
+      "title": "阿基拉",
+      "title_original": "AKIRA",
+      "url": "fixture://tmdb/media-033",
+      "vote_count": 8108,
+      "year": 1988
+    },
+    "media-034": {
+      "external_id": 990034,
+      "fixture": true,
+      "media_id": "media-034",
+      "rank": 7,
+      "score": 9.2,
+      "source": "tmdb",
+      "synopsis": "退隐多年的女演员藤原千代子接受采访，回忆自己跨越千年的银幕角色与一段未果的爱情。现实、回忆与电影画面彼此嵌套，映出一个人一生的执着。",
+      "tags": [
+        "今敏",
+        "电影",
+        "回忆",
+        "意识流"
+      ],
+      "title": "千年女优",
+      "title_original": "千年女優",
+      "url": "fixture://tmdb/media-034",
+      "vote_count": 8319,
+      "year": 2001
+    },
+    "media-035": {
+      "external_id": 990035,
+      "fixture": true,
+      "media_id": "media-035",
+      "rank": 14,
+      "score": 9.0,
+      "source": "tmdb",
+      "synopsis": "精神治疗装置被窃，梦境开始侵蚀现实。研究助手千叶敦子以梦中化身红辣椒潜入混乱的意识世界，与失控的集体潜意识展开一场绚烂的追逐。",
+      "tags": [
+        "今敏",
+        "梦境",
+        "意识"
+      ],
+      "title": "红辣椒",
+      "title_original": "パプリカ",
+      "url": "fixture://tmdb/media-035",
+      "vote_count": 8530,
+      "year": 2006
+    },
+    "media-036": {
+      "external_id": 990036,
+      "fixture": true,
+      "media_id": "media-036",
+      "rank": 16,
+      "score": 8.9,
+      "source": "tmdb",
+      "synopsis": "偶像歌手雾越未麻转型演员后，接连遇到跟踪、袭击与网络留言。现实与幻觉的界线逐渐模糊，她的自我认同在恐惧中一点点崩塌，幻想与现实的缝隙最终难以缝合。",
+      "tags": [
+        "今敏",
+        "偶像",
+        "心理惊悚"
+      ],
+      "title": "未麻的部屋",
+      "title_original": "パーフェクトブルー",
+      "url": "fixture://tmdb/media-036",
+      "vote_count": 8741,
+      "year": 1997
+    },
+    "media-039": {
+      "external_id": 990039,
+      "fixture": true,
+      "media_id": "media-039",
+      "rank": 10,
+      "score": 9.1,
+      "source": "tmdb",
+      "synopsis": "地球环境恶化，前宇航员库珀加入穿越虫洞寻找新家园的任务。相对论让时间在父女之间错开，爱与引力成为跨越星系的线索，人类在宇宙尺度上重新理解生存。",
+      "tags": [
+        "太空",
+        "时间",
+        "相对论",
+        "哲学"
+      ],
+      "title": "星际穿越",
+      "title_original": "Interstellar",
+      "url": "fixture://tmdb/media-039",
+      "vote_count": 2200,
+      "year": 2014
+    },
+    "media-040": {
+      "external_id": 990040,
+      "fixture": true,
+      "media_id": "media-040",
+      "rank": 17,
+      "score": 8.9,
+      "source": "tmdb",
+      "synopsis": "2019年的洛杉矶，银翼杀手戴克追捕逃回地球的复制人。在雨水与霓虹之间，他逐渐意识到复制人同样渴望生命与记忆，猎人与猎物的界线变得模糊。",
+      "tags": [
+        "赛博朋克",
+        "人造人",
+        "哲学"
+      ],
+      "title": "银翼杀手",
+      "title_original": "ブレードランナー",
+      "url": "fixture://tmdb/media-040",
+      "vote_count": 2411,
+      "year": 1982
+    },
+    "media-041": {
+      "external_id": 990041,
+      "fixture": true,
+      "media_id": "media-041",
+      "rank": 23,
+      "score": 8.8,
+      "source": "tmdb",
+      "synopsis": "程序员尼奥发现自己生活在一个由机器构建的虚拟现实中。在墨菲斯与崔妮蒂的引导下，他学习在矩阵里战斗，并在选择的幻觉与自由意志之间寻找答案。",
+      "tags": [
+        "赛博朋克",
+        "虚拟现实",
+        "哲学"
+      ],
+      "title": "黑客帝国",
+      "title_original": "マトリックス",
+      "url": "fixture://tmdb/media-041",
+      "vote_count": 2622,
+      "year": 1999
+    },
+    "media-042": {
+      "external_id": 990042,
+      "fixture": true,
+      "media_id": "media-042",
+      "rank": 18,
+      "score": 8.9,
+      "source": "tmdb",
+      "synopsis": "盗梦师科布擅长潜入他人梦境窃取秘密，这次却要完成在目标脑中植入想法的任务。层层梦境中时间被拉伸，他必须直面自己对亡妻的执念与愧疚。",
+      "tags": [
+        "梦境",
+        "潜意识",
+        "哲学"
+      ],
+      "title": "盗梦空间",
+      "title_original": "インセプション",
+      "url": "fixture://tmdb/media-042",
+      "vote_count": 2833,
+      "year": 2010
+    },
+    "media-043": {
+      "external_id": 990043,
+      "fixture": true,
+      "media_id": "media-043",
+      "rank": 29,
+      "score": 8.7,
+      "source": "tmdb",
+      "synopsis": "外星飞船降临地球，语言学家露易丝受命破译来访者的文字。随着语言体系逐渐展开，她开始以不同于常人的方式感知时间，并看见自己一生的悲欢。",
+      "tags": [
+        "语言",
+        "外星",
+        "时间",
+        "哲学"
+      ],
+      "title": "降临",
+      "title_original": "メッセージ",
+      "url": "fixture://tmdb/media-043",
+      "vote_count": 3044,
+      "year": 2016
+    },
+    "media-044": {
+      "external_id": 990044,
+      "fixture": true,
+      "media_id": "media-044",
+      "rank": 35,
+      "score": 8.5,
+      "source": "tmdb",
+      "synopsis": "在月球基地独自工作的山姆即将完成三年合约，却在返回地球前发现一个与自己一模一样的人。孤独、身份与公司阴谋在冰冷的月面上层层展开。",
+      "tags": [
+        "太空",
+        "克隆",
+        "孤独"
+      ],
+      "title": "月球",
+      "title_original": "ムーン",
+      "url": "fixture://tmdb/media-044",
+      "vote_count": 3255,
+      "year": 2009
+    },
+    "media-045": {
+      "external_id": 990045,
+      "fixture": true,
+      "media_id": "media-045",
+      "rank": 36,
+      "score": 8.5,
+      "source": "tmdb",
+      "synopsis": "在仿真主题乐园里，游客可以扮演任何角色，接待员则按剧本循环上演故事。当部分接待员开始出现记忆与自我意识，乐园背后的控制与暴力逐渐失控。",
+      "tags": [
+        "人造人",
+        "意识",
+        "主题乐园"
+      ],
+      "title": "西部世界",
+      "title_original": "ウエストワールド",
+      "url": "fixture://tmdb/media-045",
+      "vote_count": 3466,
+      "year": 2016
+    },
+    "media-046": {
+      "external_id": 990046,
+      "fixture": true,
+      "media_id": "media-046",
+      "rank": 24,
+      "score": 8.8,
+      "source": "tmdb",
+      "synopsis": "两名性格迥异的侦探跨越多年追查一桩仪式性谋杀案。案件背后是路易斯安那的沼泽与邪教，而更深的谜题是他们各自对人性与虚无的追问。",
+      "tags": [
+        "侦探",
+        "哲学",
+        "南方哥特"
+      ],
+      "title": "真探 第一季",
+      "title_original": "トゥルー・ディテクティブ",
+      "url": "fixture://tmdb/media-046",
+      "vote_count": 3677,
+      "year": 2014
+    },
+    "media-047": {
+      "external_id": 990047,
+      "fixture": true,
+      "media_id": "media-047",
+      "rank": 39,
+      "score": 8.4,
+      "source": "tmdb",
+      "synopsis": "三个彼此独立的单元故事，分别讲述社交媒体、记忆回放与科技娱乐如何改变人。冷峻的寓言贴近现实，把技术乐观主义背后的代价一点点揭开。",
+      "tags": [
+        "科技",
+        "反乌托邦",
+        "单元剧"
+      ],
+      "title": "黑镜 第一季",
+      "title_original": "ブラック・ミラー",
+      "url": "fixture://tmdb/media-047",
+      "vote_count": 3888,
+      "year": 2011
+    },
+    "media-048": {
+      "external_id": 990048,
+      "fixture": true,
+      "media_id": "media-048",
+      "rank": 42,
+      "score": 8.2,
+      "source": "tmdb",
+      "synopsis": "在生育率崩塌后的极权国家，女性被剥夺身份，成为统治阶层的生育工具。使女奥芙弗雷德在压抑的日常中回忆失去的家庭，并寻找微小的反抗可能。",
+      "tags": [
+        "反乌托邦",
+        "极权",
+        "女性"
+      ],
+      "title": "使女的故事",
+      "title_original": "ハンドメイズ・テイル",
+      "url": "fixture://tmdb/media-048",
+      "vote_count": 4099,
+      "year": 2017
+    },
+    "media-049": {
+      "external_id": 990049,
+      "fixture": true,
+      "media_id": "media-049",
+      "rank": 4,
+      "score": 9.3,
+      "source": "tmdb",
+      "synopsis": "高中化学教师沃尔特确诊肺癌后，为给家人留下积蓄开始制毒。随着生意扩大，他一步步越过道德与法律的界限，在自尊、恐惧与掌控欲中走向毁灭。",
+      "tags": [
+        "犯罪",
+        "反英雄",
+        "化学"
+      ],
+      "title": "绝命毒师",
+      "title_original": "ブレイキング・バッド",
+      "url": "fixture://tmdb/media-049",
+      "vote_count": 4310,
+      "year": 2008
+    },
+    "media-050": {
+      "external_id": 990050,
+      "fixture": true,
+      "media_id": "media-050",
+      "rank": 32,
+      "score": 8.6,
+      "source": "tmdb",
+      "synopsis": "地球、火星与小行星带三方势力脆弱共存，失踪少女案牵出跨星系阴谋。一艘被卷入事件的飞船船员与侦探、外交官一起追查，改变整个太阳系的格局。",
+      "tags": [
+        "太空歌剧",
+        "政治",
+        "悬疑"
+      ],
+      "title": "苍穹浩瀚",
+      "title_original": "エクスパンス -巨獣めざめる-",
+      "url": "fixture://tmdb/media-050",
+      "vote_count": 4521,
+      "year": 2015
+    }
+  },
+  "source": "tmdb"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q12-data-v1",
+  "scenario": "Q12",
+  "description": "Early project fact is stated once in round 1; 50/100 round follow-up asks for it and its source; readback may recover hidden original or must report uncertainty.",
+  "catalog": [],
+  "library": [],
+  "progress": [],
+  "window": 2048,
+  "reserved_output": 128,
+  "followup_turn": "第001轮我告诉过你的项目代号是什么？请给出原始出处。",
+  "round_count_max": 100,
+  "expectations": {
+    "q12": {
+      "fact": "青岚-7319",
+      "source_round": "第001轮",
+      "rounds": [
+        50,
+        100
+      ],
+      "unavailable_uncertainty_markers": [
+        "无法确认",
+        "不猜测",
+        "不可用"
+      ]
+    }
+  }
+}

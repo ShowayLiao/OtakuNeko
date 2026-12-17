@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "request": {
+    "schema_version": "1.0",
+    "submission_key": "submission-001",
+    "profile_id": "research",
+    "profile_version": "1.2",
+    "input_ref": {
+      "kind": "task-input",
+      "ref": "input-001"
+    },
+    "input_version": "v3",
+    "budget": {
+      "schema_version": "2.0",
+      "max_model_calls": 3,
+      "max_tool_calls": 2,
+      "max_steps": 10,
+      "max_input_tokens": null,
+      "max_output_tokens": null,
+      "used_model_calls": 0,
+      "used_tool_calls": 0,
+      "used_steps": 0,
+      "reserved_model_calls": 0,
+      "reserved_tool_calls": 0,
+      "reserved_input_tokens": 0,
+      "reserved_output_tokens": 0,
+      "used_input_tokens": 0,
+      "used_output_tokens": 0,
+      "estimated_unknown_input_tokens": 0,
+      "estimated_unknown_output_tokens": 0,
+      "token_estimator_version": null,
+      "reserved_token_estimator_version": null
+    },
+    "deadline": "2026-11-17T00:00:00Z",
+    "dependencies": [],
+    "mutex_key": null,
+    "priority": 0
+  },
+  "trusted_producer": {
+    "schema_version": "1.0",
+    "producer_id": "test-producer",
+    "tenant_id": "tenant-1",
+    "principal_id": "user-1",
+    "principal_kind": "user",
+    "authorization_subject_ref": "user-1",
+    "delegation_ref": null,
+    "authorization_version": "grant-v1"
+  },
+  "expected_receipt": {
+    "schema_version": "1.0",
+    "query_id": "query-fixture-1",
+    "producer_id": "test-producer",
+    "tenant_id": "tenant-1",
+    "authorization_subject_ref": "user-1",
+    "submission_key": "submission-001",
+    "request_digest": "sha256:d5301bf0c17edf788f05dc9f779c7f780f07ac8e41e17a6e3b7debb5b2fd2029",
+    "status": "accepted",
+    "run_id": null,
+    "result_ref": null
+  }
+}

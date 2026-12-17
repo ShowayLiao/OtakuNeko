@@ -1,0 +1,644 @@
+{
+  "schema_version": "trajectory-fingerprints/1.0",
+  "dataset_sha256": "08c4d34cb4ba55d8ff8b0b87f5004bed15f6c7f02df53c1c6aaf734166170853",
+  "suite_sha256": "926858526b4c6e094559a7eae59456725f3c5cecb081c64a6fe12a226e8e0f4b",
+  "config": {
+    "schema": "wire-view/1",
+    "capture": "probe",
+    "compare": "strict",
+    "segments": [
+      "stage",
+      "kind",
+      "attempt",
+      "status"
+    ]
+  },
+  "cases": [
+    {
+      "case_id": "CACHE-IDENTICAL",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "832e07ec06efc8b41aff734fb0011493eafcb06916ce2455588b85972f0245de",
+          "records": 1,
+          "segments": {
+            "records": 1,
+            "stages": {
+              "measurement": 1
+            },
+            "kinds": {
+              "conversation": 1
+            },
+            "status": {
+              "captured": 1
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        },
+        {
+          "repeat": 1,
+          "fingerprint": "6b109cdc20fbd1a956beb034403dc92b15b61683533afe216f9e25013abd8f5d",
+          "records": 1,
+          "segments": {
+            "records": 1,
+            "stages": {
+              "measurement": 1
+            },
+            "kinds": {
+              "conversation": 1
+            },
+            "status": {
+              "captured": 1
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": true
+    },
+    {
+      "case_id": "CACHE-MUTATE-EARLY",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "808eb6b02e75ffb129bc1357650a2f0b7eecd4a8c11ed05abaf3df142eb4ce0f",
+          "records": 1,
+          "segments": {
+            "records": 1,
+            "stages": {
+              "measurement": 1
+            },
+            "kinds": {
+              "conversation": 1
+            },
+            "status": {
+              "captured": 1
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "CACHE-MUTATE-USER",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "f23cdd42621466a71f9beb91e80d657302d15e47933fef1fce719b376eb912d4",
+          "records": 1,
+          "segments": {
+            "records": 1,
+            "stages": {
+              "measurement": 1
+            },
+            "kinds": {
+              "conversation": 1
+            },
+            "status": {
+              "captured": 1
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "CACHE-MUTATE-TAIL",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "6680ede55402faa583b60bd1616321fecbacfeb7bd6e11f316da52fdb8c35d4b",
+          "records": 1,
+          "segments": {
+            "records": 1,
+            "stages": {
+              "measurement": 1
+            },
+            "kinds": {
+              "conversation": 1
+            },
+            "status": {
+              "captured": 1
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "CACHE-APPEND",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "89fac9157448a1406f733a80842ca683a737a62bae5930f6bfae9a4258a04ca4",
+          "records": 3,
+          "segments": {
+            "records": 3,
+            "stages": {
+              "measurement": 3
+            },
+            "kinds": {
+              "conversation": 3
+            },
+            "status": {
+              "captured": 3
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "CACHE-CROSS-SESSION",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "10abcf53079166bb9deed6d6bb38df0510689a3c876d2eb75e1328fc40885374",
+          "records": 2,
+          "segments": {
+            "records": 2,
+            "stages": {
+              "measurement": 2
+            },
+            "kinds": {
+              "conversation": 2
+            },
+            "status": {
+              "captured": 2
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "CHAT-01",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "4443230f5ce039a31c9b2d850cd89c0dd99559573211a9f90defe5b7ee3b8c1a",
+          "records": 3,
+          "segments": {
+            "records": 3,
+            "stages": {
+              "measurement": 3
+            },
+            "kinds": {
+              "conversation": 3
+            },
+            "status": {
+              "captured": 3
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "CHAT-02",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "559199ff2c02f19cf05bf69f4c1deff6d3bc441307e472bef122e0988e8fc6b7",
+          "records": 4,
+          "segments": {
+            "records": 4,
+            "stages": {
+              "measurement": 4
+            },
+            "kinds": {
+              "conversation": 4
+            },
+            "status": {
+              "captured": 4
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "CHAT-03",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "786ca2e6534565591721e0c3f88d8af408cbdb0e3123629d912078113330ca7b",
+          "records": 5,
+          "segments": {
+            "records": 5,
+            "stages": {
+              "measurement": 5
+            },
+            "kinds": {
+              "conversation": 5
+            },
+            "status": {
+              "captured": 5
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "MEDIA-01",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "5a41425f24901ccd76e422d246dedf7e77d0f4717fa35a4494623b0bdc24f205",
+          "records": 3,
+          "segments": {
+            "records": 3,
+            "stages": {
+              "measurement": 3
+            },
+            "kinds": {
+              "conversation": 3
+            },
+            "status": {
+              "captured": 3
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "MEDIA-02",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "d9c7a861a2775585fdb6722cbb9f48c5802af5bf95fc081c92fc1382c0c07b7f",
+          "records": 3,
+          "segments": {
+            "records": 3,
+            "stages": {
+              "measurement": 3
+            },
+            "kinds": {
+              "conversation": 3
+            },
+            "status": {
+              "captured": 3
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "REC-01",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "f42c7924e1f35bcde14191e4493f2f509cda8343b611b8e168312652286eebf2",
+          "records": 3,
+          "segments": {
+            "records": 3,
+            "stages": {
+              "measurement": 3
+            },
+            "kinds": {
+              "conversation": 3
+            },
+            "status": {
+              "captured": 3
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "REC-02",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "10b4342678539b4313c02c372a6962321aa2354d4747d9bdaede115597a3b67b",
+          "records": 3,
+          "segments": {
+            "records": 3,
+            "stages": {
+              "measurement": 3
+            },
+            "kinds": {
+              "conversation": 3
+            },
+            "status": {
+              "captured": 3
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "COLLECTION-01",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "10343b74a9e07e90ba2296930c608e4a88e0d879a21098dea94bc2a72faa6920",
+          "records": 2,
+          "segments": {
+            "records": 2,
+            "stages": {
+              "measurement": 2
+            },
+            "kinds": {
+              "conversation": 2
+            },
+            "status": {
+              "captured": 2
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "COLLECTION-02",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "d4357b8df501d4460c9a782f3f298ab12ba0f970cfa269f2199706e9c6085852",
+          "records": 3,
+          "segments": {
+            "records": 3,
+            "stages": {
+              "measurement": 3
+            },
+            "kinds": {
+              "conversation": 3
+            },
+            "status": {
+              "captured": 3
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "MEMORY-01",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "0f5e694d9d79e7eef30d481daaaa88f65438ac645ba001cc88c48f5f8a5709ed",
+          "records": 2,
+          "segments": {
+            "records": 2,
+            "stages": {
+              "measurement": 2
+            },
+            "kinds": {
+              "conversation": 2
+            },
+            "status": {
+              "captured": 2
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "MEMORY-02",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "d6d42dca7dd5274af7a38a5bf0be583c7c446c7634112a68ecc4d28cfeb10857",
+          "records": 2,
+          "segments": {
+            "records": 2,
+            "stages": {
+              "measurement": 2
+            },
+            "kinds": {
+              "conversation": 2
+            },
+            "status": {
+              "captured": 2
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "MEMORY-03",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "b8b7246d8741d88ae91a4cc7e057680cf5d0b0f326e4fad7372f186ad00a0bc5",
+          "records": 3,
+          "segments": {
+            "records": 3,
+            "stages": {
+              "measurement": 3
+            },
+            "kinds": {
+              "conversation": 3
+            },
+            "status": {
+              "captured": 3
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "TOOL-01",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "f8b9e82438c5ba967efcde96cc7b690e0a11f44d0d5c62ea7f5eef782396666f",
+          "records": 4,
+          "segments": {
+            "records": 4,
+            "stages": {
+              "measurement": 4
+            },
+            "kinds": {
+              "conversation": 4
+            },
+            "status": {
+              "captured": 4
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "TOOL-02",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "1fa0320c2603b0ddb6a63569c0059505350bf7e33ee70763dbfaf89c33a0cd1e",
+          "records": 2,
+          "segments": {
+            "records": 2,
+            "stages": {
+              "measurement": 2
+            },
+            "kinds": {
+              "conversation": 2
+            },
+            "status": {
+              "captured": 2
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "TOOL-03",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "bbaa389f65ff8830458f949e5a80fc5e85120f43de7ad5fe0d47159873e746d9",
+          "records": 4,
+          "segments": {
+            "records": 4,
+            "stages": {
+              "measurement": 4
+            },
+            "kinds": {
+              "conversation": 4
+            },
+            "status": {
+              "captured": 4
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "LONG-01",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "7e4e6c9ea792a2c79834f1dd84c590cfb2ebc890ce01b8560aa44dcdc9fdc87c",
+          "records": 30,
+          "segments": {
+            "records": 30,
+            "stages": {
+              "measurement": 30
+            },
+            "kinds": {
+              "conversation": 30
+            },
+            "status": {
+              "captured": 30
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    },
+    {
+      "case_id": "LONG-02",
+      "repeats": [
+        {
+          "repeat": 0,
+          "fingerprint": "be18a122d8209b9c5e41f2da38f768ac4ed930a46fbe380f808d4e263f121ef2",
+          "records": 24,
+          "segments": {
+            "records": 24,
+            "stages": {
+              "measurement": 24
+            },
+            "kinds": {
+              "conversation": 24
+            },
+            "status": {
+              "captured": 24
+            },
+            "retries": 0,
+            "failed": 0,
+            "summaries": 0
+          }
+        }
+      ],
+      "repeat_consistent": null
+    }
+  ],
+  "totals": {
+    "cases": 23,
+    "trajectories": 24,
+    "records": 110,
+    "status": {
+      "captured": 110
+    }
+  }
+}

@@ -1,0 +1,1201 @@
+{
+  "probe": "cco-p0-audit-04-memory-provider",
+  "builder": "harness_core.context.builder.ContextBuilder",
+  "scenarios": {
+    "identical_content_each_turn": {
+      "builds": [
+        {
+          "label": "identical-1",
+          "fetch_ordinal": 1,
+          "snapshot_hash": "sha256:4bc43dd3abec3c33e9eedabed19d75987ed6c4f7de9534b1b750b586c05c6150",
+          "estimated_input_tokens": 1246,
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "warnings": []
+        },
+        {
+          "label": "identical-2",
+          "fetch_ordinal": 2,
+          "snapshot_hash": "sha256:4bc43dd3abec3c33e9eedabed19d75987ed6c4f7de9534b1b750b586c05c6150",
+          "estimated_input_tokens": 1246,
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "warnings": []
+        },
+        {
+          "label": "identical-3",
+          "fetch_ordinal": 3,
+          "snapshot_hash": "sha256:4bc43dd3abec3c33e9eedabed19d75987ed6c4f7de9534b1b750b586c05c6150",
+          "estimated_input_tokens": 1246,
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "warnings": []
+        },
+        {
+          "label": "identical-4",
+          "fetch_ordinal": 4,
+          "snapshot_hash": "sha256:4bc43dd3abec3c33e9eedabed19d75987ed6c4f7de9534b1b750b586c05c6150",
+          "estimated_input_tokens": 1246,
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "warnings": []
+        },
+        {
+          "label": "identical-5",
+          "fetch_ordinal": 5,
+          "snapshot_hash": "sha256:4bc43dd3abec3c33e9eedabed19d75987ed6c4f7de9534b1b750b586c05c6150",
+          "estimated_input_tokens": 1246,
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "warnings": []
+        }
+      ],
+      "provider_fetch_count": 5,
+      "all_snapshots_identical": true
+    },
+    "same_content_different_order": {
+      "first": {
+        "label": "order-a-then-b",
+        "fetch_ordinal": 6,
+        "snapshot_hash": "sha256:b5371e8bcda762a0611a4a2a49b2685d4ea0e3395dbb5001e6ef56655caed5e6",
+        "estimated_input_tokens": 1645,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "memory:memory-b",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "faeec8226826a22b",
+            "token_estimate": 363,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 4,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "second": {
+        "label": "order-b-then-a",
+        "fetch_ordinal": 7,
+        "snapshot_hash": "sha256:ed2a0a4ccf6f9129f7a93dc540b388cfdeb52e53e48eda4993745b0537be965d",
+        "estimated_input_tokens": 1645,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-b",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "faeec8226826a22b",
+            "token_estimate": 363,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 4,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "delta": {
+        "previous_block_count": 5,
+        "current_block_count": 5,
+        "stable_prefix_blocks": 2,
+        "first_changed_position": 2,
+        "existing_blocks_moved": [
+          {
+            "source": "memory:memory-a",
+            "from_position": 2,
+            "to_position": 3,
+            "content_sha": "cf83964721fa653b"
+          },
+          {
+            "source": "memory:memory-b",
+            "from_position": 3,
+            "to_position": 2,
+            "content_sha": "faeec8226826a22b"
+          }
+        ],
+        "existing_blocks_moved_count": 2,
+        "new_components": [],
+        "removed_components": [],
+        "blocks_identical": false
+      }
+    },
+    "add_one": {
+      "before": {
+        "label": "add-before",
+        "fetch_ordinal": 8,
+        "snapshot_hash": "sha256:4bc43dd3abec3c33e9eedabed19d75987ed6c4f7de9534b1b750b586c05c6150",
+        "estimated_input_tokens": 1246,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "after": {
+        "label": "add-after",
+        "fetch_ordinal": 9,
+        "snapshot_hash": "sha256:b5371e8bcda762a0611a4a2a49b2685d4ea0e3395dbb5001e6ef56655caed5e6",
+        "estimated_input_tokens": 1645,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "memory:memory-b",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "faeec8226826a22b",
+            "token_estimate": 363,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 4,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "delta": {
+        "previous_block_count": 4,
+        "current_block_count": 5,
+        "stable_prefix_blocks": 3,
+        "first_changed_position": 3,
+        "existing_blocks_moved": [
+          {
+            "source": "runtime_control:control:retrieved_context_notice",
+            "from_position": 3,
+            "to_position": 4,
+            "content_sha": "7958224160587adc"
+          }
+        ],
+        "existing_blocks_moved_count": 1,
+        "new_components": [
+          "memory:memory-b"
+        ],
+        "removed_components": [],
+        "blocks_identical": false
+      }
+    },
+    "update_one": {
+      "before": {
+        "label": "update-before",
+        "fetch_ordinal": 10,
+        "snapshot_hash": "sha256:4bc43dd3abec3c33e9eedabed19d75987ed6c4f7de9534b1b750b586c05c6150",
+        "estimated_input_tokens": 1246,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "after": {
+        "label": "update-after",
+        "fetch_ordinal": 11,
+        "snapshot_hash": "sha256:fc52a56ae11d8cb50d61d5913ac46a51224bd960f3874537e197d497df4214e3",
+        "estimated_input_tokens": 1263,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "8ac51dcd5a3cf871",
+            "token_estimate": 385,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "delta": {
+        "previous_block_count": 4,
+        "current_block_count": 4,
+        "stable_prefix_blocks": 2,
+        "first_changed_position": 2,
+        "existing_blocks_moved": [],
+        "existing_blocks_moved_count": 0,
+        "new_components": [],
+        "removed_components": [],
+        "blocks_identical": false
+      }
+    },
+    "remove_one": {
+      "before": {
+        "label": "remove-before",
+        "fetch_ordinal": 12,
+        "snapshot_hash": "sha256:b5371e8bcda762a0611a4a2a49b2685d4ea0e3395dbb5001e6ef56655caed5e6",
+        "estimated_input_tokens": 1645,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "memory:memory-b",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "faeec8226826a22b",
+            "token_estimate": 363,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 4,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "after": {
+        "label": "remove-after",
+        "fetch_ordinal": 13,
+        "snapshot_hash": "sha256:2bf591d44625427514d4fe9207702d75440b400db8d932bfe77187e55d604c46",
+        "estimated_input_tokens": 1239,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-b",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "faeec8226826a22b",
+            "token_estimate": 363,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "delta": {
+        "previous_block_count": 5,
+        "current_block_count": 4,
+        "stable_prefix_blocks": 2,
+        "first_changed_position": 2,
+        "existing_blocks_moved": [
+          {
+            "source": "memory:memory-b",
+            "from_position": 3,
+            "to_position": 2,
+            "content_sha": "faeec8226826a22b"
+          },
+          {
+            "source": "runtime_control:control:retrieved_context_notice",
+            "from_position": 4,
+            "to_position": 3,
+            "content_sha": "7958224160587adc"
+          }
+        ],
+        "existing_blocks_moved_count": 2,
+        "new_components": [],
+        "removed_components": [
+          "memory:memory-a"
+        ],
+        "blocks_identical": false
+      }
+    },
+    "empty": {
+      "empty": {
+        "label": "empty",
+        "fetch_ordinal": 14,
+        "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+        "estimated_input_tokens": 548,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          }
+        ],
+        "warnings": []
+      },
+      "populated": {
+        "label": "populated",
+        "fetch_ordinal": 15,
+        "snapshot_hash": "sha256:4bc43dd3abec3c33e9eedabed19d75987ed6c4f7de9534b1b750b586c05c6150",
+        "estimated_input_tokens": 1246,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ],
+        "warnings": []
+      },
+      "delta": {
+        "previous_block_count": 4,
+        "current_block_count": 2,
+        "stable_prefix_blocks": 2,
+        "first_changed_position": 2,
+        "existing_blocks_moved": [],
+        "existing_blocks_moved_count": 0,
+        "new_components": [],
+        "removed_components": [
+          "memory:memory-a",
+          "runtime_control:control:retrieved_context_notice"
+        ],
+        "blocks_identical": false
+      }
+    },
+    "failure": {
+      "failed_build": {
+        "label": "failure",
+        "fetch_ordinal": 16,
+        "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+        "estimated_input_tokens": 548,
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          }
+        ],
+        "warnings": []
+      },
+      "delta_vs_populated": {
+        "previous_block_count": 4,
+        "current_block_count": 2,
+        "stable_prefix_blocks": 2,
+        "first_changed_position": 2,
+        "existing_blocks_moved": [],
+        "existing_blocks_moved_count": 0,
+        "new_components": [],
+        "removed_components": [
+          "memory:memory-a",
+          "runtime_control:control:retrieved_context_notice"
+        ],
+        "blocks_identical": false
+      },
+      "note": "probe asserts the no-content path; engine required/optional failure semantics are cited from source in the report (engine._contribute_context / ContextSourceUnavailable)"
+    },
+    "provider_fetch_count_total": 16
+  },
+  "provider_fetch_count_total": 16,
+  "scenario_names": [
+    "identical_content_each_turn",
+    "same_content_different_order",
+    "add_one",
+    "update_one",
+    "remove_one",
+    "empty",
+    "failure"
+  ],
+  "findings": [
+    {
+      "id": "F-MEM-01",
+      "title": "Memory is re-queried per model call with no run-level freeze or cache (fetch cost, not invalidation)",
+      "class": "CONFIRMED (source) / REPRODUCED (probe invocation count)",
+      "severity": "Medium",
+      "evidence": "engine.py:6163-6172 (new request per call), 6210-6214 (one contributor call per model call); personal_client.py:165-192 (3 reader_query per invocation); probe provider_fetch_count_total=16 for 16 builds; no memoization field on _RunSession for provider output.",
+      "mechanism": "Every step pays DB/retrieval work even when nothing changed. Identical output => prompt unchanged => no cache invalidation (S1).",
+      "cache_impact": "None known on prompt; cost is latency/DB reads. ESTIMATED up to 3 queries + liveness checks per model call.",
+      "gaps": "Actual DB latency not measured (no live DB in this audit)."
+    },
+    {
+      "id": "F-MEM-02",
+      "title": "No content-hash dedupe; identical memory re-emitted every build",
+      "class": "CONFIRMED (source + probe)",
+      "severity": "Medium",
+      "evidence": "Dedupe only by ref (engine.py:6886-6894; builder.py:115); probe S1 five builds all snapshot hashes equal (sha256:4bc43dd3...) while each build rebuilds 4 blocks; S4 update re-emits the whole block even though only content changed.",
+      "mechanism": "Provider result is treated as the authoritative fragment set each call; re-injection is inherent. Identical content costs input tokens every call but can be cache-read when position and order are stable (S1).",
+      "cache_impact": "Token duplication per call up to allocated fragment budget; cache misses only via position/order changes (F-MEM-03/04 and Audit-03).",
+      "gaps": "Provider cache boundary unobservable."
+    },
+    {
+      "id": "F-MEM-03",
+      "title": "Expiry / optional-source loss silently removes fragments and the retrieval control block",
+      "class": "CONFIRMED (source); REPRODUCED for the content-path (probe S6/S7)",
+      "severity": "Medium",
+      "evidence": "Expired fragments dropped with context_source_expired (engine.py:6887-6898); baseline removals warn context_source_removed (6895-6896); retrieved_context_notice control exists only when retrieved (builder.py:523-529). Probe S6: populated 4 blocks -> empty 2 blocks, memory and control removed, prefix 2, delta removes memory:memory-a + runtime_control block.",
+      "mechanism": "A temporary note expiring, or a provider soft-unavailable source between steps, flips a block and the trailing control off; when it returns next call they reappear at shifted positions. Churn, not just one-time change.",
+      "cache_impact": "Measured in probe (2 blocks / 634 tokens removed instantly: memory 369 + runtime-control 265; re-add on recovery shifts tail as in S3). ESTIMATED: repeated expiry/recovery cycles cost a cache miss at each transition.",
+      "gaps": "Engine hard-failure path not executed (would end the run, not churn)."
+    },
+    {
+      "id": "F-MEM-04",
+      "title": "Retrieval order is DB-order, not relevance-order (memory_query_hint always None)",
+      "class": "CONFIRMED (source)",
+      "severity": "Medium",
+      "evidence": "engine.py:6165-6172 (no hint); builder.py:244 (memory_query_hint=None); personal_client.py:171 _hint_keywords(None) -> (); retrieval.py:483-493; repository.py:2146 ORDER BY created_at, memory_id. Probe S2 same content swapped order => snapshot hash differs, stable prefix 2.",
+      "mechanism": "Long-term category is bounded L1 rows in DB order, not relevance order. A new record enters at the end or displaces the oldest; deletion shifts order; different order = different prompt.",
+      "cache_impact": "Order change invalidates early (probe prefix 2, first_changed_position 2); prompt order is DB-state dependent.",
+      "gaps": "Whether the missing hint is intentional policy or oversight needs ADR/contract confirmation."
+    },
+    {
+      "id": "F-MEM-05",
+      "title": "Same memory can be shown twice: tool-result projection + provider fragment (no cross-kind dedupe)",
+      "class": "SUSPECTED (source-verified mechanism; not executed end-to-end)",
+      "severity": "Medium",
+      "evidence": "search_tool/expand_tool return _retrieval_tool_projection with excerpt[:600] + refs (personal_client.py:96-141, 420-443); provide() injects item.excerpt as a fragment with label prefix (personal_client.py:194-214). Both can carry the same memory in the same run; dedupe is by ref only and kinds differ (TOOL_RESULT vs MEMORY).",
+      "mechanism": "Model sees the same excerpt as an untrusted tool result and again as a memory fragment. Token duplication, possible model confusion; no cache invalidation until positions shift.",
+      "cache_impact": "Duplicate tokens; ESTIMATED excerpt <= 600 chars each, bounded by tool-result and fragment budgets.",
+      "gaps": "No probe drove tool call + provider fragment in one engine session (needs engine fake-kernel harness); add targeted probe in CCO-P1."
+    },
+    {
+      "id": "F-MEM-06",
+      "title": "Identity is stable at source-ref/content level but positional at prompt level",
+      "class": "CONFIRMED (probe)",
+      "severity": "Low",
+      "evidence": "Probe S1 all snapshot hashes equal (sha256:4bc43dd3... across 5 builds); S2/S3/S5 change hash; SourceRef memory:<id> + source_version stable (personal_client.py:204-211); runtime control keeps content_sha 7958224160587adc... across builds yet moves (Audit-03).",
+      "mechanism": "Provider-visible identity is the message sequence; the builder exports no stable block id (Audit-03 F-APP-07). Same content same position = cache hit (S1); same content at new position = miss (Audit-03 F-APP-01).",
+      "cache_impact": "Quantified in Audit-03 (1,609 unchanged tokens moved at final probe call).",
+      "gaps": "None."
+    },
+    {
+      "id": "F-MEM-07",
+      "title": "Pause/resume/retry refetch memory; identical output is not invalidation",
+      "class": "CONFIRMED (source + probe invocation model)",
+      "severity": "Low",
+      "evidence": "No provider-result cache on _RunSession; request rebuilt per call with new model_call_id (engine.py:6163-6172); baseline_fragment_versions persists only versions (engine.py:6248-6256, 6895-6896); probe S1 identical refetch = identical snapshot.",
+      "mechanism": "Refetch is a cost and a bounded source of nondeterminism only if the DB changed between calls; cache invalidation requires content/order/insertion change, not refetch.",
+      "cache_impact": "None when output identical and positions unchanged (S1); real invalidation only via other mechanisms.",
+      "gaps": "Resume modeled as another model call against persisted session state; no real crash/resume executed."
+    },
+    {
+      "id": "F-MEM-08",
+      "title": "Provider failure policy is fail-closed for hard errors, degrade-and-warn for optional sources",
+      "class": "CONFIRMED (source only; probe models only the no-content path)",
+      "severity": "Low (policy is sane) / Medium (cache: churn on optional-source recovery)",
+      "evidence": "engine.py:6848-6856 (exception => context_source_unavailable, RunStatus.FAILED), 6858-6867 (required_failure => FAILED with its code), 6899-6901 (excluded_sources => warning context_sources_unavailable, remaining fragments proceed).",
+      "mechanism": "Hard failure ends the run (no prompt churn); optional-source loss causes block removal and later re-addition (F-MEM-03). Probe S7 is the latter content-path; note copied from probe: failure scenario models provider 'failure' only as the no-content path.",
+      "cache_impact": "Optional-source transitions re-bill shifted tail; hard failure ends the run.",
+      "gaps": "No engine-level failure injection executed; policy asserted from code reading only."
+    }
+  ],
+  "answers": [
+    {
+      "question": "How often is memory/fragments fetched?",
+      "answer": "Once per model call: engine invokes the contributor once per call (engine.py:6210-6214); the personal provider then issues 3 reader_query calls (preference/temporary_note/long_term) plus per-record liveness checks inside retrieval, and the retrieval layer may re-read a page with a doubled lookahead (retrieval.py:483-493). No run-level reuse: every model call re-derives the request with a new model_call_id (engine.py:6163-6172). Probe: 16 provider invocations for 16 builds.",
+      "evidence": "engine.py:6163-6172, 6210-6214; personal_client.py:165-192; retrieval.py:483-493; probe fetch_total=16"
+    },
+    {
+      "question": "Is the provider result frozen for the run?",
+      "answer": "No. Only the static instruction set (FROZEN policy, builder.py:480-486) and the tool-definition baseline (engine.py:6138-6155) are frozen. Memory and fragments are re-derived on every build; a memory updated mid-run is visible on the next model call. This is by design (fresh retrieval) but means static/semi-static/dynamic is not a per-run snapshot for memory.",
+      "evidence": "builder.py:480-486; engine.py:6138-6155"
+    },
+    {
+      "question": "Is version detection present?",
+      "answer": "Yes as data, no as behavior: fragments carry source_version (personal_client.py:210); the engine builds a source manifest per call (_source_manifest, engine.py:6928+, called with track_baseline=True at 6248-6256) and stores session.baseline_fragment_versions; it only uses versions for warnings (context_source_removed when baseline refs disappear, engine.py:6895-6896) and trace/telemetry. There is no version-unchanged => reuse previous block/position logic.",
+      "evidence": "personal_client.py:210; engine.py:6248-6256, 6895-6896, 6928+"
+    },
+    {
+      "question": "Is there content-hash dedupe?",
+      "answer": "No. Dedupe is by (source kind, ref_id) only: duplicate refs inside one provider result are dropped with context_contribution_conflict (engine.py:6886-6894); rule bindings reject duplicate source_id (builder.py:115). Identical bytes from two different refs are both injected; identical bytes from the same ref are re-emitted every build (Audit-03 F-APP-06). Probe S1 confirms byte-identical output is re-emitted, not deduped.",
+      "evidence": "engine.py:6886-6894; builder.py:115; probe S1"
+    },
+    {
+      "question": "Where is the first injection position?",
+      "answer": "Default slot: after the tool exchange, i.e. after all tool_result/protocol_exchange blocks and before policy-placed dynamic.append and runtime-control blocks (builder.py:955-973: tool_blocks 968 -> default_memory 969 -> default_fragments 970 -> placed append 971 -> trailing controls 972). Probe final layout: instruction 0, user input 1, tool results 2-5, memory 6, workflow 7, mailbox 8, control 9. Rule-placed contributions go to their declared InjectionPoint instead (Audit-03 R1: position 1 at DYNAMIC_BEFORE_USER_INPUT).",
+      "evidence": "builder.py:955-973; probe final layout"
+    },
+    {
+      "question": "Can the same memory be injected twice?",
+      "answer": "Not through the reader+contributor double path — those are mutually exclusive (not has_contributors gate, engine.py:6162-6174). But cross-mechanism duplication is possible and undeduped: (a) a memory retrieved by memory.search/memory.expand is returned to the model as a tool result while the same record's excerpt can also be injected as a fragment by provide on the same/next step — different source kinds, no content dedupe; (b) two different memory ids with identical content are both injected; (c) memory_candidates (reader path) are not deduped by ref, unlike provider fragments.",
+      "evidence": "engine.py:6162-6174; personal_client.py:96-214; engine.py:6886-6894"
+    },
+    {
+      "question": "How sensitive is the prompt to retrieval order?",
+      "answer": "Order is structural: category order is hard-coded preference -> temporary_note -> long_term (personal_client.py:165-175), within a category it is reader order. Since memory_query_hint is always None, long-term reads use list_l1_bounded order (ORDER BY created_at, memory_id, repository.py:2146) with lookahead paging (retrieval.py:483-493) — no relevance score. A new memory appended later can enter at the end but push out the oldest at limit 12; deletes shift positions; identical content in a different order produces a different prompt (probe S2: prefix 2, two blocks swapped). Prompt is order-sensitive and order is deterministic per DB state, not stable per conversation.",
+      "evidence": "personal_client.py:165-192; repository.py:2146; retrieval.py:483-493; probe S2"
+    },
+    {
+      "question": "Does same content have a stable component identity?",
+      "answer": "At the source level yes: SourceRef(MEMORY, memory:<id>) plus source_version are stable across fetches and probe S1's five builds have identical snapshot hashes. At the builder level there is no exported block id/version (Audit-03 F-APP-07); the provider-visible identity is position, so identical content retains identity only while its position is unchanged. New ContextBlock objects are created per build but their content hash is identical — identity instability is positional, not content-level.",
+      "evidence": "personal_client.py:204-211; builder.py:1509-1524; probe S1 vs S2"
+    },
+    {
+      "question": "Does pause/resume refetch?",
+      "answer": "Yes. Each model call (including the one after resume/retry) derives a new provider request with a new model_call_id and re-invokes the contributor (engine.py:6163-6214); session state persists baseline_fragment_versions but no provider result or block positions. So resume replays the DB read. Cost: repeat retrieval work; cache effect: none if output is byte-identical and positions unchanged (S1) — refetch alone is not invalidation. Note continuation_reset_pending after compaction forces degraded history (engine.py:6243-6247), which does change the prompt (05's scope).",
+      "evidence": "engine.py:6163-6214; baseline_fragment_versions only; probe S1"
+    },
+    {
+      "question": "Is identical-output refetch automatically cache invalidation?",
+      "answer": "No. Probe S1: 5 fetches over 5 builds, all 4 blocks identical, all 5 snapshot hashes equal, zero moved/modified blocks. Cache invalidation comes only from (i) content/set change (S3/S4/S5: first change at position 2-3), (ii) order change (S2: prefix 2), (iii) tool-exchange insertion before the tail (Audit-03 F-APP-01), (iv) rule-placed insertion (Audit-03 F-APP-04), or (v) the retrieval-notice control appearing/disappearing with the retrieved flag (S6/S7). Fetch cost != duplicate injection != identity instability != prefix change — this audit separates the four.",
+      "evidence": "probe S1 (identical hashes) vs S2-S6 (changes)"
+    }
+  ],
+  "cost_separation": {
+    "fetch": "1 contributor call + 3 reader_query per model call (engine.py:6210-6214; personal_client.py:165-192)",
+    "duplicate_injection": "identical bytes re-emitted each build; no content dedupe (F-MEM-02)",
+    "identity_instability": "source refs/content hashes stable; block id/position not exported (F-MEM-06)",
+    "actual_prefix_change": "content/set (S3-S5), order (S2), insertion (Audit-03 F-APP-01/04), control toggle (S6/S7)"
+  },
+  "report": "docs/audits/context-cache-optimization/04-memory-provider-audit.md",
+  "probe_command": "cd backend; .\\.venv\\Scripts\\python.exe .artifacts\\cco-p0\\append\\probe_append.py",
+  "git_head": "bde3333618d14c3e7185208fc6a38da454cd1b73",
+  "generated_at": "2026-12-11T07:37:35.648799+00:00"
+}

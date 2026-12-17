@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OtakuNeko · 对话动效试用</title>
+<style>
+*{box-sizing:border-box}body{--k:1;--ink:#181b20;--sub:#656d79;--line:#e5e7eb;--paper:#fff;--wash:#f5f6f8;--accent:#086be7;--blue:#ecf4ff;--ease:cubic-bezier(.2,.78,.2,1);margin:0;background:var(--wash);color:var(--ink);font:15px/1.6 system-ui,"Microsoft Yahei",sans-serif}
+body.night{--ink:#eef0f4;--sub:#a8aeb9;--line:#353840;--paper:#181a1e;--wash:#111316;--accent:#69abff;--blue:#1c3048}
+body.off{--k:0}body.slow{--k:4}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:9px;transition:background calc(110ms * var(--k)),transform calc(100ms * var(--k));padding:6px 11px}button:hover{background:var(--wash)}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button[aria-pressed=true]{color:var(--accent);background:var(--blue)}
+main{width:min(1080px,94vw);margin:4vh auto}header,.row,.bar,.options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,.bar{justify-content:space-between}header{margin-bottom:20px}h1{font-size:23px;letter-spacing:-.6px;margin:0}h1 span{color:var(--accent)}.options{padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:13px;font-size:13px;gap:2px}
+.shell{display:grid;grid-template-columns:194px minmax(0,1fr);background:var(--paper);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 12px 45px #192b4a08}
+aside{padding:24px 12px;background:color-mix(in srgb,var(--wash) 50%,var(--paper));border-right:1px solid var(--line)}aside button{display:block;width:100%;text-align:left;padding:11px;font-size:14px;margin-top:4px}aside small{margin:0 12px}.chat{display:flex;flex-direction:column;padding:25px clamp(16px,4vw,56px);min-height:565px}.me{margin-left:auto;background:var(--wash);padding:10px 15px;border-radius:16px 16px 4px 16px}.reply{margin:18px 0 22px;flex:1}small,.muted{font-size:13px;color:var(--sub)}.tool{color:var(--sub);padding:4px 0;font-size:13px}.chev{display:inline-block;transition:transform calc(150ms * var(--k)) var(--ease);margin-right:6px}.tool[aria-expanded=true] .chev{transform:rotate(90deg)}
+.fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows calc(170ms * var(--k)) var(--ease)}.fold.open{grid-template-rows:1fr}.clip{overflow:hidden}.trace{border-left:2px solid var(--line);padding-left:13px;font-size:13px;color:var(--sub);margin:6px 0}
+p{margin:8px 0 14px}.card{border:1px solid var(--line);border-radius:14px;padding:12px 16px}.choice{width:100%;display:flex;text-align:left;align-items:center;gap:12px;padding:9px 8px}.choice strong{font-size:14px}.choice small{display:block}.choice i{margin-left:auto;border:1px solid var(--line);font:14px/20px system-ui;width:22px;text-align:center;border-radius:50%;color:transparent;transition:color calc(120ms * var(--k)),background calc(120ms * var(--k))}
+.choice[aria-pressed=true] i{color:white;background:#086be7}.cover{width:32px;height:44px;border-radius:5px;background:linear-gradient(155deg,#aaccd8 38%,#f6edd9 39% 55%,#4c8296 56%)}.second{background:linear-gradient(30deg,#284566 34%,#c07f85 35% 60%,#ffe0b7 61%)}
+.composer{border:1px solid var(--line);border-radius:19px;box-shadow:0 3px 12px #2129490a;padding:12px 14px}.chip{padding:3px 8px;font-size:13px;background:var(--wash);border:1px solid var(--line);margin:2px 4px 5px 0}.chip:hover{background:var(--blue)}.entry{width:100%;border:none;outline:none;background:none;color:inherit;font:inherit;padding:5px 0 15px}.composer:focus-within{border-color:var(--accent)}
+.send{width:36px;height:36px;border-radius:50%;background:#086be7!important;color:white;display:grid;place-items:center;position:relative;padding:0}.send span{position:absolute;font:24px/1 system-ui;transition:opacity calc(120ms * var(--k)),transform calc(140ms * var(--k)) var(--ease)}.send span+span{background:white;width:12px;height:12px;border-radius:2px}.send.busy span:first-child,.send:not(.busy) span+span{opacity:0;transform:scale(.65)}
+.note{font-size:13px;color:var(--sub);margin-top:14px}.note b{color:var(--ink)}.note button{color:var(--accent)}
+.enter{animation:appear calc(150ms * var(--k)) var(--ease) both}@keyframes appear{from{transform:translateY(4px);opacity:0}to{transform:none;opacity:1}}
+body.off button:active{transform:none}@media(prefers-reduced-motion:reduce){body{--k:0!important}button:active{transform:none}}
+@media(max-width:760px){main{margin:15px auto}.shell{display:block}aside{display:flex;gap:4px;padding:8px;border:0;border-bottom:1px solid var(--line)}aside button{width:auto;margin:0;font-size:13px;padding:7px}aside small{display:none}.chat{min-height:0;padding:16px}.card{padding:6px}.note{font-size:12px}.choice{gap:8px}.options button{padding:6px 8px}header{margin-bottom:12px}h1{font-size:20px}}
+</style>
+<main><header><h1><span>OtakuNeko</span>　对话动效试用</h1><div class="options"><button data-speed="off">关闭</button><button data-speed="normal" aria-pressed="true">标准</button><button data-speed="slow">慢放 4×</button><button id="theme">深色</button></div></header>
+<div class="shell"><aside><small>会话</small><button aria-pressed="true">周末观影清单</button><button>找点轻松的作品</button></aside>
+<section class="chat"><div class="me" id="question"></div><div class="reply">
+<small>OtakuNeko</small><br><button class="tool" aria-expanded="false"><span class="chev">›</span>已完成 · 2 次工具调用</button>
+<div class="fold" id="details"><div class="clip"><div class="trace">✓　查找候选作品<br>✓　整理推荐理由</div></div></div>
+<p id="lead"></p><div class="card" id="cards"></div>
+</div>
+<div class="composer"><div class="fold" id="shelf"><div class="clip" id="chips"></div></div><input class="entry" aria-label="模拟消息" placeholder="选中作品，或输入一句话…"><div class="bar"><small>本地演示 · 不会发送消息</small><button class="send" aria-label="模拟发送"><span>↑</span><span></span></button></div></div>
+</section></div>
+<div class="bar note"><span id="hint" aria-live="polite">试试点选两部作品，展开工具记录，再点击发送。切换会话可重播卡片入场。</span><button id="reset">重置演示 ↻</button></div></main>
+<script>
+const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s)),node=(tag,t,c)=>{const el=document.createElement(tag);el.textContent=t;if(c)el.className=c;return el}
+const sets=[
+ ['周末想看部动画电影，有推荐吗？','想看安静的日常，还是来一趟奇幻旅行？',['海街日记本','海边小城 · 日常故事'],['夜航列车','星空旅程 · 奇幻想象']],
+ ['下班后适合看点什么？','挑了两部节奏轻快的短篇，可以选中后一起比较。',['午后茶屋','温暖治愈 · 12 分钟'],['面包店的猫','轻松喜剧 · 8 分钟']]
+]
+const hint=$('#hint'),initial=hint.textContent,send=$('.send'),field=$('.entry'),tool=$('.tool'),tabs=all('aside button')
+let current=0,timer,selected=new Set()
+function press(b,x){b.setAttribute('aria-pressed',String(x))}
+function stop(){clearTimeout(timer);send.classList.remove('busy');send.setAttribute('aria-label','模拟发送')}
+function choose(i,b){
+ const key='chip'+i
+ if(selected.has(i)){selected.delete(i);$('#'+key).remove()}else{
+  selected.add(i);const title=sets[current][i+2][0],c=node('button',title+'　×','chip enter');c.id=key;c.setAttribute('aria-label','移除引用 '+title);c.onclick=()=>{choose(i,b);b.focus()};$('#chips').append(c)
+ }
+ press(b,selected.has(i));$('#shelf').classList.toggle('open',!!selected.size)
+ hint.textContent=selected.size?'已加入 '+selected.size+' 个引用。只让新标签淡入，已有标签保持原位。':initial
+}
+function load(idx){
+ stop();current=idx;tabs.forEach((b,i)=>press(b,i===idx))
+ selected.clear();field.value='';$('#chips').replaceChildren();$('#cards').replaceChildren();$('#shelf').classList.remove('open')
+ tool.setAttribute('aria-expanded','false');$('#details').classList.remove('open')
+ const [q,lead,...items]=sets[idx];$('#question').textContent=q;$('#lead').textContent=lead
+ items.forEach(([name,desc],i)=>{
+  const b=node('button','','choice'),info=node('span','');press(b,false);info.append(node('strong',name),node('small',desc));b.append(node('span','',i?'cover second':'cover'),info,node('i','✓'))
+  b.onclick=()=>choose(i,b);$('#cards').append(b)
+ })
+ const card=$('#cards');card.classList.remove('enter');void card.offsetWidth;card.classList.add('enter');hint.textContent=initial
+}
+tool.onclick=()=>{const on=$('#details').classList.toggle('open');tool.setAttribute('aria-expanded',String(on));hint.textContent='展开时只动详情区域，工具摘要和输入框保持稳定。'}
+tabs.forEach((b,i)=>b.onclick=()=>load(i))
+send.onclick=()=>{if(send.classList.contains('busy')){stop();hint.textContent='已停止演示。';return}
+ send.classList.add('busy');send.setAttribute('aria-label','停止演示');hint.textContent='发送图标切换为停止，按钮位置和尺寸不变。'
+ timer=setTimeout(()=>{stop();hint.textContent='演示结束。输入和引用已保留，方便反复比较。'},1900)
+}
+all('[data-speed]').forEach(b=>b.onclick=()=>{document.body.classList.remove('off','slow');document.body.classList.add(b.dataset.speed);all('[data-speed]').forEach(x=>press(x,x===b));hint.textContent='可重复点击卡片、会话或发送按钮来比较动效。系统减少动态效果设置优先。'})
+$('#theme').onclick=()=>{$('#theme').textContent=document.body.classList.toggle('night')?'浅色':'深色'}
+$('#reset').onclick=()=>load(0)
+load(0)
+</script></html>

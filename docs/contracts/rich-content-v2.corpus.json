@@ -1,0 +1,1106 @@
+{
+  "$comment": "Shared Rich Content v2 differential corpus. Both the Python and TypeScript validators must agree on ok/error and, where 'root' is given, on the normalized root object.",
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "heading_unicode_160",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Heading",
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🎬"
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "heading_unicode_161",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Heading",
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🎬"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "minimal_text",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Text",
+          "text": "你好"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Text",
+          "text": "你好"
+        }
+      }
+    },
+    {
+      "name": "generic_node_ids_preserved",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Stack",
+          "id": "top",
+          "gap": 8,
+          "children": [
+            {
+              "type": "Text",
+              "id": "t1",
+              "text": "hi"
+            },
+            {
+              "type": "Divider",
+              "id": "d1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Stack",
+          "id": "top",
+          "gap": 8,
+          "children": [
+            {
+              "type": "Text",
+              "id": "t1",
+              "text": "hi"
+            },
+            {
+              "type": "Divider",
+              "id": "d1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "numeric_options_value_sources_and_button_variant",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "ChoiceGroup",
+              "id": "next_watch",
+              "label": "看哪一部？",
+              "multiple": true,
+              "options": [
+                {
+                  "value": "604826",
+                  "label": "作品甲"
+                },
+                {
+                  "value": "400602",
+                  "label": "作品乙"
+                }
+              ],
+              "defaultValue": [
+                "400602"
+              ]
+            },
+            {
+              "type": "DatePicker",
+              "id": "watch_date",
+              "label": "日期",
+              "defaultValue": "2026-12-19",
+              "min": "2026-12-14",
+              "max": "2027-01-31"
+            },
+            {
+              "type": "Button",
+              "label": "加入输入框",
+              "action": "addSelectionToComposer",
+              "sources": [
+                "604826",
+                "400602"
+              ],
+              "variant": "primary"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "ChoiceGroup",
+              "id": "next_watch",
+              "label": "看哪一部？",
+              "multiple": true,
+              "options": [
+                {
+                  "value": "604826",
+                  "label": "作品甲"
+                },
+                {
+                  "value": "400602",
+                  "label": "作品乙"
+                }
+              ],
+              "defaultValue": [
+                "400602"
+              ]
+            },
+            {
+              "type": "DatePicker",
+              "id": "watch_date",
+              "label": "日期",
+              "defaultValue": "2026-12-19",
+              "min": "2026-12-14",
+              "max": "2027-01-31"
+            },
+            {
+              "type": "Button",
+              "label": "加入输入框",
+              "action": "addSelectionToComposer",
+              "sources": [
+                "next_watch"
+              ],
+              "variant": "primary"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "data_table_shorthand",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "DataTable",
+          "title": "状态",
+          "columns": [
+            "状态",
+            "条目数"
+          ],
+          "rows": [
+            [
+              "看完",
+              "5"
+            ],
+            [
+              "想看",
+              "3"
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "DataTable",
+          "title": "状态",
+          "columns": [
+            {
+              "key": "col1",
+              "label": "状态"
+            },
+            {
+              "key": "col2",
+              "label": "条目数"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "看完",
+                "5"
+              ]
+            },
+            {
+              "cells": [
+                "想看",
+                "3"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "comparison_table_mixed_columns_and_rows",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "ComparisonTable",
+          "columns": [
+            "方案",
+            {
+              "key": "cost",
+              "label": "成本"
+            }
+          ],
+          "rows": [
+            [
+              "A",
+              "低"
+            ],
+            {
+              "cells": [
+                "B",
+                "中"
+              ],
+              "highlight": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "ComparisonTable",
+          "columns": [
+            {
+              "key": "col1",
+              "label": "方案"
+            },
+            {
+              "key": "cost",
+              "label": "成本"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "A",
+                "低"
+              ]
+            },
+            {
+              "cells": [
+                "B",
+                "中"
+              ],
+              "highlight": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "person_profile_facts_works_shorthand",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "PersonProfile",
+          "name": "人物",
+          "role": "导演",
+          "summary": "简介",
+          "facts": [
+            "1987 年出生",
+            {
+              "label": "职业",
+              "value": "导演"
+            },
+            {
+              "value": "无标签"
+            }
+          ],
+          "works": [
+            "作品甲",
+            {
+              "title": "作品乙",
+              "meta": "导演"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "PersonProfile",
+          "name": "人物",
+          "role": "导演",
+          "summary": "简介",
+          "facts": [
+            {
+              "value": "1987 年出生"
+            },
+            {
+              "label": "职业",
+              "value": "导演"
+            },
+            {
+              "value": "无标签"
+            }
+          ],
+          "works": [
+            {
+              "title": "作品甲"
+            },
+            {
+              "title": "作品乙",
+              "meta": "导演"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty_optional_arrays_are_valid",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "MediaCollection",
+          "items": [
+            {
+              "provider": "local",
+              "provider_id": "local-1",
+              "media_type": "movie",
+              "title": "本地收藏",
+              "genres": [],
+              "directors": [],
+              "cast": []
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "MediaCollection",
+          "items": [
+            {
+              "provider": "local",
+              "provider_id": "local-1",
+              "media_type": "movie",
+              "title": "本地收藏",
+              "source_name": "本地",
+              "genres": [],
+              "directors": [],
+              "cast": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty_points_sections_and_defaults",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "KnowledgeCard",
+          "title": "要点",
+          "points": []
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "KnowledgeCard",
+          "title": "要点",
+          "points": []
+        }
+      }
+    },
+    {
+      "name": "empty_sections_and_default_values",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "MediaDetail",
+          "item": {
+            "provider": "tmdb",
+            "provider_id": "603",
+            "media_type": "movie",
+            "title": "黑客帝国"
+          },
+          "sections": []
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "MediaDetail",
+          "item": {
+            "provider": "tmdb",
+            "provider_id": "603",
+            "media_type": "movie",
+            "title": "黑客帝国",
+            "source_name": "TMDB"
+          },
+          "sections": []
+        }
+      }
+    },
+    {
+      "name": "source_name_derived_from_bangumi",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "MediaCollection",
+          "items": [
+            {
+              "provider": "bangumi",
+              "provider_id": "400602",
+              "media_type": "anime",
+              "title": "葬送的芙莉莲"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "MediaCollection",
+          "items": [
+            {
+              "provider": "bangumi",
+              "provider_id": "400602",
+              "media_type": "anime",
+              "title": "葬送的芙莉莲",
+              "source_name": "Bangumi"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "provider_id_visible_ascii",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "MediaDetail",
+          "item": {
+            "provider": "tmdb",
+            "provider_id": "603/abc",
+            "media_type": "movie",
+            "title": "示例"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "MediaDetail",
+          "item": {
+            "provider": "tmdb",
+            "provider_id": "603/abc",
+            "media_type": "movie",
+            "title": "示例",
+            "source_name": "TMDB"
+          }
+        }
+      }
+    },
+    {
+      "name": "html_text_rejected",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Text",
+          "text": "a <b>x</b>"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "tab_control_character_rejected",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Text",
+          "text": "a\tb"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "cast_over_limit",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "MediaCollection",
+          "items": [
+            {
+              "provider": "tmdb",
+              "provider_id": "603",
+              "media_type": "movie",
+              "title": "示例",
+              "cast": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "limit_exceeded"
+      }
+    },
+    {
+      "name": "invalid_node_id",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Text",
+          "id": "1bad",
+          "text": "x"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "unknown_field",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Text",
+          "text": "x",
+          "html": "<b>x</b>"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "depth_exceeded",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "Stack",
+              "children": [
+                {
+                  "type": "Stack",
+                  "children": [
+                    {
+                      "type": "Stack",
+                      "children": [
+                        {
+                          "type": "Stack",
+                          "children": [
+                            {
+                              "type": "Stack",
+                              "children": [
+                                {
+                                  "type": "Stack",
+                                  "children": [
+                                    {
+                                      "type": "Text",
+                                      "text": "deep"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "depth_exceeded"
+      }
+    },
+    {
+      "name": "multiple_buttons_reference_same_control",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "ChoiceGroup",
+              "id": "genre",
+              "multiple": false,
+              "options": [
+                {
+                  "value": "a",
+                  "label": "A"
+                }
+              ]
+            },
+            {
+              "type": "Button",
+              "label": "一",
+              "action": "addSelectionToComposer",
+              "sources": [
+                "genre"
+              ]
+            },
+            {
+              "type": "Button",
+              "label": "二",
+              "action": "addSelectionToComposer",
+              "sources": [
+                "genre"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "source_invalid"
+      }
+    },
+    {
+      "name": "ambiguous_option_value_source",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "ChoiceGroup",
+              "id": "first",
+              "multiple": false,
+              "options": [
+                {
+                  "value": "same",
+                  "label": "A"
+                }
+              ]
+            },
+            {
+              "type": "ChoiceGroup",
+              "id": "second",
+              "multiple": false,
+              "options": [
+                {
+                  "value": "same",
+                  "label": "B"
+                }
+              ]
+            },
+            {
+              "type": "Button",
+              "label": "加入",
+              "action": "addSelectionToComposer",
+              "sources": [
+                "same"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "source_invalid"
+      }
+    },
+    {
+      "name": "dangling_source",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "ChoiceGroup",
+              "id": "genre",
+              "multiple": false,
+              "options": [
+                {
+                  "value": "a",
+                  "label": "A"
+                }
+              ]
+            },
+            {
+              "type": "Button",
+              "label": "加入",
+              "action": "addSelectionToComposer",
+              "sources": [
+                "missing"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "source_invalid"
+      }
+    },
+    {
+      "name": "fact_number_rejected",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "PersonProfile",
+          "name": "人物",
+          "facts": [
+            42
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "data_table_row_width_mismatch",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "DataTable",
+          "columns": [
+            "一",
+            "二"
+          ],
+          "rows": [
+            [
+              "只有一个"
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "rating_missing_source",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "MediaDetail",
+          "item": {
+            "provider": "tmdb",
+            "provider_id": "603",
+            "media_type": "movie",
+            "title": "示例",
+            "rating": {
+              "value": 8,
+              "scale": 10
+            }
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_required"
+      }
+    },
+    {
+      "name": "wrong_version",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Text",
+          "text": "x"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "version_invalid"
+      }
+    },
+    {
+      "name": "unknown_top_level_field",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Text",
+          "text": "x"
+        },
+        "meta": true
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "trailing_extra_brace_discarded",
+      "payloadText": "{\"specVersion\":2,\"root\":{\"type\":\"Text\",\"text\":\"完整对象\"}}}",
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Text",
+          "text": "完整对象"
+        }
+      }
+    },
+    {
+      "name": "truncated_json",
+      "payloadText": "{\"specVersion\":2,\"root\":{\"type\":\"Text\",\"text\":\"未结束",
+      "expect": {
+        "ok": false,
+        "error": "json_invalid"
+      }
+    },
+    {
+      "name": "timeline_and_process_steps_string_items",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "Timeline",
+              "title": "时间线",
+              "items": [
+                "2024-01 · 立项",
+                "2024-06 · 开机"
+              ]
+            },
+            {
+              "type": "ProcessSteps",
+              "title": "步骤",
+              "steps": [
+                "检索",
+                "整理"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "Timeline",
+              "title": "时间线",
+              "items": [
+                {
+                  "title": "2024-01 · 立项"
+                },
+                {
+                  "title": "2024-06 · 开机"
+                }
+              ]
+            },
+            {
+              "type": "ProcessSteps",
+              "title": "步骤",
+              "steps": [
+                {
+                  "title": "检索"
+                },
+                {
+                  "title": "整理"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty_table_cells_allowed",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "DataTable",
+          "title": "空单元格",
+          "columns": [
+            {
+              "key": "a",
+              "label": "A"
+            },
+            {
+              "key": "b",
+              "label": "B"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "",
+                "x"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "DataTable",
+          "title": "空单元格",
+          "columns": [
+            {
+              "key": "a",
+              "label": "A"
+            },
+            {
+              "key": "b",
+              "label": "B"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "",
+                "x"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty_comparison_cells_allowed",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "ComparisonTable",
+          "columns": [
+            "项目",
+            "说明"
+          ],
+          "rows": [
+            [
+              "",
+              "—"
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "image_subdomain_allowed",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Image",
+          "url": "https://cdn.image.tmdb.org/t/p/w500/a.jpg",
+          "alt": "封面"
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "image_explicit_default_port_allowed",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Image",
+          "url": "https://image.tmdb.org:443/t/p/w500/a.jpg",
+          "alt": "封面"
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "image_nondefault_port_blocked",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Image",
+          "url": "https://image.tmdb.org:8443/t/p/w500/a.jpg",
+          "alt": "封面"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "url_blocked"
+      }
+    },
+    {
+      "name": "math_comparison_text_allowed",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Text",
+          "text": "a < b and c > d"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Text",
+          "text": "a < b and c > d"
+        }
+      }
+    },
+    {
+      "name": "media_movie_episodes_normalized_away",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "MediaCollection",
+          "title": "2026 年动画电影",
+          "items": [
+            {
+              "provider": "bangumi",
+              "provider_id": "604826",
+              "media_type": "movie",
+              "title": "超辉夜姬！",
+              "source_name": "Bangumi",
+              "episodes": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "MediaCollection",
+          "title": "2026 年动画电影",
+          "items": [
+            {
+              "provider": "bangumi",
+              "provider_id": "604826",
+              "media_type": "movie",
+              "title": "超辉夜姬！",
+              "source_name": "Bangumi"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+{
+  "schema_version": "context-diff/1.0",
+  "diffs": [
+    {
+      "entries": [
+        {
+          "component_id": "instruction:instruction:base:sha256:1f4876cf8c27396c#1",
+          "status": "unchanged",
+          "previous_index": 0,
+          "current_index": 0,
+          "previous_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "current_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:user#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 1,
+          "previous_sha256": null,
+          "current_sha256": "d6b7066c8757046267f6bd237158287fdc2b0fb01543dfb583e2f297c2a90a98",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:assistant#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 2,
+          "previous_sha256": null,
+          "current_sha256": "547ec331d4dbb0fdb9cff27144254cece09877a59bb070fd0a1806e5740d8148",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-D08-turn-1#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 3,
+          "previous_sha256": null,
+          "current_sha256": "487039738732d6d3aa18c6fb08921861737dcbab2d0f22236a5e576356331fde",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:anime:search",
+          "status": "moved",
+          "previous_index": 2,
+          "current_index": 4,
+          "previous_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "current_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:synthetic:write",
+          "status": "moved",
+          "previous_index": 3,
+          "current_index": 5,
+          "previous_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "current_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-D08-turn-0#1",
+          "status": "removed",
+          "previous_index": 1,
+          "current_index": null,
+          "previous_sha256": "9540008152fba8a29cd8f4dc067a9ae35b7ef9b1f5b0ca733ff070a03144c5be",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        }
+      ],
+      "counts": {
+        "added": 3,
+        "removed": 1,
+        "modified": 0,
+        "moved": 2,
+        "unchanged": 1
+      },
+      "identical": false,
+      "first_divergence_index": 1,
+      "stable_prefix_length": 1,
+      "previous_digest": "1925071a818be14539db8bd36981d8887cf8fc1293e9e36725085d679003c6ec",
+      "current_digest": "b84ad79837d750288a91ebc4a032f1e58bf0716a17ed285487e44a913b381502",
+      "previous": {
+        "turn_index": 0,
+        "call_index": 0,
+        "request_sha256": "1f291e775c2eda2e9307b6ec0272fb9fb1de9bdd774fa96ab3a22a6d7c92a081"
+      },
+      "current": {
+        "turn_index": 1,
+        "call_index": 0,
+        "request_sha256": "62bd30c74d404be977142d71595cec66250ce79b747fd9c97c62a5eeaf1b9481"
+      },
+      "from_turn": 0,
+      "to_turn": 1,
+      "summary": "first divergence at component index 1 (stable prefix 1); added=3 removed=1 modified=0 moved=2 unchanged=1"
+    },
+    {
+      "entries": [
+        {
+          "component_id": "instruction:instruction:base:sha256:1f4876cf8c27396c#1",
+          "status": "unchanged",
+          "previous_index": 0,
+          "current_index": 0,
+          "previous_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "current_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:user#1",
+          "status": "unchanged",
+          "previous_index": 1,
+          "current_index": 1,
+          "previous_sha256": "d6b7066c8757046267f6bd237158287fdc2b0fb01543dfb583e2f297c2a90a98",
+          "current_sha256": "d6b7066c8757046267f6bd237158287fdc2b0fb01543dfb583e2f297c2a90a98",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:assistant#1",
+          "status": "unchanged",
+          "previous_index": 2,
+          "current_index": 2,
+          "previous_sha256": "547ec331d4dbb0fdb9cff27144254cece09877a59bb070fd0a1806e5740d8148",
+          "current_sha256": "547ec331d4dbb0fdb9cff27144254cece09877a59bb070fd0a1806e5740d8148",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:user#2",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 3,
+          "previous_sha256": null,
+          "current_sha256": "487039738732d6d3aa18c6fb08921861737dcbab2d0f22236a5e576356331fde",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:assistant#2",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 4,
+          "previous_sha256": null,
+          "current_sha256": "547ec331d4dbb0fdb9cff27144254cece09877a59bb070fd0a1806e5740d8148",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-D08-turn-2#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 5,
+          "previous_sha256": null,
+          "current_sha256": "f5422391ea90e880ee989622072ca10754be982dcdeda01c1a457e48bb5274e1",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:anime:search",
+          "status": "moved",
+          "previous_index": 4,
+          "current_index": 6,
+          "previous_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "current_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:synthetic:write",
+          "status": "moved",
+          "previous_index": 5,
+          "current_index": 7,
+          "previous_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "current_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-D08-turn-1#1",
+          "status": "removed",
+          "previous_index": 3,
+          "current_index": null,
+          "previous_sha256": "487039738732d6d3aa18c6fb08921861737dcbab2d0f22236a5e576356331fde",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        }
+      ],
+      "counts": {
+        "added": 3,
+        "removed": 1,
+        "modified": 0,
+        "moved": 2,
+        "unchanged": 3
+      },
+      "identical": false,
+      "first_divergence_index": 3,
+      "stable_prefix_length": 3,
+      "previous_digest": "b84ad79837d750288a91ebc4a032f1e58bf0716a17ed285487e44a913b381502",
+      "current_digest": "5807001811d5ccee90e2232906be14014132a28f06f9e0d69315e17f6923edf4",
+      "previous": {
+        "turn_index": 1,
+        "call_index": 0,
+        "request_sha256": "62bd30c74d404be977142d71595cec66250ce79b747fd9c97c62a5eeaf1b9481"
+      },
+      "current": {
+        "turn_index": 2,
+        "call_index": 0,
+        "request_sha256": "0b517ffc148eed2dc86a1a21a972b68621571a4c3987d5199988226a85292378"
+      },
+      "from_turn": 1,
+      "to_turn": 2,
+      "summary": "first divergence at component index 3 (stable prefix 3); added=3 removed=1 modified=0 moved=2 unchanged=3"
+    }
+  ]
+}

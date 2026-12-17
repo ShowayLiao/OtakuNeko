@@ -1,0 +1,30 @@
+.memoryItemCard {
+  overflow-wrap: anywhere;
+}
+
+.memoryItemAction {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.memoryItemCard:hover .memoryItemAction,
+.memoryItemCard:focus-within .memoryItemAction,
+.memoryItemCard[data-menu-open="true"] .memoryItemAction {
+  opacity: 1 !important;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .memoryItemAction {
+    opacity: 1 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memoryItemAction {
+    transition: none;
+  }
+}

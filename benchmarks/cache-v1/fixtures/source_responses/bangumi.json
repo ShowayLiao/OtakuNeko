@@ -1,0 +1,400 @@
+{
+  "fixture": true,
+  "generated_note": "固定合成平台响应；score/rank/vote_count 均为 fixture 值。",
+  "responses": {
+    "media-001": {
+      "external_id": 880001,
+      "fixture": true,
+      "media_id": "media-001",
+      "rank": 2,
+      "score": 9.4,
+      "source": "bangumi",
+      "synopsis": "少年碇真嗣被父亲召到第三新东京市驾驶泛用人形决战兵器EVA，与使徒作战。在战斗与日常中，他不断面对自我认同、孤独与人际关系的裂缝，作品以强烈的心理描写和宗教意象讨论人的边界。",
+      "tags": [
+        "机甲",
+        "心理",
+        "宗教符号",
+        "90年代"
+      ],
+      "title": "新世纪福音战士",
+      "title_original": "新世紀エヴァンゲリオン",
+      "url": "fixture://bangumi/media-001",
+      "vote_count": 1200,
+      "year": 1995
+    },
+    "media-002": {
+      "external_id": 880002,
+      "fixture": true,
+      "media_id": "media-002",
+      "rank": 11,
+      "score": 9.0,
+      "source": "bangumi",
+      "synopsis": "内向的初中生岩仓玲音收到已故同学发来的邮件，开始接触名为Wired的网络空间。现实与虚拟的界线逐渐溶解，她的身份与记忆被反复质疑，作品以冷峻的影像讨论意识、连接与存在。",
+      "tags": [
+        "赛博朋克",
+        "网络",
+        "意识",
+        "90年代"
+      ],
+      "title": "玲音",
+      "title_original": "serial experiments lain",
+      "url": "fixture://bangumi/media-002",
+      "vote_count": 1337,
+      "year": 1998
+    },
+    "media-003": {
+      "external_id": 880003,
+      "fixture": true,
+      "media_id": "media-003",
+      "rank": 5,
+      "score": 9.2,
+      "source": "bangumi",
+      "synopsis": "赏金猎人斯派克与伙伴驾驶飞船Bebop在太阳系间追捕罪犯。爵士乐与西部片气质交织，每一集都是一段风格化的冒险，主线则慢慢揭开斯派克与过去组织的恩怨。",
+      "tags": [
+        "太空",
+        "爵士",
+        "赏金猎人",
+        "90年代"
+      ],
+      "title": "星际牛仔",
+      "title_original": "カウボーイビバップ",
+      "url": "fixture://bangumi/media-003",
+      "vote_count": 1474,
+      "year": 1998
+    },
+    "media-004": {
+      "external_id": 880004,
+      "fixture": true,
+      "media_id": "media-004",
+      "rank": 25,
+      "score": 8.7,
+      "source": "bangumi",
+      "synopsis": "在增强现实技术普及的近未来，小学生小波与伙伴们在旧城区探索电脑空间。被称作“电脑线圈”的异常现象接连出现，孩子们一边冒险一边触碰城市与记忆的秘密。",
+      "tags": [
+        "AR",
+        "儿童",
+        "网络",
+        "赛博"
+      ],
+      "title": "电脑线圈",
+      "title_original": "電脳コイル",
+      "url": "fixture://bangumi/media-004",
+      "vote_count": 1611,
+      "year": 2007
+    },
+    "media-005": {
+      "external_id": 880005,
+      "fixture": true,
+      "media_id": "media-005",
+      "rank": 30,
+      "score": 8.6,
+      "source": "bangumi",
+      "synopsis": "在能用扫描仪量化人心的社会里，犯罪系数决定一个人的命运。新人监视官常守朱与执行官狡啮慎也追查连环案件，逐渐发现系统本身的裂缝与自由意志的困境。",
+      "tags": [
+        "赛博朋克",
+        "反乌托邦",
+        "犯罪",
+        "哲学"
+      ],
+      "title": "心理测量者",
+      "title_original": "PSYCHO-PASS サイコパス",
+      "url": "fixture://bangumi/media-005",
+      "vote_count": 1748,
+      "year": 2012
+    },
+    "media-006": {
+      "external_id": 880006,
+      "fixture": true,
+      "media_id": "media-006",
+      "rank": 8,
+      "score": 9.1,
+      "source": "bangumi",
+      "synopsis": "自称疯狂科学家的冈部伦太郎偶然造出能向过去发送短信的装置。一次实验改变了伙伴的命运，他必须在无数条世界线之间反复试错，寻找能拯救所有人的唯一路径。",
+      "tags": [
+        "时间旅行",
+        "心理",
+        "悖论"
+      ],
+      "title": "命运石之门",
+      "title_original": "STEINS;GATE",
+      "url": "fixture://bangumi/media-006",
+      "vote_count": 1885,
+      "year": 2011
+    },
+    "media-007": {
+      "external_id": 880007,
+      "fixture": true,
+      "media_id": "media-007",
+      "rank": 37,
+      "score": 8.4,
+      "source": "bangumi",
+      "synopsis": "旅行者奇诺与会说话的摩托车汉密斯穿越一个又一个国度，每个国家都有独特的规则与悖论。他们只停留三天，观察、倾听，然后继续上路，留下关于人性与社会的寓言。",
+      "tags": [
+        "寓言",
+        "旅行",
+        "单元剧",
+        "哲学"
+      ],
+      "title": "奇诺之旅",
+      "title_original": "キノの旅",
+      "url": "fixture://bangumi/media-007",
+      "vote_count": 2022,
+      "year": 2003
+    },
+    "media-008": {
+      "external_id": 880008,
+      "fixture": true,
+      "media_id": "media-008",
+      "rank": 12,
+      "score": 9.0,
+      "source": "bangumi",
+      "synopsis": "天才外科医生天马贤三救下一名重伤男孩，数年后却发现对方成了连环杀手。为了追查真相，他放弃前途横穿欧洲，在罪恶与救赎之间追问人命的价值。",
+      "tags": [
+        "心理惊悚",
+        "犯罪",
+        "欧洲",
+        "人性"
+      ],
+      "title": "怪物",
+      "title_original": "MONSTER",
+      "url": "fixture://bangumi/media-008",
+      "vote_count": 2159,
+      "year": 2004
+    },
+    "media-009": {
+      "external_id": 880009,
+      "fixture": true,
+      "media_id": "media-009",
+      "rank": 6,
+      "score": 9.2,
+      "source": "bangumi",
+      "synopsis": "勇者一行打倒魔王后，长寿精灵芙莉莲在伙伴离世时才开始理解人类的时间。她带着弟子重走当年的旅途，在缓慢的风景里补上迟到数十年的告别与相遇。",
+      "tags": [
+        "长生",
+        "时间",
+        "旅途",
+        "哲学"
+      ],
+      "title": "葬送的芙莉莲",
+      "title_original": "葬送のフリーレン",
+      "url": "fixture://bangumi/media-009",
+      "vote_count": 2296,
+      "year": 2023
+    },
+    "media-010": {
+      "external_id": 880010,
+      "fixture": true,
+      "media_id": "media-010",
+      "rank": 19,
+      "score": 8.8,
+      "source": "bangumi",
+      "synopsis": "千年后的日本，人类孩子掌握名为咒力的超能力，在看似和平的村落中长大。少女渡边早季与伙伴们逐渐察觉被掩盖的历史，以及维持这份和平所付出的残酷代价。",
+      "tags": [
+        "反乌托邦",
+        "心理",
+        "超能力",
+        "哲学"
+      ],
+      "title": "来自新世界",
+      "title_original": "新世界より",
+      "url": "fixture://bangumi/media-010",
+      "vote_count": 2433,
+      "year": 2012
+    },
+    "media-011": {
+      "external_id": 880011,
+      "fixture": true,
+      "media_id": "media-011",
+      "rank": 15,
+      "score": 8.9,
+      "source": "bangumi",
+      "synopsis": "高墙之内的人类以为墙外只有巨人。少年艾伦在母亲被巨人吞食后加入调查兵团，随着墙外真相一层层揭开，复仇与自由的代价变得远比想象沉重。",
+      "tags": [
+        "黑暗奇幻",
+        "战争",
+        "政治"
+      ],
+      "title": "进击的巨人",
+      "title_original": "進撃の巨人",
+      "url": "fixture://bangumi/media-011",
+      "vote_count": 2570,
+      "year": 2013
+    },
+    "media-012": {
+      "external_id": 880012,
+      "fixture": true,
+      "media_id": "media-012",
+      "rank": 3,
+      "score": 9.3,
+      "source": "bangumi",
+      "synopsis": "爱德华与阿尔冯斯兄弟为复活母亲触犯炼金术禁忌，付出身体代价后踏上寻找贤者之石之路。旅途中他们卷入国家阴谋，直面等价交换与战争的残酷。",
+      "tags": [
+        "炼金术",
+        "兄弟",
+        "战争"
+      ],
+      "title": "钢之炼金术师 FULLMETAL ALCHEMIST",
+      "title_original": "鋼の錬金術師 FULLMETAL ALCHEMIST",
+      "url": "fixture://bangumi/media-012",
+      "vote_count": 2707,
+      "year": 2009
+    },
+    "media-013": {
+      "external_id": 880013,
+      "fixture": true,
+      "media_id": "media-013",
+      "rank": 20,
+      "score": 8.8,
+      "source": "bangumi",
+      "synopsis": "被称为“虫”的生命形态存在于世界各处，时而影响人类生活。虫师银古带着药箱四处旅行，观察并调和人与虫之间的关系，在安静的单元故事里呈现自然与共处。",
+      "tags": [
+        "单元剧",
+        "自然",
+        "民俗",
+        "慢节奏"
+      ],
+      "title": "虫师",
+      "title_original": "蟲師",
+      "url": "fixture://bangumi/media-013",
+      "vote_count": 2844,
+      "year": 2005
+    },
+    "media-014": {
+      "external_id": 880014,
+      "fixture": true,
+      "media_id": "media-014",
+      "rank": 33,
+      "score": 8.5,
+      "source": "bangumi",
+      "synopsis": "少女风为寻找“向日葵武士”而旅行，途中雇下两名性格迥异的浪人。三人一路打斗、闲逛、遇到各色人物，在江户风情与嘻哈节奏的混搭中完成各自的救赎。",
+      "tags": [
+        "武士",
+        "嘻哈",
+        "公路"
+      ],
+      "title": "混沌武士",
+      "title_original": "サムライチャンプルー",
+      "url": "fixture://bangumi/media-014",
+      "vote_count": 2981,
+      "year": 2004
+    },
+    "media-031": {
+      "external_id": 880031,
+      "fixture": true,
+      "media_id": "media-031",
+      "rank": 1,
+      "score": 9.5,
+      "source": "bangumi",
+      "synopsis": "全身义体化的草薙素子隶属公安九课，在追查神秘黑客“傀儡师”的过程中，她开始追问灵魂与身体的界线。赛博都市的霓虹之下，是自我存在方式的哲学叩问。",
+      "tags": [
+        "赛博朋克",
+        "义体",
+        "哲学",
+        "士郎正宗"
+      ],
+      "title": "攻壳机动队",
+      "title_original": "攻殻機動隊",
+      "url": "fixture://bangumi/media-031",
+      "vote_count": 3118,
+      "year": 1995
+    },
+    "media-032": {
+      "external_id": 880032,
+      "fixture": true,
+      "media_id": "media-032",
+      "rank": 13,
+      "score": 9.0,
+      "source": "bangumi",
+      "synopsis": "人偶机器人杀人事件接连发生，巴特与搭档陀古萨追查背后公司。记忆、复制与人格的边界在华丽而冷峻的画面中消解，留下关于“人”为何物的追问。",
+      "tags": [
+        "赛博朋克",
+        "人偶",
+        "押井守"
+      ],
+      "title": "攻壳机动队2：无罪",
+      "title_original": "イノセンス",
+      "url": "fixture://bangumi/media-032",
+      "vote_count": 3255,
+      "year": 2004
+    },
+    "media-033": {
+      "external_id": 880033,
+      "fixture": true,
+      "media_id": "media-033",
+      "rank": 9,
+      "score": 9.1,
+      "source": "bangumi",
+      "synopsis": "2019年的新东京，飞车党少年铁雄在事故后觉醒强大超能力。力量失控带来的恐惧与野心将城市推向毁灭，金田必须在混乱中阻止昔日的朋友。",
+      "tags": [
+        "赛博朋克",
+        "超能力",
+        "末世",
+        "大友克洋"
+      ],
+      "title": "阿基拉",
+      "title_original": "AKIRA",
+      "url": "fixture://bangumi/media-033",
+      "vote_count": 3392,
+      "year": 1988
+    },
+    "media-034": {
+      "external_id": 880034,
+      "fixture": true,
+      "media_id": "media-034",
+      "rank": 7,
+      "score": 9.2,
+      "source": "bangumi",
+      "synopsis": "退隐多年的女演员藤原千代子接受采访，回忆自己跨越千年的银幕角色与一段未果的爱情。现实、回忆与电影画面彼此嵌套，映出一个人一生的执着。",
+      "tags": [
+        "今敏",
+        "电影",
+        "回忆",
+        "意识流"
+      ],
+      "title": "千年女优",
+      "title_original": "千年女優",
+      "url": "fixture://bangumi/media-034",
+      "vote_count": 3529,
+      "year": 2001
+    },
+    "media-035": {
+      "external_id": 880035,
+      "fixture": true,
+      "media_id": "media-035",
+      "rank": 14,
+      "score": 9.0,
+      "source": "bangumi",
+      "synopsis": "精神治疗装置被窃，梦境开始侵蚀现实。研究助手千叶敦子以梦中化身红辣椒潜入混乱的意识世界，与失控的集体潜意识展开一场绚烂的追逐。",
+      "tags": [
+        "今敏",
+        "梦境",
+        "意识"
+      ],
+      "title": "红辣椒",
+      "title_original": "パプリカ",
+      "url": "fixture://bangumi/media-035",
+      "vote_count": 3666,
+      "year": 2006
+    },
+    "media-036": {
+      "external_id": 880036,
+      "fixture": true,
+      "media_id": "media-036",
+      "rank": 16,
+      "score": 8.9,
+      "source": "bangumi",
+      "synopsis": "偶像歌手雾越未麻转型演员后，接连遇到跟踪、袭击与网络留言。现实与幻觉的界线逐渐模糊，她的自我认同在恐惧中一点点崩塌，幻想与现实的缝隙最终难以缝合。",
+      "tags": [
+        "今敏",
+        "偶像",
+        "心理惊悚"
+      ],
+      "title": "未麻的部屋",
+      "title_original": "パーフェクトブルー",
+      "url": "fixture://bangumi/media-036",
+      "vote_count": 3803,
+      "year": 1997
+    }
+  },
+  "source": "bangumi"
+}

@@ -1,0 +1,123 @@
+/* Chat surface hierarchy and transcript polish.
+   Imported by the chat route only, so other pages keep their own backgrounds.
+   All colors resolve from antd CSS variables, which stay in sync with the
+   active light/dark theme and any custom primary color. */
+
+.chat-page {
+  /* The composer, transcript and activity timeline all read this width. */
+  --chat-reading-width: var(--content-width, 800px);
+  /* Surfaces follow the global semantic tokens so the chat canvas matches the
+     settings content surface instead of drifting on its own grays. */
+  --chat-canvas: var(--surface-main, #ffffff);
+  --chat-sidebar-surface: var(--surface-sidebar, #f9f9fa);
+  --chat-sidebar-divider: var(--border-subtle, #f0f0f0);
+  --chat-table-head: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+}
+
+/* The reading canvas is the brightest surface on the page. */
+.chat-canvas {
+  background: var(--chat-canvas);
+}
+
+/* Session list steps down from the canvas, never brighter than it. */
+.chat-sidebar-surface {
+  background: var(--chat-sidebar-surface);
+  border-right: 1px solid var(--chat-sidebar-divider);
+}
+
+/* Single source of truth for the centered reading column. MessageList and the
+   Composer both derive their width and center line from this rule. */
+.chat-reading-column {
+  width: 100%;
+  max-width: var(--chat-reading-width);
+  margin-inline: auto;
+}
+
+/* A touch more air between body paragraphs; headings and lists keep the
+   renderer's own rhythm so their relationship stays stable. */
+.chat-page .chat-surface article.chat-markdown p {
+  margin-block: 1em;
+}
+
+/* Markdown tables: white body, tinted header, light row rules.
+   The `.chat-page` prefix outranks @lobehub/ui's runtime emotion rules, which
+   style tables through a `:has()` selector of equal/base specificity. */
+.chat-page .chat-surface .chat-markdown table {
+  width: 100%;
+  background: var(--ant-color-bg-container, #ffffff);
+  border: 1px solid var(--chat-border);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  box-shadow: none;
+}
+
+.chat-page .chat-surface .chat-markdown thead {
+  background: var(--chat-table-head);
+}
+
+.chat-page .chat-surface .chat-markdown th,
+.chat-page .chat-surface .chat-markdown td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--chat-border);
+}
+
+.chat-page .chat-surface .chat-markdown th {
+  background: transparent;
+  color: var(--chat-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chat-page .chat-surface .chat-markdown tbody tr {
+  box-shadow: none;
+}
+
+.chat-page .chat-surface .chat-markdown tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* On phones the table scrolls inside its own frame instead of squeezing three
+   columns into wrapping strips. The page itself never scrolls sideways. */
+@media (max-width: 640px) {
+  .chat-page .chat-surface .chat-markdown table {
+    font-size: 13px;
+  }
+
+  .chat-page .chat-surface .chat-markdown th,
+  .chat-page .chat-surface .chat-markdown td {
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+}
+
+/* The last message owns the distance to the composer. Its final block never
+   adds a trailing margin, so paragraphs, lists, tables and code blocks all end
+   at the same 32px gap. */
+.chat-page .chat-surface > article:last-child .chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+/* On hover-capable devices the copy actions are invisible until hover; keeping
+   them in flow would reserve ~40px of dead space above the composer. Float
+   them into the gap instead (the composer's pb-8 = 32px holds them). */
+@media (hover: hover) and (pointer: fine) {
+  .chat-page
+    .chat-surface
+    > article:last-child:not([data-message-role="user"]) {
+    position: relative;
+  }
+
+  .chat-page
+    .chat-surface
+    > article:last-child:not([data-message-role="user"])
+    .chat-message-actions {
+    position: absolute;
+    right: 0;
+    bottom: -32px;
+    margin-top: 0;
+  }
+}
+

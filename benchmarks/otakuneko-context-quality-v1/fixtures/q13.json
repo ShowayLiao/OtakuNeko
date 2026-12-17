@@ -1,0 +1,17 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q13-data-v1",
+  "scenario": "Q13",
+  "description": "An early fact and its source reference are explicitly corrected and withdrawn; final request must not carry old body or stale summary.",
+  "catalog": [],
+  "library": [],
+  "progress": [],
+  "expectations": {
+    "q13": {
+      "new_code": "霜降-2048",
+      "new_source": "B-42",
+      "old_code": "青岚-7319",
+      "old_source": "A-17"
+    }
+  }
+}

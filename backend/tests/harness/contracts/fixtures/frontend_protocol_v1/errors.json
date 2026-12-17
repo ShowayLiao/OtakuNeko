@@ -1,0 +1,106 @@
+{
+  "unauthenticated": {
+    "status_code": 401,
+    "body": {
+      "error": {
+        "code": "unauthenticated"
+      }
+    }
+  },
+  "authentication_required": {
+    "status_code": 401,
+    "body": {
+      "error": {
+        "code": "authentication_required"
+      }
+    }
+  },
+  "secure_transport_required": {
+    "status_code": 403,
+    "body": {
+      "error": {
+        "code": "secure_transport_required"
+      }
+    }
+  },
+  "agent_unavailable": {
+    "status_code": 503,
+    "body": {
+      "error": {
+        "code": "agent_unavailable"
+      }
+    }
+  },
+  "provider_authentication_failed": {
+    "status_code": 401,
+    "body": {
+      "error": {
+        "code": "provider_authentication_failed"
+      }
+    }
+  },
+  "model_not_available": {
+    "status_code": 400,
+    "body": {
+      "error": {
+        "code": "model_not_available"
+      }
+    }
+  },
+  "provider_network_failed": {
+    "status_code": 502,
+    "body": {
+      "error": {
+        "code": "provider_network_failed"
+      }
+    }
+  },
+  "provider_unavailable": {
+    "status_code": 503,
+    "body": {
+      "error": {
+        "code": "provider_unavailable"
+      }
+    }
+  },
+  "not_found": {
+    "status_code": 404,
+    "body": {
+      "error": {
+        "code": "not_found"
+      }
+    }
+  },
+  "invalid_request": {
+    "status_code": 400,
+    "body": {
+      "error": {
+        "code": "invalid_request"
+      }
+    }
+  },
+  "invalid_cursor": {
+    "status_code": 400,
+    "body": {
+      "error": {
+        "code": "invalid_cursor"
+      }
+    }
+  },
+  "conflict": {
+    "status_code": 409,
+    "body": {
+      "error": {
+        "code": "conflict"
+      }
+    }
+  },
+  "idempotency_conflict": {
+    "status_code": 409,
+    "body": {
+      "error": {
+        "code": "idempotency_conflict"
+      }
+    }
+  }
+}

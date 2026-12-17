@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 
 interface ResizableCardWrapperProps {
   id: string;
@@ -30,16 +30,22 @@ const ResizableCardWrapper: React.FC<ResizableCardWrapperProps> = ({
   const startDayRef = useRef<number>(day);
   const startDurationRef = useRef<number>(duration);
   const columnWidthRef = useRef<number>(columnWidth || 100);
-
-  // 计算当前卡片宽度
-  const getCurrentWidth = (currentDuration: number = duration) => {
-    return currentDuration * columnWidthRef.current + (currentDuration - 1) * gap;
-  };
+  const [renderColumnWidth, setRenderColumnWidth] = useState(columnWidth || 100);
 
   // 处理指针按下事件
   const handlePointerDown = (e: React.PointerEvent, handle: 'left' | 'right') => {
     e.stopPropagation();
     e.preventDefault();
+    if (columnWidth) {
+      columnWidthRef.current = columnWidth;
+      setRenderColumnWidth(columnWidth);
+    } else if (cardRef.current) {
+      const parent = cardRef.current.closest('[data-column]');
+      if (parent) {
+        columnWidthRef.current = parent.clientWidth;
+        setRenderColumnWidth(parent.clientWidth);
+      }
+    }
     setIsResizing(handle);
     isResizingRef.current = handle;
     startXRef.current = e.clientX;
@@ -112,21 +118,10 @@ const ResizableCardWrapper: React.FC<ResizableCardWrapperProps> = ({
     document.removeEventListener('pointercancel', handlePointerUp);
   };
 
-  // 初始化列宽
-  useEffect(() => {
-    if (!columnWidth && cardRef.current) {
-      // 尝试从父元素计算列宽
-      const parent = cardRef.current.closest('[data-column]');
-      if (parent) {
-        columnWidthRef.current = parent.clientWidth;
-      }
-    }
-  }, [columnWidth]);
-
   // 计算当前渲染使用的 duration
   const renderDuration = isResizing ? tempDuration : duration;
   // 计算当前渲染使用的偏移量
-  const renderOffset = tempDayOffset * (columnWidthRef.current + gap);
+  const renderOffset = tempDayOffset * (renderColumnWidth + gap);
 
   return (
     <div

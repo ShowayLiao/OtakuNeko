@@ -1,0 +1,132 @@
+{
+  "fixture_schema_version": "1.0",
+  "context": {
+    "actor_ref": "20000000-0000-4000-8000-000000000001",
+    "tenant_id": "11000000-0000-4000-8000-000000000001",
+    "subject_ref": "10000000-0000-4000-8000-000000000001",
+    "authorization_ref": "21000000-0000-4000-8000-000000000001",
+    "authorization_version": 1,
+    "scopes": [
+      "personal.memory.read",
+      "personal.memory.write",
+      "personal.memory.forget",
+      "personal.types.manage"
+    ],
+    "audit_ref": "40000000-0000-4000-8000-000000000001",
+    "received_at": "2026-11-01T00:00:00Z",
+    "delegation_ref": null
+  },
+  "type_registry": {
+    "schema_version": "1.0",
+    "type_id": "personal_fact",
+    "type_version": 1,
+    "owner_service": "memory",
+    "payload_schema": {"statement": "string"},
+    "allowed_operations": ["create", "update"],
+    "registered_by": "20000000-0000-4000-8000-000000000001",
+    "registered_at": "2026-11-01T00:00:00Z"
+  },
+  "source": {
+    "schema_version": "1.0",
+    "tenant_id": "11000000-0000-4000-8000-000000000001",
+    "source_ref_id": "30000000-0000-4000-8000-000000000001",
+    "subject_ref": "10000000-0000-4000-8000-000000000001",
+    "owner_service": "session",
+    "source_kind": "conversation_entry",
+    "source_id": "run-001:user-entry-001",
+    "source_version": "1",
+    "access_scope": "subject",
+    "occurred_at": "2026-11-01T00:00:00Z",
+    "observed_at": "2026-11-01T00:00:01Z",
+    "source_updated_at": null,
+    "audit_ref": "40000000-0000-4000-8000-000000000002"
+  },
+  "evidence": {
+    "schema_version": "1.0",
+    "evidence_id": "50000000-0000-4000-8000-000000000001",
+    "tenant_id": "11000000-0000-4000-8000-000000000001",
+    "subject_ref": "10000000-0000-4000-8000-000000000001",
+    "source_ref_id": "30000000-0000-4000-8000-000000000001",
+    "source_span_ref": "entry-001",
+    "relation": "support",
+    "excerpt_or_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "valid_status": "valid",
+    "version": 1,
+    "registered_at": "2026-11-01T00:00:02Z",
+    "audit_ref": "40000000-0000-4000-8000-000000000003"
+  },
+  "memory": {
+    "schema_version": "1.0",
+    "memory_id": "60000000-0000-4000-8000-000000000001",
+    "tenant_id": "11000000-0000-4000-8000-000000000001",
+    "subject_ref": "10000000-0000-4000-8000-000000000001",
+    "type_id": "personal_fact",
+    "type_version": 1,
+    "payload": {"statement": "Prefers concise summaries."},
+    "applicability": {},
+    "source_refs": ["30000000-0000-4000-8000-000000000001"],
+    "evidence_refs": ["50000000-0000-4000-8000-000000000001"],
+    "verification_state": "unverified",
+    "status": "active",
+    "version": 1,
+    "created_at": "2026-11-01T00:00:03Z",
+    "updated_at": "2026-11-01T00:00:03Z",
+    "audit_ref": "40000000-0000-4000-8000-000000000004"
+  },
+  "task": {
+    "schema_version": "1.0",
+    "task_id": "70000000-0000-4000-8000-000000000001",
+    "tenant_id": "11000000-0000-4000-8000-000000000001",
+    "subject_ref": "10000000-0000-4000-8000-000000000001",
+    "task_kind": "analysis",
+    "workflow_profile_ref": "personal-memory-analysis",
+    "workflow_profile_version": 1,
+    "trigger_source": "event",
+    "source_scope": [
+      {"source_ref_id": "30000000-0000-4000-8000-000000000001", "source_version": "1"}
+    ],
+    "exact_evidence_refs": [
+      {"evidence_id": "50000000-0000-4000-8000-000000000001", "version": 1}
+    ],
+    "authorization_ref": "21000000-0000-4000-8000-000000000001",
+    "authorization_version": 1,
+    "budget_snapshot": {"max_steps": 10, "max_tool_calls": 2, "max_tokens": 2000},
+    "status": "queued",
+    "attempt": 1,
+    "receipt_refs": [],
+    "linked_query_id": null,
+    "linked_run_id": null,
+    "result_ref": null,
+    "version": 1,
+    "created_at": "2026-11-01T00:00:04Z",
+    "updated_at": "2026-11-01T00:00:04Z",
+    "audit_ref": "40000000-0000-4000-8000-000000000005"
+  },
+  "receipt": {
+    "schema_version": "1.0",
+    "receipt_id": "80000000-0000-4000-8000-000000000001",
+    "tenant_id": "11000000-0000-4000-8000-000000000001",
+    "subject_ref": "10000000-0000-4000-8000-000000000001",
+    "actor_ref": "20000000-0000-4000-8000-000000000001",
+    "authorization_ref": "21000000-0000-4000-8000-000000000001",
+    "authorization_version": 1,
+    "operation_key": "memory-change-001",
+    "request_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "effect_id": "60000000-0000-4000-8000-000000000001:1",
+    "memory_id": "60000000-0000-4000-8000-000000000001",
+    "memory_version": 1,
+    "submission_status": "committed",
+    "submitted_at": "2026-11-01T00:00:03Z",
+    "audit_ref": "40000000-0000-4000-8000-000000000006"
+  },
+  "forget_constraint": {
+    "schema_version": "1.0",
+    "constraint_id": "90000000-0000-4000-8000-000000000001",
+    "target_kind": "evidence",
+    "target_id": "50000000-0000-4000-8000-000000000001",
+    "target_version": "1",
+    "scope": "exact",
+    "operation_key": "forget-001",
+    "version": 1
+  }
+}

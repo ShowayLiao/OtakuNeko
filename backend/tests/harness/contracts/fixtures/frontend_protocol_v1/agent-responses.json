@@ -1,0 +1,78 @@
+{
+  "create_session": {
+    "status_code": 201,
+    "body": {
+      "schema_version": "1.0",
+      "session_id": "session-fixture-001"
+    }
+  },
+  "sessions": {
+    "status_code": 200,
+    "body": {
+      "schema_version": "1.0",
+      "items": [
+        {
+          "session_id": "session-fixture-001",
+          "created_at": "2026-11-16T00:00:00.000Z"
+        },
+        {
+          "session_id": "session-legacy-001",
+          "created_at": null
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  "transcript": {
+    "status_code": 200,
+    "body": {
+      "schema_version": "1.0",
+      "entries": [
+        {
+          "entry_id": "run-fixture-001:user",
+          "run_id": "run-fixture-001",
+          "role": "user",
+          "content": "Summarize my current reading plan.",
+          "client_request_id": "request-fixture-001"
+        },
+        {
+          "entry_id": "run-fixture-001:assistant",
+          "run_id": "run-fixture-001",
+          "role": "assistant",
+          "content": "You planned to read two chapters this week."
+        },
+        {
+          "entry_id": "run-legacy-001:user",
+          "run_id": "run-legacy-001",
+          "role": "user",
+          "content": "A legacy transcript entry without admission metadata.",
+          "client_request_id": null
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  "run_accepted": {
+    "status_code": 202,
+    "body": {
+      "schema_version": "1.0",
+      "session_id": "session-fixture-001",
+      "run_id": "run-fixture-001",
+      "status": "running",
+      "state_version": 1,
+      "last_durable_sequence": 1
+    }
+  },
+  "run_status": {
+    "status_code": 200,
+    "body": {
+      "schema_version": "1.0",
+      "run_id": "run-fixture-001",
+      "status": "succeeded",
+      "state_version": 7,
+      "last_durable_sequence": 7,
+      "final_answer": "You planned to read two chapters this week.",
+      "safe_error_code": null
+    }
+  }
+}

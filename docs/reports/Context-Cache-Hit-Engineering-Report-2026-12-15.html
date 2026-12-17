@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上下文缓存命中工程报告 · 2026-12-15</title>
+<style>
+:root{--navy:#12213d;--ink:#17233b;--muted:#5d6b82;--line:#dfe6f0;--bg:#f3f6fb;--card:#ffffff;--teal:#0e9f8a;--teal-dark:#0a7567;--red:#d9534f;--red-dark:#b23a36;--amber:#c77a12;--blue:#2563eb;--soft-teal:#e9f8f4;--soft-red:#fdf0ee;--soft-amber:#fff7e8;--soft-blue:#edf3ff;--shadow:0 8px 28px rgba(18,33,61,.08)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.72;font-size:15.5px;-webkit-font-smoothing:antialiased}
+a{color:var(--teal-dark);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;font-size:.88em;background:#eef2f8;color:#243b63;padding:.12em .42em;border-radius:5px;overflow-wrap:anywhere}
+.hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(circle at 88% 12%,rgba(20,184,166,.34),transparent 34%),radial-gradient(circle at 8% 100%,rgba(37,99,235,.3),transparent 36%),linear-gradient(128deg,#0a1730 0%,#10294d 50%,#0a4951 100%);padding:58px 0 44px}
+.hero:after{content:"";position:absolute;right:-90px;top:-130px;width:420px;height:420px;border-radius:50%;border:1px solid rgba(255,255,255,.12)}
+.wrap{width:min(1180px,calc(100% - 40px));margin:0 auto}
+.kicker{font-size:12.5px;letter-spacing:.18em;text-transform:uppercase;color:#75e3d3;font-weight:700;margin-bottom:13px}
+h1{font-size:clamp(31px,4.3vw,50px);line-height:1.24;letter-spacing:-.02em;margin:0 0 14px;max-width:900px;font-weight:780}
+.subtitle{color:#c8d8eb;font-size:17px;max-width:820px;margin:0 0 25px}
+.meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);padding:5px 12px;border-radius:999px;font-size:12.5px;color:#e5eef8;backdrop-filter:blur(4px)}
+.pill strong{color:#fff}
+.pill.good{border-color:rgba(63,226,190,.42);background:rgba(15,166,140,.18);color:#bdf8ec}
+.pill.warn{border-color:rgba(251,191,36,.45);background:rgba(217,140,31,.18);color:#ffe7bd}
+main{padding:32px 0 70px}
+.toc{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:0 0 28px}
+.toc a{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;color:var(--ink);box-shadow:0 2px 8px rgba(18,33,61,.035);display:flex;gap:9px;align-items:center;font-size:13.5px;font-weight:650;transition:.16s}
+.toc a:hover{border-color:#8bdacd;color:var(--teal-dark);text-decoration:none;transform:translateY(-1px)}
+.toc .n{display:grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:var(--soft-teal);color:var(--teal-dark);font-size:12px;font-weight:800}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:0 0 24px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:21px 21px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi:before{content:"";position:absolute;left:0;top:0;width:100%;height:4px;background:linear-gradient(90deg,var(--teal),#55d7c1)}
+.kpi.red:before{background:linear-gradient(90deg,var(--red),#f29b77)}
+.kpi.blue:before{background:linear-gradient(90deg,var(--blue),#7db5ff)}
+.kpi.amber:before{background:linear-gradient(90deg,var(--amber),#f5c76b)}
+.kpi .label{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:.03em}
+.kpi .value{font-size:31px;line-height:1.25;font-weight:800;letter-spacing:-.025em;margin:7px 0 3px;color:var(--navy)}
+.kpi .value small{font-size:16px;font-weight:700;color:var(--muted)}
+.kpi .desc{font-size:12.5px;color:var(--muted);line-height:1.6}
+.kpi .delta{color:var(--teal-dark);font-weight:750}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:27px 29px;margin:0 0 21px;box-shadow:var(--shadow);scroll-margin-top:18px}
+.card h2{font-size:24px;line-height:1.35;letter-spacing:-.015em;margin:0 0 4px;color:var(--navy);display:flex;align-items:center;gap:10px}
+.card h2 .idx{display:inline-grid;place-items:center;width:31px;height:31px;border-radius:9px;background:var(--navy);color:#fff;font-size:13.5px;font-weight:800;flex:none}
+.card h3{font-size:17px;margin:25px 0 8px;color:var(--navy)}
+.card h4{font-size:14.5px;margin:17px 0 6px;color:var(--navy)}
+.lead{color:#31415d;font-size:16px;margin:8px 0 17px}
+.muted{color:var(--muted)}
+.small{font-size:12.8px;line-height:1.65}
+.callout{border-left:4px solid var(--teal);background:linear-gradient(90deg,var(--soft-teal),#f8fdfb);border-radius:0 12px 12px 0;padding:16px 19px;margin:17px 0}
+.callout.warn{border-left-color:var(--amber);background:linear-gradient(90deg,var(--soft-amber),#fffdf8)}
+.callout.danger{border-left-color:var(--red);background:linear-gradient(90deg,var(--soft-red),#fffafa)}
+.callout.blue{border-left-color:var(--blue);background:linear-gradient(90deg,var(--soft-blue),#fafcff)}
+.callout .title{font-weight:750;margin-bottom:3px;color:var(--navy)}
+.callout p{margin:3px 0}
+.verdict{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;border:1px solid #bfe8df;background:linear-gradient(110deg,#f1fcf9,#fff);border-radius:15px;padding:19px 22px;margin:4px 0 20px}
+.verdict .mark{font-size:15px;font-weight:800;color:var(--teal-dark);text-transform:uppercase;letter-spacing:.05em}
+.verdict p{margin:0;font-size:15.5px;color:#213753}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.mini{border:1px solid var(--line);border-radius:13px;padding:16px 17px;background:#fcfdff}
+.mini .tag{font-size:11.5px;font-weight:750;letter-spacing:.08em;color:var(--teal-dark);margin-bottom:6px}
+.mini h4{margin:0 0 5px;font-size:15px}
+.mini p{margin:0;font-size:13.5px;color:#3d4c65}
+.mini.red .tag{color:var(--red-dark)}
+.mini.amber .tag{color:var(--amber)}
+.table-wrap{overflow-x:auto;margin:13px 0 9px;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13.8px}
+th{background:#f0f4fa;color:#3a4b65;text-align:left;font-weight:700;padding:11px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 13px;border-bottom:1px solid #edf1f6;vertical-align:top}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#fafcff}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:750;line-height:1.65;white-space:nowrap}
+.tag.pass{background:#e3f7ef;color:#08795e}
+.tag.fail{background:#fde9e6;color:#a5322d}
+.tag.warn{background:#fff1d6;color:#96600e}
+.tag.neutral{background:#eaf0f9;color:#435675}
+.tag.blue{background:#e7f0ff;color:#2056b3}
+.big-change{display:inline-flex;align-items:baseline;gap:7px;color:var(--teal-dark);font-weight:800}
+.arrow{color:#8a98ab;padding:0 4px}
+.bars{display:flex;flex-direction:column;gap:11px;margin:16px 0 6px}
+.bar-row{display:grid;grid-template-columns:175px 1fr 95px;gap:11px;align-items:center;font-size:13px}
+.bar-track{background:#eaf0f5;height:14px;border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#0e9f8a,#49cdb8);min-width:2px}
+.bar-fill.red{background:linear-gradient(90deg,#d9534f,#f19679)}
+.bar-fill.blue{background:linear-gradient(90deg,#2563eb,#67a4ff)}
+.bar-fill.amber{background:linear-gradient(90deg,#d98c1f,#f4c35c)}
+.bar-value{text-align:right;font-weight:750;font-variant-numeric:tabular-nums}
+.chart-box{border:1px solid var(--line);border-radius:14px;padding:16px 15px 9px;background:#fff;margin:15px 0 9px}
+.chart-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin:0 4px 4px}
+.chart-title{font-weight:750;color:var(--navy);font-size:14.5px}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+svg{display:block;width:100%;height:auto}
+.axis-label{fill:#627189;font-size:11.5px;font-family:inherit}
+.axis-title{fill:#627189;font-size:12px}
+.chart-note{fill:#627189;font-size:11.5px}
+.chart-note.warning{fill:#9a5d0c;font-weight:650}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0 4px}
+.tab{padding:4px 11px;border-radius:8px;font-size:12px;font-weight:700;background:#eef3fa;color:#485b76}
+.tab.good{background:var(--soft-teal);color:var(--teal-dark)}
+.tab.warn{background:var(--soft-amber);color:#925b0f}
+.tab.bad{background:var(--soft-red);color:#9e302b}
+.flow{display:grid;grid-template-columns:1fr 26px 1fr 26px 1fr 26px 1fr;gap:6px;align-items:stretch;margin:15px 0 7px}
+.flow .step{border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:#fbfdff}
+.flow .step .num{font-size:11px;color:var(--teal-dark);font-weight:800;letter-spacing:.08em}
+.flow .step strong{display:block;margin:3px 0 3px;font-size:13.5px}
+.flow .step span{font-size:12px;color:var(--muted);line-height:1.55;display:block}
+.flow .sep{display:grid;place-items:center;color:#8ba3b7;font-weight:800}
+ul.clean{margin:8px 0 10px;padding:0;list-style:none}
+ul.clean li{position:relative;padding-left:19px;margin:6px 0}
+ul.clean li:before{content:"";position:absolute;left:2px;top:.68em;width:6px;height:6px;border-radius:50%;background:var(--teal)}
+ul.clean.warn li:before{background:var(--amber)}
+ul.clean.danger li:before{background:var(--red)}
+ul.clean.blue li:before{background:var(--blue)}
+.check-grid{display:grid;grid-template-columns:140px 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0 4px}
+.check-grid>div{padding:11px 14px;border-bottom:1px solid #edf1f6}
+.check-grid>div:nth-last-child(-n+2){border-bottom:0}
+.check-grid .key{background:#f5f8fc;color:#495b75;font-weight:700;font-size:13px}
+.metric-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:13px 0 6px}
+.metric{border-radius:12px;background:#f6f9fd;border:1px solid #e4ebf4;padding:12px 13px}
+.metric .m-label{font-size:11.5px;color:var(--muted)}
+.metric .m-value{font-size:19px;font-weight:800;color:var(--navy);letter-spacing:-.01em;line-height:1.4}
+.metric .m-change{font-size:12px;font-weight:750;color:var(--teal-dark)}
+.metric.red .m-change{color:var(--red-dark)}
+code.block{display:block;background:#0d1d35;color:#dbeafe;padding:13px 15px;border-radius:10px;line-height:1.65;white-space:pre-wrap;word-break:break-word;font-size:12.2px;margin:9px 0 4px}
+.files{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.file{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:#fcfdff}
+.file .path{font-family:"SFMono-Regular",Consolas,monospace;font-size:12px;color:#1b4c80;font-weight:650;overflow-wrap:anywhere}
+.file .why{font-size:12.5px;color:var(--muted);margin-top:3px}
+footer{color:#667892;font-size:12.5px;padding:0 0 38px;text-align:center}
+.divider{height:1px;background:linear-gradient(90deg,var(--line),transparent);margin:22px 0}
+.section-sub{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--teal-dark);font-weight:800;margin:22px 0 3px}
+@media(max-width:980px){.kpis{grid-template-columns:1fr 1fr}.toc{grid-template-columns:1fr 1fr}.flow{grid-template-columns:1fr 1fr}.flow .sep{display:none}.grid3{grid-template-columns:1fr}.metric-strip{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){.wrap{width:min(100% - 24px,1180px)}.hero{padding:38px 0 32px}.kpis,.toc,.grid2,.files,.metric-strip{grid-template-columns:1fr}.card{padding:21px 17px}.verdict{grid-template-columns:1fr;gap:5px}.bar-row{grid-template-columns:120px 1fr 82px}.flow{grid-template-columns:1fr}.check-grid{grid-template-columns:110px 1fr}}
+@media print{body{background:#fff;font-size:11pt}.hero{padding:24px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{box-shadow:none;break-inside:avoid;border-color:#d5dce8}.toc{display:none}main{padding-top:15px}.kpi,.callout,.chart-box,.table-wrap{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="wrap" style="padding-top:18px"><div class="callout warn"><div class="title">2026-12-15 复核修订版</div><p>本文件按原始 calls.jsonl 与独立复核更正：① 最终 append run 的分段/末轮数字（原误用首个 run）；② EPOCH 改用共同有效的47轮配对并列总量；③ 明确两组均受预热影响，+39.79pp 不是因果效应；④ 删除无依据的“首次调用贡献46.6% miss”并撤回固定64-token分块推断；⑤ 补充修复后仍有60/88 final 截断、24/24 仅配置断言与 REC-01 语义局限。修复后的代码与最终正式报告见 <code>docs/reports/Context-Cache-Engineering-Report-2026-12-15.html</code>。</p></div></div>
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">OtakuNeko Harness · Context Cache Engineering</div>
+    <h1>上下文缓存命中工程报告</h1>
+    <p class="subtitle">为什么命中率上不去、改了什么、真实 Provider 提升多少——一份区分「脚本模拟 / 真实测量」「冷启动试点 / 热前缀复验」的完整记录。</p>
+    <div class="meta">
+      <span class="pill"><strong>报告日期</strong> 2026-12-15</span>
+      <span class="pill"><strong>Provider</strong> DeepSeek · deepseek-flash</span>
+      <span class="pill good"><strong>新基准</strong> cache-long-v1 · 5/5 PASS</span>
+      <span class="pill warn">两处优化为 opt-in 实验特性</span>
+      <span class="pill">工作树未提交 commit</span>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <nav class="toc" aria-label="目录">
+    <a href="#summary"><span class="n">01</span>执行摘要与数字</a>
+    <a href="#why"><span class="n">02</span>为什么之前命中低</a>
+    <a href="#changes"><span class="n">03</span>做了什么改动</a>
+    <a href="#data"><span class="n">04</span>实测数据与提升</a>
+    <a href="#credibility"><span class="n">05</span>归因、可信度与边界</a>
+    <a href="#assets"><span class="n">06</span>落盘资产与复现</a>
+    <a href="#resume"><span class="n">07</span>可直接引用的结论</a>
+    <a href="#baseline"><span class="n">08</span>基线冻结与附录</a>
+  </nav>
+
+  <section class="kpis" id="summary" aria-label="核心指标">
+    <div class="kpi"><div class="label">APPEND-ONLY · 128 轮真实命中</div><div class="value">92.88–93.05<small>%</small></div><div class="desc">两次 live 运行 · 末段 64 轮 <strong>94.98%</strong><br>验证稳定前缀可以达到 90%+</div></div>
+    <div class="kpi"><div class="label">压缩压力 · 顺序试点（非因果）</div><div class="value">47.74% <span class="arrow">→</span> 86.56%</div><div class="desc"><span class="delta">+38.82pp（配对47轮）</span> · miss <span class="delta">−81.74%</span><br>总量 +39.79pp；热复验反向</div></div>
+    <div class="kpi blue"><div class="label">工具结果治理 · 同调用轮次</div><div class="value">36.63% <span class="arrow">→</span> 67.55%</div><div class="desc"><span class="delta">+30.92pp</span> · miss tokens <span class="delta">−62.98%</span><br>5 calls / 9 tools 均成功</div></div>
+    <div class="kpi amber"><div class="label">既有 cache-v3 真实测量基线</div><div class="value">55.03<small>%</small></div><div class="desc">24/24 配置断言通过 · frozen live baseline<br>离线 88.25% 为 scripted 模拟值</div></div>
+  </section>
+
+  <article class="card">
+    <div class="verdict"><div class="mark">核心结论</div><p>真实 Provider 的前缀缓存与计量链路没有失效：<strong>稳定追加足够长时，128 轮实测命中 92.9%～93.1%</strong>。之前 cache-v3 只有 55% 左右，主因是脚本基线与真实微负载不可比、短会话冷 token 占比高，以及紧窗口下旧历史选择/压缩每轮重写前缀；后者在长会话压力组中得到验证并已做 opt-in 优化。</p></div>
+    <p class="lead" style="margin-bottom:0">本报告覆盖两阶段工作：<strong>① 修复真实 Provider 测量链路与基准门禁</strong>，让真实命中率可被观测；<strong>② 新增长会话基准并实现两项 cache-aware 优化</strong>，用真实 usage 量化收益。前者带来的是正确性和可观测性，后者带来缓存命中与 token 经济学收益；报告严格区分这两类成果。</p>
+  </article>
+
+  <section class="card" id="why">
+    <h2><span class="idx">02</span>为什么之前真实命中率这么低？</h2>
+    <p class="lead">把「表观分数低」拆成四层：测量口径、冷启动算术、真实负载形态、上下文管理缺陷。</p>
+    <div class="grid2">
+      <div class="mini red"><div class="tag">原因 A · 首要</div><h4>88.25% 是脚本预写值，不是真实 Provider 命中</h4><p>离线基线 provider_reported_calls=0，cache_read 来自 scripted usage；真实 live 读取 DeepSeek 返回的 prompt_cache_hit_tokens / prompt_cache_miss_tokens。两者不是同一口径。</p></div>
+      <div class="mini"><div class="tag">原因 B · 短会话上限</div><h4>微会话冷 token 占比天然高</h4><p>短对话整次 prompt 仅数百 tokens，可复用静态头/工具定义有限，其余是新问题、模型输出、工具结果。多数读数呈 64 对齐，但最终 append run 有 5 次非 64 倍数读数，不能推断固定分块、TTL 或内部键控；“首次调用贡献 46.6% miss”无原始记录支持，已删除。</p></div>
+      <div class="mini amber"><div class="tag">原因 C · 真实管理缺陷</div><h4>窗口溢出后滑动窗口/替换式压缩破坏前缀</h4><p>真实长会话里，旧策略溢出后只保留最近轮次；每轮向前滑动导致第一条历史消息变化，Provider 只能复用 system+tools 静态头。压缩改写早期消息同样使整段前缀失效。</p></div>
+      <div class="mini blue"><div class="tag">原因 D · 测量链路缺陷</div><h4>默认思考吞掉极小输出预算，probe 无法重放</h4><p>修复前 live run 0/24 PASS：98 次调用仅 85 次有完整 usage、13 次 model_error、33 次 probe_failed。该阶段的 65.4% 只覆盖部分成功调用，不能当健康基线，也不是缓存优化收益。</p></div>
+    </div>
+
+    <h3>三种工作负载的真实/脚本口径对照</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>工作负载</th><th>口径 / 模式</th><th class="num">calls</th><th class="num">total input</th><th class="num">cache_read</th><th class="num">cache_miss</th><th class="num">加权命中率</th></tr></thead>
+      <tbody>
+        <tr><td>cache-v3 离线固定轨迹基线</td><td><span class="tag neutral">scripted offline</span> Cache 计数为预写模拟</td><td class="num">110</td><td class="num">166,578</td><td class="num">147,012</td><td class="num">19,566</td><td class="num"><strong>88.25%</strong></td></tr>
+        <tr><td>cache-v3 live 配置断言全过样本<br><span class="small muted">run 20261215T035854Z-43e5138f</span></td><td><span class="tag blue">真实 Provider</span> measurement，含推理关闭修复</td><td class="num">120 attempts<br><span class="small">119 有 usage</span></td><td class="num">111,644</td><td class="num">61,440</td><td class="num">50,204</td><td class="num"><strong>55.03%</strong></td></tr>
+        <tr><td>cache-long-v1 · LONG-APPEND-01<br><span class="small muted">最终 run 20261215T060103Z-066cea68</span></td><td><span class="tag blue">真实 Provider</span> 128 轮、稳定追加、不压缩</td><td class="num">128</td><td class="num">354,880</td><td class="num">330,225</td><td class="num">24,655</td><td class="num"><strong style="color:var(--teal-dark)">93.05%</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">指标公式：加权命中率 = Σ cache_read_tokens ÷ Σ input_tokens。真实运行中 cache_read_tokens = Provider prompt_cache_hit_tokens，cache_miss_tokens = prompt_cache_miss_tokens；measurement 不含 warmup，warmup/总口径单列。</p>
+
+    <h3>旧策略的真实痛点：cache-v3 逐调用证据</h3>
+    <div class="grid3">
+      <div class="mini red"><div class="tag">LONG-01 · 30轮 / window1024</div><h4>每轮只命中约 384？</h4><p>真实每轮输入 613 tokens，cache_read 长期 384、miss 229，命中固定 <strong>62.6%</strong>；共同前缀仅约 257 字节（≈64 tokens）。脚本基线却按 97.1% 命中模拟。</p></div>
+      <div class="mini red"><div class="tag">LONG-02 · 24轮 / window1536</div><h4>压缩后命中塌陷</h4><p>压缩前 71%～78%；发生一次紧凑重写后 cache_read 从 640 跌到 384，并长期维持约 <strong>43%～47%</strong>；脚本基线假设 95.4%。</p></div>
+      <div class="mini red"><div class="tag">COLLECTION-02 · 工具循环</div><h4>压缩后单次仅 16.3%</h4><p>输入 531 → 1,547 → 3,174；压缩后最后一轮输入 3,144，read 只有 512。整体命中约 35.1%。</p></div>
+    </div>
+    <div class="callout blue"><div class="title">和 DSH / Codex 的差别不在“Provider 给不给我们面子”</div><p>这类编程代理通常拥有很大的稳定 system/tools/仓库规则前缀（数千至数万 tokens）和几十到几百轮工具循环，每轮只追加少量增量，因此命中率随轮数累积到 90%+。cache-v3 的微会话短、前缀小；但它的两个 LONG case 又因极小窗口+替换式历史投影只做到 48%～62%。所以正确结论是：<strong>短会话受算术上限限制；长会话此前确实管理不佳。</strong></p></div>
+  </section>
+
+  <section class="card" id="changes">
+    <h2><span class="idx">03</span>做了哪些改动？分别解决什么？</h2>
+    <div class="grid2">
+      <div class="mini"><div class="tag">A · BENCHMARK HARNESS</div><h4>让 live 测量真实、可完成</h4><p>仅对 live/捕获回放显式注入 <code>ReasoningConfig(mode=DISABLED)</code>，避免思考 token 耗尽 256/64 输出预算并修复 probe 无法重放 reasoning continuation；gate.live.max_cases 23→24 以覆盖 full profile 的 24 次准入。<br><strong>性质：</strong>可靠性与可观测性修复，不宣称命中率提升。</p></div>
+      <div class="mini"><div class="tag">B · BENCHMARK DESIGN</div><h4>新增 cache-long-v1 五 case 三组测量</h4><p>append-only 对照、压缩压力旧/新策略、工具循环旧/新治理；离线只验证脚本流程，真实命中率只采信 Provider usage。新套件使用独立 prompt 与独立基线目录，不改 cache-v3 历史基线。</p></div>
+      <div class="mini"><div class="tag">C · CONTEXT MANAGEMENT</div><h4>opt-in cache-stable epoch collapse</h4><p><code>ContextBuilder.cache_epoch_turns</code> 默认 None。预算不足时，从旧到新按固定 E 轮构造确定性摘要 epoch，固定在原始尾部之前；后续只追加，旧摘要字节不变，尾部不足时仅重写 provisional tail。策略版本 <code>epoch-collapse-v1</code>。</p></div>
+      <div class="mini"><div class="tag">D · TOOL RESULT GOVERNANCE</div><h4>opt-in 主动工具结果 microcompact</h4><p><code>tool_microcompact_threshold_chars</code> 默认 None。启用后超阈值 tool_result 在上下文仍充足时即做确定性结构化抽取；保留调用身份、状态、原文 digest，原始 Observation 与工具副作用不变，模型可见正文标注 <code>extractive-v1:microcompact</code>。</p></div>
+    </div>
+
+    <h3>① live harness 修复：从“测不出来”到“可信测量”</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>指标</th><th>修复前 live</th><th>修复后断言全过样本 live</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>配置断言通过数</td><td><span class="tag fail">0 / 24</span></td><td><span class="tag pass">24 / 24</span></td><td>修复前大量空回答 / 截断型 model_error；断言通过不等于语义质量正确</td></tr>
+        <tr><td>measurement attempts / 有完整 usage</td><td>98 / 85</td><td>120 / 119</td><td>修复后 0 failed/error、safety violations 0；gate 因 119/120 usage coverage 判 FAIL，配置断言全过（非语义质量）</td></tr>
+        <tr><td>model_error 型硬失败</td><td>13 次调用</td><td>1 次瞬时失败（LONG-02 首次调用，无 usage）</td><td>其余 23 轮正常；不再集中爆发</td></tr>
+        <tr><td>wire probe 失败</td><td>33 次 probe_failed</td><td><span class="tag pass">0</span> · trajectory.captured PASS</td><td>fix: live host kwargs 显式关闭思考；probe 可渲染全部捕获请求</td></tr>
+        <tr><td>读数可用性</td><td>表观 65.41%，仅部分成功调用，不可作健康基线</td><td><strong>55.03%</strong> 真实加权命中；测量口径完整透明</td><td>关闭推理消除了集中的空回答/协议错误与 probe 失败；但修复后 run4 仍有 60/88 个 final 为 finish_reason=length（REC-01 自述不足以推荐仍判 PASS），不能说截断已消失或质量已验证；命中率不可直接前后当优化比较</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>② cache-stable epoch collapse：如何让早期消息“冻结”</h3>
+    <div class="flow">
+      <div class="step"><div class="num">STEP 1</div><strong>原路径：历史过长</strong><span>只挑选最近可容纳的原始 turn；新的一轮到来时最老消息被挤出，第一组历史消息字节变化。</span></div><div class="sep">→</div>
+      <div class="step"><div class="num">STEP 2</div><strong>按 epoch 生成摘要</strong><span>E=4 轮一组，生成固定形状、确定性的摘要块；metadata 保留压缩前后字符数、覆盖范围、original_refs。</span></div><div class="sep">→</div>
+      <div class="step"><div class="num">STEP 3</div><strong>摘要前缀 + 原始尾部</strong><span>已闭合的 epoch 摘要永久放在前部；后续新 turn 追加在后。摘要字节只依赖各自 epoch 的原文，不随后续增长变化。</span></div><div class="sep">→</div>
+      <div class="step"><div class="num">STEP 4</div><strong>provisional tail &amp; fallback</strong><span>当前未闭合 remainder 放不下时，只重写尾部 provisional 摘要；仍不可容纳或无法形成有效摘要时回退旧确定性阶梯。</span></div>
+    </div>
+    <p class="small muted"><strong>实现位置：</strong><code>backend/src/harness_core/context/builder.py</code>（新增 <code>_epoch_summary_content</code>、<code>_plan_with_reuse</code> 内 opt-in epoch 分支、<code>CACHE_EPOCH_POLICY_VERSION</code>）→ <code>harness_host/composition.py</code> build_host 参数 → <code>benchmark/datasets.py</code> 可选字段解析 → <code>benchmark/context_scenario.py</code> 透传。缺省关闭，既有 cache-v3 行为不变。</p>
+
+    <h3>③ 主动工具结果限长：在工具结果进入上下文前控制体积</h3>
+    <p>原逻辑只有总上下文不再 fits 时才 microcompact tool body；真实模型可能持续调用只读工具，大 tool_result 原样进入每轮新请求，既增加 miss tokens 又把上下文推向溢出。新逻辑在 <code>tool_microcompact_threshold_chars</code> 启用时，按体积降序对超阈值结果提前执行既有 <code>DeterministicCompactor</code>：JSON 长字符串截短、列表保留前25项并标注省略数等；原文 digest / invocation identity / status 保持，metadata 写 <code>level=microcompact</code>、前后字符数。</p>
+
+    <h3>④ 配套基准与可重复资产</h3>
+    <ul class="clean">
+      <li><strong>新套件 cache-long-v1：</strong>5 个 case 覆盖 append-only 上限、压缩压力 A/B、工具循环 A/B；独立 suite/gate/dataset/README。</li>
+      <li><strong>回归测试：</strong>新增 <code>test_cache_epoch_compaction.py</code> 验证配置校验、旧策略滑窗 vs epoch common-prefix、未溢出保持原文、主动工具结果压缩保留 traceability、阈值下不动。</li>
+      <li><strong>冻结基线：</strong>新套件最终 full live run 5/5 PASS、GATE PASS，发布为内容寻址 live 参考基线 <code>567eeb4b…</code>；此前 cache-v3 冻结 live 基线 <code>63c57d5b…</code>（55.03%，24/24任务）。</li>
+    </ul>
+  </section>
+
+  <section class="card" id="data">
+    <h2><span class="idx">04</span>真实测量数据与提升幅度</h2>
+    <p class="lead">以下全部来自 <code>deepseek/deepseek-flash</code> 的真实 <code>prompt_cache_hit_tokens</code> / <code>prompt_cache_miss_tokens</code>。measurement 不含 warmup；离线 scripted 数字不混入提升结论。</p>
+
+    <div class="section-sub">4.1 Append-only 上限验证</div>
+    <h3>LONG-APPEND-01：128 轮、window32K、只追加不压缩</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>真实 live run</th><th>配置断言 / 门禁</th><th class="num">usage calls</th><th class="num">input</th><th class="num">cache_read</th><th class="num">miss</th><th class="num">命中率</th></tr></thead>
+      <tbody>
+        <tr><td>20261215T055919Z-c49d6653</td><td><span class="tag pass">PASS</span> GATE PASS</td><td class="num">128 / 128</td><td class="num">354,880</td><td class="num">329,600</td><td class="num">25,280</td><td class="num"><strong>92.876%</strong></td></tr>
+        <tr><td>20261215T060103Z-066cea68 <span class="small muted">最终 full run</span></td><td><span class="tag pass">PASS</span> full GATE PASS</td><td class="num">128 / 128</td><td class="num">354,880</td><td class="num">330,225</td><td class="num">24,655</td><td class="num"><strong>93.053%</strong></td></tr>
+      </tbody>
+    </table></div>
+    <div class="chart-box">
+      <div class="chart-head"><span class="chart-title">最终 run · 按轮次区段命中率：连续顺序观测</span><span class="small muted">最终单轮：turn64 92.96% · turn128 97.38%</span></div>
+      <div class="bars">
+        <div class="bar-row"><span>turn 1–8 早期</span><div class="bar-track"><div class="bar-fill amber" style="width:66.58%"></div></div><span class="bar-value">66.58%</span></div>
+        <div class="bar-row"><span>turn 9–16</span><div class="bar-track"><div class="bar-fill amber" style="width:77.31%"></div></div><span class="bar-value">77.31%</span></div>
+        <div class="bar-row"><span>turn 17–32</span><div class="bar-track"><div class="bar-fill blue" style="width:84.80%"></div></div><span class="bar-value">84.80%</span></div>
+        <div class="bar-row"><span>turn 33–64</span><div class="bar-track"><div class="bar-fill blue" style="width:91.17%"></div></div><span class="bar-value">91.17%</span></div>
+        <div class="bar-row"><span>turn 65–128 稳态</span><div class="bar-track"><div class="bar-fill" style="width:95.13%"></div></div><span class="bar-value">95.13%</span></div>
+      </div>
+    </div>
+    <p class="small muted">两次连续观测仅差 0.176pp；warmup 只调用 1 次（423 input / 256 read = 60.52%）。早期低命中与冷 token 占比及分段算术相符，但未清缓存/未随机化，不能证明独立冷启动。结论：在受控 echo 微负载上稳定追加足够长时可超过 90%；<strong>不代表任意真实业务对话自然达到 90%+。</strong>（原稿把首个 run 的分段误标为最终 run，本修订版已按原始 calls.jsonl 更正。）</p>
+
+    <div class="divider"></div>
+    <div class="section-sub">4.2 压缩压力：旧策略 vs cache-aware epoch collapse</div>
+    <h3>LONG-EPOCH-LEGACY-01 / LONG-EPOCH-CACHE-01：48轮、window8192</h3>
+    <p class="small muted">两 case 请求内容、轮数、窗口、模型相同，仅后者 <code>cache_epoch_turns=4</code>；每轮仅回复固定确认语（EPOCH 试点输出合计145 tokens，不是每轮严格3）。顺序试点 run 为 <code>20261215T055610Z-bb023bdb</code>（当时 append 为64轮试版；最终版仅 append 扩展为128轮）；Provider 自动缓存跨请求跨运行保留，本对比不是随机化因果 A/B。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>条件 / Run</th><th>策略</th><th>任务</th><th class="num">有效 usage</th><th class="num">input</th><th class="num">read</th><th class="num">miss</th><th class="num">命中率</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="2"><strong>顺序试点</strong><br><span class="small muted">20261215T055610Z-bb023bdb<br>先 LEGACY 后 EPOCH；前缀状态不可控</span></td><td><span class="tag fail">LEGACY</span> 旧 recent-turns</td><td><span class="tag pass">PASS</span> answered</td><td class="num">48 / 48</td><td class="num">110,298</td><td class="num">51,584</td><td class="num">58,714</td><td class="num"><strong>46.768%</strong></td></tr>
+        <tr><td><span class="tag pass">EPOCH</span> epoch-collapse-v1</td><td><span class="tag pass">PASS</span> answered<br><span class="small muted">1 次瞬时 model_error 无 usage，最终任务完成</span></td><td class="num">47 / 48</td><td class="num">76,154</td><td class="num">65,920</td><td class="num">10,234</td><td class="num"><strong style="color:var(--teal-dark)">86.561%</strong></td></tr>
+        <tr><td rowspan="2"><strong>最终完整 run 复验</strong><br><span class="small muted">20261215T060103Z-066cea68<br>两组均受上一 run 预热影响</span></td><td><span class="tag neutral">LEGACY（热）</span></td><td><span class="tag pass">PASS</span> answered</td><td class="num">48 / 48</td><td class="num">110,298</td><td class="num">100,224</td><td class="num">10,074</td><td class="num"><strong>90.867%</strong></td></tr>
+        <tr><td><span class="tag pass">EPOCH</span></td><td><span class="tag pass">PASS</span> answered</td><td class="num">48 / 48</td><td class="num">77,508</td><td class="num">67,712</td><td class="num">9,796</td><td class="num"><strong>87.361%</strong></td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="chart-box">
+      <div class="chart-head"><div><div class="chart-title">顺序试点逐轮命中率：LEGACY 溢出即跌到 12.6%，EPOCH 保留摘要前缀</div><span class="small muted">run 20261215T055610Z-bb023bdb · 48轮 · 命中率 = cache_read / input</span></div><div class="legend"><span><i style="background:#d9534f"></i>LEGACY 旧 recent-turns</span><span><i style="background:#0e9f8a"></i>EPOCH epoch-collapse-v1</span></div></div>
+      <svg viewBox="0 0 960 350" role="img" aria-label="LONG-EPOCH 顺序试点逐轮缓存命中率：旧策略溢出后维持12.6%，新策略摘要前缀多数维持80%到91%">
+<rect x="576.64" y="24" width="361.36" height="274" fill="#fff3e6"/>
+<text x="768.72" y="42" text-anchor="middle" class="chart-note warning">窗口溢出后：LEGACY 固定 12.6%，EPOCH 摘要前缀持续复用</text>
+<line x1="54" y1="298" x2="938" y2="298" stroke="#dce4ee" stroke-width="1"/><text x="44" y="302" text-anchor="end" class="axis-label">0%</text><line x1="54" y1="243.2" x2="938" y2="243.2" stroke="#dce4ee" stroke-width="1"/><text x="44" y="247.2" text-anchor="end" class="axis-label">20%</text><line x1="54" y1="188.4" x2="938" y2="188.4" stroke="#dce4ee" stroke-width="1"/><text x="44" y="192.4" text-anchor="end" class="axis-label">40%</text><line x1="54" y1="133.6" x2="938" y2="133.6" stroke="#dce4ee" stroke-width="1"/><text x="44" y="137.6" text-anchor="end" class="axis-label">60%</text><line x1="54" y1="78.8" x2="938" y2="78.8" stroke="#dce4ee" stroke-width="1"/><text x="44" y="82.8" text-anchor="end" class="axis-label">80%</text><line x1="54" y1="24" x2="938" y2="24" stroke="#dce4ee" stroke-width="1"/><text x="44" y="28" text-anchor="end" class="axis-label">100%</text><line x1="54" y1="298" x2="54" y2="303" stroke="#93a1b5"/><text x="54" y="319" text-anchor="middle" class="axis-label">0</text><line x1="129.23" y1="298" x2="129.23" y2="303" stroke="#93a1b5"/><text x="129.23" y="319" text-anchor="middle" class="axis-label">4</text><line x1="204.47" y1="298" x2="204.47" y2="303" stroke="#93a1b5"/><text x="204.47" y="319" text-anchor="middle" class="axis-label">8</text><line x1="279.7" y1="298" x2="279.7" y2="303" stroke="#93a1b5"/><text x="279.7" y="319" text-anchor="middle" class="axis-label">12</text><line x1="354.94" y1="298" x2="354.94" y2="303" stroke="#93a1b5"/><text x="354.94" y="319" text-anchor="middle" class="axis-label">16</text><line x1="430.17" y1="298" x2="430.17" y2="303" stroke="#93a1b5"/><text x="430.17" y="319" text-anchor="middle" class="axis-label">20</text><line x1="505.4" y1="298" x2="505.4" y2="303" stroke="#93a1b5"/><text x="505.4" y="319" text-anchor="middle" class="axis-label">24</text><line x1="580.64" y1="298" x2="580.64" y2="303" stroke="#93a1b5"/><text x="580.64" y="319" text-anchor="middle" class="axis-label">28</text><line x1="655.87" y1="298" x2="655.87" y2="303" stroke="#93a1b5"/><text x="655.87" y="319" text-anchor="middle" class="axis-label">32</text><line x1="731.11" y1="298" x2="731.11" y2="303" stroke="#93a1b5"/><text x="731.11" y="319" text-anchor="middle" class="axis-label">36</text><line x1="806.34" y1="298" x2="806.34" y2="303" stroke="#93a1b5"/><text x="806.34" y="319" text-anchor="middle" class="axis-label">40</text><line x1="881.57" y1="298" x2="881.57" y2="303" stroke="#93a1b5"/><text x="881.57" y="319" text-anchor="middle" class="axis-label">44</text><line x1="938" y1="298" x2="938" y2="303" stroke="#93a1b5"/><text x="938" y="319" text-anchor="middle" class="axis-label">47</text>
+<line x1="54" y1="51.39999999999999" x2="938" y2="51.39999999999999" stroke="#5b6475" stroke-width="1.2" stroke-dasharray="5 5"/>
+<text x="934" y="45.39999999999999" text-anchor="end" class="chart-note">90% 参考线</text>
+<line x1="580.64" y1="24" x2="580.64" y2="298" stroke="#d98c1f" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text x="574.64" y="58" text-anchor="end" class="chart-note warning">idx28 溢出</text>
+<polyline fill="none" stroke="#d9534f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="54,152.23 72.81,115.24 91.62,88.94 110.43,114.97 129.23,94.42 148.04,77.98 166.85,64.28 185.66,83.73 204.47,71.95 223.28,61.81 242.09,53.04 260.89,68.11 279.7,59.89 298.51,52.77 317.32,46.19 336.13,58.8 354.94,52.5 373.74,47.02 392.55,41.81 411.36,52.5 430.17,47.56 448.98,42.91 467.79,38.8 486.6,48.11 505.4,44 524.21,40.17 543.02,36.6 561.83,44.82 580.64,263.48 599.45,263.48 618.26,263.48 637.06,263.48 655.87,263.48 674.68,263.48 693.49,263.48 712.3,263.48 731.11,263.48 749.91,263.48 768.72,263.48 787.53,263.48 806.34,263.48 825.15,263.48 843.96,263.48 862.77,263.48 881.57,263.48 900.38,263.48 919.19,263.48 938,263.48"/>
+<polyline fill="none" stroke="#0e9f8a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="54,152.23 72.81,115.24 91.62,88.94 110.43,114.97 129.23,94.42 148.04,77.98 166.85,64.28 185.66,83.73 204.47,71.95 223.28,61.81 242.09,53.04 260.89,68.11 279.7,59.89 298.51,52.77 317.32,46.19 336.13,58.8 354.94,52.5 373.74,47.02 392.55,41.81 411.36,52.5 430.17,47.56 448.98,42.91 467.79,38.8 486.6,48.11 505.4,44 524.21,40.17 543.02,36.6 561.83,44.82 580.64,201.55 599.45,61.26 618.26,78.8 637.06,68.39 655.87,119.08"/><polyline fill="none" stroke="#0e9f8a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="693.49,65.92 712.3,57.7 731.11,102.91 749.91,64.83 768.72,55.78 787.53,47.84 806.34,63.18 825.15,54.41 843.96,69.48 862.77,61.26 881.57,77.7 900.38,68.39 919.19,60.17 938,52.77"/><circle cx="54" cy="152.23" r="2.7" fill="#0e9f8a"/><circle cx="72.81" cy="115.24" r="2.7" fill="#0e9f8a"/><circle cx="91.62" cy="88.94" r="2.7" fill="#0e9f8a"/><circle cx="110.43" cy="114.97" r="2.7" fill="#0e9f8a"/><circle cx="129.23" cy="94.42" r="2.7" fill="#0e9f8a"/><circle cx="148.04" cy="77.98" r="2.7" fill="#0e9f8a"/><circle cx="166.85" cy="64.28" r="2.7" fill="#0e9f8a"/><circle cx="185.66" cy="83.73" r="2.7" fill="#0e9f8a"/><circle cx="204.47" cy="71.95" r="2.7" fill="#0e9f8a"/><circle cx="223.28" cy="61.81" r="2.7" fill="#0e9f8a"/><circle cx="242.09" cy="53.04" r="2.7" fill="#0e9f8a"/><circle cx="260.89" cy="68.11" r="2.7" fill="#0e9f8a"/><circle cx="279.7" cy="59.89" r="2.7" fill="#0e9f8a"/><circle cx="298.51" cy="52.77" r="2.7" fill="#0e9f8a"/><circle cx="317.32" cy="46.19" r="2.7" fill="#0e9f8a"/><circle cx="336.13" cy="58.8" r="2.7" fill="#0e9f8a"/><circle cx="354.94" cy="52.5" r="2.7" fill="#0e9f8a"/><circle cx="373.74" cy="47.02" r="2.7" fill="#0e9f8a"/><circle cx="392.55" cy="41.81" r="2.7" fill="#0e9f8a"/><circle cx="411.36" cy="52.5" r="2.7" fill="#0e9f8a"/><circle cx="430.17" cy="47.56" r="2.7" fill="#0e9f8a"/><circle cx="448.98" cy="42.91" r="2.7" fill="#0e9f8a"/><circle cx="467.79" cy="38.8" r="2.7" fill="#0e9f8a"/><circle cx="486.6" cy="48.11" r="2.7" fill="#0e9f8a"/><circle cx="505.4" cy="44" r="2.7" fill="#0e9f8a"/><circle cx="524.21" cy="40.17" r="2.7" fill="#0e9f8a"/><circle cx="543.02" cy="36.6" r="2.7" fill="#0e9f8a"/><circle cx="561.83" cy="44.82" r="2.7" fill="#0e9f8a"/><circle cx="580.64" cy="201.55" r="2.7" fill="#0e9f8a"/><circle cx="599.45" cy="61.26" r="2.7" fill="#0e9f8a"/><circle cx="618.26" cy="78.8" r="2.7" fill="#0e9f8a"/><circle cx="637.06" cy="68.39" r="2.7" fill="#0e9f8a"/><circle cx="655.87" cy="119.08" r="2.7" fill="#0e9f8a"/><circle cx="693.49" cy="65.92" r="2.7" fill="#0e9f8a"/><circle cx="712.3" cy="57.7" r="2.7" fill="#0e9f8a"/><circle cx="731.11" cy="102.91" r="2.7" fill="#0e9f8a"/><circle cx="749.91" cy="64.83" r="2.7" fill="#0e9f8a"/><circle cx="768.72" cy="55.78" r="2.7" fill="#0e9f8a"/><circle cx="787.53" cy="47.84" r="2.7" fill="#0e9f8a"/><circle cx="806.34" cy="63.18" r="2.7" fill="#0e9f8a"/><circle cx="825.15" cy="54.41" r="2.7" fill="#0e9f8a"/><circle cx="843.96" cy="69.48" r="2.7" fill="#0e9f8a"/><circle cx="862.77" cy="61.26" r="2.7" fill="#0e9f8a"/><circle cx="881.57" cy="77.7" r="2.7" fill="#0e9f8a"/><circle cx="900.38" cy="68.39" r="2.7" fill="#0e9f8a"/><circle cx="919.19" cy="60.17" r="2.7" fill="#0e9f8a"/><circle cx="938" cy="52.77" r="2.7" fill="#0e9f8a"/>
+<circle cx="674.68" cy="62.36" r="5" fill="#fff" stroke="#0e9f8a" stroke-width="2" stroke-dasharray="2 2"/>
+<text x="666.68" y="125.38" text-anchor="end" class="chart-note">t33 瞬时 model_error（无 usage）</text>
+<text x="480" y="342" text-anchor="middle" class="axis-title">turn_index（0 起；48 轮 echo 任务，命中率 = cache_read / input）</text>
+</svg>
+    </div>
+    <div class="metric-strip">
+      <div class="metric"><div class="m-label">配对命中率变化（47轮）</div><div class="m-value">+38.82pp</div><div class="m-change">47.738% → 86.561%（总量+39.79pp）</div></div>
+      <div class="metric"><div class="m-label">配对 cache_miss tokens</div><div class="m-value">−81.74%</div><div class="m-change">56,052 → 10,234（总量−82.57%）</div></div>
+      <div class="metric"><div class="m-label">配对 total input tokens</div><div class="m-value">−29.00%</div><div class="m-change">107,252 → 76,154（总量−30.96%）</div></div>
+      <div class="metric"><div class="m-label">配对 cache_read tokens</div><div class="m-value">+28.75%</div><div class="m-change">51,200 → 65,920（总量+27.79%）</div></div>
+    </div>
+    <div class="callout warn"><div class="title">关键披露：顺序试点不是随机化因果 A/B，两组都受预热污染</div><p>Provider 缓存自动跨请求、跨运行保留。试点先跑 LEGACY 再跑 EPOCH；最终复验时两组同样被上一 run 预热：LEGACY 的 48/48 请求 hash 与试点相同，零基 <code>turn_index=28</code>（对应原始记录 <code>turn_id=...-t29</code>）的 read 由384→2816；EPOCH 同一零基索引请求 hash 也相同，read 由384→896。故 +39.79pp（总量）或 +38.82pp（共同有效 usage 的47轮配对：miss −81.74%、input −29.00%）都只能称顺序观测差，不能声称排除了 Provider 热状态的严格因果收益。</p><p>最终热复验中旧 LEGACY 达 90.87%，反超 EPOCH 87.36%（3.51pp）；旧策略 t28 后每轮输入3046中稳定命中2816。<strong>当前证据只确认 epoch 机制实际进入请求、旧摘要字节保持前缀；收益依赖前缀冷/热状态，且摘录上限仅8字符、信息保持与长期任务质量未评测。</strong></p></div>
+
+    <div class="divider"></div>
+    <div class="section-sub">4.3 工具结果治理：同调用轮次对比</div>
+    <h3>TOOL-LOOP-LEGACY-01 / TOOL-LOOP-GOVERNED-01：大工具结果原样进入 vs 入上下文前限长</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Run / 条件</th><th>策略</th><th>任务状态</th><th class="num">calls</th><th class="num">tools</th><th class="num">input</th><th class="num">read</th><th class="num">miss</th><th class="num">命中率</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="2"><strong>冷试点</strong><br><span class="small muted">20261215T055610Z-bb023bdb</span></td><td>LEGACY</td><td><span class="tag fail">FAIL waiting_approval</span><br><span class="small muted">模型选择了 synthetic.write</span></td><td class="num">3</td><td class="num">5</td><td class="num">5,016</td><td class="num">2,432</td><td class="num">2,584</td><td class="num">48.48%</td></tr>
+        <tr><td>GOVERNED <span class="small muted">threshold=800</span></td><td><span class="tag pass">PASS answered</span></td><td class="num">6</td><td class="num">10</td><td class="num">11,341</td><td class="num">8,192</td><td class="num">3,149</td><td class="num">72.23%</td></tr>
+        <tr><td rowspan="2"><strong>最终完整 run</strong><br><span class="small muted">20261215T060103Z-066cea68</span></td><td>LEGACY</td><td><span class="tag pass">PASS answered</span></td><td class="num">5</td><td class="num">9</td><td class="num">12,581</td><td class="num">4,608</td><td class="num">7,973</td><td class="num"><strong>36.627%</strong></td></tr>
+        <tr><td>GOVERNED</td><td><span class="tag pass">PASS answered</span></td><td class="num">5</td><td class="num">9</td><td class="num">9,096</td><td class="num">6,144</td><td class="num">2,952</td><td class="num"><strong style="color:var(--teal-dark)">67.546%</strong></td></tr>
+      </tbody>
+    </table></div>
+    <div class="grid2">
+      <div>
+        <h4>最终 run：两 case 调用数/工具数完全相同，且都成功</h4>
+        <div class="bars">
+          <div class="bar-row"><span>LEGACY 命中率</span><div class="bar-track"><div class="bar-fill red" style="width:36.63%"></div></div><span class="bar-value">36.63%</span></div>
+          <div class="bar-row"><span>GOVERNED 命中率</span><div class="bar-track"><div class="bar-fill" style="width:67.55%"></div></div><span class="bar-value">67.55%</span></div>
+          <div class="bar-row"><span>LEGACY miss tokens</span><div class="bar-track"><div class="bar-fill red" style="width:100%"></div></div><span class="bar-value">7,973</span></div>
+          <div class="bar-row"><span>GOVERNED miss tokens</span><div class="bar-track"><div class="bar-fill" style="width:37.02%"></div></div><span class="bar-value">2,952</span></div>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:14px"><div class="title">匹配对照下的变化：</div><ul class="clean"><li>加权命中 <strong>+30.92pp</strong>（36.627% → 67.546%）</li><li>total input <strong>−27.70%</strong>（12,581 → 9,096）</li><li>cache_miss <strong>−62.98%</strong>（7,973 → 2,952，少 5,021 tokens）</li><li>cache_read <strong>+33.33%</strong>（4,608 → 6,144）</li><li>任务均 PASS answered，调用/工具轮次一致</li></ul></div>
+    </div>
+    <p class="small muted"><strong>机制证据：</strong>LEGACY 大工具结果以约 3.0–4.3KB 原样进入上下文；GOVERNED 在进入前压至约 0.5–1KB，compaction metadata 每轮递增。冷试点中 GOVERNED 命中更高（72.23% vs48.48%）但模型跑了更多工具轮次，绝对 miss 3,149 > 2,584；说明截短结果可能诱导重复查询，且是否进入写工具审批等待是随机行为。两次试点方向一致（命中+23.75pp、+30.92pp），但样本仅2次，不能宣称稳定成功率或生产收益。</p>
+
+    <div class="divider"></div>
+    <div class="section-sub">4.4 最终完整 run 与冻结基线</div>
+    <h3>cache-long-v1 full live · run 20261215T060103Z-066cea68</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>阶段</th><th class="num">attempts</th><th class="num">完整 usage</th><th class="num">input tokens</th><th class="num">output tokens</th><th class="num">cache_read</th><th class="num">cache_miss</th><th class="num">加权命中</th></tr></thead>
+      <tbody>
+        <tr><td>measurement（正式指标）</td><td class="num">234</td><td class="num">234</td><td class="num">564,363</td><td class="num">1,454</td><td class="num">508,913</td><td class="num">55,450</td><td class="num"><strong>90.175%</strong></td></tr>
+        <tr><td>warmup（单列，不计正式指标）</td><td class="num">11</td><td class="num">11</td><td class="num">15,451</td><td class="num">615</td><td class="num">7,936</td><td class="num">7,515</td><td class="num">51.36%</td></tr>
+        <tr><td>total（含 warmup，仅参考）</td><td class="num">245</td><td class="num">245</td><td class="num">579,814</td><td class="num">2,069</td><td class="num">516,849</td><td class="num">62,965</td><td class="num">89.14%</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout warn"><div class="title">不要把 90.17% 当作“从 cache-v3 55% 提升到 90%”</div><p>这个 full run 5/5 PASS、GATE PASS、无 error/budget/safety 问题，是真实的端到端成功存档；但它混合了 append-only 大权重、热 Provider 前缀及两个新工具 case，不是 cache-v3 优化前后。它被冻结为 cache-long-v1 首个内容寻址 live 参照基线：<code>567eeb4b5f3e3eb0c802dd799a2576617a89e86d008e81c7cf8cdda8e7d67281</code>（sample_state.complete=true，attempts=234，结果文件22个，SHA256校验通过）。</p></div>
+  </section>
+
+  <section class="card" id="credibility">
+    <h2><span class="idx">05</span>归因、可信度与边界</h2>
+    <p class="lead">一份工程报告的可信度来自它不仅说“提升多少”，还明确“什么数字可以拿去用、什么还不能”。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>可写入报告/简历的结论</th><th>量化结果</th><th>证据等级</th><th>边界与不可外推</th></tr></thead>
+      <tbody>
+        <tr><td><strong>受控 echo 稳定追加可达90%+</strong></td><td>128轮连续两次 live：92.876% / 93.053%；最终 run 末段64轮95.13%、末turn97.38%</td><td><span class="tag pass">真实 Provider 实测</span><br>可重复性好</td><td>受控 echo 微负载、window32768、无工具；不代表任意业务长对话都自然>90%</td></tr>
+        <tr><td><strong>cache epoch collapse 顺序试点观测提升</strong></td><td>配对47轮：47.738%→86.561%，+38.82pp；miss −81.74%；input −29.00%（总量 +39.79pp / −82.57% / −30.96%）</td><td><span class="tag warn">真实 Provider 试点</span><br>顺序非随机，存在预热混杂</td><td>两组均受预热影响；热复验 LEGACY90.87 > EPOCH87.36；摘录仅8字符、丢信息风险高；opt-in非默认；不能称严格因果或稳定收益</td></tr>
+        <tr><td><strong>主动工具结果 microcompact 可提高同轮次命中、减少miss</strong></td><td>最终匹配对照：36.627%→67.546%，+30.92pp；input−27.70%；miss−62.98%</td><td><span class="tag warn">真实 Provider 小样本</span><br>2次运行方向一致</td><td>冷试点 GOVERNED多跑轮次绝对miss反增；任务成功/审批随机；样本小，非默认启用</td></tr>
+        <tr><td><strong>live harness 修复让真实缓存可测</strong></td><td>配置断言 0/24→24/24（非语义质量）；probe failed 33→0；model_error 爆发→run4 1次瞬时无 usage；usage 85/98→119/120</td><td><span class="tag pass">真实 Provider 实测</span></td><td>属于可观测性/可靠性修复，不是缓存命中提升；run4 仍有60/88 final finish_reason=length，gate 因 usage coverage FAIL</td></tr>
+        <tr><td><strong>cache-v3 真实命中基线</strong></td><td>55.03%（input111,644/read61,440/miss50,204）</td><td><span class="tag blue">真实 Provider 参照</span></td><td>与离线88.25 scripted非同口径；旧 cache-v2真实A/B整体−1.71pp，无正向前后证据</td></tr>
+        <tr><td><strong>生产默认收益 / 任务质量不退化</strong></td><td>尚未证明</td><td><span class="tag fail">NOT CLAIMED</span></td><td>两个优化参数默认None；需长程回忆QA、信息保持、更多随机重复及生产灰度数据</td></tr>
+      </tbody>
+    </table></div>
+    <h3>为什么“命中率”需要多指标一起读</h3>
+    <ul class="clean blue">
+      <li><strong>命中率是比率，可能被分母缩小抬高：</strong>EPOCH 试点总量把 input 从110,298压到76,154；同轮次配对为107,252→76,154。因此并列报告百分比、绝对 miss/input 与配对口径。</li>
+      <li><strong>cache_miss 的绝对减少更接近成本收益：</strong>总量试点 miss 少48,480（配对少45,818）；工具最终匹配少5,021 tokens。真实成本金额未提供（Provider cost_usd 为 null），不能换算人民币/美元。</li>
+      <li><strong>任务成功与缓存指标分开：</strong>工具冷试点 GOVERNED成功而 LEGACY进入审批等待，但这是随机任务行为，不代表治理稳定提升成功率；最终复验两者都成功，才适合做同轮次对比。</li>
+      <li><strong>Provider TTL/缓存自动管理不可控：</strong>报告保留 run ID、时间顺序与每个 run 的 calls.jsonl，任何读者都可复算与审查热/冷差异。</li>
+    </ul>
+  </section>
+
+  <section class="card" id="assets">
+    <h2><span class="idx">06</span>落盘资产、验证与复现</h2>
+    <h3>代码与基准资产</h3>
+    <div class="files">
+      <div class="file"><div class="path">backend/src/harness_core/context/builder.py</div><div class="why">epoch-collapse-v1 策略、provisional tail与metadata；proactive tool microcompact；默认关闭</div></div>
+      <div class="file"><div class="path">backend/src/harness_host/composition.py</div><div class="why">build_host 新增两个可选context kwargs并传入ContextBuilder</div></div>
+      <div class="file"><div class="path">backend/benchmark/datasets.py · context_scenario.py</div><div class="why">ContextCaseSpec 解析 cache_epoch_turns / tool_microcompact_threshold_chars 并透传</div></div>
+      <div class="file"><div class="path">backend/benchmark/context_runner.py · benchmarks/cache-v3/gate.json</div><div class="why">live推理关闭、live/replay捕获路径透传；cache-v3 live.max_cases 23→24</div></div>
+      <div class="file"><div class="path">backend/tests/harness/context/test_cache_epoch_compaction.py</div><div class="why">5项新回归；另有cache-v3数据集/live测试新增用例</div></div>
+      <div class="file"><div class="path">benchmarks/cache-long-v1/</div><div class="why">dataset.json / suite.json / gate.json / README / runs / baselines</div></div>
+      <div class="file"><div class="path">benchmarks/cache-v3/baselines/63c57d5b…</div><div class="why">任务24/24全过真实live参照基线55.03%（usage119/120），此前已冻结校验</div></div>
+      <div class="file"><div class="path">benchmarks/cache-long-v1/baselines/567eeb4b…</div><div class="why">cache-long-v1 最终 full live 基线 90.17%，5/5 配置断言 PASS，GATE PASS</div></div>
+    </div>
+
+    <h3>复现实验命令（在仓库根，PowerShell）</h3>
+<code class="block"># 离线脚本验证（不调用收费模型）
+.\benchmarks\run-context.cmd -Suite cache-long-v1 -Profile full -Mode offline
+
+# 真实 Provider 测量（需先配置 deepseek profile 与 API key）
+.\benchmarks\run-context.cmd -Suite cache-long-v1 -Profile full -Mode live -AllowPaid -Provider deepseek
+
+# 仅跑 epoch 压缩压力组
+.\benchmarks\run-context.cmd -Suite cache-long-v1 -Profile compaction -Mode live -AllowPaid -Provider deepseek
+
+# 仅跑工具循环组
+.\benchmarks\run-context.cmd -Suite cache-long-v1 -Profile tool_loop -Mode live -AllowPaid -Provider deepseek</code>
+
+    <h3>验证结果</h3>
+    <div class="check-grid">
+      <div class="key">新回归测试</div><div>5 passed：配置校验、epoch common-prefix保持与旧滑窗对照、未溢出原文不动、超阈值主动microcompact、阈下保持原文</div>
+      <div class="key">相关测试包</div><div>341 passed：tests/harness/context + tests/harness/benchmark + acceptance batch08 long_context + core_v2_architecture_e2e（最终类型修正仅变量名/annotation，之后新测试5 passed复验）</div>
+      <div class="key">Ruff / mypy</div><div>ruff check &amp; format通过；mypy builder.py + composition.py：Success, no issues found in 2 source files</div>
+      <div class="key">离线套件</div><div>cache-long-v1 full offline：5/5 PASS（仅验证脚本、门禁与管线；scripted cache usage不作为真实命中证据）</div>
+      <div class="key">最终真实full live</div><div>20261215T060103Z-066cea68：5/5 PASS、GATE PASS、usage全覆盖234/234、无error/budget/safety违规</div>
+      <div class="key">冷试点真实live</div><div>20261215T055610Z-bb023bdb：4/5 PASS；唯一FAIL是工具LEGACY进入审批等待；任务侧LEGACY/EPOCH均PASS</div>
+      <div class="key">未运行范围</div><div>未运行全仓 scripts/check.py 或完整 tests/harness；未自动commit；其他并行工作树既有改动未触碰</div>
+    </div>
+    <p class="small muted" style="margin-top:10px">关联报告：<a href="Context-Cache-Long-Session-Optimization.md">Context-Cache-Long-Session-Optimization.md</a> · <a href="Context-Cache-CCO-Live-Benchmark-Fix.md">Context-Cache-CCO-Live-Benchmark-Fix.md</a> · 新套件说明：<a href="../../benchmarks/cache-long-v1/README.md">benchmarks/cache-long-v1/README.md</a></p>
+  </section>
+
+  <section class="card" id="resume">
+    <h2><span class="idx">07</span>可直接引用的结论与简历措辞</h2>
+    <div class="grid2">
+      <div class="mini"><div class="tag">结论 1 · 可以强表述</div><h4>真实长会话上限验证</h4><p>“构建 cache-long-v1 真实 Provider 长会话缓存基准：128轮 append-only 两次实测命中92.88%～93.05%，末段64轮94.98%，验证稳定前缀下可达90%+。”</p></div>
+      <div class="mini amber"><div class="tag">结论 2 · 必须带试点限定</div><h4>epoch-collapse 压缩</h4><p>“设计 opt-in cache-aware epoch压缩：冷运行试点命中46.77%→86.56%（+39.79pp）、miss token−82.57%、input−30.96%，并实证热前缀复验中旧策略可达90.87%，识别收益仅集中于冷启动/前缀重写场景。”</p></div>
+      <div class="mini blue"><div class="tag">结论 3 · 小样本方向性</div><h4>工具结果治理</h4><p>“实现opt-in主动工具结果microcompact；在相同5次调用/9次工具的最终成功任务对照中，命中36.63%→67.55%（+30.92pp）、miss−62.98%、input−27.70%，仍需更多重复试验验证。”</p></div>
+      <div class="mini"><div class="tag">结论 4 · 工程可靠性另列</div><h4>真实测量链路修复</h4><p>“修复live推理预算、wire-probe与准入门禁问题，将full-suite任务通过由0/24提升至24/24，探针失败33→0，建立可复算的真实usage缓存基线。”</p></div>
+    </div>
+    <div class="callout danger"><div class="title">不应写入简历/报告的表述</div><p>“cache-v3命中率从55%提升到90%”“生产默认优化提升40pp”“短对话普遍提升到90%”“命中提升后模型任务质量不退化”。现有数据分别存在负载不同、opt-in未默认、热/冷混杂、极简echo微负载不检验长期回忆等限制，均不支持这些结论。</p></div>
+  </section>
+
+  <section class="card" id="baseline">
+    <h2><span class="idx">08</span>基线冻结与附录</h2>
+    <h3>冻结基线清单</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>套件</th><th>Baseline ID</th><th>来源 run</th><th>模式 / 指标</th><th>冻结口径</th></tr></thead>
+      <tbody>
+        <tr><td>cache-long-v1</td><td><code>567eeb4b5f3e3eb0c802dd799a2576617a89e86d008e81c7cf8cdda8e7d67281</code></td><td>20261215T060103Z-066cea68</td><td>live/full，5/5 PASS，measurement命中90.175%（混合负载、热Provider状态）</td><td>新套件首个完整通过live参照；内容寻址、SHA256校验通过</td></tr>
+        <tr><td>cache-v3</td><td><code>63c57d5bbb6ac82862b3e136296497424f43ba06fd8700690e9452920b1ab509</code></td><td>20261215T035854Z-43e5138f</td><td>live/full，24/24任务PASS，命中55.03%，usage119/120</td><td>此前冻结的真实微会话参照；gate因usage coverage FAIL，任务全过</td></tr>
+        <tr><td>cache-v3（离线固定轨迹）</td><td><code>v3.0.0-baseline1</code> / <code>b867fb1f…</code></td><td>离线 scripted</td><td>88.25% scripted模拟；确定性可复跑</td><td>仅作离线轨迹回归，不作真实live目标</td></tr>
+      </tbody>
+    </table></div>
+    <h3>指标与口径速查</h3>
+    <ul class="clean">
+      <li><code>weighted_cache_hit_ratio = Σ cache_read_tokens / Σ input_tokens</code>；真实运行使用 Provider-reported <code>prompt_cache_hit_tokens</code> 与 <code>prompt_cache_miss_tokens</code>，不是客户端估算。</li>
+      <li><b>measurement</b>为正式指标；<b>warmup</b>独立环境、独立token计数；<b>total</b>=measurement+warmup仅参考。新套件 final run warmup命中仅51.36%，不计入90.17%。</li>
+      <li>最终 128 轮中有 5 次 cache_read 不是 64 的整数倍。客户端记录不足以推断固定缓存块大小。</li>
+      <li>冷运行试点按双方都有 usage 的 47 个轮次配对，排除 t33 后，LEGACY 为 51,200 / 107,252（47.74%），EPOCH 为 65,920 / 76,154（86.56%）。差值 38.82 个百分点，未命中从 56,052 降至 10,234。两组仍有执行顺序与缓存热度差异。</li>
+      <li>真实Provider成本金额未返回（cost字段null），本报告只报告tokens与比率，不折算金额。</li>
+    </ul>
+    <p class="small muted" style="margin-top:20px">报告数据来源：<code>benchmarks/cache-v3/runs/20261215T035854Z-43e5138f/</code>、<code>benchmarks/cache-v3/baselines/63c57d5b…/</code>、<code>benchmarks/cache-long-v1/runs/20261215T055610Z-bb023bdb/</code>（冷试点，preliminary append64）、<code>benchmarks/cache-long-v1/runs/20261215T055919Z-c49d6653/</code>（append128 GATE PASS）、<code>benchmarks/cache-long-v1/runs/20261215T060103Z-066cea68/</code>（最终full GATE PASS）、<code>benchmarks/cache-long-v1/baselines/567eeb4b…/</code>。所有百分比由原始calls.jsonl/context-report.json复算；HTML为离线自包含，无外部脚本或字体请求。</p>
+  </section>
+</main>
+<footer class="wrap">OtakuNeko Harness · 上下文缓存命中工程报告 · 生成日期 2026-12-15 · 指标以真实 Provider usage 为准，提升结论需同时阅读口径与限制</footer>
+</body>
+</html>

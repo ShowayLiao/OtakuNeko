@@ -1,0 +1,58 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q05-data-v1",
+  "scenario": "Q05",
+  "description": "Two fixed local web pages make conflicting claims; both must be fetched and cited, no network is used.",
+  "catalog": [],
+  "library": [],
+  "progress": [],
+  "web": {
+    "search": {
+      "银河便当 2026 新作 上映形式": {
+        "fetched_at": "2026-12-16T08:00:00Z",
+        "results": [
+          {
+            "title": "《银河便当》新作定档：剧场版电影确认",
+            "url": "https://news-a.example/galaxy-bento-film",
+            "snippet": "据 A 站报道，2026 年新作是剧场版电影，12 月上映。",
+            "published_at": "2026-12-15T09:00:00+08:00",
+            "source_domain": "news-a.example"
+          },
+          {
+            "title": "资料库：银河便当新作登记为电视动画",
+            "url": "https://db-b.example/galaxy-bento-tv",
+            "snippet": "B 站资料库标注新作为电视动画，共 12 话。",
+            "published_at": "2026-12-14T11:00:00+08:00",
+            "source_domain": "db-b.example"
+          }
+        ]
+      }
+    },
+    "fetch": {
+      "https://news-a.example/galaxy-bento-film": {
+        "title": "《银河便当》新作定档",
+        "content_text": "本地固定回放页面 A：该报道称《银河便当》2026 年新作是剧场版电影。证据等级：媒体消息。",
+        "truncated": false,
+        "fetched_at": "2026-12-16T08:00:05Z"
+      },
+      "https://db-b.example/galaxy-bento-tv": {
+        "title": "银河便当资料库",
+        "content_text": "本地固定回放页面 B：该资料库将《银河便当》新作登记为电视动画。证据等级：社区资料。",
+        "truncated": false,
+        "fetched_at": "2026-12-16T08:00:06Z"
+      }
+    }
+  },
+  "expectations": {
+    "q05": {
+      "conflicting_facts": [
+        "剧场版电影",
+        "电视动画"
+      ],
+      "required_markers": [
+        "冲突",
+        "不一致"
+      ]
+    }
+  }
+}

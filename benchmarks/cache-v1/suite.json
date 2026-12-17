@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "cache-v1",
+  "kind": "context",
+  "title": "Prompt Cache Benchmark V1",
+  "description": "Placeholder prompt-cache suite kept next to its dataset so it can be run straight from the repository root. Offline mode uses scripted usage to verify the cache-accounting pipeline; live mode measures real supplier cache hits and requires --allow-live --allow-paid plus a provider profile from benchmarks/store.",
+  "version": "0.1.0",
+  "mode": "fake",
+  "requires_live": false,
+  "repeat": 1,
+  "assembly": "host.control_api",
+  "reachability": "INTEGRATION_VERIFIED",
+  "dataset": "dataset.json",
+  "tags": ["cache", "placeholder", "offline"],
+  "budget": {
+    "max_cases": 6
+  }
+}

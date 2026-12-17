@@ -1,0 +1,6 @@
+root = true
+
+# start_all.ps1 由 Windows PowerShell 5.1 执行；无 BOM 时会被按 GBK 解码并产生语法错误。
+# 打开或保存 .ps1 时必须保留 UTF-8 BOM。
+[*.ps1]
+charset = utf-8-bom

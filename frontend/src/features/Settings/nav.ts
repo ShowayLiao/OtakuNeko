@@ -1,0 +1,247 @@
+import {
+  Blocks,
+  Cpu,
+  Database,
+  Eye,
+  ExternalLink,
+  Globe,
+  HardDrive,
+  LayoutGrid,
+  Palette,
+  Sparkles,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+
+import type { FeatureAccess } from "@/services/v2/features";
+
+/** 自定义设置页面路由前缀：沿用现有 /console 命名空间，避免破坏既有链接与契约。 */
+export const SETTINGS_ROOT = "/console";
+export const SETTINGS_APPEARANCE_PATH = "/console/appearance";
+export const SETTINGS_MEMORY_PATH = "/console/memory";
+/** 「通用设置」下的外部链接配置页（纯展示/跳转，非数据源）。 */
+export const SETTINGS_EXTERNAL_LINKS_PATH = "/console/settings/external-links";
+/** 「通用设置」下的 GenUI 显示偏好（仅前端展示，不含模型能力）。 */
+export const SETTINGS_GENUI_PATH = "/console/settings/genui";
+/** 「数据与服务」分类下的真实页面路由。 */
+export const SETTINGS_DATA_SOURCES_PATH = "/console/settings/data-sources";
+/** 「AI 与个性化」下的付费网页检索设置页。 */
+export const SETTINGS_WEB_RETRIEVAL_PATH = "/console/settings/web-retrieval";
+
+export type SettingsGroupId = "general" | "ai" | "data";
+
+/**
+ * available 表示前端是否已经实现该设置页面；可选业务功能是否展示还要看
+ * `feature` 是否被后端注册，二者相互独立。尚未实现的设置只保留导航名称，
+ * 不允许进入路由。
+ */
+export type SettingsAvailability = "available" | "unavailable";
+
+export interface SettingsSection {
+  id: string;
+  label: string;
+  group: SettingsGroupId;
+  icon: LucideIcon;
+  availability: SettingsAvailability;
+  /** 已实现页面的入口；未实现页面不提供路由。 */
+  href?: string;
+  /**
+   * 可选业务功能：仅当后端注册了该 feature 时，入口与路由才可用。
+   * 基础设置项不设置此字段。
+   */
+  feature?: string;
+}
+
+export interface SettingsGroup {
+  id: SettingsGroupId;
+  label: string;
+  sections: SettingsSection[];
+}
+
+/** 左侧导航的固定分组、名称与顺序。 */
+export const settingsGroups: SettingsGroup[] = [
+  {
+    id: "general",
+    label: "通用设置",
+    sections: [
+      {
+        id: "appearance",
+        label: "外观",
+        group: "general",
+        icon: Palette,
+        availability: "available",
+        href: SETTINGS_APPEARANCE_PATH,
+      },
+      {
+        id: "external-links",
+        label: "外部链接",
+        group: "general",
+        icon: ExternalLink,
+        availability: "available",
+        href: SETTINGS_EXTERNAL_LINKS_PATH,
+      },
+      {
+        id: "genui",
+        label: "GenUI 显示",
+        group: "general",
+        icon: LayoutGrid,
+        availability: "available",
+        href: SETTINGS_GENUI_PATH,
+      },
+    ],
+  },
+  {
+    id: "ai",
+    label: "AI 与个性化",
+    sections: [
+      {
+        id: "models",
+        label: "模型管理",
+        group: "ai",
+        icon: Cpu,
+        availability: "available",
+        href: "/console/models",
+      },
+      {
+        id: "styles",
+        label: "语气与风格",
+        group: "ai",
+        icon: Sparkles,
+        availability: "available",
+        href: "/console/personalization",
+      },
+      {
+        id: "memory",
+        label: "记忆与个性化",
+        group: "ai",
+        icon: Eye,
+        availability: "available",
+        href: SETTINGS_MEMORY_PATH,
+      },
+      {
+        id: "web-retrieval",
+        label: "网页检索",
+        group: "ai",
+        icon: Globe,
+        availability: "available",
+        href: SETTINGS_WEB_RETRIEVAL_PATH,
+      },
+      {
+        id: "integrations",
+        label: "插件与 MCP",
+        group: "ai",
+        icon: Blocks,
+        availability: "available",
+        href: "/console/integrations",
+      },
+      {
+        id: "skills",
+        label: "技能管理",
+        group: "ai",
+        icon: Wrench,
+        availability: "unavailable",
+      },
+    ],
+  },
+  {
+    id: "data",
+    label: "数据与服务",
+    sections: [
+      {
+        id: "data-sources",
+        label: "数据源",
+        group: "data",
+        icon: Database,
+        availability: "available",
+        href: SETTINGS_DATA_SOURCES_PATH,
+        feature: "data_sources",
+      },
+      {
+        id: "storage",
+        label: "存储管理",
+        group: "data",
+        icon: HardDrive,
+        availability: "unavailable",
+      },
+    ],
+  },
+];
+
+export const settingsSections: SettingsSection[] = settingsGroups.flatMap(
+  (group) => group.sections,
+);
+
+/**
+ * 命中规则取最长前缀，保证 /console/settings/data-sources/* 高亮「数据源」
+ * 而不是同样以 /console/settings 开头的其他入口。
+ */
+export function activeSettingsSection(
+  pathname: string | null | undefined,
+): string | null {
+  if (!pathname) return null;
+  let matched: SettingsSection | null = null;
+  for (const section of settingsSections) {
+    if (!section.href) continue;
+    const hit =
+      pathname === section.href || pathname.startsWith(`${section.href}/`);
+    if (!hit) continue;
+    if (!matched || section.href!.length > matched.href!.length) {
+      matched = section;
+    }
+  }
+  return matched?.id ?? null;
+}
+
+export type FeatureAccessPredicate = (featureId: string) => FeatureAccess | null;
+
+/**
+ * 基础设置项始终可见；可选业务功能项必须同时满足：
+ * - 后端注册了该 Feature（能力快照中存在）；
+ * - 当前身份可发现它（access 为 available 或 authentication_required）。
+ *
+ * forbidden 与「未确认/不存在」一样不渲染入口，避免泄漏功能存在性。
+ */
+export function isSettingsSectionVisible(
+  section: SettingsSection,
+  getAccess: FeatureAccessPredicate,
+): boolean {
+  if (!section.feature) return true;
+  const access = getAccess(section.feature);
+  return access === "available" || access === "authentication_required";
+}
+
+/** 过滤导航分组；隐藏可选功能后不保留空分组。 */
+export function visibleSettingsGroups(
+  groups: SettingsGroup[],
+  getAccess: FeatureAccessPredicate,
+): SettingsGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      sections: group.sections.filter((section) =>
+        isSettingsSectionVisible(section, getAccess),
+      ),
+    }))
+    .filter((group) => group.sections.length > 0);
+}
+
+/**
+ * 当前路由所属的可选业务功能（最长前缀匹配）；基础路由返回 null。
+ * 设置壳层据此统一做路由守卫，页面自身不重复判断功能存在性。
+ */
+export function requiredFeatureForPath(
+  pathname: string | null | undefined,
+): string | null {
+  if (!pathname) return null;
+  let matched: SettingsSection | null = null;
+  for (const section of settingsSections) {
+    if (!section.feature || !section.href) continue;
+    const hit =
+      pathname === section.href || pathname.startsWith(`${section.href}/`);
+    if (!hit) continue;
+    if (!matched || section.href.length > matched.href!.length) {
+      matched = section;
+    }
+  }
+  return matched?.feature ?? null;
+}

@@ -1,0 +1,33 @@
+{
+  "avatar": "fixture://avatars/benchmark-user-01.png",
+  "created_at": "2023-01-01",
+  "display_name": "星野遥",
+  "fixture": true,
+  "is_synthetic": true,
+  "locale": "zh-CN",
+  "profile": {
+    "disliked_themes": [
+      "套路化异世界"
+    ],
+    "long_term_interest": "日本动画",
+    "preferred_genres": [
+      "科幻",
+      "哲学",
+      "赛博朋克",
+      "心理",
+      "悬疑"
+    ],
+    "preferred_themes": [
+      "世界观完整",
+      "叙事严肃"
+    ],
+    "requirements": {
+      "completion_status": "优先已完结作品",
+      "runtime": "在意单集/单片时长",
+      "watching_cost": "关注平台与观看成本"
+    },
+    "slow_pacing_tolerance": "高"
+  },
+  "source": "fixture",
+  "user_id": "benchmark-user-01"
+}

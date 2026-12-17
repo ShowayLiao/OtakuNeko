@@ -1,6 +1,6 @@
 # Components 模块
 
-基于 `@lobehub/ui` + `antd 6` 的 UI 组件库，按业务域划分为 6 个子模块。
+基于 `@lobehub/ui` + `antd 6` 的 UI 组件库，按业务域划分为 5 个子模块。
 
 ## 子模块
 
@@ -8,11 +8,10 @@
 |------|------|----------|
 | `chat/` | AI 聊天界面（ChatPage 主组件、ChatInput、ModelSelector、RoleSelector、SearchBar） | `@lobehub/ui/chat`, `zustand` |
 | `collection/` | 收藏展示（CollectionContent 列表/网格、MediaCard 卡片、BilibiliIcon） | `antd` |
-| `header/` | 各页面顶部工具栏（ChatHeader、CollectionHeader、TimetableHeader、PersonaHeader、User、SearchBar） | `@lobehub/ui`, `lucide-react` |
-| `timetable/` | 排班表拖拽系统（TimelineBoard、DraggablePanel、DraggableItemWrapper、DroppableCell、StandardLanes 等） | `@dnd-kit/core`, `@dnd-kit/sortable` |
-| `Modal/` | 全局弹窗（LoginModal、ApiKeyModal、SubjectModal、ImportModal、ExportCalendarModal 等 8 个弹窗 + SubjectForm 子表单） | `@lobehub/ui`, `antd` |
-| `providers/` | 全局上下文（LobeProvider 主题/外观管理、ColorSchemes 配色常量） | `@lobehub/ui`, `antd` |
-| `sidebar/` | 角色侧边栏（RoleSidebar） | `@lobehub/ui` |
+| `header/` | 各页面顶部工具栏（ChatHeader、CollectionHeader、User、SearchBar） | `@lobehub/ui`, `lucide-react` |
+| `timetable/` | 排班表渲染与拖拽（TimelineCell、TimelineMediaCard、DraggableItemWrapper、DroppableCell 等） | `@dnd-kit/core`, `@dnd-kit/sortable` |
+| `Modal/` | 全局弹窗（LoginModal、SubjectModal、ImportModal、ExportCalendarModal 等） | `@lobehub/ui`, `antd` |
+| `providers/` | 全局上下文（LobeProvider 主题/外观管理） | `@lobehub/ui`, `antd` |
 
 ## 依赖关系
 

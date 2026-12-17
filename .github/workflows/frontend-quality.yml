@@ -1,0 +1,167 @@
+name: frontend-quality
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-quality:
+    name: Frontend lint typecheck unit build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.12.0
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint frontend
+        run: pnpm lint
+
+      - name: Typecheck frontend
+        run: pnpm typecheck
+
+      - name: Unit test frontend
+        run: pnpm test
+
+      - name: Build frontend
+        run: pnpm build
+
+  frontend-playwright:
+    name: Frontend offline Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up locked Python and uv for fake backend
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked backend toolchain
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.12.0
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run offline Playwright suite
+        env:
+          E2E_OPENSSL: /usr/bin/openssl
+        run: pnpm exec playwright test --config=offline.config.ts --reporter=line
+
+  inspector-quality:
+    name: Inspector build unit and browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up locked Python and uv for Inspector backend
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked backend toolchain
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Set up pnpm for Inspector
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.0.9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.12.0
+          cache: pnpm
+          cache-dependency-path: run-inspector/pnpm-lock.yaml
+
+      - name: Install Inspector dependencies
+        working-directory: run-inspector
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Inspector
+        working-directory: run-inspector
+        run: pnpm build
+
+      - name: Typecheck Inspector
+        working-directory: run-inspector
+        run: pnpm typecheck
+
+      - name: Unit test Inspector
+        working-directory: run-inspector
+        run: pnpm test
+
+      - name: Install frontend dependencies for Inspector browser
+        working-directory: frontend
+        run: corepack pnpm@10.15.1 install --frozen-lockfile
+
+      - name: Install Playwright Chromium for Inspector
+        working-directory: frontend
+        run: corepack pnpm@10.15.1 exec playwright install --with-deps chromium
+
+      - name: Run offline Inspector browser tests
+        working-directory: frontend
+        env:
+          E2E_OPENSSL: /usr/bin/openssl
+        run: corepack pnpm@10.15.1 exec playwright test --config=offline-inspector.config.ts --reporter=line

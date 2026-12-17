@@ -1,0 +1,110 @@
+{
+  "spec_version": 1,
+  "prefix": ":::otaku-ui-v1 ",
+  "limits": {
+    "max_depth": 6,
+    "max_nodes": 60,
+    "max_children": 12,
+    "max_options": 20,
+    "max_sources": 6,
+    "max_blocks_per_answer": 6,
+    "max_line_bytes": 16384,
+    "max_text_length": 600,
+    "max_heading_length": 160,
+    "max_label_length": 120,
+    "max_option_label_length": 80,
+    "max_id_length": 64,
+    "max_defaults": 20
+  },
+  "id_pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+  "value_pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$",
+  "date_pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+  "actions": ["addSelectionToComposer"],
+  "containers": ["Stack", "Row", "Grid"],
+  "primitives": [
+    {
+      "type": "Stack",
+      "props": { "gap": { "enum": [0, 4, 8, 12, 16] } },
+      "children": { "min_items": 1, "max_items": 12 }
+    },
+    {
+      "type": "Row",
+      "props": { "gap": { "enum": [0, 4, 8, 12, 16] } },
+      "children": { "min_items": 1, "max_items": 12 }
+    },
+    {
+      "type": "Grid",
+      "props": {
+        "gap": { "enum": [0, 4, 8, 12, 16] },
+        "columns": { "enum": [1, 2, 3, 4], "required": true }
+      },
+      "children": { "min_items": 1, "max_items": 12 }
+    },
+    {
+      "type": "Heading",
+      "props": {
+        "text": { "type": "string", "required": true, "max_length": 160 },
+        "level": { "enum": [2, 3, 4] }
+      }
+    },
+    {
+      "type": "Text",
+      "props": {
+        "text": { "type": "string", "required": true, "max_length": 600 },
+        "tone": { "enum": ["default", "secondary"] }
+      }
+    },
+    { "type": "Divider", "props": {} },
+    {
+      "type": "ChoiceGroup",
+      "controls": true,
+      "props": {
+        "id": { "type": "string", "required": true, "pattern": "id" },
+        "label": { "type": "string", "max_length": 120 },
+        "multiple": { "type": "boolean", "required": true },
+        "options": {
+          "type": "array",
+          "required": true,
+          "min_items": 1,
+          "max_items": 20,
+          "items": {
+            "value": { "pattern": "value", "required": true },
+            "label": { "type": "string", "required": true, "max_length": 80 }
+          }
+        },
+        "defaultValue": {
+          "type": "array",
+          "min_items": 1,
+          "max_items": 20,
+          "items": { "pattern": "value" }
+        }
+      }
+    },
+    {
+      "type": "DatePicker",
+      "controls": true,
+      "props": {
+        "id": { "type": "string", "required": true, "pattern": "id" },
+        "label": { "type": "string", "max_length": 120 },
+        "defaultValue": { "pattern": "date" },
+        "min": { "pattern": "date" },
+        "max": { "pattern": "date" }
+      }
+    },
+    {
+      "type": "Button",
+      "props": {
+        "label": { "type": "string", "required": true, "max_length": 120 },
+        "action": { "enum": ["addSelectionToComposer"], "required": true },
+        "sources": {
+          "type": "array",
+          "required": true,
+          "min_items": 1,
+          "max_items": 6,
+          "items": { "pattern": "id" }
+        },
+        "variant": { "enum": ["primary", "default"] }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1399 @@
+{
+  "phase": "after",
+  "theme": "light",
+  "emptyComposer": {
+    "stage": "empty-composer",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(217, 217, 217)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "12px",
+      "padding-bottom": "8px",
+      "padding-left": "12px",
+      "max-height": "405px",
+      "min-height": "96px",
+      "box": {
+        "width": 800,
+        "height": 102,
+        "top": 786
+      }
+    },
+    "chips": {
+      "count": 0,
+      "first": null,
+      "expandedButtonCount": 0
+    },
+    "detail": null,
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 0,
+      "detailLines": [
+        ""
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 1440,
+      "documentScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": false,
+      "detailText": null,
+      "hasTextarea": false,
+      "hasComment": false,
+      "hasAnnotationText": false,
+      "hasViewSourceButton": false
+    }
+  },
+  "collapsed": {
+    "stage": "collapsed",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(217, 217, 217)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "12px",
+      "padding-bottom": "8px",
+      "padding-left": "12px",
+      "max-height": "405px",
+      "min-height": "96px",
+      "box": {
+        "width": 800,
+        "height": 134,
+        "top": 754
+      }
+    },
+    "chips": {
+      "count": 2,
+      "first": {
+        "type": "media",
+        "available": "true",
+        "height": "32px",
+        "border-top-width": "1px",
+        "border-top-color": "rgb(217, 217, 217)",
+        "border-radius": "9px",
+        "background-color": "rgba(0, 0, 0, 0.02)",
+        "buttonExpanded": "false",
+        "titleFontSize": {
+          "font-size": "12.5px",
+          "line-height": "16px",
+          "max-width": "220px"
+        },
+        "coverImgCount": 1,
+        "coverImgSrc": "https://127.0.0.1:3100/__qa__/cover.png",
+        "coverNaturalWidth": 1,
+        "badges": 2,
+        "hasAnnotationIndicator": false
+      },
+      "expandedButtonCount": 0
+    },
+    "detail": null,
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 0,
+      "detailLines": [
+        ""
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 1440,
+      "documentScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": false,
+      "detailText": null,
+      "hasTextarea": false,
+      "hasComment": false,
+      "hasAnnotationText": false,
+      "hasViewSourceButton": false
+    }
+  },
+  "mediaDetail": {
+    "stage": "media-detail",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgba(0, 0, 0, 0.25)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "12px",
+      "padding-bottom": "8px",
+      "padding-left": "12px",
+      "max-height": "405px",
+      "min-height": "96px",
+      "box": {
+        "width": 800,
+        "height": 244,
+        "top": 644
+      }
+    },
+    "chips": {
+      "count": 2,
+      "first": {
+        "type": "media",
+        "available": "true",
+        "height": "32px",
+        "border-top-width": "1px",
+        "border-top-color": "rgb(89, 163, 249)",
+        "border-radius": "9px",
+        "background-color": "rgba(0, 0, 0, 0.04)",
+        "buttonExpanded": "true",
+        "titleFontSize": {
+          "font-size": "12.5px",
+          "line-height": "16px",
+          "max-width": "220px"
+        },
+        "coverImgCount": 1,
+        "coverImgSrc": "https://127.0.0.1:3100/__qa__/cover.png",
+        "coverNaturalWidth": 1,
+        "badges": 2,
+        "hasAnnotationIndicator": false
+      },
+      "expandedButtonCount": 1
+    },
+    "detail": {
+      "background-color": "rgba(0, 0, 0, 0.02)",
+      "border-top-width": "0px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(0, 0, 0)",
+      "border-radius": "11px",
+      "padding-top": "11px",
+      "padding-right": "12px",
+      "padding-bottom": "11px",
+      "padding-left": "12px",
+      "gap": "8px",
+      "box": {
+        "width": 774,
+        "height": 104,
+        "top": 655
+      },
+      "header": null,
+      "headerText": null,
+      "children": [
+        {
+          "tag": "button",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgba(0, 0, 0, 0.45)",
+          "fontWeight": "400",
+          "text": ""
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgb(0, 0, 0)",
+          "fontWeight": "400",
+          "text": "千与千寻\n\n作品引用"
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgb(0, 0, 0)",
+          "fontWeight": "400",
+          "text": ""
+        }
+      ],
+      "innerText": "千与千寻\n\n作品引用",
+      "quote": null,
+      "comment": null,
+      "textarea": {
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "border-top-color": "rgba(0, 0, 0, 0.88)",
+        "border-right-width": "0px",
+        "border-bottom-width": "0px",
+        "border-left-width": "0px",
+        "border-left-color": "rgba(0, 0, 0, 0.88)",
+        "border-radius": "0px",
+        "outline-width": "3px",
+        "outline-style": "none",
+        "outline-color": "rgba(0, 0, 0, 0.88)",
+        "box-shadow": "none",
+        "resize": "none",
+        "height": "22px",
+        "font-size": "14px",
+        "line-height": "22px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "padding-top": "0px",
+        "padding-left": "0px",
+        "focused": false,
+        "offsetHeight": 22,
+        "scrollHeight": 22,
+        "clientHeight": 22,
+        "clientWidth": 707
+      }
+    },
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 2,
+      "detailLines": [
+        "千与千寻",
+        "",
+        "作品引用"
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 1440,
+      "documentScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": false,
+      "detailText": null,
+      "hasTextarea": false,
+      "hasComment": false,
+      "hasAnnotationText": false,
+      "hasViewSourceButton": false
+    }
+  },
+  "commentFocused": {
+    "stage": "comment-focused",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgba(0, 0, 0, 0.25)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "12px",
+      "padding-bottom": "8px",
+      "padding-left": "12px",
+      "max-height": "405px",
+      "min-height": "96px",
+      "box": {
+        "width": 800,
+        "height": 266,
+        "top": 622
+      }
+    },
+    "chips": {
+      "count": 2,
+      "first": {
+        "type": "media",
+        "available": "true",
+        "height": "32px",
+        "border-top-width": "1px",
+        "border-top-color": "rgb(89, 163, 249)",
+        "border-radius": "9px",
+        "background-color": "rgba(0, 0, 0, 0.04)",
+        "buttonExpanded": "true",
+        "titleFontSize": {
+          "font-size": "12.5px",
+          "line-height": "16px",
+          "max-width": "220px"
+        },
+        "coverImgCount": 1,
+        "coverImgSrc": "https://127.0.0.1:3100/__qa__/cover.png",
+        "coverNaturalWidth": 1,
+        "badges": 3,
+        "hasAnnotationIndicator": true
+      },
+      "expandedButtonCount": 1
+    },
+    "detail": {
+      "background-color": "rgba(0, 0, 0, 0.02)",
+      "border-top-width": "0px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(0, 0, 0)",
+      "border-radius": "11px",
+      "padding-top": "11px",
+      "padding-right": "12px",
+      "padding-bottom": "11px",
+      "padding-left": "12px",
+      "gap": "8px",
+      "box": {
+        "width": 774,
+        "height": 126,
+        "top": 633
+      },
+      "header": null,
+      "headerText": null,
+      "children": [
+        {
+          "tag": "button",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgba(0, 0, 0, 0.45)",
+          "fontWeight": "400",
+          "text": ""
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgb(0, 0, 0)",
+          "fontWeight": "400",
+          "text": "千与千寻\n\n作品引用"
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgb(0, 0, 0)",
+          "fontWeight": "400",
+          "text": ""
+        }
+      ],
+      "innerText": "千与千寻\n\n作品引用",
+      "quote": null,
+      "comment": null,
+      "textarea": {
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "border-top-color": "rgba(0, 0, 0, 0.88)",
+        "border-right-width": "0px",
+        "border-bottom-width": "0px",
+        "border-left-width": "0px",
+        "border-left-color": "rgba(0, 0, 0, 0.88)",
+        "border-radius": "0px",
+        "outline-width": "3px",
+        "outline-style": "none",
+        "outline-color": "rgba(0, 0, 0, 0.88)",
+        "box-shadow": "none",
+        "resize": "none",
+        "height": "44px",
+        "font-size": "14px",
+        "line-height": "22px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "padding-top": "0px",
+        "padding-left": "0px",
+        "focused": true,
+        "offsetHeight": 44,
+        "scrollHeight": 44,
+        "clientHeight": 44,
+        "clientWidth": 707
+      }
+    },
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 2,
+      "detailLines": [
+        "千与千寻",
+        "",
+        "作品引用"
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 1440,
+      "documentScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": false,
+      "detailText": null,
+      "hasTextarea": false,
+      "hasComment": false,
+      "hasAnnotationText": false,
+      "hasViewSourceButton": false
+    }
+  },
+  "quoteDetail": {
+    "stage": "quote-detail",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgba(0, 0, 0, 0.25)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "12px",
+      "padding-bottom": "8px",
+      "padding-left": "12px",
+      "max-height": "405px",
+      "min-height": "96px",
+      "box": {
+        "width": 800,
+        "height": 254,
+        "top": 634
+      }
+    },
+    "chips": {
+      "count": 2,
+      "first": {
+        "type": "media",
+        "available": "true",
+        "height": "32px",
+        "border-top-width": "1px",
+        "border-top-color": "rgb(217, 217, 217)",
+        "border-radius": "9px",
+        "background-color": "rgba(0, 0, 0, 0.02)",
+        "buttonExpanded": "false",
+        "titleFontSize": {
+          "font-size": "12.5px",
+          "line-height": "16px",
+          "max-width": "220px"
+        },
+        "coverImgCount": 1,
+        "coverImgSrc": "https://127.0.0.1:3100/__qa__/cover.png",
+        "coverNaturalWidth": 1,
+        "badges": 3,
+        "hasAnnotationIndicator": true
+      },
+      "expandedButtonCount": 1
+    },
+    "detail": {
+      "background-color": "rgba(0, 0, 0, 0.02)",
+      "border-top-width": "0px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(0, 0, 0)",
+      "border-radius": "11px",
+      "padding-top": "11px",
+      "padding-right": "12px",
+      "padding-bottom": "11px",
+      "padding-left": "12px",
+      "gap": "8px",
+      "box": {
+        "width": 774,
+        "height": 114,
+        "top": 645
+      },
+      "header": null,
+      "headerText": null,
+      "children": [
+        {
+          "tag": "button",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgba(0, 0, 0, 0.45)",
+          "fontWeight": "400",
+          "text": ""
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "11.5px",
+          "lineHeight": "16px",
+          "color": "rgba(0, 0, 0, 0.45)",
+          "fontWeight": "400",
+          "text": "引用自 AI 的回复"
+        },
+        {
+          "tag": "blockquote",
+          "testid": "reference-quote-text",
+          "fontSize": "13px",
+          "lineHeight": "20px",
+          "color": "rgba(0, 0, 0, 0.65)",
+          "fontWeight": "400",
+          "text": "第二句"
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgb(0, 0, 0)",
+          "fontWeight": "400",
+          "text": ""
+        }
+      ],
+      "innerText": "引用自 AI 的回复\n第二句",
+      "quote": {
+        "font-size": "13px",
+        "line-height": "20px",
+        "color": "rgba(0, 0, 0, 0.65)",
+        "border-left-width": "2px",
+        "border-left-color": "rgb(89, 163, 249)",
+        "max-height": "84px"
+      },
+      "comment": null,
+      "textarea": {
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "border-top-color": "rgba(0, 0, 0, 0.88)",
+        "border-right-width": "0px",
+        "border-bottom-width": "0px",
+        "border-left-width": "0px",
+        "border-left-color": "rgba(0, 0, 0, 0.88)",
+        "border-radius": "0px",
+        "outline-width": "3px",
+        "outline-style": "none",
+        "outline-color": "rgba(0, 0, 0, 0.88)",
+        "box-shadow": "none",
+        "resize": "none",
+        "height": "22px",
+        "font-size": "14px",
+        "line-height": "22px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "padding-top": "0px",
+        "padding-left": "0px",
+        "focused": false,
+        "offsetHeight": 22,
+        "scrollHeight": 22,
+        "clientHeight": 22,
+        "clientWidth": 707
+      }
+    },
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 2,
+      "detailLines": [
+        "引用自 AI 的回复",
+        "第二句"
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 1440,
+      "documentScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": false,
+      "detailText": null,
+      "hasTextarea": false,
+      "hasComment": false,
+      "hasAnnotationText": false,
+      "hasViewSourceButton": false
+    }
+  },
+  "historyCollapsed": {
+    "stage": "history-collapsed",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgba(0, 0, 0, 0.25)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "12px",
+      "padding-bottom": "8px",
+      "padding-left": "12px",
+      "max-height": "405px",
+      "min-height": "96px",
+      "box": {
+        "width": 800,
+        "height": 134,
+        "top": 754
+      }
+    },
+    "chips": {
+      "count": 2,
+      "first": {
+        "type": "media",
+        "available": "true",
+        "height": "32px",
+        "border-top-width": "1px",
+        "border-top-color": "rgb(217, 217, 217)",
+        "border-radius": "9px",
+        "background-color": "rgba(0, 0, 0, 0.02)",
+        "buttonExpanded": "false",
+        "titleFontSize": {
+          "font-size": "12.5px",
+          "line-height": "16px",
+          "max-width": "220px"
+        },
+        "coverImgCount": 1,
+        "coverImgSrc": "https://127.0.0.1:3100/__qa__/cover.png",
+        "coverNaturalWidth": 1,
+        "badges": 3,
+        "hasAnnotationIndicator": true
+      },
+      "expandedButtonCount": 0
+    },
+    "detail": null,
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 0,
+      "detailLines": [
+        ""
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 1440,
+      "documentScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": false,
+      "detailText": null,
+      "hasTextarea": false,
+      "hasComment": false,
+      "hasAnnotationText": false,
+      "hasViewSourceButton": false
+    }
+  },
+  "historyDetail": {
+    "stage": "history-detail",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgba(217, 217, 217, 1)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "12px",
+      "padding-bottom": "8px",
+      "padding-left": "12px",
+      "max-height": "405px",
+      "min-height": "96px",
+      "box": {
+        "width": 800,
+        "height": 134,
+        "top": 754
+      }
+    },
+    "chips": {
+      "count": 2,
+      "first": {
+        "type": "media",
+        "available": "true",
+        "height": "32px",
+        "border-top-width": "1px",
+        "border-top-color": "rgb(217, 217, 217)",
+        "border-radius": "9px",
+        "background-color": "rgba(0, 0, 0, 0.02)",
+        "buttonExpanded": "false",
+        "titleFontSize": {
+          "font-size": "12.5px",
+          "line-height": "16px",
+          "max-width": "220px"
+        },
+        "coverImgCount": 1,
+        "coverImgSrc": "https://127.0.0.1:3100/__qa__/cover.png",
+        "coverNaturalWidth": 1,
+        "badges": 3,
+        "hasAnnotationIndicator": true
+      },
+      "expandedButtonCount": 1
+    },
+    "detail": {
+      "background-color": "rgba(0, 0, 0, 0.02)",
+      "border-top-width": "0px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(0, 0, 0)",
+      "border-radius": "11px",
+      "padding-top": "11px",
+      "padding-right": "12px",
+      "padding-bottom": "11px",
+      "padding-left": "12px",
+      "gap": "8px",
+      "box": {
+        "width": 203,
+        "height": 88,
+        "top": 377.84
+      },
+      "header": null,
+      "headerText": null,
+      "children": [
+        {
+          "tag": "button",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgba(0, 0, 0, 0.45)",
+          "fontWeight": "400",
+          "text": ""
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgb(0, 0, 0)",
+          "fontWeight": "400",
+          "text": "千与千寻\n\n作品引用\n查看来源"
+        },
+        {
+          "tag": "div",
+          "testid": "reference-comment",
+          "fontSize": "14px",
+          "lineHeight": "20px",
+          "color": "rgba(0, 0, 0, 0.88)",
+          "fontWeight": "400",
+          "text": "开场画面很震撼"
+        }
+      ],
+      "innerText": "千与千寻\n\n作品引用\n查看来源\n开场画面很震撼",
+      "quote": null,
+      "comment": {
+        "font-size": "14px",
+        "line-height": "20px",
+        "color": "rgba(0, 0, 0, 0.88)"
+      },
+      "textarea": null
+    },
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 4,
+      "detailLines": [
+        "千与千寻",
+        "",
+        "作品引用",
+        "查看来源",
+        "开场画面很震撼"
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 1440,
+      "documentScrollWidth": 1440,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": true,
+      "detailText": "千与千寻\n\n作品引用\n查看来源\n开场画面很震撼",
+      "hasTextarea": false,
+      "hasComment": true,
+      "hasAnnotationText": true,
+      "hasViewSourceButton": true
+    }
+  },
+  "narrowCollapsed": {
+    "stage": "narrow-collapsed",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(217, 217, 217)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "10px",
+      "padding-bottom": "8px",
+      "padding-left": "10px",
+      "max-height": "354.48px",
+      "min-height": "96px",
+      "box": {
+        "width": 366,
+        "height": 134,
+        "top": 698
+      }
+    },
+    "chips": {
+      "count": 2,
+      "first": {
+        "type": "media",
+        "available": "true",
+        "height": "32px",
+        "border-top-width": "1px",
+        "border-top-color": "rgb(217, 217, 217)",
+        "border-radius": "9px",
+        "background-color": "rgba(0, 0, 0, 0.02)",
+        "buttonExpanded": "false",
+        "titleFontSize": {
+          "font-size": "12.5px",
+          "line-height": "16px",
+          "max-width": "140px"
+        },
+        "coverImgCount": 1,
+        "coverImgSrc": "https://127.0.0.1:3100/__qa__/cover.png",
+        "coverNaturalWidth": 1,
+        "badges": 2,
+        "hasAnnotationIndicator": false
+      },
+      "expandedButtonCount": 1
+    },
+    "detail": {
+      "background-color": "rgba(0, 0, 0, 0.02)",
+      "border-top-width": "0px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(0, 0, 0)",
+      "border-radius": "11px",
+      "padding-top": "11px",
+      "padding-right": "12px",
+      "padding-bottom": "11px",
+      "padding-left": "12px",
+      "gap": "8px",
+      "box": {
+        "width": 201.5,
+        "height": 98,
+        "top": 389.84
+      },
+      "header": null,
+      "headerText": null,
+      "children": [
+        {
+          "tag": "button",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgba(0, 0, 0, 0.45)",
+          "fontWeight": "400",
+          "text": ""
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "11.5px",
+          "lineHeight": "16px",
+          "color": "rgba(0, 0, 0, 0.45)",
+          "fontWeight": "400",
+          "text": "引用自你的消息\n查看来源"
+        },
+        {
+          "tag": "blockquote",
+          "testid": "reference-quote-text",
+          "fontSize": "13px",
+          "lineHeight": "20px",
+          "color": "rgba(0, 0, 0, 0.65)",
+          "fontWeight": "400",
+          "text": "第一句"
+        },
+        {
+          "tag": "div",
+          "testid": "reference-comment",
+          "fontSize": "14px",
+          "lineHeight": "20px",
+          "color": "rgba(0, 0, 0, 0.88)",
+          "fontWeight": "400",
+          "text": "这句台词很经典"
+        }
+      ],
+      "innerText": "引用自你的消息\n查看来源\n第一句\n这句台词很经典",
+      "quote": {
+        "font-size": "13px",
+        "line-height": "20px",
+        "color": "rgba(0, 0, 0, 0.65)",
+        "border-left-width": "2px",
+        "border-left-color": "rgb(89, 163, 249)",
+        "max-height": "84px"
+      },
+      "comment": {
+        "font-size": "14px",
+        "line-height": "20px",
+        "color": "rgba(0, 0, 0, 0.88)"
+      },
+      "textarea": null
+    },
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 4,
+      "detailLines": [
+        "引用自你的消息",
+        "查看来源",
+        "第一句",
+        "这句台词很经典"
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 390,
+      "documentScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": true,
+      "detailText": "引用自你的消息\n查看来源\n第一句\n这句台词很经典",
+      "hasTextarea": false,
+      "hasComment": true,
+      "hasAnnotationText": true,
+      "hasViewSourceButton": true
+    }
+  },
+  "narrowMediaDetail": {
+    "stage": "narrow-media-detail",
+    "url": "/",
+    "appearance": "light",
+    "themePreference": "light",
+    "prefersDark": false,
+    "bodyBackground": "rgb(249, 249, 250)",
+    "tokens": {
+      "documentElement": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#aaaaaa",
+        "--ant-color-primary-bg": "#f5f5f5",
+        "--ant-color-border": "#dcddde",
+        "--ant-color-border-secondary": "#ebebec",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "#b1b3b5",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(55, 55, 88, 0.03)",
+        "--ant-color-fill-quaternary": "rgba(0, 0, 0, 0.015)"
+      },
+      "composerCard": {
+        "--ant-color-primary": "#0072f5",
+        "--ant-color-primary-border": "#59a3f9",
+        "--ant-color-primary-bg": "#e6f6ff",
+        "--ant-color-border": "#d9d9d9",
+        "--ant-color-border-secondary": "#f0f0f0",
+        "--ant-color-border-tertiary": "",
+        "--ant-color-text-quaternary": "rgba(0,0,0,0.25)",
+        "--ant-color-bg-container": "#ffffff",
+        "--ant-color-fill-tertiary": "rgba(0,0,0,0.04)",
+        "--ant-color-fill-quaternary": "rgba(0,0,0,0.02)"
+      }
+    },
+    "composerCard": {
+      "background-color": "rgb(255, 255, 255)",
+      "border-top-width": "1px",
+      "border-top-style": "solid",
+      "border-top-color": "rgba(1, 1, 1, 0.25)",
+      "border-radius": "22px",
+      "padding-top": "10px",
+      "padding-right": "10px",
+      "padding-bottom": "8px",
+      "padding-left": "10px",
+      "max-height": "354.48px",
+      "min-height": "96px",
+      "box": {
+        "width": 366,
+        "height": 244,
+        "top": 588
+      }
+    },
+    "chips": {
+      "count": 2,
+      "first": {
+        "type": "media",
+        "available": "true",
+        "height": "32px",
+        "border-top-width": "1px",
+        "border-top-color": "rgb(89, 163, 249)",
+        "border-radius": "9px",
+        "background-color": "rgba(0, 0, 0, 0.04)",
+        "buttonExpanded": "true",
+        "titleFontSize": {
+          "font-size": "12.5px",
+          "line-height": "16px",
+          "max-width": "140px"
+        },
+        "coverImgCount": 1,
+        "coverImgSrc": "https://127.0.0.1:3100/__qa__/cover.png",
+        "coverNaturalWidth": 1,
+        "badges": 2,
+        "hasAnnotationIndicator": false
+      },
+      "expandedButtonCount": 2
+    },
+    "detail": {
+      "background-color": "rgba(0, 0, 0, 0.02)",
+      "border-top-width": "0px",
+      "border-top-style": "solid",
+      "border-top-color": "rgb(0, 0, 0)",
+      "border-radius": "11px",
+      "padding-top": "11px",
+      "padding-right": "12px",
+      "padding-bottom": "11px",
+      "padding-left": "12px",
+      "gap": "8px",
+      "box": {
+        "width": 344,
+        "height": 104,
+        "top": 599
+      },
+      "header": null,
+      "headerText": null,
+      "children": [
+        {
+          "tag": "button",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgba(0, 0, 0, 0.45)",
+          "fontWeight": "400",
+          "text": ""
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgb(0, 0, 0)",
+          "fontWeight": "400",
+          "text": "千与千寻\n\n作品引用"
+        },
+        {
+          "tag": "div",
+          "testid": null,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "color": "rgb(0, 0, 0)",
+          "fontWeight": "400",
+          "text": ""
+        }
+      ],
+      "innerText": "千与千寻\n\n作品引用",
+      "quote": null,
+      "comment": null,
+      "textarea": {
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "border-top-color": "rgba(0, 0, 0, 0.88)",
+        "border-right-width": "0px",
+        "border-bottom-width": "0px",
+        "border-left-width": "0px",
+        "border-left-color": "rgba(0, 0, 0, 0.88)",
+        "border-radius": "0px",
+        "outline-width": "3px",
+        "outline-style": "none",
+        "outline-color": "rgba(0, 0, 0, 0.88)",
+        "box-shadow": "none",
+        "resize": "none",
+        "height": "22px",
+        "font-size": "14px",
+        "line-height": "22px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "padding-top": "0px",
+        "padding-left": "0px",
+        "focused": false,
+        "offsetHeight": 22,
+        "scrollHeight": 22,
+        "clientHeight": 22,
+        "clientWidth": 277
+      }
+    },
+    "textPresence": {
+      "hasMediaLibraryLabel": false,
+      "hasSourceMediaHeader": false,
+      "hasSourceMessageUuid": false,
+      "hasUuidLike": false,
+      "detailLineCount": 2,
+      "detailLines": [
+        "千与千寻",
+        "",
+        "作品引用"
+      ]
+    },
+    "toolbar": {
+      "visible": true,
+      "height": 38,
+      "bottomWithinViewport": true
+    },
+    "overflow": {
+      "viewportWidth": 390,
+      "documentScrollWidth": 390,
+      "horizontalOverflow": false
+    },
+    "history": {
+      "chipCount": 2,
+      "detailOpen": true,
+      "detailText": "引用自你的消息\n查看来源\n第一句\n这句台词很经典",
+      "hasTextarea": false,
+      "hasComment": true,
+      "hasAnnotationText": true,
+      "hasViewSourceButton": true
+    }
+  }
+}

@@ -1,0 +1,271 @@
+{
+  "baseline_id": "952f064eeb9cdda08290820ceea612421273eb630bdc7bcf7209d12c7d7f3e82",
+  "case_count": 11,
+  "comparison": {
+    "benchmark_version": "2.0.0",
+    "budget": {
+      "max_cases": null,
+      "max_cost_usd": null,
+      "max_total_duration_seconds": null,
+      "max_total_tokens": null,
+      "per_case_max_steps": null
+    },
+    "cache_config": {
+      "prompt_cache_key_scope": "run",
+      "prompt_cache_key_supported": false,
+      "provider_cache_observable": false
+    },
+    "dataset": {
+      "case_count": 10,
+      "dataset_id": "context-v1",
+      "fixture_catalog_version": "fixture-v1",
+      "fixture_sha256": {
+        "fixture.answer": "18c1f9862ae8519c488d2cfad02e8fca84eefd08af88d95dfbca1f3e43975714",
+        "fixture.contributor_fragment": "3ed342c3cfebba13462878bb812b2e03a005d57c246ec5a6d41be726e6853e9b",
+        "fixture.history_seed": "2cc68b733c5da74355f8ff0b20301cc662e5d79cad84c700db56bc392fe95a6f",
+        "fixture.large_query": "58b84046490cd79d7442436fa2e9e9763f89bfb7152a80bc4f3a6f57cad1f569",
+        "fixture.library_entry": "68b5905a2f5cb5fcfe450183db2b4675d2df3b106c3cfb09001177252bae9840",
+        "fixture.memory_note": "675135e7acca3d5f2eae71067e4261c8d78802debea697d950553f32544401e1"
+      },
+      "path": "evals/harness/datasets/context-v1.json",
+      "schema_version": "2.1",
+      "sha256": "c16d3add25262a08cb4b586ed8090b410395db9283b91b623bc561d259fd3492",
+      "version": "1.0.0"
+    },
+    "execution_mode": "fake",
+    "harness": {
+      "assembly": "host.control_api",
+      "compaction_policy": "deterministic-context-builder-v1",
+      "context_engine": "harness_core.context.builder",
+      "context_limit_tokens": 4096,
+      "context_limit_tokens_source": "host default; per-case context.context_window_limit overrides it",
+      "journal": "sqlite",
+      "model_id": "scripted-v2",
+      "model_profile": "fake-a",
+      "profile": "full",
+      "provider_id": "benchmark.scripted",
+      "provider_source": "observed_calls",
+      "reserved_output_tokens": 256,
+      "runtime": "harness_core.runtime"
+    },
+    "mode": "offline",
+    "profile": "full",
+    "request_params": {
+      "max_output_tokens": null,
+      "request_interval_ms": 0,
+      "response_format": null,
+      "seed": 0,
+      "stages": {
+        "measurement": "always",
+        "warmup": "executed per case cache config or --warmup",
+        "warmup_calls": 0
+      },
+      "streaming": false,
+      "warmup": 0
+    },
+    "sampling": {
+      "repeat": 2,
+      "request_interval_ms": 0,
+      "seed": 0,
+      "warmup": 0
+    },
+    "suite_id": "context-v1"
+  },
+  "generated_at": "2026-12-07T14:07:04+00:00",
+  "labels": {
+    "sample": "full-offline",
+    "stage": "P3"
+  },
+  "result_files": [
+    {
+      "bytes": 2982,
+      "path": "C01-r1/calls.jsonl",
+      "sha256": "fbc3a774fb0ce6553d54be15e2a008ef735e6a009402f0a9f728a244beb9d81f"
+    },
+    {
+      "bytes": 62,
+      "path": "C01-r1/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 2982,
+      "path": "C01/calls.jsonl",
+      "sha256": "8e80da80686d5b30ba777bd411978dd2680e351a8dc3a9d2292d6e6622185037"
+    },
+    {
+      "bytes": 62,
+      "path": "C01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 11303,
+      "path": "C02/calls.jsonl",
+      "sha256": "f2b30599530b6681faaf8ecacba861e64c26d3c6848c8b88855a9b761b16d0e7"
+    },
+    {
+      "bytes": 8488,
+      "path": "C02/context-diff.json",
+      "sha256": "37890881cc067894ea31fe7b820bfac14dfc117e1f186619912c5e4536c66ecb"
+    },
+    {
+      "bytes": 17589,
+      "path": "C03/calls.jsonl",
+      "sha256": "cb32a607de637efa601dfa9796f30971ec76a2c26b3fe341199bda6fd67a9abc"
+    },
+    {
+      "bytes": 62,
+      "path": "C03/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 7147,
+      "path": "C04a/calls.jsonl",
+      "sha256": "f8fd513f0ba4f29a53fada33a290eac065d1a6bea5506f25114080343eae414b"
+    },
+    {
+      "bytes": 4211,
+      "path": "C04a/context-diff.json",
+      "sha256": "5a9dab4b03b5ea2c857f1718b184bffa5830c665b7326647e82eb2a58c206041"
+    },
+    {
+      "bytes": 7165,
+      "path": "C04b/calls.jsonl",
+      "sha256": "1a5542fbf670e28aad730fa6f984e4dddae1fcd06e319d27e8bb48be1fc4e91c"
+    },
+    {
+      "bytes": 4220,
+      "path": "C04b/context-diff.json",
+      "sha256": "cd058b5b04ce37f0f2bedfbd50d2e794b5b594dc835221438d2bfc95b03fad66"
+    },
+    {
+      "bytes": 7088,
+      "path": "C05a/calls.jsonl",
+      "sha256": "d160577cf3c1829ad8fc64a19b5f66966ce75d7dc8e820fc666a704cc1fd740a"
+    },
+    {
+      "bytes": 62,
+      "path": "C05a/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 7087,
+      "path": "C05b/calls.jsonl",
+      "sha256": "bcc8ea6fe140a2094af13ff19fbb6b74ff4ddb5de2283ae42383fe9f7e8398a9"
+    },
+    {
+      "bytes": 62,
+      "path": "C05b/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 7014,
+      "path": "C06a/calls.jsonl",
+      "sha256": "fe0d6e88b2c3cf437291e96e02dee98230f983083c4396dfd6ed425bcef7c185"
+    },
+    {
+      "bytes": 62,
+      "path": "C06a/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 8080,
+      "path": "C06b/calls.jsonl",
+      "sha256": "aa5eec9ed88422ab12ef7a66d0b891380ca20ac0c4c034c26e8834998f1369f2"
+    },
+    {
+      "bytes": 62,
+      "path": "C06b/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 11557,
+      "path": "C07/calls.jsonl",
+      "sha256": "aa2ec73f7a9f2881a157570bdb3baadcdc78a9902715b3e5e2439060d9d84f2e"
+    },
+    {
+      "bytes": 8488,
+      "path": "C07/context-diff.json",
+      "sha256": "6dbc80a0c2706853f3f9ac60ab0db6111c5af62798b6fb50ed6caf866d0971d4"
+    },
+    {
+      "bytes": 229059,
+      "path": "context-report.json",
+      "sha256": "0300080f06f3e7043eb5f39be49568f9b59862bbdbdb87f2989299c53442edfe"
+    },
+    {
+      "bytes": 2551,
+      "path": "context-report.md",
+      "sha256": "9dac3ed6d7f9321130af5e8bd85c7056e5cd01d2a4d0ae5ff3fa11acbf6d1ac0"
+    }
+  ],
+  "sample_state": {
+    "attempts": 24,
+    "case_count": 11,
+    "complete": true,
+    "error_cases": 0,
+    "executed_cases": 11,
+    "failed_cases": 0,
+    "not_run_cases": 0,
+    "passed_cases": 11,
+    "warmup_calls_excluded": true
+  },
+  "schema_version": "context-baseline/1.0",
+  "source": {
+    "dirty_paths": [
+      "backend/benchmark/baselines.py",
+      "backend/evals/harness/README.md",
+      "backend/evals/harness/datasets/context-v1.json",
+      "backend/scripts/batches.json",
+      "backend/scripts/ri10_inspector_benchmark.py",
+      "backend/src/harness_adapters/business/__init__.py",
+      "backend/src/harness_adapters/business/bundles.py",
+      "backend/src/harness_adapters/business/definitions.py",
+      "backend/src/harness_adapters/business/identity_mapping.py",
+      "backend/src/harness_adapters/fakes/context.py",
+      "backend/src/harness_adapters/fakes/models.py",
+      "backend/src/harness_adapters/host_time.py",
+      "backend/src/harness_adapters/mcp/provider.py",
+      "backend/src/harness_adapters/personal_definitions.py",
+      "backend/src/harness_adapters/state/inspector_reads.py",
+      "backend/src/harness_adapters/state/sqlite.py",
+      "backend/src/harness_application/sessions/service.py",
+      "backend/src/harness_core/context/window.py",
+      "backend/src/harness_core/contracts/debug_capture.py",
+      "backend/src/harness_core/runtime/engine.py",
+      "backend/src/harness_core/tools/ask_user.py",
+      "backend/src/harness_host/debug_capture.py",
+      "backend/src/harness_host/run_inspector.py",
+      "backend/src/harness_host/run_inspector_contract.py",
+      "backend/tests/harness/acceptance/test_core_v2_architecture_e2e.py",
+      "backend/tests/harness/acceptance/test_personal_runtime_e2e.py",
+      "backend/tests/harness/benchmark/test_context_baselines.py",
+      "backend/tests/harness/contracts/test_agent_media_collect.py",
+      "backend/tests/harness/contracts/test_batch12_mcp.py",
+      "backend/tests/harness/contracts/test_batch15_tmdb_agent.py",
+      "backend/tests/harness/contracts/test_context_provider.py",
+      "backend/tests/harness/contracts/test_native_tool_bundles.py",
+      "backend/tests/harness/contracts/test_personal_mcp_capabilities.py",
+      "backend/tests/harness/fixtures/contracts/agent_media_collect_v1.json",
+      "backend/tests/harness/integration/test_ask_user.py",
+      "backend/tests/harness/integration/test_batch07_effect_windows.py",
+      "backend/tests/harness/integration/test_batch09_streaming.py",
+      "backend/tests/harness/integration/test_child_run_recovery.py",
+      "backend/tests/harness/integration/test_inspector_browser_support_app.py",
+      "backend/tests/harness/integration/test_p8_debug_capture.py",
+      "backend/tests/harness/integration/test_personal_boundary.py",
+      "backend/tests/harness/integration/test_ri8_lifecycle_diagnostics.py",
+      "backend/tests/harness/integration/test_ri8_transport_boundary.py",
+      "backend/tests/harness/integration/test_run_inspector.py",
+      "backend/tests/harness/integration/test_run_inspector_evidence.py",
+      "backend/tests/harness/integration/test_run_inspector_filters.py",
+      "backend/tests/harness/integration/test_run_inspector_health_export.py",
+      "backend/tests/harness/integration/test_run_inspector_payloads.py",
+      "backend/tests/harness/integration/test_run_inspector_prefix.py",
+      "backend/tests/harness/integration/test_run_inspector_usage.py"
+    ],
+    "git_branch": "refactor/unified-tool-registration",
+    "git_commit": "da5514cd42124bc357ae081a6191e8a286201c67",
+    "source_digest": "681ef746c447b75395884f3624d4faa778d1fea8bea73cf4df15d1a4d12244e3",
+    "worktree_dirty": true
+  }
+}

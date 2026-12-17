@@ -1,6 +1,6 @@
-const BilibiliIcon = (props: any) => {
-  // 从 props 中分离出 style 和其他属性，以免冲突
-  const { style, ...rest } = props;
+import type { SVGProps } from 'react';
+
+const BilibiliIcon = ({ style, ...rest }: SVGProps<SVGSVGElement>) => {
 
   return (
     <svg

@@ -1,0 +1,134 @@
+{
+  "contract_version": "1.0",
+  "implementation_status": "implemented_structured_message_p1",
+  "schema_version": "1.0",
+  "documentation": "docs/contracts/structured-message-input-v1.md",
+  "input_envelope": {
+    "shape": {
+      "text": "string",
+      "references": "ordered array of reference items (optional)"
+    },
+    "plain_text_serialization": {
+      "text": "请分析这部作品。",
+      "input_ref": null
+    },
+    "normalization": {
+      "missing_references": "absent",
+      "empty_references": "absent",
+      "serialized_keys": ["text", "input_ref"],
+      "note": "references 为空时不得进入 input 序列化；旧客户端请求字节与幂等指纹保持不变。"
+    },
+    "text_and_references_not_both_empty": true,
+    "client_supplied_input_ref": "rejected_by_http",
+    "same_key_same_canonical_input": "return_existing_run",
+    "same_key_different_canonical_input": "409 idempotency_conflict"
+  },
+  "limits": {
+    "max_references": 16,
+    "max_reference_id_code_points": 64,
+    "max_reference_token_code_points": 200,
+    "max_annotation_code_points": 1024,
+    "max_selection_code_points": 2048,
+    "max_serialized_references_bytes": 65536
+  },
+  "reference_types": ["media", "quote", "image", "file"],
+  "launch_scope": {
+    "accepted_by_http": ["media", "quote"],
+    "explicitly_unavailable": {
+      "types": ["image", "file"],
+      "error_code": "reference_type_unavailable",
+      "until": "P6/P7 managed attachments"
+    }
+  },
+  "media_target": {
+    "local": {"kind": "local", "media_id": "media-1"},
+    "external": {
+      "kind": "external",
+      "provider": "bangumi",
+      "entity_type": "subject",
+      "external_id": "400602"
+    }
+  },
+  "quote_target": {
+    "message_id_rule": "stable Transcript entry_id",
+    "revision_id_rule": "message revision; initial value is the Transcript source_version",
+    "range_rule": "half-open [start, end) over Unicode code points of the original text",
+    "selected_text_rule": "client snapshot; server verifies the server-side slice matches",
+    "selection_cap_code_points": 2048
+  },
+  "selection_example": {
+    "source_text": "月🌙色",
+    "range": {"start": 1, "end": 2},
+    "selected_text": "🌙"
+  },
+  "cases": {
+    "legacy_plain_run_request": {
+      "session_id": "session-demo",
+      "agent_profile_ref": "browser-agent",
+      "client_request_id": "request-demo-1",
+      "input": {"text": "请分析这部作品。", "input_ref": null},
+      "expected_to_dict": {
+        "schema_version": "1.0",
+        "session_id": "session-demo",
+        "input": {"text": "请分析这部作品。", "input_ref": null},
+        "agent_profile_ref": "browser-agent",
+        "client_request_id": "request-demo-1",
+        "run_options": {}
+      },
+      "expected_digest": "sha256:310ac2ca741c148001e11fa28cfc26574ec2f95a8ef2018cc52a76d6619d0668"
+    },
+    "structured_media_reference": {
+      "session_id": "session-demo",
+      "agent_profile_ref": "browser-agent",
+      "client_request_id": "request-demo-2",
+      "input": {
+        "text": "",
+        "input_ref": null,
+        "references": [
+          {
+            "id": "ref-1",
+            "type": "media",
+            "target": {"kind": "local", "media_id": "media-1"},
+            "annotation": "重点分析镜头语言。"
+          }
+        ]
+      },
+      "expected_to_dict": {
+        "schema_version": "1.0",
+        "session_id": "session-demo",
+        "input": {
+          "text": "",
+          "input_ref": null,
+          "references": [
+            {
+              "id": "ref-1",
+              "type": "media",
+              "target": {"kind": "local", "media_id": "media-1"},
+              "annotation": "重点分析镜头语言。"
+            }
+          ]
+        },
+        "agent_profile_ref": "browser-agent",
+        "client_request_id": "request-demo-2",
+        "run_options": {}
+      },
+      "expected_digest": "sha256:3a2d7ebc31d2f93d1f467603c9ccd2a29bedb4783970c94ff3130cab2774796b",
+      "conflict_variant": {
+        "annotation": "补充演出细节",
+        "expected_result": "409 idempotency_conflict for the same client_request_id"
+      }
+    },
+    "quote_reference": {
+      "item": {
+        "id": "ref-2",
+        "type": "quote",
+        "target": {
+          "message_id": "run-demo:assistant",
+          "revision_id": "sha256:source-demo",
+          "selected_text": "🌙",
+          "range": {"start": 1, "end": 2}
+        }
+      }
+    }
+  }
+}

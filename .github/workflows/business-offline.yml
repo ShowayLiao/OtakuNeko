@@ -1,0 +1,66 @@
+name: business-offline
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: business-offline-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  batch11-business:
+    name: Batch11-B real PostgreSQL business gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: otakuneko_test
+          POSTGRES_USER: otakuneko_test
+          POSTGRES_PASSWORD: otakuneko_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U otakuneko_test -d otakuneko_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain with PostgreSQL extra
+        run: uv sync --locked --extra postgresql
+
+      - name: Run independent business gate with required PostgreSQL tests
+        env:
+          OTAKUNEKO_TEST_POSTGRES_DSN: postgresql://otakuneko_test:otakuneko_test_only@127.0.0.1:5432/otakuneko_test
+        run: >-
+          uv run --locked python scripts/check_backend.py
+          --work-package Batch11-B
+          --require-postgres
+
+      - name: Summarize business gate
+        if: always()
+        env:
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          echo "Batch11-B business gate: $GATE_RESULT" > "$GITHUB_STEP_SUMMARY"

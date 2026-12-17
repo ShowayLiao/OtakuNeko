@@ -1,0 +1,567 @@
+/* 网页检索设置：状态面板、分组卡片与参数行。 */
+
+.page > * + * {
+  margin-top: 24px;
+}
+
+.page > .readOnlyNote {
+  margin-top: 12px;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.statePanel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--ds-surface-raised);
+  box-shadow: var(--ds-shadow-card);
+}
+
+.stateMain {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.stateIcon {
+  display: inline-flex;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+
+.statePanel[data-tone="success"] .stateIcon {
+  border-color: var(--ds-success-border);
+  background: var(--ds-success-bg);
+  color: var(--ds-success);
+}
+
+.statePanel[data-tone="warning"] .stateIcon {
+  border-color: var(--ds-warning-border);
+  background: var(--ds-warning-bg);
+  color: var(--ds-warning);
+}
+
+.statePanel[data-tone="info"] .stateIcon {
+  border-color: var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent);
+}
+
+.stateCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stateHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.stateTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.statusPill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--ds-surface-sunken);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.statusPill[data-state="enabled"] .statusDot {
+  background: var(--ds-success);
+}
+
+.statusPill[data-state="paused"] .statusDot,
+.statusPill[data-state="deployment_disabled"] .statusDot,
+.statusPill[data-state="not_authorized"] .statusDot {
+  background: var(--ds-warning);
+}
+
+.stateMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
+.verification {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.verificationDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.verification[data-tone="success"] .verificationDot {
+  background: var(--ds-success);
+}
+
+.verification[data-tone="warning"] .verificationDot {
+  background: var(--ds-warning);
+}
+
+.savedNotice {
+  color: var(--ds-success);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.stateDescription {
+  max-width: 64ch;
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.stateActions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.readOnlyNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: var(--ds-surface-sunken);
+}
+
+.readOnlyIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-tertiary);
+}
+
+.readOnlyTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.readOnlyDescription {
+  margin: 1px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.credentialRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.credentialIcon {
+  display: inline-flex;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--ds-surface-sunken);
+  color: var(--text-secondary);
+}
+
+.credentialCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.credentialHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.credentialName {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.savedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--ds-success-border);
+  border-radius: 999px;
+  background: var(--ds-success-bg);
+  color: var(--ds-success);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.credentialHint {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.credentialTime {
+  margin: 2px 0 0;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.keyEditor {
+  padding: 16px 20px 18px;
+}
+
+.keyEditor :global(.ant-input-affix-wrapper) {
+  max-width: 440px;
+}
+
+.fieldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 440px;
+  margin-bottom: 6px;
+}
+
+.fieldLabel {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.fieldHint {
+  margin: 6px 0 0;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.fieldError {
+  margin: 4px 0 0;
+  color: var(--color-error);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.metaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.metaItem {
+  min-width: 0;
+}
+
+.metaLabel {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.metaValue {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.paramRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 4px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.paramCopy {
+  min-width: 0;
+}
+
+.paramTitle {
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.paramHint {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.paramControl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.paramField {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paramInput {
+  width: 96px;
+}
+
+.paramInput :global(.ant-input-number-input) {
+  text-align: center;
+}
+
+.paramUnit {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.paramRange {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.paramError {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-error);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.advancedBlock {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.advancedToggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 20px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--ds-motion-fast) var(--ds-ease-standard);
+}
+
+.advancedToggle:hover {
+  color: var(--text-primary);
+}
+
+.advancedToggle:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: -2px;
+}
+
+.advancedChevron {
+  flex: none;
+  transition: transform var(--ds-motion-fast) var(--ds-ease-standard);
+}
+
+.advancedRows {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.paramsFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 20px;
+}
+
+.paramsFooterHint {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.actionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.actionCopy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.dirtyHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 2px;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.dirtyDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: var(--ds-warning);
+}
+
+.confirmCaption {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media (max-width: 640px) {
+  .statePanel {
+    padding: 16px;
+  }
+
+  .stateMain {
+    flex-basis: 100%;
+  }
+
+  .stateActions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .stateActions :global(.ant-btn) {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+
+  .credentialRow,
+  .keyEditor,
+  .paramRow,
+  .advancedToggle,
+  .metaGrid,
+  .paramsFooter {
+    padding-inline: 16px;
+  }
+
+  .paramRow {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  .paramControl {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .metaGrid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .stateDescription {
+    max-width: none;
+  }
+}

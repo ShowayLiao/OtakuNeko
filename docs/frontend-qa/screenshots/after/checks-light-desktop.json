@@ -1,0 +1,72 @@
+[
+  {
+    "name": "chip count = 2 collapsed",
+    "pass": true,
+    "detail": "count=2"
+  },
+  {
+    "name": "media chip renders cover image",
+    "pass": true,
+    "detail": "naturalWidth=1"
+  },
+  {
+    "name": "comment Enter inserts newline, does not send",
+    "pass": true,
+    "detail": "value=\"这段很重要\\n第二行评论\\n\""
+  },
+  {
+    "name": "click expanded chip again collapses detail",
+    "pass": true,
+    "detail": "detail count 0"
+  },
+  {
+    "name": "switching chip keeps media annotation",
+    "pass": true,
+    "detail": "\"这段很重要\\n第二行评论\\n\""
+  },
+  {
+    "name": "open another chip switches detail",
+    "pass": true,
+    "detail": "quote detail shown"
+  },
+  {
+    "name": "history media chip renders cover image",
+    "pass": true,
+    "detail": "naturalWidth=1"
+  },
+  {
+    "name": "history detail is read-only (no textarea)",
+    "pass": true,
+    "detail": "no comment textarea"
+  },
+  {
+    "name": "history detail shows read-only comment",
+    "pass": true,
+    "detail": "comment paragraphs=1"
+  },
+  {
+    "name": "history quote detail: source label, no internal ids, read-only",
+    "pass": true,
+    "detail": "引用自你的消息 | 查看来源 | 第一句 | 这句台词很经典"
+  },
+  {
+    "name": "no horizontal overflow at 390px",
+    "pass": true,
+    "detail": "{\"viewport\":390,\"scroll\":390}"
+  },
+  {
+    "name": "toolbar visible at 390px",
+    "pass": true,
+    "detail": "box={\"x\":23,\"y\":785,\"width\":344,\"height\":38}"
+  },
+  {
+    "name": "delete removes chip without expanding detail",
+    "pass": true,
+    "detail": "one chip left, no detail"
+  },
+  {
+    "name": "collapsed references + annotation reach Run POST",
+    "pass": true,
+    "detail": "[{\"id\":\"2a5cbd6c-d51e-4a2e-a482-5c8946bf0e65\",\"type\":\"media\",\"target\":{\"kind\":\"local\",\"media_id\":\"42\"},\"annotation\":\"很喜欢这个画面\"},{\"id\":\"ref-quote-1\",\"type\":\"quote\",\"target\":{\"message_id\":\"entry-user-1\",\"revision_id\":\"rev-1\",\"selected_text\":\"第二句\",\"range\":{\"start\":4,\"end\":7}}}]"
+  }
+]

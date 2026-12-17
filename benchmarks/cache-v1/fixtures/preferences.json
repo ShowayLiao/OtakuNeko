@@ -1,0 +1,150 @@
+{
+  "items": [
+    {
+      "category": "genre",
+      "evidence": {
+        "kind": "collection",
+        "ref": "c-002"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-001",
+      "user_id": "benchmark-user-01",
+      "value": "科幻",
+      "weight": 0.92
+    },
+    {
+      "category": "genre",
+      "evidence": {
+        "kind": "collection",
+        "ref": "c-004"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-002",
+      "user_id": "benchmark-user-01",
+      "value": "哲学",
+      "weight": 0.88
+    },
+    {
+      "category": "genre",
+      "evidence": {
+        "kind": "collection",
+        "ref": "c-003"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-003",
+      "user_id": "benchmark-user-01",
+      "value": "赛博朋克",
+      "weight": 0.9
+    },
+    {
+      "category": "genre",
+      "evidence": {
+        "kind": "collection",
+        "ref": "c-007"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-004",
+      "user_id": "benchmark-user-01",
+      "value": "心理",
+      "weight": 0.84
+    },
+    {
+      "category": "theme",
+      "evidence": {
+        "kind": "collection",
+        "ref": "c-001"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-005",
+      "user_id": "benchmark-user-01",
+      "value": "世界观完整",
+      "weight": 0.86
+    },
+    {
+      "category": "theme",
+      "evidence": {
+        "kind": "memory",
+        "ref": "mem-001"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-006",
+      "user_id": "benchmark-user-01",
+      "value": "叙事严肃",
+      "weight": 0.82
+    },
+    {
+      "category": "theme",
+      "evidence": {
+        "kind": "memory",
+        "ref": "mem-002"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-007",
+      "user_id": "benchmark-user-01",
+      "value": "慢节奏可接受",
+      "weight": 0.62
+    },
+    {
+      "category": "style",
+      "evidence": {
+        "kind": "memory",
+        "ref": "mem-003"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-008",
+      "user_id": "benchmark-user-01",
+      "value": "视觉化叙事",
+      "weight": 0.75
+    },
+    {
+      "category": "style",
+      "evidence": {
+        "kind": "collection",
+        "ref": "c-004"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-009",
+      "user_id": "benchmark-user-01",
+      "value": "少解释多留白",
+      "weight": 0.7
+    },
+    {
+      "category": "length",
+      "evidence": {
+        "kind": "collection",
+        "ref": "c-016"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-010",
+      "user_id": "benchmark-user-01",
+      "value": "单季26集以内",
+      "weight": 0.68
+    },
+    {
+      "category": "completion",
+      "evidence": {
+        "kind": "memory",
+        "ref": "mem-005"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-011",
+      "user_id": "benchmark-user-01",
+      "value": "优先已完结",
+      "weight": 0.64
+    },
+    {
+      "category": "language",
+      "evidence": {
+        "kind": "collection",
+        "ref": "c-002"
+      },
+      "is_synthetic": true,
+      "preference_id": "pref-012",
+      "user_id": "benchmark-user-01",
+      "value": "日语原声中文字幕",
+      "weight": 0.94
+    }
+  ],
+  "preference_count": 12,
+  "user_id": "benchmark-user-01"
+}

@@ -1,0 +1,331 @@
+{
+  "baseline_id": "567eeb4b5f3e3eb0c802dd799a2576617a89e86d008e81c7cf8cdda8e7d67281",
+  "case_count": 5,
+  "comparison": {
+    "benchmark_version": "2.0.0",
+    "budget": {
+      "max_cases": 7,
+      "max_cost_usd": null,
+      "max_total_duration_seconds": null,
+      "max_total_tokens": 3000000,
+      "per_case_max_steps": null
+    },
+    "cache_config": {
+      "prompt_cache_key_scope": "run",
+      "prompt_cache_key_supported": false,
+      "provider_cache_observable": true
+    },
+    "dataset": {
+      "case_count": 5,
+      "dataset_id": "cache-long-v1",
+      "fixture_catalog_version": "fixture-v1",
+      "fixture_sha256": {
+        "fixture.answer": "e360356977484100dd6fcef696f595f2f0af9c23c0a186c981ad24cd48bec3ad",
+        "fixture_data.collections": "51eda37c1d8a4d9736e176b1cd251350a6d063a1ba23e8afa3732da96e6d9850",
+        "fixture_data.media_catalog": "b353686d7d6c08bf9286233f9bb42759114d775e0feef2889359520596f352e5",
+        "fixture_data.memories": "67bf6f3df1ddcdd105c61fbc79c4b6f2149d5f86b3d2cdb640fbc5d93e1a17df",
+        "fixture_data.preferences": "141862b5a64bc9dac80b53e476bf4b6eaaa916f6f84c89dbae799f1ed08c6b89",
+        "fixture_data.reviews": "e7ba653429f0f5741b44df2fcce1c2e6e2864d5eee33f1362b1b952f2b57d7b0",
+        "fixture_data.source_bangumi": "f89510ef58936fdf89085b98162d00be3037cca0f9ced3812e569d9605712fb6",
+        "fixture_data.source_tmdb": "d840912bcddf8c270ddae741a63c68534af03e5e00435785e0834871996e92b0",
+        "fixture_data.user": "9fd50f35202f15422f97f1ec4b3fa7befb0171f363345da8481f10999f9a5376"
+      },
+      "path": "../benchmarks/cache-long-v1/dataset.json",
+      "schema_version": "3.0",
+      "sha256": "c603ff4d93b4521c44bc4ea33a337d408954205a17f0ceb1fa1c729133718872",
+      "version": "1.0.0"
+    },
+    "execution_mode": "live",
+    "harness": {
+      "assembly": "host.control_api",
+      "compaction_policy": "deterministic-context-builder-v1",
+      "context_engine": "harness_core.context.builder",
+      "context_limit_tokens": 4096,
+      "context_limit_tokens_source": "host default; per-case context.context_window_limit overrides it",
+      "journal": "sqlite",
+      "model_id": "deepseek-flash",
+      "model_profile": "external",
+      "profile": "full",
+      "provider_id": "deepseek",
+      "provider_source": "observed_calls",
+      "reserved_output_tokens": 256,
+      "runtime": "harness_core.runtime"
+    },
+    "mode": "live",
+    "profile": "full",
+    "request_params": {
+      "max_output_tokens": null,
+      "request_interval_ms": 0,
+      "response_format": null,
+      "seed": 0,
+      "stages": {
+        "measurement": "always",
+        "warmup": "executed per case cache config or --warmup",
+        "warmup_calls": 11
+      },
+      "streaming": false,
+      "warmup": 1
+    },
+    "sampling": {
+      "repeat": 1,
+      "request_interval_ms": 0,
+      "seed": 0,
+      "warmup": 1
+    },
+    "suite_id": "cache-long-v1"
+  },
+  "generated_at": "2026-12-15T06:03:41+00:00",
+  "labels": {
+    "measurement": "provider-reported",
+    "model": "deepseek-flash",
+    "note": "live-warm-reference-cold-epoch-pilot-in-preliminary-run",
+    "provider": "deepseek",
+    "run_id": "20261215T060103Z-066cea68",
+    "stage": "cache-long-v1-live-full-warm",
+    "task_pass": "5/5"
+  },
+  "result_files": [
+    {
+      "bytes": 5868299,
+      "path": "LONG-APPEND-01/calls.jsonl",
+      "sha256": "56414dc3c9fca67138278069f2c4bf0910838b3f39354180904d9c318769046b"
+    },
+    {
+      "bytes": 7514101,
+      "path": "LONG-APPEND-01/context-diff.json",
+      "sha256": "c75c5ae4e982a682ea7754831677586e412ef63a3f3ee6ac7e747a6b78b85709"
+    },
+    {
+      "bytes": 1157906,
+      "path": "LONG-APPEND-01/trajectory.jsonl",
+      "sha256": "ccaadd3e086e085062ef411f0dbe09fe4fd425bc2329b8c7e3fab309c3fb3040"
+    },
+    {
+      "bytes": 531,
+      "path": "LONG-APPEND-01/warmup/trajectory.jsonl",
+      "sha256": "4ca68eec3579a113e3538f30fae05b3f7c039e7f02d84ed634bc378c728ce76f"
+    },
+    {
+      "bytes": 527105,
+      "path": "LONG-EPOCH-CACHE-01/calls.jsonl",
+      "sha256": "f375afe74a9a0be1667f34524e8e6b58016764e480a553eed0b3d440ae679390"
+    },
+    {
+      "bytes": 603815,
+      "path": "LONG-EPOCH-CACHE-01/context-diff.json",
+      "sha256": "5ce06a6b09424cc8d913d04ea8820597db3316faf32a6c8ba8e077fda0490469"
+    },
+    {
+      "bytes": 92738,
+      "path": "LONG-EPOCH-CACHE-01/trajectory.jsonl",
+      "sha256": "2d900249a1d74deea5de5c321bf9dfcfb3c23ecbd97d63c4dfed8d84bea4d64e"
+    },
+    {
+      "bytes": 536,
+      "path": "LONG-EPOCH-CACHE-01/warmup/trajectory.jsonl",
+      "sha256": "133a1c6f6250e9fe28a085b551d92498e5dc18b510c8d8c689a33cb306ca2d33"
+    },
+    {
+      "bytes": 800506,
+      "path": "LONG-EPOCH-LEGACY-01/calls.jsonl",
+      "sha256": "cf61cd9e0b4896e64fc411b3d2117df1ee0825f7655eaf15961e59c109bc5f4e"
+    },
+    {
+      "bytes": 943854,
+      "path": "LONG-EPOCH-LEGACY-01/context-diff.json",
+      "sha256": "cf0a1214d22e2c0b591bfa7620cda016830a1a3c11b26e4009f0b9bfc961d0f7"
+    },
+    {
+      "bytes": 149066,
+      "path": "LONG-EPOCH-LEGACY-01/trajectory.jsonl",
+      "sha256": "b0e2802c5abce1c4194f491185c688b7bacacb1697d6cf8c67762c3a3345a23f"
+    },
+    {
+      "bytes": 537,
+      "path": "LONG-EPOCH-LEGACY-01/warmup/trajectory.jsonl",
+      "sha256": "07173b62d78fe626e1a472fba13f8ec19b35e846968f56955fa85ac25badfe96"
+    },
+    {
+      "bytes": 31615,
+      "path": "TOOL-LOOP-GOVERNED-01/calls.jsonl",
+      "sha256": "e76e3bdd3f82acf8d5f4427223642b24e40d84b0f6496e80c1051f86bc09f222"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-LOOP-GOVERNED-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 4390,
+      "path": "TOOL-LOOP-GOVERNED-01/trajectory.jsonl",
+      "sha256": "bd814db214780a1b9d1a8b642721de45934f5e5ea4f1349f837d616bef3cf5fb"
+    },
+    {
+      "bytes": 2083,
+      "path": "TOOL-LOOP-GOVERNED-01/warmup/trajectory.jsonl",
+      "sha256": "b469794a43ca742af78c2195ff16ad125b51785e2d3e9b3190e98aa636ccab44"
+    },
+    {
+      "bytes": 31429,
+      "path": "TOOL-LOOP-LEGACY-01/calls.jsonl",
+      "sha256": "03d758034c0afa8dea8731c13570a5e7f5ffc6941160342e9f73acd09277013b"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-LOOP-LEGACY-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 4380,
+      "path": "TOOL-LOOP-LEGACY-01/trajectory.jsonl",
+      "sha256": "f75ce59accc4a648150ee510fb6f4017e74a4ec41f7c2f01ef93b5514392d956"
+    },
+    {
+      "bytes": 4288,
+      "path": "TOOL-LOOP-LEGACY-01/warmup/trajectory.jsonl",
+      "sha256": "97d34e33dc17cb852a949d6aabd62c490040c10f3a60ac43389e774574927599"
+    },
+    {
+      "bytes": 21555690,
+      "path": "context-report.json",
+      "sha256": "128df9f0a6173e6e67ff19ad8d1ed6f159af424435db0bb75c191138844c45b7"
+    },
+    {
+      "bytes": 2656,
+      "path": "context-report.md",
+      "sha256": "77f04c2e4e8686ca59cd94d62878ccfe96260ee6bdc05825d052bd7385042423"
+    }
+  ],
+  "sample_state": {
+    "attempts": 234,
+    "case_count": 5,
+    "complete": true,
+    "error_cases": 0,
+    "executed_cases": 5,
+    "failed_cases": 0,
+    "not_run_cases": 0,
+    "passed_cases": 5,
+    "warmup_calls_excluded": true
+  },
+  "schema_version": "context-baseline/1.0",
+  "source": {
+    "dirty_paths": [
+      "backend/benchmark/adapters/wire_capture.py",
+      "backend/benchmark/baselines.py",
+      "backend/benchmark/context_runner.py",
+      "backend/benchmark/context_scenario.py",
+      "backend/benchmark/datasets.py",
+      "backend/benchmark/reporting/call_records.py",
+      "backend/benchmark/trajectory.py",
+      "backend/benchmark/web_external_v1.py",
+      "backend/evals/harness/datasets/context-v2.json",
+      "backend/scripts/batches.json",
+      "backend/scripts/check.py",
+      "backend/scripts/generate_rich_schema.py",
+      "backend/src/harness_adapters/model/chat_completions.py",
+      "backend/src/harness_adapters/web_retrieval.py",
+      "backend/src/harness_adapters/web_retrieval_budget.py",
+      "backend/src/harness_application/sessions/context_projection.py",
+      "backend/src/harness_application/sessions/reference_resolution.py",
+      "backend/src/harness_application/sessions/service.py",
+      "backend/src/harness_application/sessions/sqlite_transcript.py",
+      "backend/src/harness_application/sessions/transcript.py",
+      "backend/src/harness_core/context/builder.py",
+      "backend/src/harness_core/context/index.py",
+      "backend/src/harness_core/context/trace.py",
+      "backend/src/harness_core/contracts/__init__.py",
+      "backend/src/harness_core/contracts/context.py",
+      "backend/src/harness_core/contracts/context_index.py",
+      "backend/src/harness_core/contracts/context_trace.py",
+      "backend/src/harness_core/contracts/execution.py",
+      "backend/src/harness_core/contracts/genui_output.py",
+      "backend/src/harness_core/contracts/message_input.py",
+      "backend/src/harness_core/contracts/rich_output.py",
+      "backend/src/harness_core/contracts/rich_schema_generated.py",
+      "backend/src/harness_core/contracts/tools.py",
+      "backend/src/harness_core/contracts/web_retrieval.py",
+      "backend/src/harness_core/events/projector.py",
+      "backend/src/harness_core/lifecycle/kernel.py",
+      "backend/src/harness_core/lifecycle/registry.py",
+      "backend/src/harness_core/ports/__init__.py",
+      "backend/src/harness_core/ports/context_observer.py",
+      "backend/src/harness_core/runtime/commands.py",
+      "backend/src/harness_core/runtime/engine.py",
+      "backend/src/harness_core/state/recovery.py",
+      "backend/src/harness_core/tools/artifacts.py",
+      "backend/src/harness_core/tools/executor.py",
+      "backend/src/harness_core/tools/web_retrieval.py",
+      "backend/src/harness_host/composition.py",
+      "backend/src/harness_host/run_inspector.py",
+      "backend/src/harness_host/run_inspector_contract.py",
+      "backend/tests/harness/acceptance/test_batch08_long_context.py",
+      "backend/tests/harness/acceptance/test_core_v2_architecture_e2e.py",
+      "backend/tests/harness/acceptance/test_core_v2_reasoning_context.py",
+      "backend/tests/harness/acceptance/test_core_v3_compaction_recovery.py",
+      "backend/tests/harness/acceptance/test_core_v3_compaction_runtime.py",
+      "backend/tests/harness/batch02_support.py",
+      "backend/tests/harness/benchmark/test_cache_v3_benchmark.py",
+      "backend/tests/harness/benchmark/test_cache_v3_dataset.py",
+      "backend/tests/harness/benchmark/test_cache_v3_trajectory.py",
+      "backend/tests/harness/benchmark/test_context_benchmark.py",
+      "backend/tests/harness/benchmark/test_context_live.py",
+      "backend/tests/harness/benchmark/test_context_v2_benchmark.py",
+      "backend/tests/harness/benchmark/test_wire_capture.py",
+      "backend/tests/harness/contracts/test_batch08_snapshot.py",
+      "backend/tests/harness/contracts/test_batch09_model_adapter.py",
+      "backend/tests/harness/contracts/test_context_management_v1.py",
+      "backend/tests/harness/contracts/test_context_manifest_baseline.py",
+      "backend/tests/harness/contracts/test_core_v2_context_provenance.py",
+      "backend/tests/harness/contracts/test_core_v2_run_budget_notice.py",
+      "backend/tests/harness/contracts/test_genui_output_contract.py",
+      "backend/tests/harness/contracts/test_rich_output_contract.py",
+      "backend/tests/harness/contracts/test_rich_schema_contract.py",
+      "backend/tests/harness/contracts/test_structured_message_input_ui_selection.py",
+      "backend/tests/harness/contracts/test_web_retrieval.py",
+      "backend/tests/harness/contracts/test_web_retrieval_adapter.py",
+      "backend/tests/harness/contracts/test_web_retrieval_budget.py",
+      "backend/tests/harness/contracts/test_web_retrieval_citations.py",
+      "backend/tests/harness/fixtures/contracts/vertical_slice.json",
+      "backend/tests/harness/integration/test_ask_user.py",
+      "backend/tests/harness/integration/test_batch10_fault_matrix.py",
+      "backend/tests/harness/integration/test_child_run_recovery.py",
+      "backend/tests/harness/integration/test_context_append_timeline.py",
+      "backend/tests/harness/integration/test_context_baseline.py",
+      "backend/tests/harness/integration/test_context_observation_runtime.py",
+      "backend/tests/harness/integration/test_context_refresh_policy.py",
+      "backend/tests/harness/integration/test_core_v2_context_observation.py",
+      "backend/tests/harness/integration/test_core_v2_early_dispatch.py",
+      "backend/tests/harness/integration/test_core_v2_observation_restart.py",
+      "backend/tests/harness/integration/test_core_v3_cache_and_usage.py",
+      "backend/tests/harness/integration/test_genui_instruction_injection.py",
+      "backend/tests/harness/integration/test_genui_persistence.py",
+      "backend/tests/harness/integration/test_genui_reference_resolution.py",
+      "backend/tests/harness/integration/test_hcr010_memory_provenance.py",
+      "backend/tests/harness/integration/test_reasoning_history_replay.py",
+      "backend/tests/harness/integration/test_rich_output_integration.py",
+      "backend/tests/harness/integration/test_session_projection_reuse.py",
+      "backend/tests/harness/integration/test_transcript_reference_persistence.py",
+      "backend/tests/harness/integration/test_web_external_v1.py",
+      "backend/tests/harness/integration/test_web_external_v1_reverse.py",
+      "backend/tests/harness/integration/test_web_r1_acceptance.py",
+      "backend/tests/harness/integration/test_web_retrieval_access.py",
+      "backend/tests/harness/integration/test_web_retrieval_deployment.py",
+      "backend/tests/harness/integration/test_web_retrieval_p4.py",
+      "backend/tests/harness/integration/test_web_retrieval_recovery.py",
+      "backend/tests/harness/integration/test_web_retrieval_run.py",
+      "backend/tests/harness/integration/test_web_retrieval_ui_config.py",
+      "backend/tests/harness/lifecycle/test_context_contributor.py",
+      "backend/tests/harness/lifecycle/test_context_observation.py",
+      "backend/tests/harness/security/test_batch08_injection.py",
+      "backend/tests/harness/security/test_context_compaction_privacy.py",
+      "backend/tests/harness/security/test_context_compaction_retrieval.py",
+      "backend/tests/harness/security/test_context_revocation.py",
+      "backend/tests/harness/security/test_p5_context_contribution.py",
+      "backend/tests/harness/support.py"
+    ],
+    "git_branch": "refactor/unified-tool-registration",
+    "git_commit": "bde3333618d14c3e7185208fc6a38da454cd1b73",
+    "source_digest": "831e2aec83ee887fee90b73cef2e5776a823431492824ef09b68f99a0405f059",
+    "worktree_dirty": true
+  }
+}

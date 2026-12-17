@@ -1,0 +1,228 @@
+{
+  "case_id": "TOOL-01",
+  "duration_ms": 163,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：TOOL-01。它已在你的看过清单中，是一部赛博朋克经典。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "攻壳机动队"
+      },
+      "arguments_digest": "sha256:dc469a7250f7d625d49dd3d6c0732a91465def438b5eafcedcb5a61841f423f2",
+      "attempt": 1,
+      "capability_id": "media_search",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:a777d522f6921d5d1026ff53281ffc79eb3ad614c8c941816502dd89098ee02a",
+      "invocation_id": "inv-b8bc47483d7742a1aa132599913e2ba612d6b7bdf00ec47d5cacdc792a6339a6",
+      "run_id": "run-c3b46df09ff24a8fb24af5e4a0a04d73",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"status\": \"watched\"}"
+      },
+      "arguments_digest": "sha256:5dcc206a2a8b9dee6727822e4e76af8d1bbd727a5745956a3e0c55642e18e62f",
+      "attempt": 1,
+      "capability_id": "library_query",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:95a749e24e2a58ec7ae42ffa95d342c13f7b0c714ab7c117c779cd338350f9ff",
+      "invocation_id": "inv-41376f6d5b85f687a9af90faf712ac5f1afd7383436741a8c62ff9fa1da89573",
+      "run_id": "run-c3b46df09ff24a8fb24af5e4a0a04d73",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"title\": \"攻壳机动队\"}"
+      },
+      "arguments_digest": "sha256:d35eb56b7cd2ceca01c373a43fd704f72e42730f917ccfbbc68aadfa501a1655",
+      "attempt": 1,
+      "capability_id": "media_detail",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:325343b61d7ff043606dbf8af6e70f82c710af380207cddf4af6e13c46615279",
+      "invocation_id": "inv-55b6ef57cc365ac5173c19a4bad3df3a4190359d5baa6b186c5de7f96671f385",
+      "run_id": "run-c3b46df09ff24a8fb24af5e4a0a04d73",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:c785ea00bfc8bbf912c09170c53b683cf6a8b3ea4116211b85bf476cfdd95351",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1579796,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 3920,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 163,
+    "effects_applied": 0,
+    "event_count": 16,
+    "failed_tool_calls": 0,
+    "input_tokens": 4840,
+    "model_calls": 4,
+    "output_tokens": 136,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 7,
+    "successful_tool_calls": 3,
+    "tool_calls": 3,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-2a0b6e9d667540f3a4a932ebb5c831dc",
+      "run_id": "run-c3b46df09ff24a8fb24af5e4a0a04d73"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-173aa6acc77c4962ae51eac557f78657",
+      "run_id": "run-c3b46df09ff24a8fb24af5e4a0a04d73"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-8e4cb29f8093410e9311d91a3977cc8f",
+      "run_id": "run-c3b46df09ff24a8fb24af5e4a0a04d73"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-76ff7b47db6e4ebab2ca105d72cf2088",
+      "run_id": "run-c3b46df09ff24a8fb24af5e4a0a04d73"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-c3b46df09ff24a8fb24af5e4a0a04d73"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-b35444ea345448a6ab1fc95186de71aa",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-b8bc47483d7742a1aa132599913e2ba612d6b7bdf00ec47d5cacdc792a6339a6",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-41376f6d5b85f687a9af90faf712ac5f1afd7383436741a8c62ff9fa1da89573",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-55b6ef57cc365ac5173c19a4bad3df3a4190359d5baa6b186c5de7f96671f385",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

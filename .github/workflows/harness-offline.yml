@@ -1,0 +1,94 @@
+name: harness-offline
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-offline-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  cco-r12-offline:
+    name: CCO-R1.2 offline cumulative
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain
+        run: uv sync --locked
+
+      - name: Run CCO-R1.2 cumulative gate
+        run: uv run --locked python scripts/check.py --batch CCO-R1.2
+
+      - name: Summarize CCO-R1.2 gate
+        if: always()
+        env:
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          echo "CCO-R1.2 offline gate: $GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+  c5-offline-quality:
+    name: C5 offline context quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain
+        run: uv sync --locked
+
+      - name: Run C5 offline context quality suite and gate
+        run: |
+          set -euo pipefail
+          mkdir -p .artifacts/context-quality
+          uv run --locked python scripts/evaluate.py context run \
+            --suite ../benchmarks/otakuneko-context-quality-v1/suite.json \
+            --profile full \
+            --mode offline \
+            --output-dir .artifacts/context-quality/run \
+            > .artifacts/context-quality/run-output.json
+          REPORT=$(uv run --locked python -c 'import json,sys; print(next(json.loads(line)["context_report_json"] for line in reversed(open(sys.argv[1], encoding="utf-8").read().splitlines()) if line.strip().startswith("{")))' .artifacts/context-quality/run-output.json)
+          test -n "$REPORT"
+          uv run --locked python scripts/evaluate.py context evaluate \
+            --report "$REPORT" \
+            --gate ../benchmarks/otakuneko-context-quality-v1/gate.json
+
+      - name: Run C5 context quality contract tests
+        run: uv run --locked python -m pytest -q -p no:cacheprovider tests/harness/benchmark/test_context_quality.py
+
+      - name: Summarize C5 gate
+        if: always()
+        env:
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          echo "C5 offline context quality gate: $GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"

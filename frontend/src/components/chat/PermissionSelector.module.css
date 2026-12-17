@@ -1,0 +1,159 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  min-width: 0;
+  flex-shrink: 0;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ant-color-text-secondary, #595959);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.trigger:hover {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+  color: var(--ant-color-text, #1f1f1f);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: 2px;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 264px;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 4px;
+}
+
+.heading {
+  padding: 4px 8px 2px;
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ant-color-text, #1f1f1f);
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+}
+
+/* 选中项沿用主题色，但高亮块的宽度、内边距与其他选项完全一致。 */
+.selected {
+  background: var(--ant-color-primary-bg, #e6f4ff);
+  color: var(--ant-color-primary-text, var(--ant-color-primary, #1677ff));
+}
+
+.selected:hover {
+  background: var(--ant-color-primary-bg, #e6f4ff);
+}
+
+.selected .optionIcon,
+.selected .optionLabel {
+  color: inherit;
+}
+
+.selected .optionHint {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.optionIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--ant-color-text-secondary, #595959);
+}
+
+.optionText {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.optionLabel {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ant-color-text, #1f1f1f);
+}
+
+.optionHint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.optionCheck {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--ant-color-text-secondary, #595959);
+}
+
+.selected .optionCheck {
+  color: inherit;
+}
+
+.optionCheckHidden {
+  visibility: hidden;
+}
+
+.footer {
+  margin-top: 4px;
+  padding: 8px 8px 2px;
+  border-top: 1px solid var(--ant-color-border-secondary, rgba(0, 0, 0, 0.06));
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+/* Keep the single toolbar row on one line on narrow screens; the trigger
+   title still carries the full mode name. */
+@container chat-composer (max-width: 560px) {
+  .trigger {
+    gap: 3px;
+    padding: 0 7px;
+  }
+
+  .label {
+    display: none;
+  }
+}

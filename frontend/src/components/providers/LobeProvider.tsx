@@ -1,9 +1,18 @@
 'use client';
 
-import React, { createContext, useContext, ReactNode, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useContext, ReactNode, useEffect, useState, useMemo, useSyncExternalStore } from 'react';
 import { ThemeProvider } from '@lobehub/ui';
 import { ConfigProvider, App, theme as antTheme } from 'antd';
 import type { NeutralColors } from '@lobehub/ui';
+import {
+  accentForeground,
+  accentTextColor,
+  mixColor,
+  resolveThemeColorHex,
+  shiftAccentText,
+  withAlpha,
+} from '@/lib/themeColors';
+import { ANTD_MOTION } from '@/lib/theme/tokens';
 
 // 类型定义
 type ThemeAppearance = 'auto' | 'light' | 'dark';
@@ -32,72 +41,40 @@ const getSystemIsDarkMode = () => {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 };
 
-// --- 颜色映射表，与 ThemeSwitcher 保持一致 ---
-const COLOR_KEY_TO_HEX = {
-  purple: '#BD54C6',
-  green: '#78B885',
-  orange: '#F1AD63',
-  gold: '#EAB85E',
-  red: '#F4416C',
-  magenta: '#E34BA9',
-  volcano: '#EC5E41',
-  geekblue: '#0072F5',
+const subscribeToSystemTheme = (onChange: () => void) => {
+  if (typeof window === 'undefined') return () => {};
+  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  try {
+    mediaQuery.addEventListener('change', onChange);
+  } catch {
+    mediaQuery.addListener(onChange);
+  }
+  return () => {
+    try {
+      mediaQuery.removeEventListener('change', onChange);
+    } catch {
+      mediaQuery.removeListener(onChange);
+    }
+  };
 };
 
-// --- 辅助函数：将颜色 key 转换为十六进制颜色值 ---
-const resolvePrimaryColor = (color: string): string => {
-  // 如果已经是十六进制颜色值，直接返回
-  if (color.startsWith('#')) return color;
-  // 否则尝试从映射表中获取
-  return COLOR_KEY_TO_HEX[color as keyof typeof COLOR_KEY_TO_HEX] || color;
-};
+const subscribeToMount = () => () => {};
+
 
 export const LobeProvider = ({ children }: { children: ReactNode }) => {
   // 1. 核心状态：用户偏好 (默认为 auto)
-  const [appearance, setAppearance] = useState<ThemeAppearance>('auto');
-  // 2. 衍生状态：系统当前是否为暗色
-  const [systemIsDark, setSystemIsDark] = useState(false);
+  const [appearance, setAppearance] = useState<ThemeAppearance>(() =>
+    typeof window === 'undefined'
+      ? 'auto'
+      : (localStorage.getItem('APP_THEME_APPEARANCE') as ThemeAppearance | null) || 'auto'
+  );
+  const systemIsDark = useSyncExternalStore(subscribeToSystemTheme, getSystemIsDarkMode, () => false);
   
-  const [primaryColor, setPrimaryColor] = useState<string>('#0072F5'); // 默认蓝色 Hex
+  const [primaryColor, setPrimaryColor] = useState<string>(() =>
+    typeof window === 'undefined' ? '#0072F5' : localStorage.getItem('APP_PRIMARY_COLOR') || '#0072F5'
+  );
   const [neutralColor, setNeutralColor] = useState<NeutralColors>('slate');
-  const [isMounted, setIsMounted] = useState(false);
-
-  // --- 初始化与监听 ---
-  useEffect(() => {
-    setIsMounted(true);
-    
-    // 初始化系统状态
-    setSystemIsDark(getSystemIsDarkMode());
-
-    // 读取本地存储
-    const savedAppearance = localStorage.getItem('APP_THEME_APPEARANCE') as ThemeAppearance;
-    if (savedAppearance) setAppearance(savedAppearance);
-    
-    const savedColor = localStorage.getItem('APP_PRIMARY_COLOR');
-    if (savedColor) setPrimaryColor(savedColor);
-
-    // 监听系统主题变化
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleSystemChange = (e: MediaQueryListEvent) => {
-      setSystemIsDark(e.matches);
-    };
-    
-    // 现代浏览器监听方式
-    try {
-      mediaQuery.addEventListener('change', handleSystemChange);
-    } catch (e) {
-      // 兼容旧浏览器
-      mediaQuery.addListener(handleSystemChange);
-    }
-
-    return () => {
-      try {
-        mediaQuery.removeEventListener('change', handleSystemChange);
-      } catch (e) {
-        mediaQuery.removeListener(handleSystemChange);
-      }
-    };
-  }, []);
+  const isMounted = useSyncExternalStore(subscribeToMount, () => true, () => false);
 
   // --- 持久化存储 ---
   useEffect(() => {
@@ -116,11 +93,77 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
   // 这里的 mode 专门传给 UI 组件库
   const resolvedMode = isDarkMode ? 'dark' : 'light';
 
-  // --- 样式逻辑 (使用 resolvePrimaryColor 处理 primaryColor) ---
+  // 将最终解析出的明暗结果写到 <html>，供 globals.css 的语义化 surface token
+  // 选择对应取值；<html> 上的 data-theme 是旧版强调色主题，不表示明暗。
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-appearance', resolvedMode);
+    return () => root.removeAttribute('data-appearance');
+  }, [resolvedMode]);
+
+  // --- 主题色 token ---
+  // 主题色本身保持既有取值，只补语义化 token：主题色背景上的前景色、
+  // 普通背景上的强调文字、强调边框与键盘焦点外圈，避免浅色主题配白字
+  // 对比度不足。暗色模式使用 antd 解析后的主色来计算前景色。
+  const accentHex = useMemo(() => resolveThemeColorHex(primaryColor), [primaryColor]);
+  const accentTokens = useMemo(() => {
+    const surface = isDarkMode ? '#141414' : '#ffffff';
+    const designToken = antTheme.getDesignToken({
+      token: { colorPrimary: accentHex },
+      algorithm: isDarkMode ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
+    });
+    const colorPrimary = designToken.colorPrimary;
+    const text = accentTextColor(accentHex, surface);
+    return {
+      text,
+      textHover: shiftAccentText(text, surface, 0.18),
+      textActive: shiftAccentText(text, surface, 0.32),
+      border: mixColor(colorPrimary, surface, 0.35),
+      borderHover: mixColor(colorPrimary, surface, 0.15),
+      focusRing: withAlpha(text, 0.35),
+      foreground: accentForeground(colorPrimary),
+      // @lobehub/ui 的 ThemeProvider 只接受调色板名，传入 hex 强调色时它的
+      // primary 调色板查找失败，整体退化成灰阶：根节点的 --ant-color-primary
+      // 在暗色是 #eeeeee、亮色是 #222222。portal 到 body 的组件（如 Toast）
+      // 读不到本层 ConfigProvider 的 token，只能用这组坏掉的变量，深色模式下
+      // 就成了浅灰底白字的主按钮。这里把按当前明暗算法解析出的强调色写回
+      // 根节点，让这些 portal 组件与应用内部保持一致。
+      cssVars: {
+        '--ant-color-primary': colorPrimary,
+        '--ant-color-primary-hover': designToken.colorPrimaryHover,
+        '--ant-color-primary-active': designToken.colorPrimaryActive,
+        // CSS 侧 --ds-accent-bg/--ds-accent-border 的取值来源（design-tokens.css）。
+        '--ant-color-primary-bg': designToken.colorPrimaryBg,
+        '--ant-color-primary-border': designToken.colorPrimaryBorder,
+        '--ant-color-text-light-solid': accentForeground(colorPrimary),
+      } as Record<string, string>,
+    };
+  }, [accentHex, isDarkMode]);
+
+  // @lobehub/ui 的全局样式会用 !important 把实心主按钮文字固定为它自己估算的颜色，
+  // 浅色主题下会退化成白字。把按对比度挑选的前景色和门户组件要用的主色写到根节点，
+  // 前者供 globals.css 的覆盖规则使用，后者修正 portal 到 body 组件的强调色。
+  useEffect(() => {
+    const root = document.documentElement;
+    const vars: Record<string, string> = {
+      ...accentTokens.cssVars,
+      '--accent-foreground': accentTokens.foreground,
+    };
+    for (const [name, value] of Object.entries(vars)) {
+      root.style.setProperty(name, value);
+    }
+    return () => {
+      for (const name of Object.keys(vars)) {
+        root.style.removeProperty(name);
+      }
+    };
+  }, [accentTokens]);
+
+  // --- 样式逻辑 (使用 resolveThemeColorHex 处理 primaryColor) ---
   const customTheme = useMemo(() => ({
       neutralColor,
-      primaryColor: resolvePrimaryColor(primaryColor), 
-    } as any), [primaryColor, neutralColor]);
+      primaryColor: accentHex,
+    }), [accentHex, neutralColor]);
 
   if (!isMounted) return null;
 
@@ -135,15 +178,33 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
       setNeutralColor 
     }}>
       <ThemeProvider 
-        key={`${primaryColor}-${resolvedMode}`} 
         themeMode={resolvedMode} 
-        customTheme={customTheme}
+        customTheme={customTheme as React.ComponentProps<typeof ThemeProvider>['customTheme']}
       >
         <ConfigProvider
           theme={{
-            token: { 
-              colorPrimary: resolvePrimaryColor(primaryColor),
-              colorInfo: resolvePrimaryColor(primaryColor) 
+            token: {
+              colorPrimary: accentHex,
+              colorInfo: accentHex,
+              colorLink: accentTokens.text,
+              colorLinkHover: accentTokens.textHover,
+              colorLinkActive: accentTokens.textActive,
+              colorPrimaryText: accentTokens.text,
+              colorPrimaryTextHover: accentTokens.textHover,
+              colorPrimaryTextActive: accentTokens.textActive,
+              colorPrimaryBorder: accentTokens.border,
+              colorPrimaryBorderHover: accentTokens.borderHover,
+              controlOutline: accentTokens.focusRing,
+              // F6：动效时长/缓动统一走 lib/theme/tokens.ts，与 design-tokens.css 同源。
+              motionDurationFast: ANTD_MOTION.fast,
+              motionDurationMid: ANTD_MOTION.mid,
+              motionDurationSlow: ANTD_MOTION.slow,
+              motionEaseOut: ANTD_MOTION.easeOut,
+              motionEaseInOut: ANTD_MOTION.easeInOut,
+            },
+            components: {
+              // 主题色实心按钮上的文字/图标使用按对比度挑选的前景色。
+              Button: { primaryColor: accentTokens.foreground },
             },
             cssVar: { key: 'app' },
             algorithm: isDarkMode ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,

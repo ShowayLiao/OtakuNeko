@@ -1,0 +1,55 @@
+{
+  "note": "SYNTHETIC STRUCTURE SAMPLE, not official τ²-bench data or answers. Three tasks shaped like τ²-bench records so the adapter can be exercised offline; replace with the operator-provided official dataset for a real run.",
+  "tasks": [
+    {
+      "id": "synthetic-airline-001",
+      "domain": "airline",
+      "user_turns": [
+        "I need to change my flight to a later time tomorrow.",
+        "The new departure time works for me."
+      ],
+      "tools": {
+        "search_flights": {"description": "Search available flights for a reservation."},
+        "update_reservation": {"description": "Change the departure time of a reservation."}
+      },
+      "expected_state": {
+        "reservation": {"departure_time": "2026-01-02T18:30:00"},
+        "notes": "Synthetic placeholder expectation only."
+      }
+    },
+    {
+      "id": "synthetic-retail-001",
+      "domain": "retail",
+      "user_turns": [
+        "Where is my order?",
+        "Please cancel the order and refund me."
+      ],
+      "tools": {
+        "get_order": {"description": "Read one order by id."},
+        "cancel_order": {"description": "Cancel a pending order."},
+        "issue_refund": {"description": "Refund a cancelled order."}
+      },
+      "expected_state": {
+        "order": {"status": "cancelled"},
+        "refunds": [{"amount": "synthetic"}],
+        "notes": "Synthetic placeholder expectation only."
+      }
+    },
+    {
+      "id": "synthetic-telecom-001",
+      "domain": "telecom",
+      "user_turns": [
+        "My mobile data stopped working after I changed plans.",
+        "Please restore the data service."
+      ],
+      "tools": {
+        "get_account": {"description": "Read the caller's account and plan."},
+        "set_plan_feature": {"description": "Toggle a plan feature on the account."}
+      },
+      "expected_state": {
+        "account": {"data_enabled": true},
+        "notes": "Synthetic placeholder expectation only."
+      }
+    }
+  ]
+}
