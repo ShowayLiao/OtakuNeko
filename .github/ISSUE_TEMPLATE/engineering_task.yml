@@ -1,0 +1,77 @@
+name: 工程任务
+description: 面向 #11 工程治理或内部工程改进的任务（流程、模板、Skills、CI、版本候选包等）
+title: "[Engineering] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本表单用于工程治理与内部工程改进（如 #11）。开始前请阅读 `AGENTS.md`、`CONTRIBUTING.md` 与 `.agents/skills/engineering-workflow`；不要粘贴密钥、Token、真实用户数据或未脱敏日志。
+  - type: input
+    id: objective
+    attributes:
+      label: 目标
+      description: 一句话说明要达成的结果
+      placeholder: 例如：为工程治理补齐 Issue 表单与 PR 模板
+    validations:
+      required: true
+  - type: textarea
+    id: definition_of_done
+    attributes:
+      label: 验收标准
+      description: 可观察、可验证的完成条件
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与受影响目录
+      description: 预计修改的文档/目录/工作流；保持最小改动
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: 非目标
+      description: 明确不在本次范围的事项（如正式发布、架构重构、清理其他工作树）
+  - type: dropdown
+    id: risk
+    attributes:
+      label: 风险分级
+      description: 同时命中多类时按最高风险处理；不确定选最后一项
+      options:
+        - 普通任务（验收与必需检查通过后可自动合并）
+        - 高风险（合并前须 Owner 明确确认）
+        - 正式发布 / 远端设置（须 Owner 单独授权）
+        - 不确定（按高风险处理）
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: 约束与安全要求
+      description: 默认不得读写秘密/真实数据、不得切换或清理其他工作树、不得改 #8
+      placeholder: |
+        - 不读取 .env.local、凭据、真实数据库或用户数据
+        - 不切换/清理其他工作树
+        - 仅在独立任务工作树改动
+  - type: textarea
+    id: verification
+    attributes:
+      label: 计划验证命令
+      description: 参考 $verification；说明需要的环境与 NOT RUN 项
+      placeholder: |
+        cd backend
+        uv run --locked python -m pytest tests/harness/governance -q
+  - type: input
+    id: related
+    attributes:
+      label: 关联 Issue/PR
+      description: 分阶段任务使用 Refs 关联，仅确有关闭关系时用 Closes
+      placeholder: Refs #11
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 本任务不包含秘密、密钥、真实用户数据或真实数据库。
+          required: true
+        - label: 我理解普通任务可自动合并，高风险合并与正式发布需要 Owner 确认。
+          required: true

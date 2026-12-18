@@ -1,0 +1,73 @@
+name: Bug 报告
+description: 报告可复现的缺陷、回归或异常行为（请先脱敏，禁止粘贴密钥或真实数据）
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢报告。提交前请阅读 `CONTRIBUTING.md` 与 `AGENTS.md`；**不要粘贴 API Key、Token、Cookie、密码、私钥、真实账号/用户数据、数据库文件或未脱敏日志**。请尽量使用合成数据与离线复现步骤。
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题概述
+      description: 用 1-3 句话说明发生了什么
+      placeholder: 例如：在 Windows 裸机模式下启动后聊天页面无法加载历史记录
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 提供最小可复现步骤（从干净工作树/合成数据开始）
+      placeholder: |
+        1. 运行 ...
+        2. 打开 ...
+        3. 观察到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 包含错误摘要/日志片段，务必脱敏
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: 运行方式
+      description: 选择问题发生时的运行方式
+      options:
+        - Windows 裸机（start_all.bat / PowerShell）
+        - Docker Compose（compose.local.yml）
+        - 仅测试/其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本或提交
+      description: 例如 v2.0.0-beta.1 或完整/短 SHA
+      placeholder: v2.0.0-beta.1 / cd0a1634
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: 已尝试的排查与验证
+      description: 命令、退出码、日志位置（只写脱敏结果）
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我未粘贴任何密钥、Token、Cookie、密码、私钥或真实用户数据，日志与截图均已脱敏。
+          required: true
+        - label: 我未包含真实数据库文件、生产环境快照或他人工作树的未发布内容。
+          required: true
