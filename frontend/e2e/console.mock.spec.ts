@@ -773,10 +773,7 @@ test("Media MCP 详情：Manifest 数据源、真实工具与连接设置", asyn
   await shot(page, testInfo, "mcp-detail-settings");
 });
 
-test("Bangumi 数据源：兼容入口跳转当前数据源详情并保留独立授权状态", async ({
-  page,
-}, testInfo) => {
-  await mockMcpApi(page);
+async function mockBangumiAccountProvider(page: Page) {
   await page.route("**/api/v2/catalog/providers/bangumi.account", async (route) => {
     await route.fulfill({
       status: 200,
@@ -821,6 +818,13 @@ test("Bangumi 数据源：兼容入口跳转当前数据源详情并保留独立
       }),
     });
   });
+}
+
+test("Bangumi 数据源：兼容入口跳转当前数据源详情并保留独立授权状态", async ({
+  page,
+}, testInfo) => {
+  await mockMcpApi(page);
+  await mockBangumiAccountProvider(page);
   await openConsole(page, "/console/integrations/mcp/media/providers/bangumi");
 
   await expect(page).toHaveURL(/\/console\/settings\/data-sources\/bangumi\.account$/);
@@ -838,6 +842,45 @@ test("Bangumi 数据源：兼容入口跳转当前数据源详情并保留独立
   await page.getByTestId("data-source-back-link").click();
   await expect(page).toHaveURL(/\/console\/settings\/data-sources$/);
   await expect(page.getByRole("heading", { name: "数据源" })).toBeVisible();
+});
+
+test("Bangumi 数据源：功能快照延迟返回时仍保留 URL 与独立授权状态", async ({
+  page,
+}) => {
+  let releaseFeatures: (() => void) | undefined;
+  const featuresPending = new Promise<void>((resolve) => {
+    releaseFeatures = resolve;
+  });
+  await page.route("**/api/v2/features", async (route) => {
+    await featuresPending;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        features: [{ id: "data_sources", version: 1, access: "available" }],
+      }),
+    });
+  });
+  await mockMcpApi(page);
+  await mockBangumiAccountProvider(page);
+
+  await page.goto("/console/integrations/mcp/media/providers/bangumi");
+  await expect(page).toHaveURL(/\/console\/settings\/data-sources\/bangumi\.account$/);
+  await expect(page.getByTestId("settings-feature-loading")).toBeVisible();
+  releaseFeatures?.();
+
+  await expect(page).toHaveURL(/\/console\/settings\/data-sources\/bangumi\.account$/);
+  await expect(page.getByRole("heading", { name: "Bangumi 账户 API" })).toBeVisible();
+  await expect(page.getByTestId("data-source-account-enabled")).toBeVisible();
+  await expect(page.getByText("已停用远程账户读取")).toBeVisible();
+  await expect(page.getByTestId("data-source-account-method")).toContainText("OAuth 授权");
+  await expect(page.getByTestId("data-source-account-method")).toContainText("Access Token");
+  await expect(page.getByTestId("data-source-account-token-input")).toBeVisible();
+  await expect(page.getByTestId("data-source-account-disconnected")).toContainText("未连接账户");
+  await expect(
+    page.getByTestId("data-source-account-capability-collection.read"),
+  ).toContainText("待授权");
+  await expectNoHorizontalOverflow(page);
 });
 
 test("工具数未知：tools=null 不显示 0，tools=[] 显示 0 个工具", async ({
