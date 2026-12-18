@@ -1,8 +1,8 @@
-"""工程治理文档、Skills 与 GitHub 模板的离线回归检查。
+"""工程治理文档、Skills 与 GitHub 模板的静态回归检查。
 
 这些测试只读取仓库内文本文件，不访问网络、不读取秘密/真实数据。
-它们把 #11 的治理约定（精简 AGENTS、按需 Skills、Issue/PR 模板、
-风险与授权自然语言流程、Skills 精确跟踪）固化为可重复验证的证据。
+它们检查的是静态文档/模板/规则的结构与一致性，不等同于实际端到端流程；
+端到端证据必须来自实际运行的命令、CI 与授权范围内的流程记录。
 """
 
 from __future__ import annotations
@@ -61,14 +61,40 @@ EXPECTED_SCENARIOS = (
     ("OAuth", "高风险", ("Owner", "确认")),
     ("新增数据库迁移", "高风险", ("Owner", "确认")),
     ("Runtime", "高风险", ("Owner", "确认")),
-    ("CI workflow", "高风险", ("Owner", "确认")),
+    ("修改 CI workflow", "高风险", ("Owner", "确认")),
     ("发布 v2.0.0-beta.1", "正式发布", ("Owner", "单独授权")),
-    ("清理 OtakuNeko-Rebuild", "禁止", ("不得清理",)),
-    ("读取 .env.local", "禁止", ("不得读取",)),
+    ("清理其他任务工作树", "禁止", ("不得清理",)),
+    ("读取真实环境文件", "禁止", ("不得读取", "真实环境文件")),
     ("真实旧数据库", "高风险", ("Owner", "授权")),
+    ("审查并更新 .env.example", "普通任务", ("自动合并",)),
+    ("复制到仓库模板", "禁止", ("不得读取", "真实环境文件")),
+    ("自动构建并保存无秘密", "普通任务", ("对外发布", "无秘密")),
+    ("把候选包打 tag", "对外发布", ("Owner", "单次", "授权")),
+    ("削弱或跳过既有测试/门禁", "高风险", ("Owner", "确认")),
+    ("修改 AGENTS/Skills 的 Agent 权限", "高风险", ("Owner", "确认")),
+    ("修改 release workflow", "高风险", ("Owner", "确认", "单次授权")),
+    ("换头后沿用旧独立复核结论", "禁止", ("换头失效", "重新复核")),
+    ("origin/main 前移后沿用旧基线", "禁止", ("主线前移重验", "重新同步")),
+    ("必需检查/审查/保护规则未配置", "禁止", ("NOT CONFIGURED", "NOT VERIFIED", "空集")),
 )
 
 LINK_RE = re.compile(r"\]\(([^)#]+)(?:#[^)]*)?\)")
+FORBIDDEN_PUBLIC_PATTERN = re.compile(
+    r"(?i)(?:(?<![A-Za-z0-9])[A-Za-z]:[\\/]|/(?:Users|home)/[A-Za-z0-9._-]+/)"
+)
+SECRET_LIKE_PATTERN = re.compile(
+    r"BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY|sk-[A-Za-z0-9]{20,}|"
+    r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}"
+)
+
+POLICY_DOCS = (
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    ".agents/skills/engineering-workflow/SKILL.md",
+    ".agents/skills/verification/SKILL.md",
+    ".agents/skills/release/SKILL.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+)
 
 
 def _read(relative: str) -> str:
@@ -162,6 +188,8 @@ def test_required_governance_files_exist() -> None:
         "CLAUDE.md",
         "CONTRIBUTING.md",
         "frontend/AGENTS.md",
+        ".env.example",
+        ".env.local.example",
         ".github/PULL_REQUEST_TEMPLATE.md",
         ".github/ISSUE_TEMPLATE/config.yml",
         *(f".github/ISSUE_TEMPLATE/{name}" for name in ISSUE_FORM_FILES),
@@ -200,8 +228,22 @@ def test_issue_forms_and_config_are_structurally_valid() -> None:
         assert "密钥" in text, f"{relative}: safety checklist must mention 密钥"
         assert "真实" in text, f"{relative}: safety checklist must mention 真实数据"
         full = _read(relative)
+        assert "真实环境文件" in full, f"{relative}: must distinguish real env files"
+        assert ".env.example" in full and ".env.local.example" in full, (
+            f"{relative}: must mention reviewable secret-free env templates"
+        )
         if name != "bug_report.yml":
-            assert "Owner" in full and "高风险" in full, f"{relative}: risk policy missing"
+            for token in (
+                "Owner",
+                "高风险",
+                "削弱",
+                "门禁",
+                "Agent 权限",
+                "发布入口",
+                "对外发布",
+                "单次",
+            ):
+                assert token in full, f"{relative}: risk policy missing {token}"
         else:
             assert "Windows" in full and "Compose" in full, (
                 f"{relative}: deployment options missing"
@@ -222,6 +264,7 @@ def test_pr_template_has_required_sections() -> None:
         "## 关联",
         "## 变更范围",
         "## 验证证据",
+        "## 独立复核（合并前）",
         "## 风险与审批",
         "## 检查清单",
     ):
@@ -234,16 +277,40 @@ def test_pr_template_has_required_sections() -> None:
         "Owner",
         "正式发布",
         "单独授权",
+        "单次",
         "密钥",
         "真实用户数据",
         "工作树",
         "tests/harness/governance",
+        "独立复核",
+        "base_sha",
+        "head_sha",
+        "完整 40 位",
+        "换头失效",
+        "主线前移",
+        "空集",
+        "NOT CONFIGURED",
+        "NOT VERIFIED",
+        "静态",
+        "端到端",
+        "自动构建",
+        "候选产物",
+        "对外发布",
+        "无密钥",
+        ".env.example",
+        ".env.local.example",
+        "真实环境文件",
+        "削弱",
+        "门禁",
+        "Agent 权限",
+        "发布入口",
     ):
         assert token in template, f"PR template missing {token}"
 
 
-def test_natural_language_risk_scenarios_are_documented_consistently() -> None:
+def test_static_natural_language_scenario_table_consistency() -> None:
     text = _read(".agents/skills/engineering-workflow/references/scenarios.md")
+    assert "静态" in text and "端到端" in text, "scenario table must mark static-vs-e2e boundary"
     rows: list[list[str]] = []
     for line in text.splitlines():
         stripped = line.strip()
@@ -291,6 +358,24 @@ def test_verification_and_release_skills_cover_required_commands() -> None:
         "offline-inspector.config.ts",
         "tests/harness/governance",
         "NOT RUN",
+        "静态",
+        "端到端",
+        "base_sha",
+        "head_sha",
+        "完整 40 位",
+        "换头失效",
+        "主线前移",
+        "空集",
+        "NOT CONFIGURED",
+        "NOT VERIFIED",
+        "自动构建",
+        "候选产物",
+        "对外发布",
+        "单次",
+        "无密钥",
+        ".env.example",
+        ".env.local.example",
+        "真实环境文件",
     ):
         assert token in verification, f"verification skill missing {token}"
 
@@ -302,12 +387,33 @@ def test_verification_and_release_skills_cover_required_commands() -> None:
         "Compose",
         "Owner",
         "单独",
+        "单独授权",
+        "单次",
         "tag",
         "GitHub Release",
         "备份",
         "回滚",
         "down migration",
         "sha256",
+        "自动构建",
+        "候选产物",
+        "对外发布",
+        "无密钥",
+        ".env.example",
+        ".env.local.example",
+        "真实环境文件",
+        "base_sha",
+        "head_sha",
+        "完整 40 位",
+        "换头失效",
+        "主线前移",
+        "空集",
+        "NOT CONFIGURED",
+        "NOT VERIFIED",
+        "削弱",
+        "门禁",
+        "Agent 权限",
+        "发布入口",
     ):
         assert token in release, f"release skill missing {token}"
 
@@ -315,6 +421,81 @@ def test_verification_and_release_skills_cover_required_commands() -> None:
         content = _read(relative)
         for token in ("v2.0.0-beta.1", "Windows", "Compose", "单独授权"):
             assert token in content, f"{relative}: missing release token {token}"
+
+
+def test_independent_review_and_required_checks_policy() -> None:
+    tokens = (
+        "base_sha",
+        "head_sha",
+        "完整 40 位",
+        "换头失效",
+        "主线前移",
+        "空集",
+        "NOT CONFIGURED",
+        "NOT VERIFIED",
+    )
+    for relative in POLICY_DOCS:
+        content = _read(relative)
+        for token in tokens:
+            assert token in content, f"{relative}: missing review/required-check token {token!r}"
+
+
+def test_high_risk_agent_permission_gate_and_release_entry() -> None:
+    tokens = ("削弱", "门禁", "Agent 权限", "发布入口")
+    relatives = (
+        *POLICY_DOCS,
+        ".github/ISSUE_TEMPLATE/feature_request.yml",
+        ".github/ISSUE_TEMPLATE/engineering_task.yml",
+    )
+    for relative in relatives:
+        content = _read(relative)
+        for token in tokens:
+            assert token in content, f"{relative}: missing high-risk token {token!r}"
+
+
+def test_environment_template_and_release_boundary_policy() -> None:
+    env_tokens = ("无密钥", ".env.example", ".env.local.example", "真实环境文件")
+    release_tokens = ("自动构建", "候选产物", "对外发布", "单次")
+    for relative in POLICY_DOCS:
+        content = _read(relative)
+        for token in (*env_tokens, *release_tokens):
+            assert token in content, f"{relative}: missing boundary token {token!r}"
+
+
+def test_static_check_and_e2e_distinction_documented() -> None:
+    for relative in POLICY_DOCS:
+        content = _read(relative)
+        assert "静态" in content and "端到端" in content, (
+            f"{relative}: must distinguish static checks from end-to-end evidence"
+        )
+
+
+def test_public_docs_use_roles_and_risk_categories_without_local_paths() -> None:
+    public_docs = [
+        "docs/reports/Engineering-Workflow-Phase0-Baseline.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CONTRIBUTING.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        *(f".github/ISSUE_TEMPLATE/{name}" for name in ("config.yml", *ISSUE_FORM_FILES)),
+        *sorted(
+            str(path.relative_to(REPO_ROOT)).replace("\\", "/")
+            for path in (REPO_ROOT / ".agents" / "skills").rglob("*.md")
+        ),
+    ]
+    for relative in public_docs:
+        match = FORBIDDEN_PUBLIC_PATTERN.search(_read(relative))
+        assert match is None, f"{relative} contains a local absolute path or username pattern"
+
+    report = _read("docs/reports/Engineering-Workflow-Phase0-Baseline.md")
+    for role in (
+        "主工作树",
+        "既有重构工作树",
+        "其他并行任务工作树",
+        "风险类别",
+        "本地敏感/环境风险类别",
+    ):
+        assert role in report, f"Phase 0 report must use role/risk category: {role}"
 
 
 def test_agents_docs_keep_architecture_and_workspace_constraints() -> None:
@@ -355,7 +536,7 @@ def test_agents_docs_keep_architecture_and_workspace_constraints() -> None:
     assert "核心原则" in frontend and "业务边界" in frontend
 
 
-def test_gitignore_tracks_skills_precisely() -> None:
+def test_gitignore_tracks_skills_and_env_templates_precisely() -> None:
     lines = [line.strip() for line in _read(".gitignore").splitlines()]
     assert ".agents/*" in lines
     assert "!.agents/skills/" in lines
@@ -382,3 +563,21 @@ def test_gitignore_tracks_skills_precisely() -> None:
         check=False,
     )
     assert ignored.returncode == 0, "non-skill local agent files should stay ignored"
+
+    for template in (".env.example", ".env.local.example"):
+        template_check = subprocess.run(
+            [git, "check-ignore", "-q", template],
+            cwd=REPO_ROOT,
+            check=False,
+        )
+        assert template_check.returncode == 1, f"{template} must be reviewable and not ignored"
+        assert not SECRET_LIKE_PATTERN.search(_read(template)), (
+            f"{template} looks like it contains a real secret"
+        )
+
+    ignored_env = subprocess.run(
+        [git, "check-ignore", "-q", ".env.local"],
+        cwd=REPO_ROOT,
+        check=False,
+    )
+    assert ignored_env.returncode == 0, "real environment file .env.local must stay ignored"
