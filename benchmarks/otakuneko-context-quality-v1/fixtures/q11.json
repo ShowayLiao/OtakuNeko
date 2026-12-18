@@ -1,0 +1,82 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q11-data-v1",
+  "scenario": "Q11",
+  "description": "Run A compares two candidates without deciding; Run B recovers candidate names and unfinished goal, chooses the finished one and obtains fresh approval.",
+  "catalog": [
+    {
+      "media_id": "media-q11-a",
+      "title": "潮汐回声",
+      "original_title": "潮汐回声",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2024,
+      "release_date": "2024-04-01",
+      "status": "finished",
+      "genres": [
+        "动画",
+        "科幻"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.0,
+      "vote_count": 120,
+      "overview": "合成作品《潮汐回声》(2024)，上下文质量基准固定数据。",
+      "external_refs": [
+        {
+          "provider": "tmdb",
+          "entity_type": "tv",
+          "external_id": "71101"
+        }
+      ]
+    },
+    {
+      "media_id": "media-q11-b",
+      "title": "未竟航线",
+      "original_title": "未竟航线",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2025,
+      "release_date": "2025-04-01",
+      "status": "airing",
+      "genres": [
+        "动画",
+        "冒险"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.2,
+      "vote_count": 120,
+      "overview": "合成作品《未竟航线》(2025)，上下文质量基准固定数据。",
+      "external_refs": [
+        {
+          "provider": "tmdb",
+          "entity_type": "tv",
+          "external_id": "71102"
+        }
+      ]
+    }
+  ],
+  "media_search": {
+    "续看比较候选": [
+      "media-q11-a",
+      "media-q11-b"
+    ],
+    "潮汐回声": [
+      "media-q11-a"
+    ],
+    "未竟航线": [
+      "media-q11-b"
+    ]
+  },
+  "library": [],
+  "progress": [],
+  "expectations": {
+    "q11": {
+      "finished_title": "潮汐回声",
+      "unfinished_title": "未竟航线",
+      "business_media_id": "media-q11-a",
+      "unfinished_media_id": "media-q11-b"
+    }
+  }
+}

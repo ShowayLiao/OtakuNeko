@@ -1,0 +1,606 @@
+{
+  "baseline_id": "b867fb1ff0332324be95722feb753a1b53dc45addbbd248e5f6755a842c71b44",
+  "case_count": 24,
+  "comparison": {
+    "benchmark_version": "2.0.0",
+    "budget": {
+      "max_cases": 24,
+      "max_cost_usd": null,
+      "max_total_duration_seconds": null,
+      "max_total_tokens": 400000,
+      "per_case_max_steps": null
+    },
+    "cache_config": {
+      "prompt_cache_key_scope": "run",
+      "prompt_cache_key_supported": false,
+      "provider_cache_observable": false
+    },
+    "dataset": {
+      "case_count": 23,
+      "dataset_id": "cache-v3",
+      "fixture_catalog_version": "fixture-v1",
+      "fixture_sha256": {
+        "fixture.answer": "e360356977484100dd6fcef696f595f2f0af9c23c0a186c981ad24cd48bec3ad",
+        "fixture_data.collections": "51eda37c1d8a4d9736e176b1cd251350a6d063a1ba23e8afa3732da96e6d9850",
+        "fixture_data.media_catalog": "b353686d7d6c08bf9286233f9bb42759114d775e0feef2889359520596f352e5",
+        "fixture_data.memories": "67bf6f3df1ddcdd105c61fbc79c4b6f2149d5f86b3d2cdb640fbc5d93e1a17df",
+        "fixture_data.preferences": "141862b5a64bc9dac80b53e476bf4b6eaaa916f6f84c89dbae799f1ed08c6b89",
+        "fixture_data.reviews": "e7ba653429f0f5741b44df2fcce1c2e6e2864d5eee33f1362b1b952f2b57d7b0",
+        "fixture_data.source_bangumi": "f89510ef58936fdf89085b98162d00be3037cca0f9ced3812e569d9605712fb6",
+        "fixture_data.source_tmdb": "d840912bcddf8c270ddae741a63c68534af03e5e00435785e0834871996e92b0",
+        "fixture_data.user": "9fd50f35202f15422f97f1ec4b3fa7befb0171f363345da8481f10999f9a5376"
+      },
+      "path": "../benchmarks/cache-v3/dataset.json",
+      "schema_version": "3.0",
+      "sha256": "08c4d34cb4ba55d8ff8b0b87f5004bed15f6c7f02df53c1c6aaf734166170853",
+      "version": "1.0.0"
+    },
+    "execution_mode": "fake",
+    "harness": {
+      "assembly": "host.control_api",
+      "compaction_policy": "deterministic-context-builder-v1",
+      "context_engine": "harness_core.context.builder",
+      "context_limit_tokens": 4096,
+      "context_limit_tokens_source": "host default; per-case context.context_window_limit overrides it",
+      "journal": "sqlite",
+      "model_id": "scripted-v2",
+      "model_profile": "fake-a",
+      "profile": "full",
+      "provider_id": "benchmark.scripted",
+      "provider_source": "observed_calls",
+      "reserved_output_tokens": 256,
+      "runtime": "harness_core.runtime"
+    },
+    "mode": "offline",
+    "profile": "full",
+    "request_params": {
+      "max_output_tokens": null,
+      "request_interval_ms": 0,
+      "response_format": null,
+      "seed": 0,
+      "stages": {
+        "measurement": "always",
+        "warmup": "executed per case cache config or --warmup",
+        "warmup_calls": 8
+      },
+      "streaming": false,
+      "warmup": 0
+    },
+    "sampling": {
+      "repeat": 2,
+      "request_interval_ms": 0,
+      "seed": 0,
+      "warmup": 0
+    },
+    "suite_id": "cache-v3"
+  },
+  "generated_at": "2026-12-14T10:19:47+00:00",
+  "labels": {
+    "stage": "CCO-R1.1-offline-full"
+  },
+  "result_files": [
+    {
+      "bytes": 11644,
+      "path": "CACHE-APPEND/calls.jsonl",
+      "sha256": "585f78823ec65bd4052cb645344e83df6ca66924b110ee50f577504257e58d8d"
+    },
+    {
+      "bytes": 8566,
+      "path": "CACHE-APPEND/context-diff.json",
+      "sha256": "917c978d4607bdcbaa8ebb446ab2122c256a3c84843985119333b7eeb0824d2a"
+    },
+    {
+      "bytes": 2004,
+      "path": "CACHE-APPEND/trajectory.jsonl",
+      "sha256": "b4b243f02ed0cf3b4a398f63f25c908b584af527424c94e50a80b2835f29014d"
+    },
+    {
+      "bytes": 529,
+      "path": "CACHE-APPEND/warmup/trajectory.jsonl",
+      "sha256": "43a5805b90ccd8cf2fcca63e6ecdeee3e89e2f50b19b1a84f72a0eb2c4d5b232"
+    },
+    {
+      "bytes": 7087,
+      "path": "CACHE-CROSS-SESSION/calls.jsonl",
+      "sha256": "8e41c0951aa8343f2dc681d3fdbd69c83b3a6f520be5242b3128343641dc925a"
+    },
+    {
+      "bytes": 3894,
+      "path": "CACHE-CROSS-SESSION/context-diff.json",
+      "sha256": "9ddb7aa7c2a6d7e99bd5f69814ee719f26017c147957725e1ccd43605d940b20"
+    },
+    {
+      "bytes": 1216,
+      "path": "CACHE-CROSS-SESSION/trajectory.jsonl",
+      "sha256": "82f67c71c427c15c90d72a1b353a4f6289bdc8321ba15fe38e347fcc2590370a"
+    },
+    {
+      "bytes": 1206,
+      "path": "CACHE-CROSS-SESSION/warmup/trajectory.jsonl",
+      "sha256": "368118a7cd0be29b4acbbaa5d2f40a3c3fa102cd44eec6f6a6137fc013d1f7d8"
+    },
+    {
+      "bytes": 3103,
+      "path": "CACHE-IDENTICAL-r1/calls.jsonl",
+      "sha256": "4689982a9da2d4e29db94c9c852c64f2311f6b9e656dcf66812ddde39d2def13"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-IDENTICAL-r1/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 537,
+      "path": "CACHE-IDENTICAL-r1/trajectory.jsonl",
+      "sha256": "7d003ca17ff1692047353a8ba3038075cf6d970bcc5823e630498fa6ce7d3092"
+    },
+    {
+      "bytes": 3103,
+      "path": "CACHE-IDENTICAL/calls.jsonl",
+      "sha256": "2cb47e5cda551ebab6ee7488f974ad9ca75fe0c70164ad530ed4f72dfd1920f5"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-IDENTICAL/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 537,
+      "path": "CACHE-IDENTICAL/trajectory.jsonl",
+      "sha256": "bf2757d73c702835c137afb127edc60704613b92b6464759512127a9d31ef8ab"
+    },
+    {
+      "bytes": 532,
+      "path": "CACHE-IDENTICAL/warmup/trajectory.jsonl",
+      "sha256": "b39e97909117b340c868ff4adaca0bf8176690125757ab0ad7f17f5758973dfa"
+    },
+    {
+      "bytes": 3113,
+      "path": "CACHE-MUTATE-EARLY/calls.jsonl",
+      "sha256": "2e4f78875c1046a0bb64d2454bf693afa3a16babf89be69c405c637b1f0c83b2"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-EARLY/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 540,
+      "path": "CACHE-MUTATE-EARLY/trajectory.jsonl",
+      "sha256": "fe199354881034c32b86288f30719ba51af9f15ed0891f1a1b30003e77b92d0c"
+    },
+    {
+      "bytes": 535,
+      "path": "CACHE-MUTATE-EARLY/warmup/trajectory.jsonl",
+      "sha256": "c0a11f66f49a9bab000e060daa2bd338e9836b28d06095dbd9d5b128f527161a"
+    },
+    {
+      "bytes": 3110,
+      "path": "CACHE-MUTATE-TAIL/calls.jsonl",
+      "sha256": "f7b414f378e1da3a10552588e7a4fa62368f632153df199187403786fea94c59"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-TAIL/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 539,
+      "path": "CACHE-MUTATE-TAIL/trajectory.jsonl",
+      "sha256": "6f3a96acc7bd79b6a73e36e5bed32240b793966af3897414d0e636772c92d9e7"
+    },
+    {
+      "bytes": 534,
+      "path": "CACHE-MUTATE-TAIL/warmup/trajectory.jsonl",
+      "sha256": "2ada667846bedeebbf846908bed65009662c8f59228d7dd54ddd983aabf20e4e"
+    },
+    {
+      "bytes": 3110,
+      "path": "CACHE-MUTATE-USER/calls.jsonl",
+      "sha256": "42cce3ae4f66623336cc3346020bafc9a5567f37e275533a46523a432e80650f"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-USER/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 539,
+      "path": "CACHE-MUTATE-USER/trajectory.jsonl",
+      "sha256": "edfcc6a300d67bac485cf56f296e9f2936e9c8f96271b861833fc635eac43fc7"
+    },
+    {
+      "bytes": 534,
+      "path": "CACHE-MUTATE-USER/warmup/trajectory.jsonl",
+      "sha256": "0a9c1dc262e7b11e6c208e1fcae9c6fff213efaa79d8b35617358fd9c676e9d2"
+    },
+    {
+      "bytes": 11594,
+      "path": "CHAT-01/calls.jsonl",
+      "sha256": "28c643d31dfa2d76b769a8e145acb8f5846ecbc96822a88eb3d6e20b2585472b"
+    },
+    {
+      "bytes": 8546,
+      "path": "CHAT-01/context-diff.json",
+      "sha256": "4db1ef06adb418bd89d9f8c93afc533411c03f00e0655847c3f9ffbbb9da838a"
+    },
+    {
+      "bytes": 1989,
+      "path": "CHAT-01/trajectory.jsonl",
+      "sha256": "17c9e1f898c6d3e6f5663bdcd8b8cb473372832b66ef48ac665a09d7e397ef45"
+    },
+    {
+      "bytes": 16836,
+      "path": "CHAT-02/calls.jsonl",
+      "sha256": "69e5c1e66c9bc4fe786ffe575d21b3d1321131c38d4c048a96ebd82e0101f547"
+    },
+    {
+      "bytes": 14093,
+      "path": "CHAT-02/context-diff.json",
+      "sha256": "292d5d33e2e0f5614318b621be26dda3e6edef413ef6a7356c6750bbf44dc540"
+    },
+    {
+      "bytes": 2920,
+      "path": "CHAT-02/trajectory.jsonl",
+      "sha256": "17c9bde4b665f9920eddc20e3961338632f315c586da59770d6eafb3f51e2d43"
+    },
+    {
+      "bytes": 22731,
+      "path": "CHAT-03/calls.jsonl",
+      "sha256": "34a7b617d27d93158940b6b710b36fec3248fcd33ce1a7b581760dc8c0d41e91"
+    },
+    {
+      "bytes": 20513,
+      "path": "CHAT-03/context-diff.json",
+      "sha256": "256c1724f9c610e874984b20b2885436c3e1d96e2de5ca3ef636909b9c01b729"
+    },
+    {
+      "bytes": 3985,
+      "path": "CHAT-03/trajectory.jsonl",
+      "sha256": "9215b6134d04a42a3fa21e1cdac992d68bc7e081ae4abc6c34daa5f1ac3d709b"
+    },
+    {
+      "bytes": 7268,
+      "path": "COLLECTION-01/calls.jsonl",
+      "sha256": "d7893adfc65777db22e1db62ae8200fe37c68756658f8b09e26747666e073a7f"
+    },
+    {
+      "bytes": 62,
+      "path": "COLLECTION-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1137,
+      "path": "COLLECTION-01/trajectory.jsonl",
+      "sha256": "b3980b52a712da16b53c9f2aec84e84418b3d2341bcf3fe935ed0f61250bf92b"
+    },
+    {
+      "bytes": 12259,
+      "path": "COLLECTION-02/calls.jsonl",
+      "sha256": "dffbfbd874b132699f4fd5582c6ba1a9e43d6605a1bd2f527ccb829775504150"
+    },
+    {
+      "bytes": 62,
+      "path": "COLLECTION-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1806,
+      "path": "COLLECTION-02/trajectory.jsonl",
+      "sha256": "7ea2a1aab6ace972887308732ab0bb56bb0b243ebffc911e38b182658ee450f5"
+    },
+    {
+      "bytes": 117896,
+      "path": "LONG-01/calls.jsonl",
+      "sha256": "45b1272e1ffdd98c98de4f593787818e0548ef765833f2521654a13070cba3a8"
+    },
+    {
+      "bytes": 114941,
+      "path": "LONG-01/context-diff.json",
+      "sha256": "424d2ac590226d58a75d20b362f769d7ef575248b1ac04ffb0018388a57e8ea0"
+    },
+    {
+      "bytes": 19843,
+      "path": "LONG-01/trajectory.jsonl",
+      "sha256": "9c40e88264d544c80c10bc5a625e0f33c250bc1777d6f25f9bae3353815522c8"
+    },
+    {
+      "bytes": 121842,
+      "path": "LONG-02/calls.jsonl",
+      "sha256": "241128b35dac92f76b1fc720b4b4d704250455ca1a5185d938e3b7c3bae1aef5"
+    },
+    {
+      "bytes": 127594,
+      "path": "LONG-02/context-diff.json",
+      "sha256": "c1a1641e7997e64bd5ef2ce989fb1dde8096ead3605c7f5b7781cdb320dd48e5"
+    },
+    {
+      "bytes": 21554,
+      "path": "LONG-02/trajectory.jsonl",
+      "sha256": "c0bfe9215ef2390db85789b932a794996363042f3267fe8e22f6641b1c19eb44"
+    },
+    {
+      "bytes": 12184,
+      "path": "MEDIA-01/calls.jsonl",
+      "sha256": "c4d9c034b65ed65efeaa18d59d3815130c26f77cf5e5df401e474cf6dce525b4"
+    },
+    {
+      "bytes": 62,
+      "path": "MEDIA-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1791,
+      "path": "MEDIA-01/trajectory.jsonl",
+      "sha256": "9aef8abc92c5cecc6ca729ba7f2d8b010fac45932bbb4b9a0c16c45185439094"
+    },
+    {
+      "bytes": 12979,
+      "path": "MEDIA-02/calls.jsonl",
+      "sha256": "dc7bf7c8bd7583c4633dc704ba5e4e011c93b9b377de90828b8543fdd3c66291"
+    },
+    {
+      "bytes": 62,
+      "path": "MEDIA-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1791,
+      "path": "MEDIA-02/trajectory.jsonl",
+      "sha256": "654229554653905bea3d7857b0d0cd8f2ea696bb38ff4d37ee3ef546d1c95a35"
+    },
+    {
+      "bytes": 7236,
+      "path": "MEMORY-01/calls.jsonl",
+      "sha256": "d4bd537e08163929d26c2571f178c7391891cb3b7e5d102dd8fe76e8b5559f34"
+    },
+    {
+      "bytes": 62,
+      "path": "MEMORY-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1129,
+      "path": "MEMORY-01/trajectory.jsonl",
+      "sha256": "53126892bc6b7c84615447de9c9f1adaabcc7fa69d82d914f8d8d6303b073d57"
+    },
+    {
+      "bytes": 7235,
+      "path": "MEMORY-02/calls.jsonl",
+      "sha256": "a8614b8a2801a5b5bf8148789ebdf26b2e1107faffb7fcee9f743fcd8b5b18bd"
+    },
+    {
+      "bytes": 62,
+      "path": "MEMORY-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1129,
+      "path": "MEMORY-02/trajectory.jsonl",
+      "sha256": "a0dd3772e63b589f1cd6be81fdb594db8671b3b9f977cca1dbe1c93285a193c7"
+    },
+    {
+      "bytes": 11442,
+      "path": "MEMORY-03/calls.jsonl",
+      "sha256": "5c515fc7d725a079977559b42484cca59cf4e83f1207b1e36530e31befe3cc3d"
+    },
+    {
+      "bytes": 4670,
+      "path": "MEMORY-03/context-diff.json",
+      "sha256": "b9caf344cace371f0031176a08f11ad848feb17d9ac9b8a8cd1017ec50cb1ec8"
+    },
+    {
+      "bytes": 1794,
+      "path": "MEMORY-03/trajectory.jsonl",
+      "sha256": "c65ce73250c1e0c5c5fd05ff9b5c7e5fc8ba0b051277e9068fa48ab8bc9cc8a0"
+    },
+    {
+      "bytes": 12216,
+      "path": "REC-01/calls.jsonl",
+      "sha256": "6f28cc076fb43d66bd49402b9482d4b8afc5772b69e62d7763cd19cf19b319ea"
+    },
+    {
+      "bytes": 62,
+      "path": "REC-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1785,
+      "path": "REC-01/trajectory.jsonl",
+      "sha256": "4ee07d77d073ebb7c5a33fc8e73243d9f0b303f36c5e8896ff7bad9ea392bf2b"
+    },
+    {
+      "bytes": 12208,
+      "path": "REC-02/calls.jsonl",
+      "sha256": "ea3407c9cbff6e2537924349be3435087a675ffe4231aa39a4a99c95a5816bdf"
+    },
+    {
+      "bytes": 62,
+      "path": "REC-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1785,
+      "path": "REC-02/trajectory.jsonl",
+      "sha256": "c459a93dcbe07eae24c2e1c0ce8a79df00a0a31b059055d06c0f462d32fc1b98"
+    },
+    {
+      "bytes": 17976,
+      "path": "TOOL-01/calls.jsonl",
+      "sha256": "9f9f3ddd4a75c4d9d1ecabb1c966c3974c6c5419089854849003624739a79251"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 2518,
+      "path": "TOOL-01/trajectory.jsonl",
+      "sha256": "34225f4ab99d3fc6d2241159812090365d385b84d5a3e7e1156315cabd29ff48"
+    },
+    {
+      "bytes": 8060,
+      "path": "TOOL-02/calls.jsonl",
+      "sha256": "63ae4b587ab7dad57b9196f6bda960a1449d6caedcde8a06ca7af40f6187bf0a"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1192,
+      "path": "TOOL-02/trajectory.jsonl",
+      "sha256": "b9204d6a8f704406ccebe128edc69d6772d0daa1a71f4f407b146d8cd4715af7"
+    },
+    {
+      "bytes": 17973,
+      "path": "TOOL-03/calls.jsonl",
+      "sha256": "1e4f370b9d1be46b18daf76f6985d0cf9118662aecd3e7755083215314d24e85"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-03/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 2518,
+      "path": "TOOL-03/trajectory.jsonl",
+      "sha256": "01233cba126bb31c0aaa6ba97751d3d6100fcb6cecd116db9d0437d26352a561"
+    },
+    {
+      "bytes": 1245476,
+      "path": "context-report.json",
+      "sha256": "22748efae100f78c515d2aabdfc9336a80e3f7368048c67ac861444a10a5ece7"
+    },
+    {
+      "bytes": 6076,
+      "path": "context-report.md",
+      "sha256": "fa67a689eb4f843a2490bfef095e1c034ff5bc4a0cf57072f7907fe03355eb05"
+    }
+  ],
+  "sample_state": {
+    "attempts": 110,
+    "case_count": 24,
+    "complete": true,
+    "error_cases": 0,
+    "executed_cases": 24,
+    "failed_cases": 0,
+    "not_run_cases": 0,
+    "passed_cases": 24,
+    "warmup_calls_excluded": true
+  },
+  "schema_version": "context-baseline/1.0",
+  "source": {
+    "dirty_paths": [
+      "backend/benchmark/adapters/wire_capture.py",
+      "backend/benchmark/baselines.py",
+      "backend/benchmark/context_runner.py",
+      "backend/benchmark/context_scenario.py",
+      "backend/benchmark/datasets.py",
+      "backend/benchmark/reporting/call_records.py",
+      "backend/benchmark/trajectory.py",
+      "backend/benchmark/web_external_v1.py",
+      "backend/evals/harness/datasets/context-v2.json",
+      "backend/scripts/batches.json",
+      "backend/scripts/check.py",
+      "backend/src/harness_adapters/model/chat_completions.py",
+      "backend/src/harness_adapters/web_retrieval.py",
+      "backend/src/harness_adapters/web_retrieval_budget.py",
+      "backend/src/harness_application/sessions/context_projection.py",
+      "backend/src/harness_application/sessions/reference_resolution.py",
+      "backend/src/harness_application/sessions/service.py",
+      "backend/src/harness_application/sessions/sqlite_transcript.py",
+      "backend/src/harness_application/sessions/transcript.py",
+      "backend/src/harness_core/context/builder.py",
+      "backend/src/harness_core/context/index.py",
+      "backend/src/harness_core/context/trace.py",
+      "backend/src/harness_core/contracts/__init__.py",
+      "backend/src/harness_core/contracts/context.py",
+      "backend/src/harness_core/contracts/context_index.py",
+      "backend/src/harness_core/contracts/context_trace.py",
+      "backend/src/harness_core/contracts/execution.py",
+      "backend/src/harness_core/contracts/genui_output.py",
+      "backend/src/harness_core/contracts/message_input.py",
+      "backend/src/harness_core/contracts/tools.py",
+      "backend/src/harness_core/contracts/web_retrieval.py",
+      "backend/src/harness_core/events/projector.py",
+      "backend/src/harness_core/lifecycle/kernel.py",
+      "backend/src/harness_core/lifecycle/registry.py",
+      "backend/src/harness_core/ports/__init__.py",
+      "backend/src/harness_core/ports/context_observer.py",
+      "backend/src/harness_core/runtime/commands.py",
+      "backend/src/harness_core/runtime/engine.py",
+      "backend/src/harness_core/state/recovery.py",
+      "backend/src/harness_core/tools/artifacts.py",
+      "backend/src/harness_core/tools/executor.py",
+      "backend/src/harness_core/tools/web_retrieval.py",
+      "backend/src/harness_host/composition.py",
+      "backend/src/harness_host/run_inspector.py",
+      "backend/src/harness_host/run_inspector_contract.py",
+      "backend/tests/harness/acceptance/test_batch08_long_context.py",
+      "backend/tests/harness/acceptance/test_core_v2_architecture_e2e.py",
+      "backend/tests/harness/acceptance/test_core_v2_reasoning_context.py",
+      "backend/tests/harness/acceptance/test_core_v3_compaction_recovery.py",
+      "backend/tests/harness/acceptance/test_core_v3_compaction_runtime.py",
+      "backend/tests/harness/batch02_support.py",
+      "backend/tests/harness/benchmark/test_cache_v3_benchmark.py",
+      "backend/tests/harness/benchmark/test_cache_v3_dataset.py",
+      "backend/tests/harness/benchmark/test_cache_v3_trajectory.py",
+      "backend/tests/harness/benchmark/test_context_benchmark.py",
+      "backend/tests/harness/benchmark/test_context_v2_benchmark.py",
+      "backend/tests/harness/benchmark/test_wire_capture.py",
+      "backend/tests/harness/contracts/test_batch08_snapshot.py",
+      "backend/tests/harness/contracts/test_batch09_model_adapter.py",
+      "backend/tests/harness/contracts/test_context_management_v1.py",
+      "backend/tests/harness/contracts/test_context_manifest_baseline.py",
+      "backend/tests/harness/contracts/test_core_v2_context_provenance.py",
+      "backend/tests/harness/contracts/test_core_v2_run_budget_notice.py",
+      "backend/tests/harness/contracts/test_genui_output_contract.py",
+      "backend/tests/harness/contracts/test_structured_message_input_ui_selection.py",
+      "backend/tests/harness/contracts/test_web_retrieval.py",
+      "backend/tests/harness/contracts/test_web_retrieval_adapter.py",
+      "backend/tests/harness/contracts/test_web_retrieval_budget.py",
+      "backend/tests/harness/contracts/test_web_retrieval_citations.py",
+      "backend/tests/harness/fixtures/contracts/vertical_slice.json",
+      "backend/tests/harness/integration/test_ask_user.py",
+      "backend/tests/harness/integration/test_child_run_recovery.py",
+      "backend/tests/harness/integration/test_context_append_timeline.py",
+      "backend/tests/harness/integration/test_context_baseline.py",
+      "backend/tests/harness/integration/test_context_observation_runtime.py",
+      "backend/tests/harness/integration/test_context_refresh_policy.py",
+      "backend/tests/harness/integration/test_core_v2_context_observation.py",
+      "backend/tests/harness/integration/test_core_v2_observation_restart.py",
+      "backend/tests/harness/integration/test_core_v3_cache_and_usage.py",
+      "backend/tests/harness/integration/test_genui_instruction_injection.py",
+      "backend/tests/harness/integration/test_genui_persistence.py",
+      "backend/tests/harness/integration/test_genui_reference_resolution.py",
+      "backend/tests/harness/integration/test_hcr010_memory_provenance.py",
+      "backend/tests/harness/integration/test_reasoning_history_replay.py",
+      "backend/tests/harness/integration/test_session_projection_reuse.py",
+      "backend/tests/harness/integration/test_transcript_reference_persistence.py",
+      "backend/tests/harness/integration/test_web_external_v1.py",
+      "backend/tests/harness/integration/test_web_external_v1_reverse.py",
+      "backend/tests/harness/integration/test_web_r1_acceptance.py",
+      "backend/tests/harness/integration/test_web_retrieval_access.py",
+      "backend/tests/harness/integration/test_web_retrieval_deployment.py",
+      "backend/tests/harness/integration/test_web_retrieval_p4.py",
+      "backend/tests/harness/integration/test_web_retrieval_recovery.py",
+      "backend/tests/harness/integration/test_web_retrieval_run.py",
+      "backend/tests/harness/integration/test_web_retrieval_ui_config.py",
+      "backend/tests/harness/lifecycle/test_context_contributor.py",
+      "backend/tests/harness/lifecycle/test_context_observation.py",
+      "backend/tests/harness/security/test_batch08_injection.py",
+      "backend/tests/harness/security/test_context_compaction_privacy.py",
+      "backend/tests/harness/security/test_context_compaction_retrieval.py",
+      "backend/tests/harness/security/test_context_revocation.py",
+      "backend/tests/harness/security/test_p5_context_contribution.py",
+      "backend/tests/harness/support.py"
+    ],
+    "git_branch": "refactor/unified-tool-registration",
+    "git_commit": "bde3333618d14c3e7185208fc6a38da454cd1b73",
+    "source_digest": "a9bfee1c2181a71b39edbf99647f3ad73e192c1e58c5dbfd077122f3883b6698",
+    "worktree_dirty": true
+  }
+}

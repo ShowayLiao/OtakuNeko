@@ -51,7 +51,7 @@ export const ThemeModeSwitcher = () => {
                   color: isActive ? 'var(--lobe-color-primary)' : 'inherit',
                   background: isActive ? 'var(--lobe-color-fill-secondary)' : 'transparent',
                 }}
-                className="hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="hover:bg-[var(--surface-hover)]"
               >
                 <item.icon size={16} />
                 <span style={{ fontSize: 14 }}>{item.label}</span>

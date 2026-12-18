@@ -1,0 +1,79 @@
+{
+  "case_id": "CACHE-MUTATE-TAIL",
+  "duration_ms": 79,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：MUTATE-TAIL。尾部变化只影响最后一个消息块。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:f1fb34797c6d3da47b8986b8599844bf7883d6285f115c726c3c26bf0087cacb",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1113158,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 800,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 79,
+    "effects_applied": 0,
+    "event_count": 4,
+    "failed_tool_calls": 0,
+    "input_tokens": 940,
+    "model_calls": 1,
+    "output_tokens": 42,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 1,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-38f0bbcff8724c799003e8857fc1dc48",
+      "run_id": "run-c1e11a9e8cd04081b37b75aefcc3817e"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-c1e11a9e8cd04081b37b75aefcc3817e"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-8aeed23884fe465f9cb3b0f3725419ef",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

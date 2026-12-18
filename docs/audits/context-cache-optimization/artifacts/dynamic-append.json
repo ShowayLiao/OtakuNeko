@@ -1,0 +1,5304 @@
+{
+  "probe": "cco-p0-audit-03-dynamic-append",
+  "builder": "harness_core.context.builder.ContextBuilder",
+  "model_context_limit": 200000,
+  "reserved_output_tokens": 2048,
+  "system_instruction_sha": "471e3cb8462dc172",
+  "execution_context": {
+    "run_id": "run-append-probe",
+    "session_id": "session-append-probe",
+    "run_kind": "conversation"
+  },
+  "sequence": [
+    "User Input",
+    "Assistant Tool Call 1",
+    "Tool Result 1",
+    "Memory Contribution A",
+    "Assistant Tool Call 2",
+    "Tool Result 2",
+    "Workflow Contribution A",
+    "Assistant Tool Call 3",
+    "Tool Result 3",
+    "Mailbox Fixture A",
+    "Assistant Tool Call 4",
+    "Tool Result 4"
+  ],
+  "series": {
+    "default": {
+      "series": "default",
+      "builds": [
+        {
+          "call": 1,
+          "step": "User Input",
+          "model_call_id": "model-call-01",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "estimated_input_tokens": 548,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": null
+        },
+        {
+          "call": 2,
+          "step": "Assistant Tool Call 1",
+          "model_call_id": "model-call-02",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "estimated_input_tokens": 548,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 2,
+            "current_block_count": 2,
+            "stable_prefix_blocks": 2,
+            "first_changed_position": null,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [],
+            "removed_components": [],
+            "blocks_identical": true
+          }
+        },
+        {
+          "call": 3,
+          "step": "Tool Result 1",
+          "model_call_id": "model-call-03",
+          "snapshot_hash": "sha256:7d2b5592aba5fca1001fbe5470620abb750f77cb69014e37e6918c1a87517f70",
+          "estimated_input_tokens": 1177,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 2,
+            "current_block_count": 3,
+            "stable_prefix_blocks": 2,
+            "first_changed_position": 2,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [
+              "tool_result:inv-tool-1"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 4,
+          "step": "Memory Contribution A",
+          "model_call_id": "model-call-04",
+          "snapshot_hash": "sha256:116c8f971ad35e2a30b54b7fdfb4e6c2b13901114278de601617035d1b69471b",
+          "estimated_input_tokens": 1875,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 3,
+            "current_block_count": 5,
+            "stable_prefix_blocks": 3,
+            "first_changed_position": 3,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [
+              "memory:memory-a",
+              "runtime_control:control:retrieved_context_notice"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 5,
+          "step": "Assistant Tool Call 2",
+          "model_call_id": "model-call-05",
+          "snapshot_hash": "sha256:116c8f971ad35e2a30b54b7fdfb4e6c2b13901114278de601617035d1b69471b",
+          "estimated_input_tokens": 1875,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 5,
+            "current_block_count": 5,
+            "stable_prefix_blocks": 5,
+            "first_changed_position": null,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [],
+            "removed_components": [],
+            "blocks_identical": true
+          }
+        },
+        {
+          "call": 6,
+          "step": "Tool Result 2",
+          "model_call_id": "model-call-06",
+          "snapshot_hash": "sha256:c0fcf1b52104578cc535968ef04992f175b6a236ac3ab0e72ee8cbabf673eb71",
+          "estimated_input_tokens": 2504,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 5,
+            "current_block_count": 6,
+            "stable_prefix_blocks": 3,
+            "first_changed_position": 3,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 3,
+                "to_position": 4,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 4,
+                "to_position": 5,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 2,
+            "new_components": [
+              "tool_result:inv-tool-2"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 7,
+          "step": "Workflow Contribution A",
+          "model_call_id": "model-call-07",
+          "snapshot_hash": "sha256:b4a79b8f69f18b5c4ad91f624892a879af8bf06c0c4c241dd1d1b69142bcdf8a",
+          "estimated_input_tokens": 3011,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 6,
+            "current_block_count": 7,
+            "stable_prefix_blocks": 5,
+            "first_changed_position": 5,
+            "existing_blocks_moved": [
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 5,
+                "to_position": 6,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 1,
+            "new_components": [
+              "context_provider:workflow-a"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 8,
+          "step": "Assistant Tool Call 3",
+          "model_call_id": "model-call-08",
+          "snapshot_hash": "sha256:b4a79b8f69f18b5c4ad91f624892a879af8bf06c0c4c241dd1d1b69142bcdf8a",
+          "estimated_input_tokens": 3011,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 7,
+            "current_block_count": 7,
+            "stable_prefix_blocks": 7,
+            "first_changed_position": null,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [],
+            "removed_components": [],
+            "blocks_identical": true
+          }
+        },
+        {
+          "call": 9,
+          "step": "Tool Result 3",
+          "model_call_id": "model-call-09",
+          "snapshot_hash": "sha256:acca4c34849c9731d54df78d8efc8aafff7c41e49ec0c79978c1304b096b802c",
+          "estimated_input_tokens": 3640,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "083aaf76bf930b71",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 7,
+            "current_block_count": 8,
+            "stable_prefix_blocks": 4,
+            "first_changed_position": 4,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 4,
+                "to_position": 5,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "context_provider:workflow-a",
+                "from_position": 5,
+                "to_position": 6,
+                "content_sha": "1290f131626cddb4"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 6,
+                "to_position": 7,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 3,
+            "new_components": [
+              "tool_result:inv-tool-3"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 10,
+          "step": "Mailbox Fixture A",
+          "model_call_id": "model-call-10",
+          "snapshot_hash": "sha256:662f96a83917c76490114db522ccddccffa680c1857cf72c8d1e35e2a18fc4d8",
+          "estimated_input_tokens": 4138,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "083aaf76bf930b71",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 8,
+            "current_block_count": 9,
+            "stable_prefix_blocks": 7,
+            "first_changed_position": 7,
+            "existing_blocks_moved": [
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 7,
+                "to_position": 8,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 1,
+            "new_components": [
+              "mailbox:mailbox-a"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 11,
+          "step": "Assistant Tool Call 4",
+          "model_call_id": "model-call-11",
+          "snapshot_hash": "sha256:662f96a83917c76490114db522ccddccffa680c1857cf72c8d1e35e2a18fc4d8",
+          "estimated_input_tokens": 4138,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "083aaf76bf930b71",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 9,
+            "current_block_count": 9,
+            "stable_prefix_blocks": 9,
+            "first_changed_position": null,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [],
+            "removed_components": [],
+            "blocks_identical": true
+          }
+        },
+        {
+          "call": 12,
+          "step": "Tool Result 4",
+          "model_call_id": "model-call-12",
+          "snapshot_hash": "sha256:5d1bf258f2e8dc0b8c265aa8aa8501895db877ed017f447647880a3ba852e7ab",
+          "estimated_input_tokens": 4767,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "083aaf76bf930b71",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-4",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "2df04ec86188b71d",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 9,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 9,
+            "current_block_count": 10,
+            "stable_prefix_blocks": 5,
+            "first_changed_position": 5,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 5,
+                "to_position": 6,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "context_provider:workflow-a",
+                "from_position": 6,
+                "to_position": 7,
+                "content_sha": "1290f131626cddb4"
+              },
+              {
+                "source": "mailbox:mailbox-a",
+                "from_position": 7,
+                "to_position": 8,
+                "content_sha": "9b1b2b2461080edc"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 8,
+                "to_position": 9,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 4,
+            "new_components": [
+              "tool_result:inv-tool-4"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        }
+      ]
+    },
+    "exchange": {
+      "series": "exchange",
+      "builds": [
+        {
+          "call": 1,
+          "step": "User Input",
+          "model_call_id": "model-call-01",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "estimated_input_tokens": 548,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": null
+        },
+        {
+          "call": 2,
+          "step": "Assistant Tool Call 1",
+          "model_call_id": "model-call-02",
+          "snapshot_hash": "sha256:5fa4a82e58ffebfff2757b5f8ebb27108ecc08d695ca3bb5a34844cda5dce424",
+          "estimated_input_tokens": 817,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 2,
+            "current_block_count": 3,
+            "stable_prefix_blocks": 2,
+            "first_changed_position": 2,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [
+              "model_output:model-call-1"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 3,
+          "step": "Tool Result 1",
+          "model_call_id": "model-call-03",
+          "snapshot_hash": "sha256:695abcaabb597a40b00f741b520c77bb23eaaacae92c0a0bc0e4485a67cc2c68",
+          "estimated_input_tokens": 1136,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 3,
+            "current_block_count": 4,
+            "stable_prefix_blocks": 3,
+            "first_changed_position": 3,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [
+              "tool_result:inv-tool-1"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 4,
+          "step": "Memory Contribution A",
+          "model_call_id": "model-call-04",
+          "snapshot_hash": "sha256:0160e745052d128cf2322f1a6b5351c81ad6cebc331c1aadfff0419e88234664",
+          "estimated_input_tokens": 1833,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 4,
+            "current_block_count": 6,
+            "stable_prefix_blocks": 4,
+            "first_changed_position": 4,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [
+              "memory:memory-a",
+              "runtime_control:control:retrieved_context_notice"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 5,
+          "step": "Assistant Tool Call 2",
+          "model_call_id": "model-call-05",
+          "snapshot_hash": "sha256:2b153ff23595b6ae9e50ab65ff662871baff4e0fd20cb968c898cb5e139045b9",
+          "estimated_input_tokens": 2101,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "model_output:model-call-2",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 6,
+            "current_block_count": 7,
+            "stable_prefix_blocks": 4,
+            "first_changed_position": 4,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 4,
+                "to_position": 5,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 5,
+                "to_position": 6,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 2,
+            "new_components": [
+              "model_output:model-call-2"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 6,
+          "step": "Tool Result 2",
+          "model_call_id": "model-call-06",
+          "snapshot_hash": "sha256:4e3b614b01b5e5124cb16baefc27291fe9515a2055d84ce7a7ec38733b883557",
+          "estimated_input_tokens": 2420,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "model_output:model-call-2",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "d97048305d48da01",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 7,
+            "current_block_count": 8,
+            "stable_prefix_blocks": 5,
+            "first_changed_position": 5,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 5,
+                "to_position": 6,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 6,
+                "to_position": 7,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 2,
+            "new_components": [
+              "tool_result:inv-tool-2"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 7,
+          "step": "Workflow Contribution A",
+          "model_call_id": "model-call-07",
+          "snapshot_hash": "sha256:c970cddcaab9823481d29f747d625e1637615b2d8c393729f14ab0ebf2c538a2",
+          "estimated_input_tokens": 2928,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "model_output:model-call-2",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "d97048305d48da01",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 8,
+            "current_block_count": 9,
+            "stable_prefix_blocks": 7,
+            "first_changed_position": 7,
+            "existing_blocks_moved": [
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 7,
+                "to_position": 8,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 1,
+            "new_components": [
+              "context_provider:workflow-a"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 8,
+          "step": "Assistant Tool Call 3",
+          "model_call_id": "model-call-08",
+          "snapshot_hash": "sha256:4d509322f92e7a4908dde2f853d66f49ad2aafb5f1bf269b4b9cf66458a68033",
+          "estimated_input_tokens": 3196,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "model_output:model-call-2",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "d97048305d48da01",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "model_output:model-call-3",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 9,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 9,
+            "current_block_count": 10,
+            "stable_prefix_blocks": 6,
+            "first_changed_position": 6,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 6,
+                "to_position": 7,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "context_provider:workflow-a",
+                "from_position": 7,
+                "to_position": 8,
+                "content_sha": "1290f131626cddb4"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 8,
+                "to_position": 9,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 3,
+            "new_components": [
+              "model_output:model-call-3"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 9,
+          "step": "Tool Result 3",
+          "model_call_id": "model-call-09",
+          "snapshot_hash": "sha256:c2b95f1be91f781da6fa7244326a5cdc9c13d64d7fa6875b2508f535b5e88b95",
+          "estimated_input_tokens": 3515,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "model_output:model-call-2",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "d97048305d48da01",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "model_output:model-call-3",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "dc26d6338e063c2b",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 9,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 10,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 10,
+            "current_block_count": 11,
+            "stable_prefix_blocks": 7,
+            "first_changed_position": 7,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 7,
+                "to_position": 8,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "context_provider:workflow-a",
+                "from_position": 8,
+                "to_position": 9,
+                "content_sha": "1290f131626cddb4"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 9,
+                "to_position": 10,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 3,
+            "new_components": [
+              "tool_result:inv-tool-3"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 10,
+          "step": "Mailbox Fixture A",
+          "model_call_id": "model-call-10",
+          "snapshot_hash": "sha256:70751edfa7a00f063f8331e42c6f423db5d68b3400043f6dda87b5a74c2f1704",
+          "estimated_input_tokens": 4012,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "model_output:model-call-2",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "d97048305d48da01",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "model_output:model-call-3",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "dc26d6338e063c2b",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 9,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 10,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 11,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 11,
+            "current_block_count": 12,
+            "stable_prefix_blocks": 10,
+            "first_changed_position": 10,
+            "existing_blocks_moved": [
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 10,
+                "to_position": 11,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 1,
+            "new_components": [
+              "mailbox:mailbox-a"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 11,
+          "step": "Assistant Tool Call 4",
+          "model_call_id": "model-call-11",
+          "snapshot_hash": "sha256:de863d324d6f1d6efe172aed34c4c7e141805efe4f430386adf9fa67379047fb",
+          "estimated_input_tokens": 4281,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "model_output:model-call-2",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "d97048305d48da01",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "model_output:model-call-3",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "dc26d6338e063c2b",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "model_output:model-call-4",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 9,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 10,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 11,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 12,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 12,
+            "current_block_count": 13,
+            "stable_prefix_blocks": 8,
+            "first_changed_position": 8,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 8,
+                "to_position": 9,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "context_provider:workflow-a",
+                "from_position": 9,
+                "to_position": 10,
+                "content_sha": "1290f131626cddb4"
+              },
+              {
+                "source": "mailbox:mailbox-a",
+                "from_position": 10,
+                "to_position": 11,
+                "content_sha": "9b1b2b2461080edc"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 11,
+                "to_position": 12,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 4,
+            "new_components": [
+              "model_output:model-call-4"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 12,
+          "step": "Tool Result 4",
+          "model_call_id": "model-call-12",
+          "snapshot_hash": "sha256:c43471bdcf99a7aa48ffc94e52afc4dc49e97929331a8e9bd5d97f7a9e3bed38",
+          "estimated_input_tokens": 4600,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "model_output:model-call-1",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "07ff5fd1ff1f0934",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "model_output:model-call-2",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "d97048305d48da01",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "model_output:model-call-3",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "dc26d6338e063c2b",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "model_output:model-call-4",
+              "source_kind": "model_output",
+              "role": "assistant",
+              "content_sha": "e3b0c44298fc1c14",
+              "token_estimate": 244,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 9,
+              "source": "tool_result:inv-tool-4",
+              "source_kind": "tool_result",
+              "role": "tool",
+              "content_sha": "85bc91475ed47e4e",
+              "token_estimate": 290,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 10,
+              "source": "memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "cf83964721fa653b",
+              "token_estimate": 369,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 11,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 12,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 13,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 13,
+            "current_block_count": 14,
+            "stable_prefix_blocks": 9,
+            "first_changed_position": 9,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory-a",
+                "from_position": 9,
+                "to_position": 10,
+                "content_sha": "cf83964721fa653b"
+              },
+              {
+                "source": "context_provider:workflow-a",
+                "from_position": 10,
+                "to_position": 11,
+                "content_sha": "1290f131626cddb4"
+              },
+              {
+                "source": "mailbox:mailbox-a",
+                "from_position": 11,
+                "to_position": 12,
+                "content_sha": "9b1b2b2461080edc"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 12,
+                "to_position": 13,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 4,
+            "new_components": [
+              "tool_result:inv-tool-4"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        }
+      ]
+    },
+    "fragment": {
+      "series": "fragment",
+      "builds": [
+        {
+          "call": 1,
+          "step": "User Input",
+          "model_call_id": "model-call-01",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "estimated_input_tokens": 548,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": null
+        },
+        {
+          "call": 2,
+          "step": "Assistant Tool Call 1",
+          "model_call_id": "model-call-02",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "estimated_input_tokens": 548,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 2,
+            "current_block_count": 2,
+            "stable_prefix_blocks": 2,
+            "first_changed_position": null,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [],
+            "removed_components": [],
+            "blocks_identical": true
+          }
+        },
+        {
+          "call": 3,
+          "step": "Tool Result 1",
+          "model_call_id": "model-call-03",
+          "snapshot_hash": "sha256:7d2b5592aba5fca1001fbe5470620abb750f77cb69014e37e6918c1a87517f70",
+          "estimated_input_tokens": 1177,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 2,
+            "current_block_count": 3,
+            "stable_prefix_blocks": 2,
+            "first_changed_position": 2,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [
+              "tool_result:inv-tool-1"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 4,
+          "step": "Memory Contribution A",
+          "model_call_id": "model-call-04",
+          "snapshot_hash": "sha256:7593f831437a6630c069dc43f0891578feabc52df0c2411afc24ace8fefc6771",
+          "estimated_input_tokens": 1943,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 3,
+            "current_block_count": 5,
+            "stable_prefix_blocks": 3,
+            "first_changed_position": 3,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [
+              "memory:memory:memory-a",
+              "runtime_control:control:retrieved_context_notice"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 5,
+          "step": "Assistant Tool Call 2",
+          "model_call_id": "model-call-05",
+          "snapshot_hash": "sha256:7593f831437a6630c069dc43f0891578feabc52df0c2411afc24ace8fefc6771",
+          "estimated_input_tokens": 1943,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 5,
+            "current_block_count": 5,
+            "stable_prefix_blocks": 5,
+            "first_changed_position": null,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [],
+            "removed_components": [],
+            "blocks_identical": true
+          }
+        },
+        {
+          "call": 6,
+          "step": "Tool Result 2",
+          "model_call_id": "model-call-06",
+          "snapshot_hash": "sha256:b4be1f426c54a8ef7988887aacc2115b9f12132e92da8d1a00aa2e989fc1b4d2",
+          "estimated_input_tokens": 2572,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 5,
+            "current_block_count": 6,
+            "stable_prefix_blocks": 3,
+            "first_changed_position": 3,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory:memory-a",
+                "from_position": 3,
+                "to_position": 4,
+                "content_sha": "3f78d7c460dec0f0"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 4,
+                "to_position": 5,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 2,
+            "new_components": [
+              "tool_result:inv-tool-2"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 7,
+          "step": "Workflow Contribution A",
+          "model_call_id": "model-call-07",
+          "snapshot_hash": "sha256:0f847a3b7b7ff86e539f20a3475531e5f2e4855cbe50522005666b7ca36b5246",
+          "estimated_input_tokens": 3079,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 6,
+            "current_block_count": 7,
+            "stable_prefix_blocks": 5,
+            "first_changed_position": 5,
+            "existing_blocks_moved": [
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 5,
+                "to_position": 6,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 1,
+            "new_components": [
+              "context_provider:workflow-a"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 8,
+          "step": "Assistant Tool Call 3",
+          "model_call_id": "model-call-08",
+          "snapshot_hash": "sha256:0f847a3b7b7ff86e539f20a3475531e5f2e4855cbe50522005666b7ca36b5246",
+          "estimated_input_tokens": 3079,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 7,
+            "current_block_count": 7,
+            "stable_prefix_blocks": 7,
+            "first_changed_position": null,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [],
+            "removed_components": [],
+            "blocks_identical": true
+          }
+        },
+        {
+          "call": 9,
+          "step": "Tool Result 3",
+          "model_call_id": "model-call-09",
+          "snapshot_hash": "sha256:16d0230661a52f64eb8479be5b1f7596e2c5483912965f670fc4431bab7768f3",
+          "estimated_input_tokens": 3709,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "083aaf76bf930b71",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 7,
+            "current_block_count": 8,
+            "stable_prefix_blocks": 4,
+            "first_changed_position": 4,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory:memory-a",
+                "from_position": 4,
+                "to_position": 5,
+                "content_sha": "3f78d7c460dec0f0"
+              },
+              {
+                "source": "context_provider:workflow-a",
+                "from_position": 5,
+                "to_position": 6,
+                "content_sha": "1290f131626cddb4"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 6,
+                "to_position": 7,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 3,
+            "new_components": [
+              "tool_result:inv-tool-3"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 10,
+          "step": "Mailbox Fixture A",
+          "model_call_id": "model-call-10",
+          "snapshot_hash": "sha256:2d8273d37c8f98388374aa104a3e00e45fa5814ab6c688c1d5a7abad3daa4400",
+          "estimated_input_tokens": 4206,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "083aaf76bf930b71",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 8,
+            "current_block_count": 9,
+            "stable_prefix_blocks": 7,
+            "first_changed_position": 7,
+            "existing_blocks_moved": [
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 7,
+                "to_position": 8,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 1,
+            "new_components": [
+              "mailbox:mailbox-a"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        },
+        {
+          "call": 11,
+          "step": "Assistant Tool Call 4",
+          "model_call_id": "model-call-11",
+          "snapshot_hash": "sha256:2d8273d37c8f98388374aa104a3e00e45fa5814ab6c688c1d5a7abad3daa4400",
+          "estimated_input_tokens": 4206,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "083aaf76bf930b71",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 9,
+            "current_block_count": 9,
+            "stable_prefix_blocks": 9,
+            "first_changed_position": null,
+            "existing_blocks_moved": [],
+            "existing_blocks_moved_count": 0,
+            "new_components": [],
+            "removed_components": [],
+            "blocks_identical": true
+          }
+        },
+        {
+          "call": 12,
+          "step": "Tool Result 4",
+          "model_call_id": "model-call-12",
+          "snapshot_hash": "sha256:dc91d3b6a5ec0ce2ec6edded9a56e3c972001e477703ef4b4bc5ec2e01e99af3",
+          "estimated_input_tokens": 4835,
+          "warnings": [],
+          "truncation_actions": [],
+          "blocks": [
+            {
+              "position": 0,
+              "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+              "source_kind": "instruction",
+              "role": "system",
+              "content_sha": "471e3cb8462dc172",
+              "token_estimate": 262,
+              "block_id": null,
+              "semantic_type": "instruction",
+              "zone": "static",
+              "injection_point": "static.system.before"
+            },
+            {
+              "position": 1,
+              "source": "user_input:input-user-1",
+              "source_kind": "user_input",
+              "role": "user",
+              "content_sha": "2f5cad017269fecf",
+              "token_estimate": 204,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 2,
+              "source": "tool_result:inv-tool-1",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "7008d72e06be7927",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 3,
+              "source": "tool_result:inv-tool-2",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "24cb204d5e8560a6",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 4,
+              "source": "tool_result:inv-tool-3",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "083aaf76bf930b71",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 5,
+              "source": "tool_result:inv-tool-4",
+              "source_kind": "tool_result",
+              "role": "user",
+              "content_sha": "2df04ec86188b71d",
+              "token_estimate": 572,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 6,
+              "source": "memory:memory:memory-a",
+              "source_kind": "memory",
+              "role": "user",
+              "content_sha": "3f78d7c460dec0f0",
+              "token_estimate": 431,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 7,
+              "source": "context_provider:workflow-a",
+              "source_kind": "context_provider",
+              "role": "user",
+              "content_sha": "1290f131626cddb4",
+              "token_estimate": 461,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 8,
+              "source": "mailbox:mailbox-a",
+              "source_kind": "mailbox",
+              "role": "user",
+              "content_sha": "9b1b2b2461080edc",
+              "token_estimate": 452,
+              "block_id": null,
+              "semantic_type": null,
+              "zone": null,
+              "injection_point": null
+            },
+            {
+              "position": 9,
+              "source": "runtime_control:control:retrieved_context_notice",
+              "source_kind": "runtime_control",
+              "role": "system",
+              "content_sha": "7958224160587adc",
+              "token_estimate": 265,
+              "block_id": null,
+              "semantic_type": "runtime_control",
+              "zone": "dynamic",
+              "injection_point": "dynamic.append"
+            }
+          ],
+          "delta_vs_previous": {
+            "previous_block_count": 9,
+            "current_block_count": 10,
+            "stable_prefix_blocks": 5,
+            "first_changed_position": 5,
+            "existing_blocks_moved": [
+              {
+                "source": "memory:memory:memory-a",
+                "from_position": 5,
+                "to_position": 6,
+                "content_sha": "3f78d7c460dec0f0"
+              },
+              {
+                "source": "context_provider:workflow-a",
+                "from_position": 6,
+                "to_position": 7,
+                "content_sha": "1290f131626cddb4"
+              },
+              {
+                "source": "mailbox:mailbox-a",
+                "from_position": 7,
+                "to_position": 8,
+                "content_sha": "9b1b2b2461080edc"
+              },
+              {
+                "source": "runtime_control:control:retrieved_context_notice",
+                "from_position": 8,
+                "to_position": 9,
+                "content_sha": "7958224160587adc"
+              }
+            ],
+            "existing_blocks_moved_count": 4,
+            "new_components": [
+              "tool_result:inv-tool-4"
+            ],
+            "removed_components": [],
+            "blocks_identical": false
+          }
+        }
+      ]
+    }
+  },
+  "rules": {
+    "later_lower_order_insertion": {
+      "before": {
+        "snapshot_hash": "sha256:ba4fee988c0c76b98ed9ef6374bd46d602c7266c03b5042766da969d45c5ab0b",
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ]
+      },
+      "after": {
+        "snapshot_hash": "sha256:e670987571d2a1d7982b5e119db6ae2ee7abb5e1ed9f18d5ff9e3ee63b7edcdb",
+        "blocks": [
+          {
+            "position": 0,
+            "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+            "source_kind": "instruction",
+            "role": "system",
+            "content_sha": "471e3cb8462dc172",
+            "token_estimate": 262,
+            "block_id": null,
+            "semantic_type": "instruction",
+            "zone": "static",
+            "injection_point": "static.system.before"
+          },
+          {
+            "position": 1,
+            "source": "memory:memory-b",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "faeec8226826a22b",
+            "token_estimate": 363,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 2,
+            "source": "memory:memory-a",
+            "source_kind": "memory",
+            "role": "user",
+            "content_sha": "cf83964721fa653b",
+            "token_estimate": 369,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 3,
+            "source": "user_input:input-user-1",
+            "source_kind": "user_input",
+            "role": "user",
+            "content_sha": "2f5cad017269fecf",
+            "token_estimate": 204,
+            "block_id": null,
+            "semantic_type": null,
+            "zone": null,
+            "injection_point": null
+          },
+          {
+            "position": 4,
+            "source": "runtime_control:control:retrieved_context_notice",
+            "source_kind": "runtime_control",
+            "role": "system",
+            "content_sha": "7958224160587adc",
+            "token_estimate": 265,
+            "block_id": null,
+            "semantic_type": "runtime_control",
+            "zone": "dynamic",
+            "injection_point": "dynamic.append"
+          }
+        ]
+      },
+      "delta": {
+        "previous_block_count": 4,
+        "current_block_count": 5,
+        "stable_prefix_blocks": 1,
+        "first_changed_position": 1,
+        "existing_blocks_moved": [
+          {
+            "source": "memory:memory-a",
+            "from_position": 1,
+            "to_position": 2,
+            "content_sha": "cf83964721fa653b"
+          },
+          {
+            "source": "user_input:input-user-1",
+            "from_position": 2,
+            "to_position": 3,
+            "content_sha": "2f5cad017269fecf"
+          },
+          {
+            "source": "runtime_control:control:retrieved_context_notice",
+            "from_position": 3,
+            "to_position": 4,
+            "content_sha": "7958224160587adc"
+          }
+        ],
+        "existing_blocks_moved_count": 3,
+        "new_components": [
+          "memory:memory-b"
+        ],
+        "removed_components": [],
+        "blocks_identical": false
+      }
+    },
+    "same_source_multi_contribution": {
+      "default_slots": [
+        "instruction:instruction:base:sha256:471e3cb8462dc172",
+        "user_input:input-user-1",
+        "memory:memory-a",
+        "memory:memory-a",
+        "runtime_control:control:retrieved_context_notice"
+      ],
+      "rule_placed": [
+        "instruction:instruction:base:sha256:471e3cb8462dc172",
+        "memory:memory-a",
+        "memory:memory-a",
+        "user_input:input-user-1",
+        "runtime_control:control:retrieved_context_notice"
+      ]
+    },
+    "determinism_same_inputs": {
+      "hash_equal": true
+    },
+    "same_content_different_order": {
+      "hash_equal": false,
+      "delta": {
+        "previous_block_count": 5,
+        "current_block_count": 5,
+        "stable_prefix_blocks": 2,
+        "first_changed_position": 2,
+        "existing_blocks_moved": [
+          {
+            "source": "memory:memory-a",
+            "from_position": 2,
+            "to_position": 3,
+            "content_sha": "cf83964721fa653b"
+          },
+          {
+            "source": "memory:memory-b",
+            "from_position": 3,
+            "to_position": 2,
+            "content_sha": "faeec8226826a22b"
+          }
+        ],
+        "existing_blocks_moved_count": 2,
+        "new_components": [],
+        "removed_components": [],
+        "blocks_identical": false
+      }
+    }
+  },
+  "verdict": {
+    "mode": "Mode A",
+    "mode_definition": "category-style rebuild: new tool exchanges inserted before the injected memory make the unchanged Memory A block shift position; the whole prompt is rebuilt per model call, not a true tail append",
+    "evidence": "series default/exchange/fragment all show existing_blocks_moved for the unchanged memory (and every following block) when a tool result is inserted; snapshot hash changes at every tool insertion call",
+    "confidence": "High (reproduced offline against the real ContextBuilder; provider-level cache effect inferred, not measured)"
+  },
+  "series_summary": {
+    "default": {
+      "label": null,
+      "builds": [
+        {
+          "call": 1,
+          "step": "User Input",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "block_count": 2,
+          "estimated_block_tokens": 466,
+          "stable_prefix_blocks": null,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": null
+        },
+        {
+          "call": 2,
+          "step": "Assistant Tool Call 1",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "block_count": 2,
+          "estimated_block_tokens": 466,
+          "stable_prefix_blocks": 2,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": true
+        },
+        {
+          "call": 3,
+          "step": "Tool Result 1",
+          "snapshot_hash": "sha256:7d2b5592aba5fca1001fbe5470620abb750f77cb69014e37e6918c1a87517f70",
+          "block_count": 3,
+          "estimated_block_tokens": 1038,
+          "stable_prefix_blocks": 2,
+          "first_changed_position": 2,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [
+            "tool_result:inv-tool-1"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 4,
+          "step": "Memory Contribution A",
+          "snapshot_hash": "sha256:116c8f971ad35e2a30b54b7fdfb4e6c2b13901114278de601617035d1b69471b",
+          "block_count": 5,
+          "estimated_block_tokens": 1672,
+          "stable_prefix_blocks": 3,
+          "first_changed_position": 3,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [
+            "memory:memory-a",
+            "runtime_control:control:retrieved_context_notice"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 5,
+          "step": "Assistant Tool Call 2",
+          "snapshot_hash": "sha256:116c8f971ad35e2a30b54b7fdfb4e6c2b13901114278de601617035d1b69471b",
+          "block_count": 5,
+          "estimated_block_tokens": 1672,
+          "stable_prefix_blocks": 5,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": true
+        },
+        {
+          "call": 6,
+          "step": "Tool Result 2",
+          "snapshot_hash": "sha256:c0fcf1b52104578cc535968ef04992f175b6a236ac3ab0e72ee8cbabf673eb71",
+          "block_count": 6,
+          "estimated_block_tokens": 2244,
+          "stable_prefix_blocks": 3,
+          "first_changed_position": 3,
+          "moved_block_count": 2,
+          "moved_unchanged_tokens": 634,
+          "new_components": [
+            "tool_result:inv-tool-2"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 7,
+          "step": "Workflow Contribution A",
+          "snapshot_hash": "sha256:b4a79b8f69f18b5c4ad91f624892a879af8bf06c0c4c241dd1d1b69142bcdf8a",
+          "block_count": 7,
+          "estimated_block_tokens": 2705,
+          "stable_prefix_blocks": 5,
+          "first_changed_position": 5,
+          "moved_block_count": 1,
+          "moved_unchanged_tokens": 265,
+          "new_components": [
+            "context_provider:workflow-a"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 8,
+          "step": "Assistant Tool Call 3",
+          "snapshot_hash": "sha256:b4a79b8f69f18b5c4ad91f624892a879af8bf06c0c4c241dd1d1b69142bcdf8a",
+          "block_count": 7,
+          "estimated_block_tokens": 2705,
+          "stable_prefix_blocks": 7,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": true
+        },
+        {
+          "call": 9,
+          "step": "Tool Result 3",
+          "snapshot_hash": "sha256:acca4c34849c9731d54df78d8efc8aafff7c41e49ec0c79978c1304b096b802c",
+          "block_count": 8,
+          "estimated_block_tokens": 3277,
+          "stable_prefix_blocks": 4,
+          "first_changed_position": 4,
+          "moved_block_count": 3,
+          "moved_unchanged_tokens": 1095,
+          "new_components": [
+            "tool_result:inv-tool-3"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 10,
+          "step": "Mailbox Fixture A",
+          "snapshot_hash": "sha256:662f96a83917c76490114db522ccddccffa680c1857cf72c8d1e35e2a18fc4d8",
+          "block_count": 9,
+          "estimated_block_tokens": 3729,
+          "stable_prefix_blocks": 7,
+          "first_changed_position": 7,
+          "moved_block_count": 1,
+          "moved_unchanged_tokens": 265,
+          "new_components": [
+            "mailbox:mailbox-a"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 11,
+          "step": "Assistant Tool Call 4",
+          "snapshot_hash": "sha256:662f96a83917c76490114db522ccddccffa680c1857cf72c8d1e35e2a18fc4d8",
+          "block_count": 9,
+          "estimated_block_tokens": 3729,
+          "stable_prefix_blocks": 9,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": true
+        },
+        {
+          "call": 12,
+          "step": "Tool Result 4",
+          "snapshot_hash": "sha256:5d1bf258f2e8dc0b8c265aa8aa8501895db877ed017f447647880a3ba852e7ab",
+          "block_count": 10,
+          "estimated_block_tokens": 4301,
+          "stable_prefix_blocks": 5,
+          "first_changed_position": 5,
+          "moved_block_count": 4,
+          "moved_unchanged_tokens": 1547,
+          "new_components": [
+            "tool_result:inv-tool-4"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        }
+      ]
+    },
+    "exchange": {
+      "label": null,
+      "builds": [
+        {
+          "call": 1,
+          "step": "User Input",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "block_count": 2,
+          "estimated_block_tokens": 466,
+          "stable_prefix_blocks": null,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": null
+        },
+        {
+          "call": 2,
+          "step": "Assistant Tool Call 1",
+          "snapshot_hash": "sha256:5fa4a82e58ffebfff2757b5f8ebb27108ecc08d695ca3bb5a34844cda5dce424",
+          "block_count": 3,
+          "estimated_block_tokens": 710,
+          "stable_prefix_blocks": 2,
+          "first_changed_position": 2,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [
+            "model_output:model-call-1"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 3,
+          "step": "Tool Result 1",
+          "snapshot_hash": "sha256:695abcaabb597a40b00f741b520c77bb23eaaacae92c0a0bc0e4485a67cc2c68",
+          "block_count": 4,
+          "estimated_block_tokens": 1000,
+          "stable_prefix_blocks": 3,
+          "first_changed_position": 3,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [
+            "tool_result:inv-tool-1"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 4,
+          "step": "Memory Contribution A",
+          "snapshot_hash": "sha256:0160e745052d128cf2322f1a6b5351c81ad6cebc331c1aadfff0419e88234664",
+          "block_count": 6,
+          "estimated_block_tokens": 1634,
+          "stable_prefix_blocks": 4,
+          "first_changed_position": 4,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [
+            "memory:memory-a",
+            "runtime_control:control:retrieved_context_notice"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 5,
+          "step": "Assistant Tool Call 2",
+          "snapshot_hash": "sha256:2b153ff23595b6ae9e50ab65ff662871baff4e0fd20cb968c898cb5e139045b9",
+          "block_count": 7,
+          "estimated_block_tokens": 1878,
+          "stable_prefix_blocks": 4,
+          "first_changed_position": 4,
+          "moved_block_count": 2,
+          "moved_unchanged_tokens": 634,
+          "new_components": [
+            "model_output:model-call-2"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 6,
+          "step": "Tool Result 2",
+          "snapshot_hash": "sha256:4e3b614b01b5e5124cb16baefc27291fe9515a2055d84ce7a7ec38733b883557",
+          "block_count": 8,
+          "estimated_block_tokens": 2168,
+          "stable_prefix_blocks": 5,
+          "first_changed_position": 5,
+          "moved_block_count": 2,
+          "moved_unchanged_tokens": 634,
+          "new_components": [
+            "tool_result:inv-tool-2"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 7,
+          "step": "Workflow Contribution A",
+          "snapshot_hash": "sha256:c970cddcaab9823481d29f747d625e1637615b2d8c393729f14ab0ebf2c538a2",
+          "block_count": 9,
+          "estimated_block_tokens": 2629,
+          "stable_prefix_blocks": 7,
+          "first_changed_position": 7,
+          "moved_block_count": 1,
+          "moved_unchanged_tokens": 265,
+          "new_components": [
+            "context_provider:workflow-a"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 8,
+          "step": "Assistant Tool Call 3",
+          "snapshot_hash": "sha256:4d509322f92e7a4908dde2f853d66f49ad2aafb5f1bf269b4b9cf66458a68033",
+          "block_count": 10,
+          "estimated_block_tokens": 2873,
+          "stable_prefix_blocks": 6,
+          "first_changed_position": 6,
+          "moved_block_count": 3,
+          "moved_unchanged_tokens": 1095,
+          "new_components": [
+            "model_output:model-call-3"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 9,
+          "step": "Tool Result 3",
+          "snapshot_hash": "sha256:c2b95f1be91f781da6fa7244326a5cdc9c13d64d7fa6875b2508f535b5e88b95",
+          "block_count": 11,
+          "estimated_block_tokens": 3163,
+          "stable_prefix_blocks": 7,
+          "first_changed_position": 7,
+          "moved_block_count": 3,
+          "moved_unchanged_tokens": 1095,
+          "new_components": [
+            "tool_result:inv-tool-3"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 10,
+          "step": "Mailbox Fixture A",
+          "snapshot_hash": "sha256:70751edfa7a00f063f8331e42c6f423db5d68b3400043f6dda87b5a74c2f1704",
+          "block_count": 12,
+          "estimated_block_tokens": 3615,
+          "stable_prefix_blocks": 10,
+          "first_changed_position": 10,
+          "moved_block_count": 1,
+          "moved_unchanged_tokens": 265,
+          "new_components": [
+            "mailbox:mailbox-a"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 11,
+          "step": "Assistant Tool Call 4",
+          "snapshot_hash": "sha256:de863d324d6f1d6efe172aed34c4c7e141805efe4f430386adf9fa67379047fb",
+          "block_count": 13,
+          "estimated_block_tokens": 3859,
+          "stable_prefix_blocks": 8,
+          "first_changed_position": 8,
+          "moved_block_count": 4,
+          "moved_unchanged_tokens": 1547,
+          "new_components": [
+            "model_output:model-call-4"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 12,
+          "step": "Tool Result 4",
+          "snapshot_hash": "sha256:c43471bdcf99a7aa48ffc94e52afc4dc49e97929331a8e9bd5d97f7a9e3bed38",
+          "block_count": 14,
+          "estimated_block_tokens": 4149,
+          "stable_prefix_blocks": 9,
+          "first_changed_position": 9,
+          "moved_block_count": 4,
+          "moved_unchanged_tokens": 1547,
+          "new_components": [
+            "tool_result:inv-tool-4"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        }
+      ]
+    },
+    "fragment": {
+      "label": null,
+      "builds": [
+        {
+          "call": 1,
+          "step": "User Input",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "block_count": 2,
+          "estimated_block_tokens": 466,
+          "stable_prefix_blocks": null,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": null
+        },
+        {
+          "call": 2,
+          "step": "Assistant Tool Call 1",
+          "snapshot_hash": "sha256:02bea7fdc79a5937f1ab36e779c2f98c9a0bdc492747590fa7f80fe22bcaaa7d",
+          "block_count": 2,
+          "estimated_block_tokens": 466,
+          "stable_prefix_blocks": 2,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": true
+        },
+        {
+          "call": 3,
+          "step": "Tool Result 1",
+          "snapshot_hash": "sha256:7d2b5592aba5fca1001fbe5470620abb750f77cb69014e37e6918c1a87517f70",
+          "block_count": 3,
+          "estimated_block_tokens": 1038,
+          "stable_prefix_blocks": 2,
+          "first_changed_position": 2,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [
+            "tool_result:inv-tool-1"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 4,
+          "step": "Memory Contribution A",
+          "snapshot_hash": "sha256:7593f831437a6630c069dc43f0891578feabc52df0c2411afc24ace8fefc6771",
+          "block_count": 5,
+          "estimated_block_tokens": 1734,
+          "stable_prefix_blocks": 3,
+          "first_changed_position": 3,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [
+            "memory:memory:memory-a",
+            "runtime_control:control:retrieved_context_notice"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 5,
+          "step": "Assistant Tool Call 2",
+          "snapshot_hash": "sha256:7593f831437a6630c069dc43f0891578feabc52df0c2411afc24ace8fefc6771",
+          "block_count": 5,
+          "estimated_block_tokens": 1734,
+          "stable_prefix_blocks": 5,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": true
+        },
+        {
+          "call": 6,
+          "step": "Tool Result 2",
+          "snapshot_hash": "sha256:b4be1f426c54a8ef7988887aacc2115b9f12132e92da8d1a00aa2e989fc1b4d2",
+          "block_count": 6,
+          "estimated_block_tokens": 2306,
+          "stable_prefix_blocks": 3,
+          "first_changed_position": 3,
+          "moved_block_count": 2,
+          "moved_unchanged_tokens": 696,
+          "new_components": [
+            "tool_result:inv-tool-2"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 7,
+          "step": "Workflow Contribution A",
+          "snapshot_hash": "sha256:0f847a3b7b7ff86e539f20a3475531e5f2e4855cbe50522005666b7ca36b5246",
+          "block_count": 7,
+          "estimated_block_tokens": 2767,
+          "stable_prefix_blocks": 5,
+          "first_changed_position": 5,
+          "moved_block_count": 1,
+          "moved_unchanged_tokens": 265,
+          "new_components": [
+            "context_provider:workflow-a"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 8,
+          "step": "Assistant Tool Call 3",
+          "snapshot_hash": "sha256:0f847a3b7b7ff86e539f20a3475531e5f2e4855cbe50522005666b7ca36b5246",
+          "block_count": 7,
+          "estimated_block_tokens": 2767,
+          "stable_prefix_blocks": 7,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": true
+        },
+        {
+          "call": 9,
+          "step": "Tool Result 3",
+          "snapshot_hash": "sha256:16d0230661a52f64eb8479be5b1f7596e2c5483912965f670fc4431bab7768f3",
+          "block_count": 8,
+          "estimated_block_tokens": 3339,
+          "stable_prefix_blocks": 4,
+          "first_changed_position": 4,
+          "moved_block_count": 3,
+          "moved_unchanged_tokens": 1157,
+          "new_components": [
+            "tool_result:inv-tool-3"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 10,
+          "step": "Mailbox Fixture A",
+          "snapshot_hash": "sha256:2d8273d37c8f98388374aa104a3e00e45fa5814ab6c688c1d5a7abad3daa4400",
+          "block_count": 9,
+          "estimated_block_tokens": 3791,
+          "stable_prefix_blocks": 7,
+          "first_changed_position": 7,
+          "moved_block_count": 1,
+          "moved_unchanged_tokens": 265,
+          "new_components": [
+            "mailbox:mailbox-a"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        },
+        {
+          "call": 11,
+          "step": "Assistant Tool Call 4",
+          "snapshot_hash": "sha256:2d8273d37c8f98388374aa104a3e00e45fa5814ab6c688c1d5a7abad3daa4400",
+          "block_count": 9,
+          "estimated_block_tokens": 3791,
+          "stable_prefix_blocks": 9,
+          "first_changed_position": null,
+          "moved_block_count": 0,
+          "moved_unchanged_tokens": 0,
+          "new_components": [],
+          "removed_components": [],
+          "blocks_identical": true
+        },
+        {
+          "call": 12,
+          "step": "Tool Result 4",
+          "snapshot_hash": "sha256:dc91d3b6a5ec0ce2ec6edded9a56e3c972001e477703ef4b4bc5ec2e01e99af3",
+          "block_count": 10,
+          "estimated_block_tokens": 4363,
+          "stable_prefix_blocks": 5,
+          "first_changed_position": 5,
+          "moved_block_count": 4,
+          "moved_unchanged_tokens": 1609,
+          "new_components": [
+            "tool_result:inv-tool-4"
+          ],
+          "removed_components": [],
+          "blocks_identical": false
+        }
+      ]
+    }
+  },
+  "final_layouts": {
+    "default": [
+      {
+        "position": 0,
+        "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+        "role": "system",
+        "block_id": null,
+        "injection_point": "static.system.before",
+        "semantic_type": "instruction",
+        "content_sha": "471e3cb8462dc172",
+        "token_estimate": 262
+      },
+      {
+        "position": 1,
+        "source": "user_input:input-user-1",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "2f5cad017269fecf",
+        "token_estimate": 204
+      },
+      {
+        "position": 2,
+        "source": "tool_result:inv-tool-1",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "7008d72e06be7927",
+        "token_estimate": 572
+      },
+      {
+        "position": 3,
+        "source": "tool_result:inv-tool-2",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "24cb204d5e8560a6",
+        "token_estimate": 572
+      },
+      {
+        "position": 4,
+        "source": "tool_result:inv-tool-3",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "083aaf76bf930b71",
+        "token_estimate": 572
+      },
+      {
+        "position": 5,
+        "source": "tool_result:inv-tool-4",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "2df04ec86188b71d",
+        "token_estimate": 572
+      },
+      {
+        "position": 6,
+        "source": "memory:memory-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "cf83964721fa653b",
+        "token_estimate": 369
+      },
+      {
+        "position": 7,
+        "source": "context_provider:workflow-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "1290f131626cddb4",
+        "token_estimate": 461
+      },
+      {
+        "position": 8,
+        "source": "mailbox:mailbox-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "9b1b2b2461080edc",
+        "token_estimate": 452
+      },
+      {
+        "position": 9,
+        "source": "runtime_control:control:retrieved_context_notice",
+        "role": "system",
+        "block_id": null,
+        "injection_point": "dynamic.append",
+        "semantic_type": "runtime_control",
+        "content_sha": "7958224160587adc",
+        "token_estimate": 265
+      }
+    ],
+    "exchange": [
+      {
+        "position": 0,
+        "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+        "role": "system",
+        "block_id": null,
+        "injection_point": "static.system.before",
+        "semantic_type": "instruction",
+        "content_sha": "471e3cb8462dc172",
+        "token_estimate": 262
+      },
+      {
+        "position": 1,
+        "source": "user_input:input-user-1",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "2f5cad017269fecf",
+        "token_estimate": 204
+      },
+      {
+        "position": 2,
+        "source": "model_output:model-call-1",
+        "role": "assistant",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "e3b0c44298fc1c14",
+        "token_estimate": 244
+      },
+      {
+        "position": 3,
+        "source": "tool_result:inv-tool-1",
+        "role": "tool",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "07ff5fd1ff1f0934",
+        "token_estimate": 290
+      },
+      {
+        "position": 4,
+        "source": "model_output:model-call-2",
+        "role": "assistant",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "e3b0c44298fc1c14",
+        "token_estimate": 244
+      },
+      {
+        "position": 5,
+        "source": "tool_result:inv-tool-2",
+        "role": "tool",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "d97048305d48da01",
+        "token_estimate": 290
+      },
+      {
+        "position": 6,
+        "source": "model_output:model-call-3",
+        "role": "assistant",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "e3b0c44298fc1c14",
+        "token_estimate": 244
+      },
+      {
+        "position": 7,
+        "source": "tool_result:inv-tool-3",
+        "role": "tool",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "dc26d6338e063c2b",
+        "token_estimate": 290
+      },
+      {
+        "position": 8,
+        "source": "model_output:model-call-4",
+        "role": "assistant",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "e3b0c44298fc1c14",
+        "token_estimate": 244
+      },
+      {
+        "position": 9,
+        "source": "tool_result:inv-tool-4",
+        "role": "tool",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "85bc91475ed47e4e",
+        "token_estimate": 290
+      },
+      {
+        "position": 10,
+        "source": "memory:memory-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "cf83964721fa653b",
+        "token_estimate": 369
+      },
+      {
+        "position": 11,
+        "source": "context_provider:workflow-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "1290f131626cddb4",
+        "token_estimate": 461
+      },
+      {
+        "position": 12,
+        "source": "mailbox:mailbox-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "9b1b2b2461080edc",
+        "token_estimate": 452
+      },
+      {
+        "position": 13,
+        "source": "runtime_control:control:retrieved_context_notice",
+        "role": "system",
+        "block_id": null,
+        "injection_point": "dynamic.append",
+        "semantic_type": "runtime_control",
+        "content_sha": "7958224160587adc",
+        "token_estimate": 265
+      }
+    ],
+    "fragment": [
+      {
+        "position": 0,
+        "source": "instruction:instruction:base:sha256:471e3cb8462dc172",
+        "role": "system",
+        "block_id": null,
+        "injection_point": "static.system.before",
+        "semantic_type": "instruction",
+        "content_sha": "471e3cb8462dc172",
+        "token_estimate": 262
+      },
+      {
+        "position": 1,
+        "source": "user_input:input-user-1",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "2f5cad017269fecf",
+        "token_estimate": 204
+      },
+      {
+        "position": 2,
+        "source": "tool_result:inv-tool-1",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "7008d72e06be7927",
+        "token_estimate": 572
+      },
+      {
+        "position": 3,
+        "source": "tool_result:inv-tool-2",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "24cb204d5e8560a6",
+        "token_estimate": 572
+      },
+      {
+        "position": 4,
+        "source": "tool_result:inv-tool-3",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "083aaf76bf930b71",
+        "token_estimate": 572
+      },
+      {
+        "position": 5,
+        "source": "tool_result:inv-tool-4",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "2df04ec86188b71d",
+        "token_estimate": 572
+      },
+      {
+        "position": 6,
+        "source": "memory:memory:memory-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "3f78d7c460dec0f0",
+        "token_estimate": 431
+      },
+      {
+        "position": 7,
+        "source": "context_provider:workflow-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "1290f131626cddb4",
+        "token_estimate": 461
+      },
+      {
+        "position": 8,
+        "source": "mailbox:mailbox-a",
+        "role": "user",
+        "block_id": null,
+        "injection_point": null,
+        "semantic_type": null,
+        "content_sha": "9b1b2b2461080edc",
+        "token_estimate": 452
+      },
+      {
+        "position": 9,
+        "source": "runtime_control:control:retrieved_context_notice",
+        "role": "system",
+        "block_id": null,
+        "injection_point": "dynamic.append",
+        "semantic_type": "runtime_control",
+        "content_sha": "7958224160587adc",
+        "token_estimate": 265
+      }
+    ]
+  },
+  "ordering_answers": [
+    {
+      "question": "Batch-scoped or full re-sort each build?",
+      "answer": "Full re-sort per build, batch-scoped over that build's contribution set: rule-placed contributions are grouped per injection point and sorted by (order, source_id) every build (builder.py:942-953). No persistent order is retained between builds.",
+      "evidence": "builder.py:942-953; probe rules R1/R2"
+    },
+    {
+      "question": "Later high-priority insertion before existing content?",
+      "answer": "Yes — smaller order sorts first; probe R1 shows a later-added order=5 contribution jumping ahead of an existing order=10 contribution, moving 3 existing blocks and collapsing the stable prefix to 1.",
+      "evidence": "probe rules.later_lower_order_insertion"
+    },
+    {
+      "question": "Same-source multi-contribution stability?",
+      "answer": "Both contributions are kept, in contribution order (stable sort); no dedupe, no instability beyond the inherited order (probe R2).",
+      "evidence": "probe rules.same_source_multi_contribution"
+    },
+    {
+      "question": "Determinism across pause/retry/resume?",
+      "answer": "The build is deterministic for identical inputs (R3 hash equal). Pause/retry/resume are not position-preserving: each model call rebuilds from current session state (engine.py:6230-6291) with no persisted block positions, so a resumed/retried call whose contribution set/order differs lands differing positions. Determinism != incremental stability.",
+      "evidence": "probe rules.determinism_same_inputs; engine.py:6230-6291"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-APP-01",
+      "title": "New tool results are inserted before Memory/Fragment contributions; unchanged tail shifts (Mode A)",
+      "class": "CONFIRMED (REPRODUCED via probe; mechanism traced in source)",
+      "severity": "High",
+      "evidence": "builder.py:955-973 (*tool_blocks 968, *default_memory 969, *default_fragments 970); probe series.fragment calls 6/9/12 (memory enters at call 4): stable prefix 3/4/5, moved 2/3/4, unchanged moved tokens 696/1,157/1,609; Memory A content_sha256 cf83964721fa653b... constant while position 3->4->5->6; default series call 12: 1,547 of 4,301 tokens (36.0%) moved; exchange series call 12: 1,547 of 4,149",
+      "mechanism": "The tool exchange grows left-to-right at the front of the dynamic tail; every un-placed memory/fragment/runtime-control block sits behind it and therefore slides right on each tool result. Identical bytes, new position.",
+      "cache_impact": "Measured in probe (reconstructed prompt): at call 12, 1,609 of 4,363 block tokens (36.9%) in the fragment series are identical-content blocks that moved. With a real provider prefix cache everything after the insertion point is a miss, so those tokens are re-billed per step on top of the genuinely new tool result (572 tokens). ESTIMATED with production fragment budgets (MAX_TOKEN_BUDGET=20_000; otakuneko_personal/retrieval.py:18): re-billed tail up to a few thousand tokens per call.",
+      "gaps": "Provider-internal prefix matching is unobservable (client JSON order != provider cache boundary); probe measures reconstructed prompt only. Exact production tail size needs live/raw runs (06/07)."
+    },
+    {
+      "id": "F-APP-02",
+      "title": "ContextUpdatePolicy.APPEND metadata does not mean append-only behavior",
+      "class": "CONFIRMED",
+      "severity": "Medium",
+      "evidence": "Rule defaults injection_point=DYNAMIC_APPEND, update_policy=APPEND (contracts/context.py:246-260); runtime control blocks set update_policy=APPEND (builder.py:501-506); but every build re-composes the full block sequence from current state (builder.py:955-973); no retained-position or append cursor anywhere in ContextBuilder.",
+      "mechanism": "APPEND is a declared contract/lifecycle intent consumed by metadata consumers; the builder behavior is a full rebuild (Mode A), so declared policy and provider-visible ordering diverge.",
+      "cache_impact": "None by itself; explains why the contract work did not produce a stable prefix — the expression was implemented as metadata, not as assembly behavior.",
+      "gaps": "Whether any downstream consumer (trace, compaction, inspector) relies on APPEND semantics was not audited here."
+    },
+    {
+      "id": "F-APP-03",
+      "title": "Assistant tool-call messages: invisible in non-reasoning mode, empty-content placeholder in exchange mode",
+      "class": "CONFIRMED (REPRODUCED)",
+      "severity": "Medium",
+      "evidence": "default/fragment series calls 2/5/8/11 are bit-identical to the previous build (snapshot_hash unchanged, blocks_identical=true); exchange series calls 2/5/8/11 add a model_output:model-call-N block with content_sha256=e3b0c44298fc1c14... (SHA-256 of the empty string), token_estimate=244 each. Source: _record_model_exchange returns early when ReasoningMode.DISABLED (engine.py:5862-5896); exchange rendering builder.py:869-873.",
+      "mechanism": "Without a continuation the client reconstructs the call sequence from its own exchange; with a continuation the assistant block is emitted with no text content, so its 244-token cost is message wrapper/scaffolding, not payload. Tool-call args live in assistant_tool_calls metadata (not content), which a provider adapter would serialize.",
+      "cache_impact": "Exchange mode pays ~244 tokens/call of empty envelope (4 calls ~= 976 tokens in probe), and each such block insertion shifts memory/control (F-APP-01). Non-reasoning mode: no context change for the assistant step (cache-neutral).",
+      "gaps": "Whether assistant_tool_calls args are emitted to the provider verbatim is the adapter's contract (07); not re-verified here."
+    },
+    {
+      "id": "F-APP-04",
+      "title": "Source-rule sorting is batch-scoped and re-sorted every build; a later lower-order insertion jumps before existing content",
+      "class": "CONFIRMED (REPRODUCED)",
+      "severity": "High (when rules are used)",
+      "evidence": "builder.py:942-953 (sorted(entries, key=(order, source_id)) per injection point, built per call from that build's contribution set). Probe rules.later_lower_order_insertion: build 1 = [instruction, memory-A(order 10), user_input, control]; after adding memory-B(order 5) the order becomes [instruction, memory-B, memory-A, user_input, control] — stable prefix collapses 3->1, first changed position 1, 3 existing blocks moved. rules.determinism_same_inputs.hash_equal=true; rules.same_content_different_order.hash_equal=false.",
+      "mechanism": "Priority is (order, source_id) ascending; higher priority = smaller order; insertion of a smaller-order contribution in a later build pushes previously placed content right. Sorting is over the current build's contributions only — not a persistent ordered list — so relative order is stable only while contribution set and keys are unchanged.",
+      "cache_impact": "Measured: rule-placed insertion at position 1 discards essentially the whole prompt prefix (stable prefix 1 block in probe). Every build is deterministic, but incremental stability requires stable (set, injection point, order).",
+      "gaps": "In the audited production composition the personal-memory contributor supplies no context_rules (engine.py:6210-6218 forwards only kernel bindings), so real traffic likely uses default slots (F-APP-01); rule behavior is reachable through registered source rules."
+    },
+    {
+      "id": "F-APP-05",
+      "title": "Same-source multi-contributions are not deduplicated",
+      "class": "CONFIRMED (REPRODUCED)",
+      "severity": "Low",
+      "evidence": "Probe rules.same_source_multi_contribution: two Memory A bodies with the same SourceRef(MEMORY, memory-a) are both emitted ([instruction, user_input, memory-a, memory-a, control]), in contribution order, both default and rule-placed.",
+      "mechanism": "default_memory/default_fragments are plain lists; _validate_source_rules only checks rule bindings (builder.py:906-916) and the rule-slot sort is stable, so duplicates survive. The engine (_contribute_context) drops duplicate ref_ids only across the provider result (engine.py:6886-6894); the memory-reader path is disabled when contributors exist (engine.py:6174) and does not dedupe memory_candidates.",
+      "cache_impact": "Duplicated tokens at a shifted position; low in the audited path.",
+      "gaps": "Provider (personal memory) dedupes by category so real duplicates are unlikely from provide; reader path has no dedupe but is mutually exclusive with contributors."
+    },
+    {
+      "id": "F-APP-06",
+      "title": "Deterministic != incrementally stable: same inputs rebuild identically, bigger inputs shift the tail",
+      "class": "CONFIRMED (REPRODUCED)",
+      "severity": "Medium",
+      "evidence": "rules.determinism_same_inputs.hash_equal=true; series.fragment calls 3/6/9/12 shift prefix 2->3->4->5 as tools arrive; Audit-04 S2 reorder probe shows same content with swapped order changes snapshot hash (prefix 2). Content hashes of moving blocks are unchanged across builds.",
+      "mechanism": "Build output is a pure function of (instruction, history/exchange, contributions, rules, budget): deterministic per input; any new tool message inserted before the dynamic tail changes positions of unchanged blocks.",
+      "cache_impact": "Observed 36.9% tail movement at the final probe call is the direct cost (F-APP-01). This is the distinction the Ctx-P1..P7 stable-prefix acceptance did not measure.",
+      "gaps": "Measured on reconstructed prompt only."
+    },
+    {
+      "id": "F-APP-07",
+      "title": "Ordinary dynamic blocks export no block id / semantic type / injection point; only instruction/summary/control do",
+      "class": "CONFIRMED",
+      "severity": "Low",
+      "evidence": "Probe rows: block_id=None, semantic_type=None, injection_point=None, zone=None for all but the instruction (static.system.before) and the runtime-control block (dynamic.append) (dynamic-append.json rows). Source: _block() builder.py:1509-1524 sets only role/content/trust/source/token estimate/metadata; enrichment only in _instruction_blocks (467-487), _runtime_control_block (489-506), summary path (1343-1345).",
+      "mechanism": "Block identity for caching/observability is SourceRef(<kind>:<ref_id>) + emitted sequence, not a stable block id; position is the only ordering key.",
+      "cache_impact": "None directly; prevents reliable per-block cache attribution in traces and is a prerequisite for pinned prefix + append tail (needs stable block identity).",
+      "gaps": "Snapshot hash encodes order, so identity changes when position changes."
+    },
+    {
+      "id": "F-APP-08",
+      "title": "Static instruction prefix and tool-definition baseline are genuinely frozen (EXPECTED, not a defect)",
+      "class": "EXPECTED",
+      "severity": "Low",
+      "evidence": "Instruction blocks emitted with ContextUpdatePolicy.FROZEN (builder.py:480-486); tool definitions captured once (session.tool_definitions) and a change fails the run with context_baseline_changed (engine.py:6138-6155); probe shows blocks 0-1 stable across all 12 builds of every series.",
+      "mechanism": "Positive: the only cheap, stable part of the prompt is the static head; it does not offset the dynamic-tail movement.",
+      "cache_impact": "None negative; static head is cache-stable.",
+      "gaps": "None."
+    }
+  ],
+  "report": "docs/audits/context-cache-optimization/03-dynamic-append-audit.md",
+  "probe_command": "cd backend; .\\.venv\\Scripts\\python.exe .artifacts\\cco-p0\\append\\probe_append.py",
+  "git_head": "bde3333618d14c3e7185208fc6a38da454cd1b73",
+  "generated_at": "2026-12-11T07:37:35.608972+00:00"
+}

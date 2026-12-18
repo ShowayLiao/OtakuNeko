@@ -1,0 +1,174 @@
+{
+  "case_id": "MEDIA-02",
+  "duration_ms": 112,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：MEDIA-02。两个外部源的评分都指向高口碑科幻作品。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"media_id\": \"media-004\"}"
+      },
+      "arguments_digest": "sha256:e6d8fe7d9b541307fbfe420d747ffc98dc7fb74d5dfe25e1e1a5febef0d5ae97",
+      "attempt": 1,
+      "capability_id": "source_bangumi",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:935413093bfbd47730b1dc90319fef2289e97e629357f56514f851cabc12002b",
+      "invocation_id": "inv-b01c31f8054e64af5c1eac7907b4e490258798d69f24cf1a2f2b519b162d4029",
+      "run_id": "run-9c826b41567645e19bf687fd5ca13de4",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"media_id\": \"media-004\"}"
+      },
+      "arguments_digest": "sha256:e6d8fe7d9b541307fbfe420d747ffc98dc7fb74d5dfe25e1e1a5febef0d5ae97",
+      "attempt": 1,
+      "capability_id": "source_tmdb",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:1f8b9241e314d964ff51f5a5ea3b060dbfa7953579b26a4450cf9f8e5cdabc0c",
+      "invocation_id": "inv-e042d5e19d1e3aa11c0dbd672272986d8b0dd1fb8677d576f4ef646d5744908d",
+      "run_id": "run-9c826b41567645e19bf687fd5ca13de4",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:d41574db771db3920e0b93536b77a0777db204823edfd0b90926e449bff4274a",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1422888,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 2700,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 112,
+    "effects_applied": 0,
+    "event_count": 12,
+    "failed_tool_calls": 0,
+    "input_tokens": 3240,
+    "model_calls": 3,
+    "output_tokens": 102,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 5,
+    "successful_tool_calls": 2,
+    "tool_calls": 2,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-9f251d8195a946aeb40885bc87384faf",
+      "run_id": "run-9c826b41567645e19bf687fd5ca13de4"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-a366090a427541ae866f6c67cd037836",
+      "run_id": "run-9c826b41567645e19bf687fd5ca13de4"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-e34b9be81cc14759ab9f86d9ff385e3d",
+      "run_id": "run-9c826b41567645e19bf687fd5ca13de4"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-9c826b41567645e19bf687fd5ca13de4"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-07960de16b2b4b258ec314f92e5ea158",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-b01c31f8054e64af5c1eac7907b4e490258798d69f24cf1a2f2b519b162d4029",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-e042d5e19d1e3aa11c0dbd672272986d8b0dd1fb8677d576f4ef646d5744908d",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

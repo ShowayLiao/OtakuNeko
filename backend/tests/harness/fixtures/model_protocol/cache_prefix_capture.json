@@ -1,0 +1,12 @@
+{
+  "stable_prefix": [
+    {"role": "system", "content": "Trusted policy prefix"},
+    {"role": "user", "content": "Stable reference data"}
+  ],
+  "messages": [
+    {"role": "system", "content": "Trusted policy prefix"},
+    {"role": "user", "content": "Stable reference data"},
+    {"role": "user", "content": "Search the catalog"}
+  ],
+  "tools": ["tool_0", "tool_1"]
+}

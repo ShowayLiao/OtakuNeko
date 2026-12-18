@@ -1,0 +1,247 @@
+{
+  "case_id": "CHAT-03",
+  "duration_ms": 172,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：CHAT-03-5。简洁版：按状态分组，评分优先。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:592ca08eddfde005ddb63ea22f09c2a950a117e602c60e6c6380c0ef08b2bdf4",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 2766243,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 5168,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 172,
+    "effects_applied": 0,
+    "event_count": 20,
+    "failed_tool_calls": 0,
+    "input_tokens": 7580,
+    "model_calls": 5,
+    "output_tokens": 198,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 5,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-f1e55b461e524ca5b01b8ea8dc1d39c4",
+      "run_id": "run-24b5a6665b294c78a00750e5e7d4f088"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-15574314ebc244d6a09ede548ea6ecdf",
+      "run_id": "run-29d68029cd464430a51b54ecae624950"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-065b8187fb624141aa554d9f6e2c2e3f",
+      "run_id": "run-db01d5c2f98c467c97ec8050c433e98b"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-b4c64cfb220f4e86834ae82e181acfea",
+      "run_id": "run-3e2b7a004be84a05ba1128d7a64bbd56"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-507b7cfd1e224364bb85b7291ee346cc",
+      "run_id": "run-f06b5c033da5423782a50a73eac96df3"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-24b5a6665b294c78a00750e5e7d4f088",
+    "run-29d68029cd464430a51b54ecae624950",
+    "run-db01d5c2f98c467c97ec8050c433e98b",
+    "run-3e2b7a004be84a05ba1128d7a64bbd56",
+    "run-f06b5c033da5423782a50a73eac96df3"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-c9a01655a8e04503803d7fb3f7027df3",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

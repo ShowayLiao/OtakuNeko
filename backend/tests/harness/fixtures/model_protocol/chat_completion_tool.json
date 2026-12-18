@@ -1,0 +1,26 @@
+{
+  "id": "chatcmpl-tool-1",
+  "object": "chat.completion",
+  "model": "fixture-model",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call-search-1",
+            "type": "function",
+            "function": {
+              "name": "tool_0",
+              "arguments": "{\"query\":\"science fiction\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": null
+}

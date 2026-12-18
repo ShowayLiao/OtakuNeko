@@ -1,28 +1,31 @@
 "use client";
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { MessageSquare, Grid, CalendarDays, UserCircle, Settings } from 'lucide-react';
+import { MessageSquare, Grid, CalendarDays, Settings } from 'lucide-react';
 import { ActionIcon, Flexbox, SideNav } from '@lobehub/ui';
 import { theme } from 'antd';
-import { ThemeSwitcher } from '@/features/Theme/ThemeSwitcher';
 import { ThemeModeSwitcher } from '@/features/Theme/ThemeModeSwitcher';
+import { SETTINGS_APPEARANCE_PATH } from '@/features/Settings/nav';
 
 export const DesktopSidebar = () => {
   const pathname = usePathname();
   const router = useRouter();
   const { token } = theme.useToken();
-  const [activeKey, setActiveKey] = useState<string>(pathname || '');
+  // 以路由为唯一高亮来源，避免导航栏之外的跳转（如头像菜单进入模型管理）
+  // 停留在旧本地状态上，导致多个图标同时高亮。
+  const activeKey = pathname || '';
+  const isSettingsActive = Boolean(
+    pathname?.startsWith('/console') || pathname?.startsWith('/settings'),
+  );
 
   const handleSelect = (key: string) => {
-    setActiveKey(key);
     router.push(key);
   };
 
   return (
     <SideNav
       style={{
-        background: token.colorBgContainer,
-        borderRight: `1px solid ${token.colorBorder}`,
+        background: "var(--surface-navigation)",
+        borderRight: "1px solid var(--border-subtle)",
         height: '100vh'
       }}
       topActions={
@@ -48,13 +51,6 @@ export const DesktopSidebar = () => {
             onClick={() => handleSelect('/Timetable')}
             size="large"
           />
-          <ActionIcon
-            active={activeKey === '/Personal'}
-            color={activeKey === '/Personal' ? token.colorPrimary : undefined}
-            icon={UserCircle}
-            onClick={() => handleSelect('/Personal')}
-            size="large"
-          />
         </>
       }
       bottomActions={
@@ -63,14 +59,15 @@ export const DesktopSidebar = () => {
           gap={8}
           style={{ padding: '8px 0' }}
         >
-          <ThemeSwitcher />
           <ThemeModeSwitcher />
           <ActionIcon
-            active={activeKey === '/settings'}
-            color={activeKey === '/settings' ? token.colorPrimary : undefined}
+            active={isSettingsActive}
+            color={isSettingsActive ? token.colorPrimary : undefined}
             icon={Settings}
-            onClick={() => handleSelect('/settings')}
+            onClick={() => handleSelect(SETTINGS_APPEARANCE_PATH)}
             size="large"
+            aria-label="自定义设置"
+            title="自定义设置"
           />
         </Flexbox>
       }

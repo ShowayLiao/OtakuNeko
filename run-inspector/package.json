@@ -1,0 +1,32 @@
+{
+  "name": "run-inspector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone read-only Harness Run Inspector (RI4-RI7).",
+  "packageManager": "pnpm@11.0.9",
+  "scripts": {
+    "dev": "node --require ./scripts/sandbox-compat.cjs ./node_modules/vite/bin/vite.js",
+    "build": "node --require ./scripts/sandbox-compat.cjs ./node_modules/vite/bin/vite.js build",
+    "preview": "node --require ./scripts/sandbox-compat.cjs ./node_modules/vite/bin/vite.js preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --require ./scripts/sandbox-compat.cjs ./node_modules/vitest/vitest.mjs run",
+    "test:watch": "node --require ./scripts/sandbox-compat.cjs ./node_modules/vitest/vitest.mjs"
+  },
+  "dependencies": {
+    "@xyflow/react": "12.12.1",
+    "elkjs": "0.12.2",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "zustand": "5.0.11"
+  },
+  "devDependencies": {
+    "@testing-library/react": "16.3.2",
+    "@types/react": "19.2.13",
+    "@types/react-dom": "19.2.3",
+    "jsdom": "29.1.1",
+    "typescript": "5.9.3",
+    "vite": "8.1.5",
+    "vitest": "4.1.10"
+  }
+}

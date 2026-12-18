@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenUI 交互卡片与富内容协议 v2 工程报告 · 2026-12-15</title>
+<style>
+
+:root{--navy:#12213d;--ink:#17233b;--muted:#5d6b82;--line:#dfe6f0;--bg:#f3f6fb;--card:#ffffff;--teal:#0e9f8a;--teal-dark:#0a7567;--red:#d9534f;--red-dark:#b23a36;--amber:#c77a12;--blue:#2563eb;--soft-teal:#e9f8f4;--soft-red:#fdf0ee;--soft-amber:#fff7e8;--soft-blue:#edf3ff;--shadow:0 8px 28px rgba(18,33,61,.08)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.72;font-size:15.5px;-webkit-font-smoothing:antialiased}
+a{color:var(--teal-dark);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;font-size:.88em;background:#eef2f8;color:#243b63;padding:.12em .42em;border-radius:5px;overflow-wrap:anywhere}
+.hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(circle at 88% 12%,rgba(20,184,166,.34),transparent 34%),radial-gradient(circle at 8% 100%,rgba(37,99,235,.3),transparent 36%),linear-gradient(128deg,#0a1730 0%,#10294d 50%,#0a4951 100%);padding:58px 0 44px}
+.hero:after{content:"";position:absolute;right:-90px;top:-130px;width:420px;height:420px;border-radius:50%;border:1px solid rgba(255,255,255,.12)}
+.wrap{width:min(1180px,calc(100% - 40px));margin:0 auto}
+.kicker{font-size:12.5px;letter-spacing:.18em;text-transform:uppercase;color:#75e3d3;font-weight:700;margin-bottom:13px}
+h1{font-size:clamp(31px,4.3vw,50px);line-height:1.24;letter-spacing:-.02em;margin:0 0 14px;max-width:900px;font-weight:780}
+.subtitle{color:#c8d8eb;font-size:17px;max-width:820px;margin:0 0 25px}
+.meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);padding:5px 12px;border-radius:999px;font-size:12.5px;color:#e5eef8;backdrop-filter:blur(4px)}
+.pill strong{color:#fff}
+.pill.good{border-color:rgba(63,226,190,.42);background:rgba(15,166,140,.18);color:#bdf8ec}
+.pill.warn{border-color:rgba(251,191,36,.45);background:rgba(217,140,31,.18);color:#ffe7bd}
+main{padding:32px 0 70px}
+.toc{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:0 0 28px}
+.toc a{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;color:var(--ink);box-shadow:0 2px 8px rgba(18,33,61,.035);display:flex;gap:9px;align-items:center;font-size:13.5px;font-weight:650;transition:.16s}
+.toc a:hover{border-color:#8bdacd;color:var(--teal-dark);text-decoration:none;transform:translateY(-1px)}
+.toc .n{display:grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:var(--soft-teal);color:var(--teal-dark);font-size:12px;font-weight:800}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:0 0 24px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:21px 21px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi:before{content:"";position:absolute;left:0;top:0;width:100%;height:4px;background:linear-gradient(90deg,var(--teal),#55d7c1)}
+.kpi.red:before{background:linear-gradient(90deg,var(--red),#f29b77)}
+.kpi.blue:before{background:linear-gradient(90deg,var(--blue),#7db5ff)}
+.kpi.amber:before{background:linear-gradient(90deg,var(--amber),#f5c76b)}
+.kpi .label{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:.03em}
+.kpi .value{font-size:31px;line-height:1.25;font-weight:800;letter-spacing:-.025em;margin:7px 0 3px;color:var(--navy)}
+.kpi .value small{font-size:16px;font-weight:700;color:var(--muted)}
+.kpi .desc{font-size:12.5px;color:var(--muted);line-height:1.6}
+.kpi .delta{color:var(--teal-dark);font-weight:750}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:27px 29px;margin:0 0 21px;box-shadow:var(--shadow);scroll-margin-top:18px}
+.card h2{font-size:24px;line-height:1.35;letter-spacing:-.015em;margin:0 0 4px;color:var(--navy);display:flex;align-items:center;gap:10px}
+.card h2 .idx{display:inline-grid;place-items:center;width:31px;height:31px;border-radius:9px;background:var(--navy);color:#fff;font-size:13.5px;font-weight:800;flex:none}
+.card h3{font-size:17px;margin:25px 0 8px;color:var(--navy)}
+.card h4{font-size:14.5px;margin:17px 0 6px;color:var(--navy)}
+.lead{color:#31415d;font-size:16px;margin:8px 0 17px}
+.muted{color:var(--muted)}
+.small{font-size:12.8px;line-height:1.65}
+.callout{border-left:4px solid var(--teal);background:linear-gradient(90deg,var(--soft-teal),#f8fdfb);border-radius:0 12px 12px 0;padding:16px 19px;margin:17px 0}
+.callout.warn{border-left-color:var(--amber);background:linear-gradient(90deg,var(--soft-amber),#fffdf8)}
+.callout.danger{border-left-color:var(--red);background:linear-gradient(90deg,var(--soft-red),#fffafa)}
+.callout.blue{border-left-color:var(--blue);background:linear-gradient(90deg,var(--soft-blue),#fafcff)}
+.callout .title{font-weight:750;margin-bottom:3px;color:var(--navy)}
+.callout p{margin:3px 0}
+.verdict{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;border:1px solid #bfe8df;background:linear-gradient(110deg,#f1fcf9,#fff);border-radius:15px;padding:19px 22px;margin:4px 0 20px}
+.verdict .mark{font-size:15px;font-weight:800;color:var(--teal-dark);text-transform:uppercase;letter-spacing:.05em}
+.verdict p{margin:0;font-size:15.5px;color:#213753}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.mini{border:1px solid var(--line);border-radius:13px;padding:16px 17px;background:#fcfdff}
+.mini .tag{font-size:11.5px;font-weight:750;letter-spacing:.08em;color:var(--teal-dark);margin-bottom:6px}
+.mini h4{margin:0 0 5px;font-size:15px}
+.mini p{margin:0;font-size:13.5px;color:#3d4c65}
+.mini.red .tag{color:var(--red-dark)}
+.mini.amber .tag{color:var(--amber)}
+.table-wrap{overflow-x:auto;margin:13px 0 9px;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13.8px}
+th{background:#f0f4fa;color:#3a4b65;text-align:left;font-weight:700;padding:11px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 13px;border-bottom:1px solid #edf1f6;vertical-align:top}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#fafcff}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:750;line-height:1.65;white-space:nowrap}
+.tag.pass{background:#e3f7ef;color:#08795e}
+.tag.fail{background:#fde9e6;color:#a5322d}
+.tag.warn{background:#fff1d6;color:#96600e}
+.tag.neutral{background:#eaf0f9;color:#435675}
+.tag.blue{background:#e7f0ff;color:#2056b3}
+.big-change{display:inline-flex;align-items:baseline;gap:7px;color:var(--teal-dark);font-weight:800}
+.arrow{color:#8a98ab;padding:0 4px}
+.bars{display:flex;flex-direction:column;gap:11px;margin:16px 0 6px}
+.bar-row{display:grid;grid-template-columns:175px 1fr 95px;gap:11px;align-items:center;font-size:13px}
+.bar-track{background:#eaf0f5;height:14px;border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#0e9f8a,#49cdb8);min-width:2px}
+.bar-fill.red{background:linear-gradient(90deg,#d9534f,#f19679)}
+.bar-fill.blue{background:linear-gradient(90deg,#2563eb,#67a4ff)}
+.bar-fill.amber{background:linear-gradient(90deg,#d98c1f,#f4c35c)}
+.bar-value{text-align:right;font-weight:750;font-variant-numeric:tabular-nums}
+.chart-box{border:1px solid var(--line);border-radius:14px;padding:16px 15px 9px;background:#fff;margin:15px 0 9px}
+.chart-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin:0 4px 4px}
+.chart-title{font-weight:750;color:var(--navy);font-size:14.5px}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+svg{display:block;width:100%;height:auto}
+.axis-label{fill:#627189;font-size:11.5px;font-family:inherit}
+.axis-title{fill:#627189;font-size:12px}
+.chart-note{fill:#627189;font-size:11.5px}
+.chart-note.warning{fill:#9a5d0c;font-weight:650}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0 4px}
+.tab{padding:4px 11px;border-radius:8px;font-size:12px;font-weight:700;background:#eef3fa;color:#485b76}
+.tab.good{background:var(--soft-teal);color:var(--teal-dark)}
+.tab.warn{background:var(--soft-amber);color:#925b0f}
+.tab.bad{background:var(--soft-red);color:#9e302b}
+.flow{display:grid;grid-template-columns:1fr 26px 1fr 26px 1fr 26px 1fr;gap:6px;align-items:stretch;margin:15px 0 7px}
+.flow .step{border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:#fbfdff}
+.flow .step .num{font-size:11px;color:var(--teal-dark);font-weight:800;letter-spacing:.08em}
+.flow .step strong{display:block;margin:3px 0 3px;font-size:13.5px}
+.flow .step span{font-size:12px;color:var(--muted);line-height:1.55;display:block}
+.flow .sep{display:grid;place-items:center;color:#8ba3b7;font-weight:800}
+ul.clean{margin:8px 0 10px;padding:0;list-style:none}
+ul.clean li{position:relative;padding-left:19px;margin:6px 0}
+ul.clean li:before{content:"";position:absolute;left:2px;top:.68em;width:6px;height:6px;border-radius:50%;background:var(--teal)}
+ul.clean.warn li:before{background:var(--amber)}
+ul.clean.danger li:before{background:var(--red)}
+ul.clean.blue li:before{background:var(--blue)}
+.check-grid{display:grid;grid-template-columns:140px 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0 4px}
+.check-grid>div{padding:11px 14px;border-bottom:1px solid #edf1f6}
+.check-grid>div:nth-last-child(-n+2){border-bottom:0}
+.check-grid .key{background:#f5f8fc;color:#495b75;font-weight:700;font-size:13px}
+.metric-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:13px 0 6px}
+.metric{border-radius:12px;background:#f6f9fd;border:1px solid #e4ebf4;padding:12px 13px}
+.metric .m-label{font-size:11.5px;color:var(--muted)}
+.metric .m-value{font-size:19px;font-weight:800;color:var(--navy);letter-spacing:-.01em;line-height:1.4}
+.metric .m-change{font-size:12px;font-weight:750;color:var(--teal-dark)}
+.metric.red .m-change{color:var(--red-dark)}
+code.block{display:block;background:#0d1d35;color:#dbeafe;padding:13px 15px;border-radius:10px;line-height:1.65;white-space:pre-wrap;word-break:break-word;font-size:12.2px;margin:9px 0 4px}
+.files{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.file{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:#fcfdff}
+.file .path{font-family:"SFMono-Regular",Consolas,monospace;font-size:12px;color:#1b4c80;font-weight:650;overflow-wrap:anywhere}
+.file .why{font-size:12.5px;color:var(--muted);margin-top:3px}
+footer{color:#667892;font-size:12.5px;padding:0 0 38px;text-align:center}
+.divider{height:1px;background:linear-gradient(90deg,var(--line),transparent);margin:22px 0}
+.section-sub{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--teal-dark);font-weight:800;margin:22px 0 3px}
+@media(max-width:980px){.kpis{grid-template-columns:1fr 1fr}.toc{grid-template-columns:1fr 1fr}.flow{grid-template-columns:1fr 1fr}.flow .sep{display:none}.grid3{grid-template-columns:1fr}.metric-strip{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){.wrap{width:min(100% - 24px,1180px)}.hero{padding:38px 0 32px}.kpis,.toc,.grid2,.files,.metric-strip{grid-template-columns:1fr}.card{padding:21px 17px}.verdict{grid-template-columns:1fr;gap:5px}.bar-row{grid-template-columns:120px 1fr 82px}.flow{grid-template-columns:1fr}.check-grid{grid-template-columns:110px 1fr}}
+@media print{body{background:#fff;font-size:11pt}.hero{padding:24px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{box-shadow:none;break-inside:avoid;border-color:#d5dce8}.toc{display:none}main{padding-top:15px}.kpi,.callout,.chart-box,.table-wrap{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+
+main .card table td strong{color:var(--navy)}
+main .card code{overflow-wrap:anywhere}
+@media(max-width:980px){.toc{grid-template-columns:1fr 1fr}}
+
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">OtakuNeko Harness · GenUI &amp; Rich Content Engineering</div>
+    <h1>GenUI 交互卡片与富内容协议 v2 工程报告</h1>
+    <p class="subtitle">从纯文本回答到可交互卡片、可布局富内容与可追溯引用——本次新增的全部功能、问题是什么、改进了什么、最终结果是什么，以及 P1/P2、第三轮 P0/围栏/能力缓存/Fake E2E 与第四轮 HTTP 客户端错误码传递修复后的最终验收记录。</p>
+    <div class="meta">
+      <span class="pill"><strong>报告日期</strong> 2026-12-16（第四轮收尾修订验收）</span>
+      <span class="pill"><strong>提交链</strong> GenUI b657304 + 凭据忽略 6e3fea7（父 030d1fd，已提交）</span>
+      <span class="pill good"><strong>v2 契约</strong> Accepted 2.0 · v1 Proposed</span>
+      <span class="pill good"><strong>后端定向</strong> 308 passed · 上下文 199 passed</span>
+      <span class="pill good"><strong>前端定向</strong> 20 文件 / 357 passed</span>
+      <span class="pill warn">真实模型矩阵 NOT RUN</span>
+      <span class="pill good"><strong>Chromium 验收</strong> 用户实测 24 passed / 1 skipped</span>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <nav class="toc" aria-label="目录">
+    <a href="#summary"><span class="n">01</span>执行摘要与最终状态</a>
+    <a href="#problem"><span class="n">02</span>问题是什么</a>
+    <a href="#scope"><span class="n">03</span>交付范围与架构</a>
+    <a href="#features"><span class="n">04</span>功能与问题→改进→结果</a>
+    <a href="#repair"><span class="n">05</span>修复轮：P1/P2 逐项验收</a>
+    <a href="#evidence"><span class="n">06</span>最终验证证据</a>
+    <a href="#corrections"><span class="n">07</span>旧报告更正与治理</a>
+    <a href="#limits"><span class="n">08</span>真实模型、E2E 与边界</a>
+    <a href="#cache"><span class="n">09</span>上下文缓存与提交状态</a>
+    <a href="#qa"><span class="n">10</span>专家追问 Q&amp;A</a>
+    <a href="#repro"><span class="n">11</span>复现命令与资产清单</a>
+  </nav>
+
+  <section class="kpis" id="summary" aria-label="核心指标">
+    <div class="kpi"><div class="label">GenUI 交互输出 v1</div><div class="value">9 <small>原语</small></div><div class="desc">ChoiceGroup / DatePicker / Button 等九种受限原语<br>草稿引用 <code>ui_selection</code>，服务端重授权</div></div>
+    <div class="kpi blue"><div class="label">Rich Content v2</div><div class="value">22 <small>节点类型</small></div><div class="desc">5 容器 + 14 内容 + 3 交互<br>单行 48 KiB · 无每回答固定块数上限</div></div>
+    <div class="kpi"><div class="label">最终离线/组件层回归</div><div class="value">305 <small>后端</small> · 332 <small>前端</small></div><div class="desc">后端 13 模块 / 前端 18 文件；<code>tsc</code>、Ruff、mypy、生成器检查通过</div></div>
+    <div class="kpi amber"><div class="label">修复轮关闭</div><div class="value">P1 7 · P2 9 <small>+ 第三轮 P0 1 / P1 2 / P2 1 + 第四轮 P1 1</small></div><div class="desc">含围栏错位、校验漂移、撤销、跨轮选择、指令合并、withheld_facts、v1 围栏、能力缓存失效及 HTTP 错误码传递、Fake E2E 预算<br><strong>未完成：真实模型受控矩阵、跨浏览器/无障碍</strong></div></div>
+  </section>
+
+  <article class="card">
+    <div class="verdict"><div class="mark">核心结论</div><p>GenUI 已不只是“聊天里出卡”的演示：已形成 <strong>能力协商 → 协议注入 → 单行 JSON 流式解析/双端严格校验 → 历史摘要与持久化 → 本地草稿 → 服务端重新授权 → 下一轮及后续轮次模型上下文</strong> 的完整闭环。Rich Content v2 在此基础上增加了 22 类节点、媒体/图表/表格/流程/知识内容、真实来源约束与自动布局。</p></div>
+    <p class="lead">本报告基于 <strong>2026-12-16 第四轮收尾修订后的工作树</strong>（上下文缓存改进已作为 <code>6ee4733</code> 独立提交、上下文修复 <code>f7a4df6</code> 与恢复一致性修复 <code>030d1fd</code> 已独立提交；GenUI 独立提交 <code>b657304</code> 已基于 <code>030d1fd</code> 落库（含第四轮修复与最终报告），凭据忽略规则作为 <code>6e3fea7</code> 紧随提交）。前两轮修复关闭了 P1 7 项 / P2 9 项；第三轮关闭了并行上下文修改引入的 <strong>P0 <code>withheld_facts</code> 参数链</strong>、<strong>v1 围栏错位</strong>、<strong>当前页面能力缓存过期</strong>与 <strong>Fake E2E 预算/断言问题</strong>，并补入用户本轮实际 Chromium 浏览器验收结果（24 项通过、1 项桌面跳过由移动端专项覆盖），以及第四轮收尾：HTTP 客户端公开 GenUI 错误码传递、<code>reference_invalid</code> 固定原因过滤、附件与 GenUI 不可用错误区分。此前报告中的不准确口径（例如把测试默认估算器的 6195 tokens 当成浏览器口径）继续保留更正说明。<strong>旧报告保留为历史记录，本报告是修复后的最终验收口径。</strong></p>
+    <div class="callout warn"><div class="title">先说清楚：什么已验证，什么不能宣称</div><p><strong>已验证：</strong>协议、双端校验、块序号/引用重授权、撤销、跨轮选择值、指令组件合并、部署关闭降级、设置/动效/焦点、HTTP 参数严格校验、v1/v2 共用围栏状态机、HTTP 客户端能力错误码传递与能力变化错误即时失效缓存、<code>withheld_facts</code> 参数链——由离线单测、集成测试与真实 HTTP 客户端链路复核；用户最终在当前工作树直接执行 Chromium 桌面 Mock、移动日期、v1 Fake 与 v2 Fake 验收：<strong>24 passed / 1 skipped</strong>（桌面跳过的移动端专用用例已由专项单独通过，未经临时修补；详见 §08）。<br><strong>未验证/不能宣称：</strong>真实模型 10 场景遵循率、自动决策正确率、误出卡率、编造数据率、真实 token 成本/延迟；Firefox/WebKit/屏幕阅读器/LCP/INP；独立隐私安全审计；旧二进制回滚降级；完整生产环境浏览器回归。以上在 §08 逐项列明。</p></div>
+  </article>
+
+  <section class="card" id="problem">
+    <h2><span class="idx">02</span>问题是什么？为什么做 GenUI 和富内容 v2？</h2>
+    <p class="lead">不是“为了炫技加卡片”，而是主聊天只有 Markdown，无法低歧义地表达选择、日期、作品卡片、对比、图表与流程，也无法让用户的选择安全地进入下一轮。</p>
+    <div class="grid2">
+      <div class="mini red"><div class="tag">原始问题 A · 交互</div><h4>纯文本里问选项，模型和用户都容易误读</h4><p>多选偏好、日期、有限选项只能写成长段落；用户回复靠自然语言，模型无法可靠知道“哪些被选中、哪些被删除”，用户也无法确认草稿到底会提交什么。让模型输出 JSON 再要求用户手工拼装同样不可接受。</p></div>
+      <div class="mini red"><div class="tag">原始问题 B · 内容表达</div><h4>影视/动漫推荐、对比、数据与流程没有结构化呈现</h4><p>Markdown 表格与图片无法承载海报、评分来源、演职员、可追溯的 provider id、交互控件、响应式布局；模型自由写 HTML 又会引入 XSS 与不可控样式。</p></div>
+      <div class="mini amber"><div class="tag">原始问题 C · 真实模型遵循</div><h4>v2 早期真实样本暴露出协议鲁棒性问题</h4><p>真实观察中模型曾写出：缺省 <code>source_name</code>、完整 JSON 后多一个 <code>}</code>、表格用字符串列/行简写、<code>PersonProfile.facts/works</code> 字符串数组、数字开头 option value、<code>Button.sources</code> 填 option value、<code>Timeline/ProcessSteps</code> 字符串条目、<code>Chart.source</code> 超 24 字符、超过 6 块的长回答、<code>KnowledgeCard.points</code> 超过 8 条。这些都需要在“指令 + 确定性归一化 + 安全边界”间取舍，不能靠放宽安全约束硬吃。</p></div>
+      <div class="mini blue"><div class="tag">原始问题 D · 工程与验收</div><h4>旧报告与实际代码/测试存在漂移</h4><p>旧报告保留 6 块/回答、2541 字符指令等历史值；部分性能/重构/按需加载/无提示词 E2E 的断言缺少可复现证据；前后端校验与围栏状态机出现行为漂移。修复轮把这些当作正式问题处理，而不是继续堆新功能。</p></div>
+    </div>
+    <h3>设计目标（贯穿全部实现）</h3>
+    <ul class="clean">
+      <li><strong>不增加模型调用、不搞前端关键词路由</strong>：是否出卡由模型在同一轮里按固定注入指令的决策表决定；指令作为稳定 <code>EXTENSION_PROTOCOL</code> 组件进入可信指令区。</li>
+      <li><strong>模型输出不授予权限</strong>：卡片按钮唯一动作是把选择加入 Composer 本地草稿；不自动发送、不建 Run、不调工具、不审批。只有用户确认发送后，服务端才按已提交 assistant 正文重新解析并重新授权。</li>
+      <li><strong>默认安全降级</strong>：非法/超限/未知节点/坏 URL/HTML/控制字符只降级当前块或行，不显示原始协议 JSON，不吞相邻正文；UI 用 React 纯文本渲染，禁止 <code>dangerouslySetInnerHTML</code>。</li>
+      <li><strong>版本与历史兼容</strong>：v1 与 v2 各用独立前缀、解析器与消息版本标记；旧客户端/旧消息/关闭开关按可读文本降级；不修改权威正文。</li>
+      <li><strong>上下文可控</strong>：模型可见历史用确定性摘要，不每轮重灌整段卡片 JSON；用户选择进入当轮与后续轮次的明确投影。</li>
+    </ul>
+  </section>
+
+  <section class="card" id="scope">
+    <h2><span class="idx">03</span>交付范围与架构：这次到底新增了什么？</h2>
+
+    <h3>3.1 能力协商、Run 级启用与持久化</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>层</th><th>实现</th><th>关键行为</th></tr></thead>
+      <tbody>
+        <tr><td>能力端点</td><td><code>POST /api/v2/agent/models/capabilities</code>（实际路由为 POST；旧契约笔误写 GET 已在本报告纠正）</td><td>开关开启时顶层返回 <code>genui: {spec_versions:[1,2]}</code>；关闭时完全省略 <code>genui</code>。客户端取双方共有版本中的最高版（v2 客户端默认 v2）。</td></tr>
+        <tr><td>Run 请求</td><td><code>POST /api/v2/runs</code> 顶层可选 <code>genui:{spec_version:1|2}</code></td><td>缺失 = 普通 Run，不注入/不解析/不接受 <code>ui_selection</code>。显式 <code>null</code>、非对象、未知键、布尔/浮点/字符串/不支持版本 → 400 <code>invalid_request</code>；部署关闭时合法版本 → 400 <code>genui_unavailable</code>。字段不进 <code>input</code>。</td></tr>
+        <tr><td>准入与恢复</td><td><code>RunRequest.run_options["genui"]</code> 随 run admission 持久化（Journal schema 18 不变）</td><td>参与准入指纹、重试、崩溃恢复；重试请求必须再次携带 <code>genui</code> 才启用（per-Run 事实）。<code>ExecutionContext.genui_spec_version</code> 从持久化事实重建。</td></tr>
+        <tr><td>Transcript</td><td><code>transcript_entries.interactive_ui_version</code> 可空列（schema 15，旧行 NULL）</td><td>assistant 条目记录该 Run 启用的版本；DTO 暴露 <code>genui:{spec_version:N}</code>；历史版本标记始终保留，即使部署开关关闭也返回（由前端按当前能力降级）。</td></tr>
+        <tr><td>部署开关</td><td><code>OTAKUNEKO_GENUI_ENABLED</code>（默认开启；<code>0/false/off</code> 关闭）</td><td>关闭：能力端点无 genui、拒绝新 Run 的 genui 协商；历史不重写，客户端按当前能力把 v1/v2 历史卡片降级为可读摘要且不可交互。</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>3.2 两代线协议与限制</h3>
+    <div class="grid2">
+      <div class="mini"><div class="tag">GENUI V1 · 交互卡片（Proposed，只读维护）</div><h4>单行 <code>:::otaku-ui-v1 </code> + JSON</h4><p>根必须是 Stack；9 原语：Stack/Row/Grid/Heading/Text/Divider/ChoiceGroup/DatePicker/Button。单行 ≤16 KiB，每回答最多 6 块，深度 ≤6，节点 ≤60，children ≤12，选项 ≤20，sources ≤6。未知属性/类型/动作、HTML、控制字符、纯空白文本、非法日期、重复控件/选项、越界默认值、悬空来源 → 整行非法。历史无版本标记的相同字符串不解析。</p></div>
+      <div class="mini blue"><div class="tag">RICH CONTENT V2 · 内容富媒体（Accepted 2.0）</div><h4>单行 <code>:::otaku-ui-v2 </code> + JSON</h4><p>22 节点：容器 Stack/Row/Grid/Carousel/SplitView；内容 Heading/Text/Divider/Image/MediaCollection/MediaDetail/ComparisonTable/DataTable/Chart/Timeline/ProcessSteps/PersonProfile/KnowledgeCard/Stats；交互 ChoiceGroup/DatePicker/Button。单行 ≤48 KiB、深度 ≤6、节点 ≤80；<strong>每回答不设固定块数上限</strong>；只取首个完整根对象，尾部多余字符丢弃但不修补截断/非法对象。v1 与 v2 各有独立版本、前缀和解析器，按消息版本选择，不猜测。</p></div>
+    </div>
+    <p class="small muted">围栏规则（修复后双端一致）：最多 3 个空格缩进的 3 个及以上反引号/波浪线开围栏；关闭必须同字符、长度不短于开围栏且除尾随空白外无其他内容。四空格/Tab 缩进、引用块、行内出现的前缀均不解析。开围栏行按正文处理；围栏内所有行包括协议样例行都不会成为卡片。</p>
+
+    <h3>3.3 信任边界与安全设计</h3>
+    <div class="grid3">
+      <div class="mini"><div class="tag">DOM/URL</div><h4>只渲染受控组件与纯文本</h4><p>无 <code>eval</code>/<code>innerHTML</code>/<code>dangerouslySetInnerHTML</code>/事件属性/任意 CSS/任意 URL。v2 URL 只允许 https、无 userinfo、非 IP、默认 443 端口、精确白名单或子域：<code>image.tmdb.org</code>、<code>www.themoviedb.org</code>、<code>themoviedb.org</code>、<code>lain.bgm.tv</code>、<code>api.bgm.tv</code>、<code>bgm.tv</code>、<code>bangumi.tv</code>。前端校验、前端渲染守卫、后端校验三方统一。</p></div>
+      <div class="mini"><div class="tag">内容文本</div><h4>HTML/控制字符/纯空白拒绝</h4><p>v2 与修复后的 v1 都拒绝常见 HTML/SVG/MathML 标签（大小写不敏感，含注释与 DOCTYPE 形态）、C0/DEL 控制字符和纯空白文本；普通数学比较（<code>a &lt; b and c &gt; d</code>）不再被误杀。文本长度按 Unicode 码点计数，JS 与 Python 一致。</p></div>
+      <div class="mini"><div class="tag">引用重授权</div><h4>服务端只信已提交正文</h4><p><code>ui_selection</code> 的 <code>message_id/revision_id/block_index/control_id/values</code> 全部由服务端按当前身份/租户/会话读取已提交 assistant 条目后重新解析校验：角色、版本标记、<code>source_version</code> 相等、控件存在且被按钮 sources 覆盖、选项成员、单选/多选、真实日历与 min/max。任一失败整条请求拒绝（coarse <code>reference_unavailable/stale/ui_invalid/type_unavailable</code>），不静默剔除后发送，不调用模型。</p></div>
+    </div>
+    <div class="callout blue"><div class="title">原始 JSON 为什么不从 Transcript/API/事件里删掉？</div><p>这是有意保留的架构：历史恢复要按原始正文重建卡片与重新授权；<code>source_version</code>、引用解析、审计与事件投影都依赖权威原文。安全口径是：<strong>UI 不显示无效/原始协议 JSON，模型历史使用确定性摘要；但权威 Transcript、<code>GET run status</code> 的 <code>final_answer</code>、<code>run.completed</code> 公开事件仍包含原文</strong>（事件只做 6000 字符截断并标 <code>final_answer_truncated</code>）。修复轮没有、也不应该为了迎合旧报告措辞而删除权威原文。</p></div>
+
+    <h3>3.4 历史、上下文与多轮记忆</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>场景</th><th>模型实际看到什么</th><th>设计说明</th></tr></thead>
+      <tbody>
+        <tr><td>assistant 卡片历史</td><td>v2 摘要示例：<code>[富内容：MediaCollection《…》(3)：…]</code>；v1：<code>[interactive ui v1: …]</code></td><td>确定性纯函数；每块摘要 ≤600 字符；同一条 assistant 的全部摘要/占位符共享 6000 字符预算，超出折叠为确定性省略标记；不重灌原始 JSON。围栏/缩进示例、行内提及不参与投影。</td></tr>
+        <tr><td>assistant 摘要包含全部选项</td><td>ChoiceGroup 摘要列出卡片提供的所有选项（如 悬疑/科幻/喜剧）</td><td>这是合理设计：助手历史应反映它曾向用户展示的内容，用户才能与后续“我选了悬疑、科幻”区分；修复轮保留全部选项。</td></tr>
+        <tr><td>用户提交选择的当轮（Run2）</td><td>独立 untrusted user 引用块：<code>[referenced ui_selection: ref] 电影类型</code> + <code>电影类型：悬疑、科幻</code></td><td>不含未选中项、不含原始 JSON；备注作为用户附言；引用不授予工具/审批权限。</td></tr>
+        <tr><td>后续普通轮次（Run3+）</td><td>修复后：<code>[referenced ui_selection: ref] 电影类型：悬疑、科幻</code>，日期如 <code>观影日期：2027-01-12</code>，备注保留 <code>user comment: …</code></td><td>修复前只用 <code>display.title</code> 导致已选值从后续 user 历史消失；现在仅对 <code>ui_selection</code> 注入 <code>subtitle</code>，旧四类引用逐字节不变。</td></tr>
+        <tr><td>模型指令</td><td>仅启用 Run 注入：v1 <code>genui-output-v1</code> v1（859 字符）；v2 <code>rich-ui-v2</code> v5（3875 字符 / 5925 UTF-8 字节）</td><td>固定 trusted EXTENSION_PROTOCOL 组件，位于 profile/trust_boundary 之后、configured 之前。当前 v2 指令明确 <code>KnowledgeCard.points ≤8（每条 ≤200）</code>、PersonProfile facts/works ≤10、MediaDetail sections ≤8 等边界与两条完整合法示例；不新增模型调用。</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>3.5 前端设置、降级与可访问性</h3>
+    <ul class="clean">
+      <li><strong>偏好键</strong> <code>nkn:genui:prefs:v1</code>（localStorage）：总开关、展示模式（自动/纯文本）、密度（紧凑/标准/宽松）、图片（显示/不显示）、动画（开/关）、默认布局（网格/轮播/列表）、恢复默认。旧持久化值 <code>displayMode:"rich"→"auto"</code>、<code>images:"auto"→"on"</code> 自动归一化；无行为差异的选项已合并。</li>
+      <li><strong>总开关/纯文本现在同时作用于 v1 与 v2</strong>：不渲染交互卡片/富组件，改为可读文本摘要（不显示 JSON/HTML）。关闭总开关后仍保留本地偏好可调；不改变服务端能力。</li>
+      <li><strong>服务端能力不可用时自动降级</strong>：历史版本标记保留；ChatPage 在挂载、切换会话、模型或 API 配置变化时强制重新协商（绕过进程缓存）；<code>genuiAvailable=false</code> 时 v1/v2 都禁用交互并显示可读摘要，不显示原始协议行。运营/部署在页面打开期间关闭 GenUI 时，发送或重试收到 <code>genui_unavailable</code> 等能力变化错误会立即失效该模型能力缓存、刷新为不可用并保留用户草稿；下一次发送重新协商，不会每次发送额外探测能力。</li>
+      <li><strong>动效与焦点</strong>：<code>data-genui-animations</code> 改为与 CSS 一致的 <code>on/off</code>；系统 <code>prefers-reduced-motion</code> 或用户关闭动画时，卡片/图片/弹窗/按钮/轮播滚动停止动画、过渡与悬浮位移；v1 放大弹窗支持初始焦点、Tab/Shift+Tab 焦点陷阱、Esc/遮罩关闭、关闭归还触发按钮。</li>
+    </ul>
+
+    <h3>3.6 单一 Schema 真源与差分门禁</h3>
+    <p><code>docs/contracts/rich-content-v2.schema.json</code> 是节点/字段/枚举/长度/正则/URL 主机的唯一来源；<code>backend/scripts/generate_rich_schema.py</code> 生成 <code>rich_schema_generated.py</code> 与 <code>schema.generated.ts</code>，<code>--check</code> 对比两端产物。差分语料 <code>rich-content-v2.corpus.json</code> 现有 <strong>36 例</strong>（含新增空单元格、URL 子域/443/非默认端口、数学比较文本、Unicode 长度等），由 Python 与 TypeScript 校验器逐例断言 <code>ok</code>/错误码/规范化根对象一致；另保留 fixtures 正例 14 / 负例 19。</p>
+  </section>
+
+  <section class="card" id="features">
+    <h2><span class="idx">04</span>功能全览：问题 → 改进 → 结果</h2>
+    <p class="lead">下面覆盖这次新增的 GenUI v1、Rich Content v2、Schema 治理与真实样本驱动的兼容修复；每一行都对应契约条款与可复跑测试/探针。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>功能/问题</th><th>改进</th><th>结果与证据</th></tr></thead>
+      <tbody>
+        <tr><td><strong>交互式选择</strong>：纯文本无法可靠表达多选/单选/日期，下一轮读不懂</td><td>GenUI v1 九原语；卡片只写本地 Composer 草稿；<code>addSelectionToComposer</code> 为唯一 action；同来源替换、删除不复活；全空可撤销；确认发送走既有引用协议</td><td>前端 18 文件/332 tests、后端 305 tests；v1 真实模型协议样本暂未观察到（诚实边界）；离线 fake/mock 与组件测试覆盖选择→chip→发送</td></tr>
+        <tr><td><strong>仅 9 原语无法表达内容型富媒体</strong></td><td>Rich Content v2：22 节点类型、5 容器自动布局、媒体卡/详情、对比/数据表、图表、时间线、流程、人物、知识卡、统计、图片</td><td>schema 与生成器同步（<code>--check</code> exit 0）；组件单测、R3 mock/fake 旧日志（12-14）+ 第三轮修复后单测 334 passed；真实模型 E2E 见 §08</td></tr>
+        <tr><td><strong>模型省略 <code>source_name</code></strong></td><td>指令要求显式来源；仅字段完全缺省时按受控枚举推导 <code>tmdb→TMDB / bangumi→Bangumi / local→本地</code>；显式空/空白/null/非字符串仍拒绝；只标来源不编造事实</td><td>真实 capture 中对应回答当前校验通过；契约测试正例/负例覆盖；配合媒体工具返回字段约束</td></tr>
+        <tr><td><strong>JSON 尾部多余 <code>}</code> / 注释等</strong></td><td>只取首个完整闭合 JSON 对象，其后至行尾全部丢弃，不参与校验/渲染/摘要/引用；对象未闭合、字符串截断、内部非法不修补</td><td>真实 capture 对应失败样本修复后通过；共享测试 <code>trailing_extra_brace_discarded</code>、<code>truncated_json</code> 等通过</td></tr>
+        <tr><td><strong>合理简写被严格校验拒绝</strong>：表格字符串列/行、PersonProfile 字符串 facts/works、数字开头 option value、Button.sources 填 option value、Timeline/ProcessSteps 字符串项</td><td>校验阶段确定性归一化为规范对象；Button.sources 先按控件 id 再按“唯一归属 option value”映射并去重；未知/跨控件歧义仍 <code>source_invalid</code>；长度/数量/未知字段/URL 边界不放宽</td><td>fixtures 13 类真实形态 + 差分语料通过；真实 capture 中原降级块当前有效；v5 指令同时写明规范结构</td></tr>
+        <tr><td><strong>长回答 6000 字符被截断，富内容尾部损坏</strong></td><td><code>run.completed</code> 事件仍保留 6000 字符安全投影与 <code>final_answer_truncated=true</code>；Runtime 不再用事件截断值覆盖 <code>FinalAnswer</code>；Journal/outcome/Transcript 保存完整答案</td><td>回归：6600+ 字符后接富内容块，outcome/journal/transcript 完整且可解析；真实样本 9545 字符/16 块完整；旧已截断消息正文不可恢复（需重新生成）</td></tr>
+        <tr><td><strong>每回答 6 块固定上限截断 16 块长回答</strong></td><td>v2 取消固定块数上限，所有完整合法块保留并连续编号；v1 仍保持 6 块限制；模型历史摘要新增总预算 6000 字符与确定性省略标记</td><td>探针 50 块→50 块、真实 16 块→16/16 有效；前端全部块渲染；预算测试摘要字符总量 ≤6000；旧 v2 客户端 6 块行为未实测（边界）</td></tr>
+        <tr><td><strong><code>Chart.source</code> 24 字符上限拒绝 28 字符真实来源</strong></td><td>canonical schema 上限放宽到 80（生成两端同步）；指令写 <code>source? ≤80</code>；仍是有界文本而非任意 URL</td><td>80/81 双端边界测试；真实 16 块样本第 7 块修复；来源真实性仍靠工具数据与标注</td></tr>
+        <tr><td><strong><code>KnowledgeCard.points</code> 超 8 条的真实样本被拒，旧指令未写上限</strong></td><td>v5 指令节点说明新增 <code>points? ≤8（每条 ≤200）</code>，并明确 <code>PersonProfile.facts/works ≤10</code>、<code>MediaDetail.sections ≤8</code> 等；8/9 边界测试</td><td>新回答按指令生成不再踩隐藏上限；<strong>已持久化的 <code>run-61df…</code> 旧消息仍会降级</strong>（不修改权威正文，用户需重新生成）；真实模型遵循率未测</td></tr>
+        <tr><td><strong>图表有符号/饼图负值误导</strong></td><td>柱/折线以零轴为基准支持负数；饼图含负值改表格展示保留原值，不算误导性百分比；短标签按码点截断避免 emoji 截半</td><td>组件测试覆盖负值/全零/饼图负值；前端 332 passed 包含 <code>richComponents</code> 相关用例</td></tr>
+        <tr><td><strong>纯文本投影信息丢失</strong></td><td>v2 文本模式摘要保留图片说明/标题、选项卡与描述、日期范围、按钮、表格行/单元格、图表数值/单位/来源、时间线事件、步骤、知识要点；v1 新增 <code>summarizeGenuiBlock</code> 摘要</td><td><code>RichParts.test</code>、<code>GenuiParts.test</code> 覆盖；纯文本/关闭总开关/服务端不可用/未启用统一走可读摘要，不显示原始 JSON</td></tr>
+        <tr><td><strong>媒体数据真实性</strong></td><td>v2 指令要求推荐/对比先调用现有媒体工具并只填工具返回字段；缺可选字段省略不补假值；推荐理由标注为模型生成；前端无逐卡联网请求；只做结构/安全校验，不在服务端联网复核事实</td><td>工具来源标注、<code>source_name</code>、URL 白名单、前端占位降级已测试；<strong>编造率/字段与工具逐项一致未做真实审计</strong></td></tr>
+        <tr><td><strong>响应式与视觉可用性</strong></td><td>Grid 4→2→1、Carousel scroll-snap + 键盘/按钮、SplitView 窄屏折叠、媒体卡懒加载骨架/失败占位/暗色适配、reduced-motion/动画开关、v1 放大弹窗焦点管理</td><td>jsdom/单元测试与旧 12-14 三视口截图；当前树真实浏览器截图/E2E 未重跑（§08）；旧截图仍保留作历史证据</td></tr>
+        <tr><td><strong>部署开关/history 降级</strong></td><td>保留 DTO 历史版本标记；ChatPage 强制能力重验；不可用时 v1/v2 禁用交互并降级可读文本；服务端仍拒绝新 genui 请求</td><td>新增后端 disabled DTO 保留 tag 测试；前端 <code>genuiAvailable=false</code> 单测；真实页面级 fetch true→false 切换未做 E2E（边界）</td></tr>
+        <tr><td><strong>跨端一致性与治理</strong></td><td>canonical schema 生成器 + 36 例共享差分语料；HTML 正则收窄；URL/空单元格/v1 文本规则统一；v1 历史投影只对实际协议行生效</td><td>Python/TS 36/36 语料通过；生成器 <code>--check</code> exit 0；后端 305、前端 332 passed；旧报告数字不再复用</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+  <section class="card" id="repair">
+    <h2><span class="idx">05</span>修复轮：P1 / P2 逐项问题 → 修复 → 实测结果</h2>
+    <p class="lead">用户复核确认的 P1（直接影响操作/上下文/执行正确性）与 P2（校验、设置、交互细节）已全部处理；下面给出具体规则变化与验证证据。</p>
+
+    <h3>5.1 P1 优先修复（7 项）</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>P1 问题</th><th>修复前</th><th>修复后</th><th>结果/证据</th></tr></thead>
+      <tbody>
+        <tr><td><strong>前后端校验不一致</strong><br><span class="small muted">空单元格 / URL 子域 / 端口 / HTML 正则</span></td><td>空表格单元格：后端接受、前端拒绝；<code>cdn.image.tmdb.org</code>：前端校验接受但后端+渲染拒绝；<code>image.tmdb.org:8443</code>：前端校验+渲染接受、后端拒绝；<code>a &lt; b and c &gt; d</code> 被 HTML 正则误杀</td><td>空单元格统一为允许（trim 后可为空，≤160，禁控制/HTML）；URL 统一为 https + 精确 host 或 <code>.白名单域</code> 子域 + 默认端口（省略或 443）；渲染守卫复用同一实现；HTML 正则改为常见标签名单+注释/DOCTYPE，大小写不敏感，数学比较不误判</td><td>corpus 30→<strong>36 例</strong>，Python/TS 双端全过（<code>schema.contract</code> 42 tests 含 36 语料）；新增子域/443/8443/空单元格/比较文本测试</td></tr>
+        <tr><td><strong>v2 Markdown 围栏解析不一致，导致引用错位</strong><br><span class="small muted">同控件 id 的示例卡 vs 真实卡</span></td><td>后端对任意缩进的三反引号开围栏、任意 <code>startswith</code> 关围栏；四反引号内嵌“三反引号+js”后错误关闭，围栏里的示例卡被后端计为 block0；前端按 CommonMark 只计真实卡 → 用户点真实卡，服务端解析到示例卡；反向（4 空格缩进伪围栏）也会错位；影响历史投影与 <code>resolve_rich_selection</code></td><td>后端移植前端围栏状态机：最多 3 空格缩进的开围栏、同字符 + 长度 ≥ 开围栏 + 仅尾随空白的闭围栏；开围栏行按外部正文；4 空格/Tab 缩进与引用不解析；历史投影与引用解析共用同一解析器</td><td>新增 4 类围栏回归 + 同控件 id 场景：后端返回 1 块且 block0 = <code>Real</code>（修复前为 <code>Example</code>），<code>resolve_rich_selection</code> 返回真实卡的“真实/选项”快照；前端 36 语料/解析测试与后端一致</td></tr>
+        <tr><td><strong>部署关闭后历史卡片仍可交互</strong></td><td>关闭开关只影响 capability 与 accept_run；transcript DTO 仍返回 <code>genui.spec_version</code>，前端只看 tag 仍渲染交互卡；点击加入草稿后发送才 400</td><td>保留历史版本标记（后端 DTO 不删 <code>genui</code>，新增 disabled 回归测试）；ChatPage 在挂载/会话切换/模型或 API 配置变化时强制重新协商能力；<code>genuiAvailable=false</code> 时禁用交互，v1/v2 都降级为可读文本摘要，不显示原始 JSON/协议行</td><td>后端 disabled 历史 DTO 测试；前端 <code>genuiAvailable=false</code> 的 v1/v2 MessageList/RichParts/GenuiParts 测试通过；<code>resolveGenuiSupport({force})</code> 强制失败清旧缓存测试通过；真实浏览器级 fetch true→false 切换 NOT RUN（边界）</td></tr>
+        <tr><td><strong>清空选择后旧引用仍存在</strong><br><span class="small muted">v1 与 v2 都有问题</span></td><td>v1 会发空值撤销信号但全部取消后按钮 disabled；v2 按钮禁用且 submit 直接跳过空值；旧 chip 留在 Composer，界面未选但发送仍带旧值</td><td>v1/v2 “加入输入框”按钮仅由 <code>interactive/onAddToComposer/revisionId</code> 决定可用；v2 不再跳过空值，按每个 source 生成 <code>values:[]</code> 撤销信号；<code>ChatInput.appendReferences</code> 将空值 ui_selection 仅用于移除同源旧 chip，绝不加入可发送引用/不发给后端</td><td><code>GenuiBlockCard.test</code>/<code>RichParts.test</code>/<code>ChatInput.uiSelection.test</code> 新增 v1/v2 清空→按钮可点→旧 chip 移除→空值不发送联合用例；前端第三轮最终 334 passed</td></tr>
+        <tr><td><strong>自定义指令组件被覆盖/丢失</strong></td><td>Runtime 用 <code>instruction_components</code> 提供 BASE/TRUST_BOUNDARY/CONFIGURED 时，启用 v1/v2 会在 <code>_call_model</code> 重建空 BASE 导致 <code>ContractValidationError</code>（0 次模型调用）；有 profile 时替换成 (profile, genui) 丢弃 trust/configured</td><td>按组件类型（kind）合并：原有 BASE/TRUST_BOUNDARY/CONFIGURED/自定义组件全部保留；session profile 仅替换/加入 PROFILE 槽；genui/rich 仅替换/加入 EXTENSION_PROTOCOL 槽；EXTENSION 同 id 替换、不同 id 冲突显式 <code>ContractValidationError</code> 不静默丢弃；legacy <code>system_instruction</code> 路径保持原字节行为；最终由 ContextBuilder 固定顺序 BASE&lt;PROFILE&lt;TRUST&lt;EXTENSION&lt;CONFIGURED 渲染</td><td><code>test_genui_instruction_injection</code> 扩到 11 tests：自定义 BASE+TRUST+CONFIGURED 普通/v1/v2 均成功且顺序正确；自定义+profile 保留 trust/configured；同 id 替换、不同 id 冲突 0 请求；legacy 四测试仍过；后端第三轮最终 308 passed</td></tr>
+        <tr><td><strong>后续轮次丢失用户选择</strong></td><td>Run2 当轮投影有“电影类型：悬疑、科幻”，但 <code>_history_reference_lines</code> 只用 <code>display.title</code>，Run3 的 user 历史只剩“电影类型”，已选标签/日期消失</td><td>仅对 <code>ui_selection</code> 且有 <code>display.subtitle</code> 的引用，在历史引用行写入 <code>[referenced ui_selection: id] 标题：已选标签/日期</code>；<code>annotation</code> 继续 <code>user comment: …</code>；其他四类引用逐字节不变；assistant 摘要仍保留全部可选选项</td><td>v1/v2 真实内存 <code>SessionService</code> 三轮测试：Run3 历史含“电影类型：悬疑、科幻”+备注，不含未选“喜剧”；日期/标题空形态测试；旧类型 byte-stable 测试；后端第三轮最终 308 passed</td></tr>
+        <tr><td><strong>HTTP 接受非法版本参数</strong></td><td><code>data.get("genui")</code> 把显式 null 当缺失；<code>1.0</code>/<code>2.0</code> 在 tuple 判断中通过后被 int 归一化；契约要求非对象/非整数 → 400</td><td><code>has_genui = "genui" in data</code>；缺失→普通 Run；显式 null、非对象、未知键、布尔/浮点/字符串/不支持版本→400 <code>invalid_request</code>；合法版本但部署关闭→400 <code>genui_unavailable</code>（先 shape 后开关）；<code>type(spec_version) is not int</code>；<code>ui_selection</code> 门禁改用 <code>not has_genui</code></td><td><code>test_http_genui</code> 扩到 11 tests：missing 202、null/1.0/2.0/1.5/bool/str/[]/{} 400、disabled valid→genui_unavailable、disabled malformed→invalid_request、disabled DTO 保留历史 tag；全部通过</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>5.2 P2 建议修复（9 项 + 一处额外发现）</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>P2 问题</th><th>修复</th><th>结果/证据</th></tr></thead>
+      <tbody>
+        <tr><td>v1 普通正文误追加 <code>[interactive ui v1: invalid]</code></td><td>历史投影仅在 <code>parse_genui_answer</code> 实际产出合法块或行错误时执行；行内提及、反引号/波浪线围栏、4 空格缩进示例原样返回，不裁剪首尾空行；真实协议行仍按摘要</td><td>v1 contract 新增行内/围栏/缩进/首尾空行用例；真实协议行仍有效；后端第三轮最终 308 passed</td></tr>
+        <tr><td>数学比较表达式被 HTML 正则误判</td><td>收窄 canonical <code>htmlTag</code> 为常见 HTML/SVG/MathML 标签名单+注释/DOCTYPE；生成器对 Python/TS 均加大小写不敏感；<code>a &lt; b and c &gt; d</code> 通过，<code>&lt;b&gt;</code>/<code>&lt;script&gt;</code>/<code>&lt;svg/onload=1&gt;</code>/<code>&lt;!-- --&gt;</code>/<code>&lt;!DOCTYPE&gt;</code> 仍拒绝</td><td>corpus 新增 <code>math_comparison_text_allowed</code> 及既有 HTML 负例通过；两端口径一致</td></tr>
+        <tr><td>v1/v2 文本校验规则差异</td><td>v1 后端/前端 <code>checkText</code> 同步拒绝常见 HTML、C0/DEL 控制字符与纯空白文本；长度改按 Unicode 码点（<code>Array.from(value).length</code> vs Python <code>len</code>）；保留原字符串不 trim；v2 原有规则统一到同一生成正则/控制字符常量</td><td><code>genui/validate.test</code> 25→28、<code>test_genui_output_contract</code> 62 tests；emoji 160/161 边界与后端一致；<code>a &lt; b</code> 普通文本通过</td></tr>
+        <tr><td><code>KnowledgeCard.points</code> 隐藏上限 8 未写进指令</td><td>v5 指令节点说明明确 <code>points? ≤8（每条 ≤200）</code>，并补 <code>PersonProfile facts/works ≤10</code>、<code>MediaDetail sections ≤8</code> 等；8/9 与单条 201 字边界测试</td><td>指令当前 3875 字符/5925 字节；8 条通过、9 条 <code>limit_exceeded</code>、201 字 <code>field_invalid</code>；历史 <code>run-61df…</code> 旧消息不自动修复（需重新生成）</td></tr>
+        <tr><td>设置总开关对 v1 不生效</td><td><code>GenuiParts</code> 读取同一 <code>useGenuiPreferences</code>；<code>!prefs.enabled || displayMode==="text"</code> 时 v1 也走可读摘要、不渲染卡片/不可交互</td><td><code>GenuiParts.test</code> 5→8：available=false、总开关关闭、纯文本模式、pending 等通过</td></tr>
+        <tr><td>“自动/富内容”“图片自动/开启”行为相同</td><td>合并为展示模式“自动（模型决定）/纯文本”、图片“显示/不显示”；<code>parseGenuiPreferences</code> 兼容旧值 <code>rich→auto</code>、<code>auto→on</code> 并回退非法值；同步 Settings UI/摘要/测试</td><td><code>GenuiSettings.test</code> 5→7 含旧偏好归一化；<code>preferences</code> 类型/默认值更新；无行为差异的幽灵选项移除</td></tr>
+        <tr><td>减少动态效果未完全生效 + 动画 dataset 不匹配</td><td>根因：<code>applyToDocument</code> 写 <code>1/0</code> 而 CSS 查 <code>off</code>；改为 <code>on/off</code>；系统 <code>prefers-reduced-motion</code> 下 media-card hover 仍有 translateY 的规则清除（transform/box-shadow 静止）；<code>animations=off</code> 下 skeleton/overlay/panel/media-card/image/choice/add/carousel 按钮过渡/悬浮位移全部关闭；轮播 smooth 尊重 <code>animations</code></td><td>新增 <code>rich/motion.test.ts</code>（2 tests）守护 CSS/dataset；<code>GenuiSettings.test</code> 断言 dataset on/off；前端第三轮最终 334 passed</td></tr>
+        <tr><td>v1 放大弹窗缺少焦点管理</td><td>打开记录触发按钮、聚焦关闭按钮、document capture Tab/Shift+Tab 循环陷阱、Esc/遮罩关闭、关闭/卸载归还焦点、triggers <code>aria-haspopup/expanded</code>；保留原 testids</td><td><code>GenuiBlockCard.test</code> 5→7：焦点陷阱/归还/关闭、空选择撤销；前端第三轮最终 334 passed</td></tr>
+        <tr><td>旧 E2E 断言与当前降级策略冲突</td><td><code>genui.mock.spec.ts</code> 未标记旧回答断言改为显示“（这张富内容卡片无法显示）”、不含 <code>otaku-ui-v1</code>/<code>specVersion</code>；与 <code>MessageList.rich.test</code> 新行为一致</td><td>断言与 lint/tsc 通过；<strong>E2E 实跑 NOT RUN</strong>（见 §08）；不拿旧通过记录充当当前结果</td></tr>
+        <tr><td><strong>额外发现</strong>：v1/v2 全空不可撤销、动画 dataset 1/0 mismatch</td><td>已合并进上方“撤销逻辑”和“动效”两项统一修复（v1 按钮不再按 selectedCount 禁用；v2 空值仍入队；dataset 改 on/off）</td><td>同上方测试；用户复核提到的两处均已覆盖</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>5.3 第三轮复查修复（P0 / P1 / P2）</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>级别与问题</th><th>根因/修复前</th><th>修复</th><th>结果/证据</th></tr></thead>
+      <tbody>
+        <tr><td><strong>P0 · ContextBuilder 直接抛异常</strong><br><span class="small muted">并行上下文修改引入</span></td><td><code>builder.py</code> 公共入口向 <code>_plan_with_reuse()</code> 传 <code>withheld_facts</code>，但被调用方签名未声明该参数，报 <code>TypeError: unexpected keyword argument 'withheld_facts'</code>；预算评估入口 <code>evaluate()</code> 也未把该参数继续传给 <code>_plan()</code>。普通 GenUI 指令注入测试也会失败。</td><td>先让并行上下文修改稳定后统一回归：<code>_plan_with_reuse()</code> 接收并继续传递 <code>withheld_facts</code> 到 <code>_apply_timeline_policy</code>；预算评估方法 <code>evaluate()</code> 声明 <code>withheld_facts</code> 并传给 <code>_plan()</code>；保留“被截断 memory 页未重新确认的旧事实只保留身份、不渲染正文、不制造删除 tombstone”的语义。</td><td>并行方新增的 <code>test_context_repair_e2e.py::test_truncated_memory_page_does_not_tombstone_unconfirmed_fact</code>（真实三轮 Runtime：首轮含 A、截断页隐藏 A 但保留 accepted fact、完整页 A 原位恢复，期间无 <code>memory_source_removed</code>）通过；context 相关 199 passed；<code>build()</code>/<code>evaluate()</code> 带 <code>withheld_facts</code> 均成功；<strong>完整后端套件结果见 §06</strong>。</td></tr>
+        <tr><td><strong>P1 · v1 围栏解析仍错位</strong></td><td>v2 已用 CommonMark 风格围栏状态机，但 v1 后端仍用旧逻辑：关闭围栏只要求 <code>stripped</code> 为围栏字符（4 空格/Tab 缩进也会关闭），开围栏用 <code>body.lstrip(" ")</code>（Tab 缩进会被当开围栏）。构造“缩进结束围栏 + 代码示例卡 + 真实卡”：前端只解析真实卡，后端却解析示例卡；Tab 缩进围栏时前端 1 张、后端 0 张。</td><td>抽出共享模块 <code>backend/src/harness_core/contracts/markdown_fences.py</code>（<code>fence_opener</code>/<code>closes_fence</code>/<code>iter_markdown_lines</code>），v1 <code>genui_output.py</code> 与 v2 <code>rich_output.py</code> 共用同一实现：开围栏最多 3 空格缩进 + 3 个及以上反引号/波浪线；关闭须同字符、长度≥开围栏且尾随仅空白；四空格/Tab 缩进/引用不解析。</td><td>新增 3 个 v1 回归测试：四空格缩进结束围栏场景只得到 block0=Real，<code>resolve_genui_selection</code> 接受 real 值并拒绝 example 值；Tab 缩进围栏不作为 opener，后续 Example 协议行仍可解析；四反引号内嵌 js 示例保持 inert；原 v1 围栏测试仍过（<code>test_genui_output_contract</code> 共 65 tests）。后端 GenUI 13 模块 <strong>308 passed</strong>。</td></tr>
+        <tr><td><strong>P1 · 部署能力缓存过期（第四轮补齐 HTTP 传递链路）</strong></td><td>ChatPage 虽在挂载/切会话/换模型/API 配置变化时强制重新协商，但 <code>resolveGenuiSupport</code> 的成功结果永久缓存；页面保持打开期间服务端关闭 GenUI 后，普通发送仍拿到缓存的 v2。第三轮新增失效处理，但复查发现 <code>client.ts</code> 的 <code>SAFE_MODEL_COMMAND_ERROR_CODES</code> 未包含 GenUI 错误码，<code>postModelCommand</code> 将 <code>genui_unavailable</code>/<code>reference_type_unavailable</code>/<code>reference_invalid</code> 统一改写为 <code>http_error</code> 并丢弃 details，页面永远收不到能力变化信号。</td><td>① 后端 <code>ui_selection</code> 未随请求协商 <code>genui</code> 时返回 400 <code>genui_unavailable</code>，不再复用附件不可用的 <code>reference_type_unavailable</code>；② <code>client.ts</code> 将 <code>genui_unavailable</code>、<code>reference_type_unavailable</code>、<code>reference_invalid</code> 列入公开安全错误码；<code>reference_invalid</code> 仅当 <code>reason=reference_type_unavailable</code> 时保留 <code>{reason}</code>（以及 currentRevision），其余原因和附加详情继续归一为 <code>http_error</code>；③ <code>isGenuiCapabilityChangeError</code> 只把 <code>genui_unavailable</code> 或上述固定 <code>reference_invalid</code> 原因视为能力变化，附件错误不会误清 GenUI 缓存；④ ChatPage 发送与重试 catch 仍执行 <code>invalidateGenuiSupport(model)</code> + <code>setGenuiAvailable(false)</code> + 保留草稿，成功时同步最新协商结果。</td><td>新增真实 <code>agentClient.acceptRun()</code> + 模拟 HTTP 响应回归：<code>genui_unavailable</code>/<code>reference_type_unavailable</code> 通过正常发送、重试路径保持原码；<code>reference_invalid</code> 仅固定 reason 保留详情，其他 reason 仍 <code>http_error</code>；新增 <code>genuiCapabilityFlow.test.ts</code> 3 项真实客户端链路测试：缓存 v2 → 收到 400 → helper 为真 → invalidate → 再次协商重新请求能力（共 2 次能力请求），覆盖正常发送与 retry；附件 code 不清 GenUI 缓存。前端主工作树 <strong>20 files / 357 tests passed</strong>，<code>tsc</code>/ESLint 通过；后端定向 308 passed。真实浏览器“页面保持打开 + 服务端热关闭 + 草稿保留”的整链路仍属未单独 E2E 的边界。</td></tr>
+        <tr><td><strong>P2 · Fake E2E 预算配置与历史断言</strong></td><td><code>agent_fake_server.py</code> 曾使用测试默认 <code>TokenEstimator()</code>（utf8-bytes-v1）与 8192 窗口，默认估算器把 v2 指令算得过大（首轮约 7405、次轮 7368），第二轮历史被裁掉；<code>rich.fake.spec.ts</code> 对整个模型请求搜索“黑客帝国”，而系统指令示例本身含该片名，即使历史被裁也可能假通过。</td><td>Fake agent 改用与实际浏览器一致的 <code>TokenEstimator.calibrated()</code> 与 <code>reserved_output_tokens = limit // 4</code>（8192 → 2048），仍保留 <code>test_calibrated_estimator_keeps_history_in_4096_window_with_v5_instruction</code> 作为独立小窗口压力测试；<code>rich.fake.spec.ts</code> 只检查 <code>role.toLowerCase() === "assistant"</code> 的历史消息，并断言包含投影后的片名、不含原始 <code>:::otaku-ui-v2</code>。</td><td><span class="tag pass">用户最终验收（当前工作树直接运行，无临时修补）</span>：Chromium（Webpack 启动）v2 Fake <strong>3 passed</strong>，第二轮模型请求确实保留助手富内容摘要；桌面 Mock 19 passed / 1 skipped、移动端日期专项 1 passed、v1 Fake 1 passed、v2 Fake 3 passed → <strong>合计 24 passed / 1 skipped</strong>。此前“v2 原配置 2 failed / 1 未运行、校准并内存补齐 P0 后 3 passed”仅保留为根因定位过程记录。</td></tr>
+      </tbody>
+    </table></div>
+
+<div class="callout amber"><div class="title">构造干净提交树时额外发现并修复：SQLite 的 OTAKUNEKO_GENUI_ENABLED 未生效</div><p>在把 GenUI 从并行改动中分离到干净 staging 时发现：<code>BackendConfig.from_env()</code> 只在 PostgreSQL 分支传入 <code>genui_enabled</code>，SQLite 分支 <code>return cls("sqlite", …)</code> 漏传，使用 dataclass 默认 <code>True</code>，因此 SQLite 部署设置 <code>OTAKUNEKO_GENUI_ENABLED=0/false/off</code> 时能力端点仍会公布 GenUI、accept 仍放行。已在主工作树与 GenUI staging 的 SQLite 分支补传该字段；探针验证 0/false/off → False、1/true → True。相关开关/历史/HTTP 测试随之通过。</p></div>
+
+    <div class="callout amber"><div class="title">第四轮收尾（2026-12-16）：HTTP 客户端错误码传递与能力区分</div><p>用户独立复现并指出：第三轮新增的 <code>isGenuiCapabilityChangeError</code> 与 ChatPage catch 失效逻辑本身正确，但 <code>client.ts</code> 的 <code>postModelCommand</code> 将不在公开名单内的错误统一改写为 <code>http_error</code>，导致 <code>genui_unavailable</code>、<code>reference_type_unavailable</code>、<code>reference_invalid</code> 在到达页面前被丢弃，下一次发送仍复用缓存 v2。本轮已修复：客户端公开安全码传递、<code>reference_invalid</code> 仅保留固定 <code>reason=reference_type_unavailable</code> 并过滤其他详情、后端将“未协商 genui 的 ui_selection”改为 400 <code>genui_unavailable</code> 以区别于附件不可用的 <code>reference_type_unavailable</code>；helper 不再把附件错误当作 GenUI 能力变化。新增真实 HTTP 客户端回归覆盖正常发送与重试，详见下文 5.3 表与 §06。</p></div>
+
+    <h3>5.4 关键口径纠正（避免继续传播错误结论）</h3>
+    <div class="grid2">
+      <div class="mini blue"><div class="tag">更正 1 · v2 指令预算</div><h4>6195 tokens 不是浏览器真实口径</h4><p>此前审计用测试默认 <code>TokenEstimator()</code>（utf8-bytes-v1）估算 v2 指令，含消息包装约 6195 tokens，并据此说 4K/8K 窗口不可用。实际浏览器入口 <code>browser_agent.py</code> 使用 <code>TokenEstimator.calibrated()</code> 且预留 <code>limit//4</code>：同配置 4096 窗口可以成功并保留上一轮历史。复核对照（3850 字符版本）：默认估算器 6195 vs 校准估算器含包装 1555 tokens；当前指令增加到 3875 字符/5925 字节，<code>calibrated</code> 直接计数 1482（未含包装，含包装略高）。本轮没有重构预算算法，只新增回归测试证明默认浏览器配置在 4096 窗口保留历史；<strong>真实 Provider tokenizer、完整系统指令+工具定义下的真实 token 成本/费用仍未测量</strong>。</p></div>
+      <div class="mini"><div class="tag">更正 2 · 原始 JSON 留存</div><h4>不是漏洞，是权威原文设计</h4><p>Transcript/status/run.completed 事件保留协议原文，是为了恢复、重新解析、<code>source_version</code>、审计与引用；UI 与模型摘要不展示原始 JSON。修复轮仅更新文档口径，没有删除权威内容；事件仍 6000 字符截断并带 flag。</p></div>
+      <div class="mini"><div class="tag">更正 3 · assistant 历史保留全部选项</div><h4>这是合理行为，不删减</h4><p>助手卡片曾向用户展示悬疑/科幻/喜剧，历史摘要保留全部选项有助于模型理解上下文；真正要补的是用户提交后“用户选了悬疑、科幻”的后续轮次投影——已在 <code>_history_reference_lines</code> 修复。</p></div>
+      <div class="mini"><div class="tag">更正 4 · batches.json</div><h4>check.py 跑整个 tests/harness，required_tests 只是执行断言</h4><p>未登记不会导致新增测试不执行；但为增强门禁完整性，已在 <code>backend/scripts/batches.json</code> 追加 <code>CCO-R1.2</code> 批次，登记 <code>test_cache_epoch_compaction.py</code>、<code>test_context_review_regressions.py</code> 等新增测试与相关文件。</p></div>
+    </div>
+  </section>
+
+  <section class="card" id="evidence">
+    <h2><span class="idx">06</span>最终验证证据：实际命令、退出码与测试数</h2>
+    <p class="lead">以下均为 2026-12-15 修复后工作树的实际执行结果；旧报告中的 82/115/143/153/197/163 等是历史阶段数字，不能当最终结果。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>检查</th><th>命令/范围</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>后端 GenUI/Rich 定向套件</td><td><code>backend/</code> 下 <code>backend/.venv/Scripts/python.exe -B -m pytest</code>：9 个核心模块（genui/rich contract、schema contract、structured ui_selection、instruction injection、reference resolution、persistence、rich integration、http genui）+ structured input、transcript reference persistence、fault matrix、structured message lifecycle，共 13 文件，独立 basetemp，<code>-p no:cacheprovider</code></td><td><span class="tag pass">308 passed</span>，0 failed，0 skipped，1 条既有 starlette deprecation warning；exit 0（lead 第三轮复跑 26.39s；第二轮 305 + 本轮 v1 围栏 3 个新回归 = 308）。模块计数：http_genui 11、genui_output_contract 65、rich_output_contract 76、rich_schema_contract 51（Python 侧 36 语料全过）、structured_input 28、ui_selection 15、instruction_injection 11、reference_resolution 20、persistence 5、rich_integration 6、fault_matrix 7、transcript_ref 6、structured_lifecycle 7</td></tr>
+        <tr><td>前端 GenUI/Rich/设置/能力/集成定向（第四轮）</td><td><code>frontend/</code> 下 <code>node node_modules/vitest/vitest.mjs run src/components/genui src/components/rich src/components/chat/MessageList.genui.test.tsx src/components/chat/MessageList.rich.test.tsx src/components/chat/ChatInput.uiSelection.test.tsx src/features/Settings/GenuiSettings.test.tsx src/services/agent/genuiCapability.test.ts src/services/agent/genuiCapabilityFlow.test.ts src/services/agent/client.test.ts src/components/chat/index.test.tsx --pool=threads --maxWorkers=2</code></td><td><span class="tag pass">20 files / 357 tests passed</span>，exit 0（lead 第四轮复跑 30.59s；用户此前 18 文件/334 passed，新增 <code>client.test</code> 3 项 HTTP 错误转换测试与 <code>genuiCapabilityFlow.test</code> 3 项真实客户端缓存失效链路测试，并更新 helper/ChatPage mock 断言）。其中 rich schema.contract 42/42 含 36 语料；validate/undo/availability/preferences/motion/focus/能力缓存/客户端错误传递均计入</td></tr>
+        <tr><td>后端上下文 / P0 回归</td><td><code>tests/harness/context</code> 全部 + <code>test_context_review_regressions</code>、<code>test_context_repair_e2e</code>、<code>test_context_refresh_policy</code>、<code>test_session_projection_reuse</code>、<code>test_context_append_timeline</code>、<code>test_core_v2_context_observation</code>、<code>test_hcr010_memory_provenance</code>、<code>test_core_v2_reasoning_context</code>、<code>test_core_v3_cache_and_usage</code>；另独立验证 core 9 模块 257 + extra 4 模块 26</td><td><span class="tag pass">199 passed</span>（lead 第三轮复跑 2.61s）；独立验证分组 283 passed；均 exit 0。含 <code>withheld_facts</code> 三轮 Runtime 截断 memory 回归，未再出现 <code>TypeError</code></td></tr>
+        <tr><td>干净 GenUI-only 提交树复核</td><td>基于 <code>f7a4df6</code> 的隔离副本 + 仅 GenUI/Rich 文件（后端 80 路径、前端 122 路径；排除 Web Retrieval / F1–F6 页面重构 / 并行 context 改动；第四轮末尾已变基到 <code>030d1fd</code> 并保留其上下文恢复一致性改动）；后端 13 模块 + context 基础；前端 tsc + 定向 vitest + eslint</td><td><span class="tag pass">后端 308 passed（27.50s）+ context 52 passed；ruff check/format、mypy 改动文件、generator --check 通过；前端 tsc exit 0、23 files / 406 tests passed（18 个 GenUI/Rich/设置/能力目标文件 274 + 5 个相关回归 132）、eslint 0 error</span>。说明：staging 测试文件集与主工作树 18 文件/334 口径略有差异（主工作树额外包含并行测试；staging 另含 <code>references.uiSelection.test</code> 等），均无失败</td></tr>
+        <tr><td>Schema 单一真源</td><td><code>python -B scripts/generate_rich_schema.py --check</code></td><td><span class="tag pass">rich schema generated files are in sync</span>，exit 0</td></tr>
+        <tr><td>后端静态检查</td><td><code>ruff check</code>（5 个改动源文件 + 6 个测试）；<code>mypy</code> 5 个改动源文件</td><td><span class="tag pass">Ruff All checks passed (exit 0)；mypy Success: no issues found in 5 source files (exit 0)</span>；生成器产物已通过 <code>ruff check</code>（长正则行带 <code># noqa: E501</code>）与 <code>ruff format --check</code>；同时把 <code>engine.py:7720</code> 外部既有单行格式漂移按 ruff 期望整理，<code>ruff format --check</code> 对 engine.py 与生成文件均通过（exit 0）</td></tr>
+        <tr><td>前端类型与 lint</td><td><code>node node_modules/typescript/bin/tsc --noEmit --incremental false</code>；定向 <code>eslint</code>（genui/rich/chat/GenuiSettings/genuiCapability/genui.mock）</td><td><span class="tag pass">tsc exit 0；eslint exit 0</span>（0 error；仅既有 warning <code>chat/index.tsx:855</code> exhaustive-deps，与本次 GenUI 无关）</td></tr>
+        <tr><td>共享差分语料</td><td>Python <code>test_rich_schema_contract.py</code> + TS <code>schema.contract.test.ts</code> 逐例断言 <code>ok</code>/错误码/规范化根对象</td><td><span class="tag pass">36/36 双端通过</span>；fixtures 保留正例 14 / 负例 19；新增 6 例：空 DataTable/ComparisonTable 单元格、图片子域、显式 :443、非 443 <code>url_blocked</code>、数学比较文本允许</td></tr>
+        <tr><td>独立探针复核（不依赖实现者断言）</td><td>独立验证 agent 按原缺陷矩阵复跑：<code>probe_contract_final.py</code> 51/51 PASS；<code>probe_engine_http_final.py</code> 39/39 PASS；<code>probe_frontend_final.test.tsx</code> 14 tests / 65 PASS asserts（URL/围栏同 ID、v1 投影、HTTP null/float/disabled DTO、engine 自定义组件/顺序/冲突、跨轮 history、calibrated 4096 历史保留、撤销、可用性/总开关/纯文本降级、偏好归一化/dataset、动效 CSS、v1 zoom 焦点陷阱/归还）</td><td><span class="tag pass">全部 PASS，0 FAIL</span>；日志位于 <code>backend/.artifacts/evidence-qa-audit/{probe_contract_final,probe_engine_http_final,probe_frontend_final}.log</code>；独立后端定向 9 模块 257 + 额外 4 模块 26 = 283 passed；独立前端 17 文件 268 + 其余 chat 4 文件 80 + index 隔离 64 全过</td></tr>
+        <tr><td>浏览器 E2E（Chromium/Webpack）</td><td>用户最终在当前工作树直接执行（无临时修补；Turbopack 目录连接失败改用 Webpack）：桌面 Mock、移动端日期专项、v1 Fake 与 v2 Fake</td><td><span class="tag pass">用户实测 24 passed / 1 skipped</span>：桌面 Mock 19 passed / 1 skipped（跳过的移动端专用用例已由移动端日期专项单独通过 1 passed）、v1 Fake 1 passed、v2 Fake 3 passed；v2 第二轮请求保留助手富内容摘要。lead 的会话沙盒仍禁止 Node 子进程创建（<code>spawn EPERM</code>），未重复运行浏览器；<code>next build</code> 未重跑</td></tr>
+        <tr><td>真实模型受控矩阵 / 真实成本</td><td>10 场景 × 模型；真实 Provider token/费用/延迟/编造率</td><td><span class="tag warn">NOT RUN</span>；仅有本地非受控观察样本（§08），不能作为遵循率/质量结论</td></tr>
+        <tr><td>完整后端 Harness / 全量门禁 / next build / 多浏览器</td><td><code>backend/</code> 下 <code>python -B -m pytest tests/harness -q -p no:cacheprovider --basetemp .artifacts/lead-full-harness2</code>；<code>scripts/check.py --batch CCO-R1.2</code>（含 clean install 等）、<code>next build</code>、Firefox/WebKit/真机/屏幕阅读器/LCP/INP</td><td><span class="tag pass">完整 <code>tests/harness</code>：2579 passed，4 skipped（2 个契约无 schema_version + 2 个真实 DeepSeek live 默认跳过），exit 0，307.46s</span>。说明：一次中途运行（并行方仍在改文件）出现 <code>test_core_v2_summary_persistence</code> 偶发失败，该文件隔离复跑通过，稳定后完整复跑全绿。未运行 <code>scripts/check.py</code> 的安装/前端等附加步骤与 <code>next build</code>；跨浏览器/无障碍/LCP 未测</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout"><div class="title">测试通过的含义与边界</div><p>本轮 308 后端 GenUI 定向 + 199 上下文回归 + 完整 <code>tests/harness</code> 2579 passed / 4 skipped + 334 前端测试覆盖了协议解析/校验、归一化、历史投影、引用重授权、HTTP 严格参数、引擎指令组件合并、跨轮选择值、撤销、能力降级、v1/v2 共用围栏、能力变化错误即时失效缓存、设置/动效/焦点与共享语料一致性。它们<strong>不等于</strong>真实模型会稳定遵循协议，也不等于真实浏览器端到端或无障碍/性能已验收。尤其真实模型样本中 <code>KnowledgeCard.points &gt; 8</code> 的旧消息仍会降级；新指令只是降低未来再犯概率。</p></div>
+  </section>
+
+  <section class="card" id="corrections">
+    <h2><span class="idx">07</span>旧报告与结论更正：哪些不能照抄，哪些是合理设计</h2>
+    <p class="lead">旧报告（GenUI-V2、GenUI-R3、AB-Followup、GOV-P1 等）保留为历史过程记录。作为最终验收，请以本报告和修复后的源码/测试为准。下表列出本次核对确认的过时或错误表述。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>旧表述/旧数字</th><th>最终事实（修复后工作树）</th><th>性质</th></tr></thead>
+      <tbody>
+        <tr><td>v2 每回答最多 6 块</td><td>v2 已取消固定块数上限，所有完整合法块保留；v1 仍 6 块。单块安全边界（48KiB/深度6/节点80等）与历史摘要总预算 6000 字符保留</td><td>历史值过时；契约、ADR、代码、测试已一致</td></tr>
+        <tr><td>v2 指令 2541 / 3389 / 3718 字符</td><td>当前 <code>rich-ui-v2</code> v5：<strong>3875 字符 / 5925 UTF-8 字节</strong>（修复轮补 KnowledgeCard/PersonProfile/sections 上限后从 3850 微增）；v1 仍 859 字符</td><td>历史值过时；以当前 <code>build_rich_instruction()</code> 为准</td></tr>
+        <tr><td>真实模型自动决策 E2E / “无提示词触发用例”</td><td><code>rich.fake.spec.ts:21</code> 的提示词明确写“用卡片展示”，fake model 精确匹配该串才返回卡片；不存在无提示词自动触发 E2E。真实矩阵仍 Proposed/NOT RUN</td><td>证据不足/旧说法错误；不宣称自动决策已验证</td></tr>
+        <tr><td>“rich 代码按需加载、未增加首屏同步脚本”</td><td><code>MessageList.tsx</code> 静态 import RichParts，全仓无 <code>next/dynamic</code>/<code>import()</code>；旧 <code>.next</code>（12-14 构建）中 rich chunk 位于首屏同步脚本列表；当前树未重新 build，不能宣称按需加载或精确最终 bundle 大小</td><td>旧结论不成立；只保留历史脚本字节统计口径</td></tr>
+        <tr><td>corpus 27 例 / fixtures 13 正 19 负 / tests 82、115、153、197 等</td><td>当前 corpus <strong>36</strong> 例、fixtures 正 <strong>14</strong> / 负 19；第三轮修复后后端 GenUI 定向 308 passed、前端 334 passed（18 文件），context 回归 199 passed；旧数字是各阶段历史值</td><td>已更新；以修复后实测为准</td></tr>
+        <tr><td>旧 E2E 通过记录（12-14：rich.fake 3、rich.mock 27、genui.mock 10+1 skip 等）</td><td>有真实历史日志，但只对应 12-14 代码/构建；12-15 19:51/19:54 外部重跑 failed（连接超时/发送后 0 runPosts 超时），19:56 e2e3 仅一个 passed 的 .last-run 无测试数；之后源码仍改到 21:17，本轮又改前端。且旧 <code>genui.mock</code> legacy 断言与降级策略冲突，已在本轮更新但未实跑</td><td>历史证据非当前验收；本节保留过程记录，最终以用户本轮当前工作树 Chromium 实测 24 passed / 1 skipped 为准（见 §08）</td></tr>
+        <tr><td>“旧报告称 genui.mock 10+1 skip”与当前 spec 计数</td><td>当前 spec 为 11 tests × 3 projects（29 passed/4 skipped 是此前口径）；修复后仍未重跑，不能把旧口径当最终通过数</td><td>统计口径过时；待 E2E 实跑</td></tr>
+        <tr><td>“R3 引用 v3/inventory.mjs、v3/scripts.mjs、<code>--dir frontend/.next</code>”</td><td>这些路径/参数不存在；实际为 <code>v2/inventory.mjs</code>、<code>audit-v1/scripts.mjs &lt;dir&gt;</code>。旧 R3/F1-F6 统计仅对应 after-1797248957778 快照；当前树不是同一数字（审计时颜色+31/时长+13/&gt;800行TSX −4，且混入并行 Web Retrieval/Context 改动），F1“SettingsShell 无横向溢出用例”找不到，F2“名称快照收敛/4处消费方”无法定位；F1 jsdom bench 旧数字噪声大且 10 条时反而变慢，不能称全面加速；LCP/INP 未测</td><td>报告/证据治理问题：F1–F6 是伴随工程化，非 GenUI 核心协议，不得把未复现声明当最终成果</td></tr>
+        <tr><td>截图 <code>review-rich-r3/screens</code> 26 PNG（24 成功）</td><td>实际为 25 PNG + 1 TXT（23 张成功链路 + 2 张 blocked 历史证据）；12-15 部分截图被外部重跑更新，fake 截图仍是 12-14</td><td>计数/证据快照更正</td></tr>
+        <tr><td>“v2 指令约 6195 tokens，4K/8K 不可用”</td><td>测试默认 <code>TokenEstimator()</code> 口径；浏览器用 <code>TokenEstimator.calibrated()</code>，4096 窗口成功且保留历史（新增回归测试）；当前指令 3875 字符 calibrated 直接计数 1482（不含包装）；真实 tokenizer/真实成本未测</td><td>前轮审计结论偏差，按用户复核纠正；不重构预算算法</td></tr>
+        <tr><td>“关闭开关历史只读降级”在实现中未成立的旧口径</td><td>修复前确实如此；修复后保留历史版本标记 + 当前能力不可用时禁用交互并降级为可读文本；但浏览器级真实 fetch 切换未 E2E，只有单测/组件测试与服务端 DTO 测试</td><td>已实现并测试到组件层；真实页面级留作边界</td></tr>
+        <tr><td>“原始 JSON 不得进入任何 API/事件/日志”</td><td>UI 不显示，模型历史用摘要；权威 Transcript/status/run.completed 保留原文（事件 6000 截断 + flag）；这是有意的恢复/重授权/审计设计</td><td>文档口径更正，不删除权威原文</td></tr>
+        <tr><td>“第二轮模型输入不含未选中的喜剧”（旧报告推广为完整请求）</td><td>assistant 历史摘要保留全部选项是合理的；只有 <code>ui_selection</code> 引用投影块只含所选值。修复后用户后续轮次历史增加“已选标签/日期+备注”，assistant 摘要仍含全部选项</td><td>旧表述过度概括；行为合理，保留并澄清</td></tr>
+        <tr><td><code>batches.json</code> 未登记新测试导致不执行</td><td><code>check.py</code> 实际运行整个 <code>tests/harness</code>，<code>required_tests</code> 仅断言指定模块已执行；本轮仍补登记 <code>CCO-R1.2</code> 增强门禁完整性</td><td>前轮审计表述不准确，已更正</td></tr>
+        <tr><td>v1 交互输出状态</td><td>ADR-0048 与 v1 契约仍 <strong>Proposed</strong>，v1 进入只读安全修复；v2 契约/ADR Accepted 2.0 但独立隐私安全审计 NOT RUN（执行者自查）；兼容矩阵复选框未全部勾选/未全组合实测</td><td>治理与验收仍需 Owner 正式接受/独立审计</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+  <section class="card" id="limits">
+    <h2><span class="idx">08</span>真实模型、浏览器 E2E 与仍未验证的边界</h2>
+    <p class="lead">一份能被专家现场敲打的文档，不是把 NOT RUN 写成 PASS，而是把“证据强度”和“不能回答的问题”分开写清楚。</p>
+
+    <h3>8.1 真实模型：有本地观察样本，没有受控遵循率</h3>
+    <div class="grid3">
+      <div class="mini blue"><div class="tag">观察样本（非受控）</div><h4>本地 dev 数据只读聚合</h4><p>去重 debug-captures 与本地 transcript 后，共观察到 <strong>14 条 v2-enabled 回答</strong>：13 条产出 <code>:::otaku-ui-v2 </code> 行，共 50 行；当前校验 49 行有效、1 行无效；12/13 回答全有效，1 条部分无效；另 1 条 v2-enabled 纯 Markdown。2 条 v1 回答均无协议行（真实 v1 卡片未观察到）。<strong>这不是随机抽样，不能写成遵循率 98%/92.3%。</strong></p></div>
+      <div class="mini amber"><div class="tag">仍未闭环的真实失败</div><h4><code>run-61df…</code> 的 KnowledgeCard.points &gt; 8</h4><p>该持久化旧消息单行 3178 B、总长 2068 字符，当前仍因 <code>root.children[1].points allows at most 8 items</code> 降级；旧报告未登记。本轮已将上限写入 v5 指令并补边界测试，但<strong>旧消息正文不修改</strong>，用户需重新生成；修复后是否不再出现同类问题没有真实复测。</p></div>
+      <div class="mini red"><div class="tag">真实模型矩阵 NOT RUN</div><h4>10 场景自动决策/遵循/质量</h4><p><code>REAL-MODEL-MATRIX.md</code> 仍是 Proposed；无真实模型截图/DOM 计数、无自动决策正确率、误出卡率、媒体字段编造率、延迟、真实 token 费用。本地样本的模型身份无法从 capture 独立核验（报告称 DeepSeek Flash）。旧 6000 截断/尾部垃圾/归一化等失败样本可由当前校验器复核为有效，但不是修复前后同 prompt 的受控 A/B。</p></div>
+    </div>
+    <div class="callout warn"><div class="title">真实模型还有哪些“答不出来”的问题</div><p>最终 v5 指令下修复后遵循率是多少？简单问答误出卡率是多少？弱模型/小窗口模型表现？模型是否如实抄工具返回的评分/简介/演员？真实 Provider 的 token 成本和缓存命中率受 GenUI 3850→3875 字符指令影响多少？——<strong>全部未测，答案只能是 NOT RUN/未知。</strong>本轮只完成离线/组件/契约层验证。</p></div>
+
+    <h3>8.2 浏览器 E2E 与前端体验</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>证据</th><th>状态</th><th>能说明什么/不能说明什么</th></tr></thead>
+      <tbody>
+        <tr><td>12-14 晚历史 Playwright 日志</td><td><span class="tag pass">历史通过日志</span></td><td><code>rich.fake</code> 3 passed、<code>rich.mock</code> 27 passed、<code>genui.fake</code> 1 passed、<code>genui.mock</code> 10 passed/1 skipped、structured-message fake/mock 与部分 UI 用例通过；是当时代码/构建的真实记录，不是当前最终树结果。</td></tr>
+        <tr><td>12-15 19:51 / 19:54 外部重跑</td><td><span class="tag fail">failed（9/12 项）</span></td><td>19:51 失败含服务不可达 <code>ERR_CONNECTION_TIMED_OUT</code>（测试基础设施）；19:54 有 v2 交互用例点击发送后 5s 内 <code>runPosts</code> 仍为 0 的超时，未定位是旧构建/时序还是产品缺陷；19:56 e2e3 只有一个 passed 的 .last-run，没有测试数/日志；之后源码继续变动，不能据此判当前树通过或失败。</td></tr>
+        <tr><td><strong>2026-12-16 用户最终 Chromium 验收（当前工作树，直接运行，无临时修补）</strong><br><span class="small muted">Turbopack 目录连接失败，改用 Webpack 启动测试环境</span></td><td><span class="tag pass">桌面 Mock 19 passed / 1 skipped</span><br><span class="tag pass">移动日期专项 1 passed</span><br><span class="tag pass">v1 Fake 两轮 1 passed</span><br><span class="tag pass">v2 Fake 3 passed</span><br><strong>合计 24 passed / 1 skipped</strong></td><td>这是真实 Chromium 页面验收，不是仅 jsdom：桌面 Mock、移动端日期交互、v1 Fake 后端两轮与 v2 Fake 三项全部通过；桌面跳过的移动端专用用例已由移动端日期专项单独通过，因此<strong>浏览器验收合计 24 项通过</strong>。v2 Fake 当前工作树直接复验通过，第二轮模型请求确实保留了助手富内容摘要；此前“原配置 2 failed / 1 未运行、校准并内存补齐 P0 后 3 passed”的记录保留为根因定位历史。</td></tr>
+        <tr><td><strong>第四轮收尾后的工作树状态</strong></td><td><span class="tag pass">24 passed / 1 skipped 已确认</span><br><span class="tag pass">前端 20 files / 357 tests passed</span><br><span class="tag pass">后端 GenUI 308 passed</span></td><td>第四轮修复 <code>client.ts</code> 对公开 GenUI 错误码的传递与 <code>reference_invalid</code> 固定原因过滤，后端把未协商 <code>genui</code> 的 <code>ui_selection</code> 返回为 <code>genui_unavailable</code>（与附件 <code>reference_type_unavailable</code> 区分）；新增真实 <code>agentClient.acceptRun()</code> 正常发送与重试回归、<code>genuiCapabilityFlow.test</code> 真实客户端缓存失效与重新协商测试。用户本轮重验浏览器 24 passed / 1 skipped；lead 复跑后端 13 模块 308 passed、定向 HTTP 相关 12 passed、前端 20 文件 357 passed、<code>tsc</code>/ESLint 通过。lead 沙盒仍不能启动 Chromium，未重复运行浏览器；本轮未重跑完整 2579 Harness、隔离树 406 前端测试或真实模型矩阵，<code>next build</code> 也未重跑。</td></tr>
+        <tr><td>覆盖边界</td><td><span class="tag warn">部分</span></td><td>历史 E2E 仅 Chromium + 1440/768/390 + 明暗；Firefox/WebKit/真机/屏幕阅读器未测；v2 多数内容节点（Chart/DataTable/ComparisonTable/Stats/Timeline/ProcessSteps/PersonProfile/KnowledgeCard/Image/MediaDetail/SplitView/Grid/Row/Carousel/v2 DatePicker）没有独立 E2E；LCP/INP/真实滚动 jitter/真实网络传输未测；F1 jsdom bench 数字噪声大且不覆盖当前 Rich/GenUI 新代码，未重跑。</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>8.3 其他残余边界/风险</h3>
+    <ul class="clean warn">
+      <li><strong>治理</strong>：ADR-0048 与 v1 契约仍 Proposed；v2 Accepted 2.0 但独立隐私/安全审计 NOT RUN（执行者自查）；兼容矩阵未勾选完整，旧客户端/旧后端/v3 组合未实际运行；v1 只读安全修复，不再加能力。</li>
+      <li><strong>数据库/回滚</strong>：schema 15 旧二进制打开新库的降级行为未演练；回滚前应备份；PostgreSQL 或其他副本未审计；旧已截断的 6000 字符历史消息无法自动恢复；旧 <code>run-61df…</code> 等不合规旧消息需重生成。</li>
+      <li><strong>安全/隐私</strong>：权威 Transcript/status/run.completed 按设计保留原始 JSON；如日志/导出链路采集这些内容，需要按既有敏感数据规则治理；<code>reason</code>/原始行未进入 HTTP 错误响应；v1 HTML/控制字符已在前端与后端拒绝，但旧客户端/外部消费方仍需只按文本渲染；bidi/零宽字符与 C1 控制字符未全部覆盖（如 U+202E/U+200B/U+0085/U+009B 仍可能通过当前 C0+DEL 规则），属于后续安全加固项。</li>
+      <li><strong>内容真实性</strong>：校验器只做结构/安全/URL；媒体事实由工具返回 + 指令约束 + 来源标注保证，不是服务端事实核查；推荐理由为模型生成并已标注；海报为第三方热链，失败占位；未做数据编造率评测。</li>
+      <li><strong>上下文/性能</strong>：真实 Provider 缓存命中率/费用/TTFT 未测；GenUI 指令加入静态前缀对 Context Cache 的联合影响未测；规范估算器下 4096 窗口回归通过不代表所有模型的实际 tokenizer/完整工具定义下均成立；长回答多块流式解析/内存/滚动 jank 未做真实浏览器压测。</li>
+      <li><strong>测试时序</strong>：<code>chat/index.test.tsx</code> 在 5 文件并行高负载时曾出现 2 条既有 approval identity 时序失败；单独串行与 lead 定向运行均通过，当前该文件 65/65、20 文件 357/357 通过，判为已知并行时序 flake，建议 CI 固定 worker 数或串行跑该文件。</li>
+      <li><strong>能力缓存/真实页面</strong>：第四轮已补齐 HTTP 客户端传递：<code>genui_unavailable</code>、<code>reference_type_unavailable</code> 与固定 <code>reference_invalid</code> 原因不再被改写为 <code>http_error</code>；真实客户端回归覆盖正常发送、retry、缓存失效后重新协商（能力请求 2 次）与附件错误不误清缓存，ChatPage 回归覆盖能力不可用提示与草稿保留。真实浏览器里“页面保持打开、服务端热关闭、发送失败、草稿保留、历史卡片即时降级”的整链路仍未单独 E2E；Chromium 24 passed 覆盖桌面/移动 Mock 与 v1/v2 Fake 主流程。P0 <code>withheld_facts</code> 已由三轮 Runtime 截断 memory 回归及 199 context tests 验证。</li>
+      <li><strong>工程状态</strong>：工作树仍有其他并行 Context/Web Retrieval 未提交改动。第三轮并行修改稳定后 lead 曾复跑完整 <code>tests/harness</code> 为 <strong>2579 passed / 4 skipped，exit 0</strong>（307.46s）；第四轮用户验收未重跑完整 2579、隔离树 406 前端测试或真实模型矩阵，而是重验后端 GenUI 308 passed、context 29 passed、前端 18 文件 334 passed 与 Chromium 24 passed / 1 skipped；本轮修复后 lead 复跑后端 GenUI 308 passed、定向 HTTP 相关 12 passed、前端 20 文件 357 passed。未重新执行 <code>next build</code> / 全量前端单测 / <code>scripts/check.py</code> 的 clean-install 等附加步骤，不能写“全仓/全端全绿”。</li>
+    </ul>
+  </section>
+
+  <section class="card" id="cache">
+    <h2><span class="idx">09</span>上下文缓存改进与提交状态（已独立提交）</h2>
+    <p class="lead">按你的要求，上下文缓存与 GenUI 分开处理。缓存/上下文改进已作为 <code>6ee4733 feat(context): harden cache-stable context management and benchmarks</code> 落库，随后并行上下文一致性修复 <code>f7a4df6</code>（含 P0 <code>withheld_facts</code> 参数链）与恢复身份一致性修复 <code>030d1fd</code> 也独立提交；本报告所述 GenUI 修复、文档与验收已作为独立提交 <code>b657304</code> 落库（随后 <code>6e3fea7</code> 提交凭据忽略规则），不混入缓存/上下文提交。</p>
+    <div class="grid2">
+      <div class="mini"><div class="tag">已提交 · 缓存/上下文</div><h4><code>6ee4733</code> 独立落地</h4><p>该提交包含 Context Management v1、CCO 上下文缓存优化、cache-v3/cache-long-v1 基准与离线资产、schema 15/历史投影等 650+ 文件；随后 <code>f7a4df6</code> 补交记忆截断/摘要覆盖/P0 <code>withheld_facts</code> 修复，<code>030d1fd</code> 补交跨重启/跨 Run 恢复身份一致性；提交前经独立缓存审计与定向回归（上下文/缓存 196、新增回归 9、Web 6、带 <code>NO_PROXY</code> 的 Inspector 4 通过）。缓存的真实 live 数字（93.05%、epoch 试点等）来自 review 修复前运行，仍只作历史实验数据；两项 cache-aware 优化维持 opt-in 默认关闭，等待更充分验证。</p></div>
+      <div class="mini"><div class="tag">凭据误提交风险</div><h4>忽略规则已补，文件不进提交</h4><p><code>.gitignore</code> 新增忽略 <code>benchmarks/store/providers.json</code>（旧路径误放的本地真实配置；正确位置是已忽略的 <code>benchmarks/store/local/providers.json</code>）。已核对缓存提交的暂存/提交清单不含该文件、<code>runs/</code> 或 <code>how-claude-code-works/</code>；报告与提交不读取/记录密钥内容。建议你将该文件移至 <code>store/local/</code> 或删除，并考虑轮换泄露风险；<code>providers.example.json</code> 模板可提交。</p></div>
+      <div class="mini blue"><div class="tag">本轮并行修改的边界</div><h4>P0 来自并行上下文修改；先稳定后统一回归</h4><p>第三轮复查发现 <code>builder.py</code> 的 <code>withheld_facts</code> 参数链由并行上下文修改引入且未完成，导致普通 GenUI 指令注入也抛 <code>TypeError</code>。本报告作者先等待并行修改稳定，再补齐 <code>_plan_with_reuse()</code> 与 <code>evaluate()</code> 的参数链，并统一回归 GenUI 13 模块 308 passed、context 相关 199 passed；没有回退并行方“截断 memory 页不删除已确认事实”的语义。</p></div>
+      <div class="mini"><div class="tag">GenUI 独立提交范围</div><h4>只提交 GenUI/富内容相关增量</h4><p>GenUI 提交包含 v1/v2 契约、ADR、后端协议/运行时/会话集成与测试、前端 genui/rich/chat 集成与设置/E2E 更新、schema 生成器与语料、验收报告及本报告；不纳入仍未提交的 Web Retrieval、全站页面重构、大型 live 基线、<code>runs/</code>、嵌套 Git 仓库、<code>frontend/.artifacts</code>/<code>.next</code> 或 <code>backend/.artifacts</code>。共享文件只暂存 GenUI 相关 hunk/文件，禁止 <code>git add -A</code>/<code>git add .</code>。</p></div>
+    </div>
+    <p class="small muted">缓存提交后的工作树仍可能存在其他并行未提交改动（Web Retrieval、全站重构等）；它们不属于本轮 GenUI 提交，也不影响本报告对 GenUI 路径的验收结论。缓存真实费用/命中率最终代码复测与 opt-in 实验质量评估仍按缓存报告披露的边界保留。</p>
+    <div class="callout"><div class="title">GenUI 独立提交已落库并验证</div><p>主仓库提交链已实际推进：<code>6e3fea7 chore(git): ignore misplaced benchmark provider config</code> → <code>b657304 feat(genui): ship interactive cards, rich content v2 and acceptance fixes</code>（203 文件，+39264 / −73，父 <code>030d1fd</code>）→ <code>030d1fd</code> → <code>f7a4df6</code> → <code>6ee4733</code>。GenUI 提交包含第四轮 HTTP 错误码传递、真实客户端回归、契约与最终报告、前三轮修复与 SQLite 开关修复；排除 Web Retrieval、全站重构与并行 context 改动。已通过 <code>git bundle verify</code> 与隔离副本 <code>fetch + reset --mixed</code> 验证；主工作树以 <code>git reset --mixed FETCH_HEAD</code> 推进后暂存区为空，工作树仅保留 Web Retrieval / F1–F6 等非 GenUI 并行改动。凭据忽略规则独立成提交，<code>benchmarks/store/providers.json</code> 保持 ignored。</p></div>
+  </section>
+
+  <section class="card" id="qa">
+    <h2><span class="idx">10</span>顶级专家现场追问 Q&amp;A</h2>
+    <p class="lead">这些问题覆盖协议、安全、交互、上下文、模型遵循、验收与提交；答案都对应修复后的代码/测试或明确标注 NOT RUN。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th style="width:32%">追问</th><th>可现场复核的回答</th></tr></thead>
+      <tbody>
+        <tr><td><strong>为什么做两套协议而不是直接改 v1？</strong></td><td>v1 是 9 原语交互卡片，已在历史消息中使用；v2 新增 22 类节点、48KiB 行、无固定块数上限与不同校验。两者用独立前缀 <code>:::otaku-ui-v1 </code>/<code>:::otaku-ui-v2 </code> 和消息级版本，旧客户端/旧消息不被误解析；v1 进入只读安全维护，v2 随能力协商上线。没有把 v3 行交给 v2 解析（前端按消息版本 <code>1/2</code> 精确选择）。</td></tr>
+        <tr><td><strong>是否靠关键词或额外模型调用触发卡片？</strong></td><td>不。服务端只按 Run 持久化的 <code>genui.spec_version</code> 注入一个 <code>EXTENSION_PROTOCOL</code> 指令组件（v1 859 字符，v2 v5 3875 字符），决策表写在指令里；模型在同一次调用输出普通 Markdown 或协议行。测试断言启用 Run 仍只有原模型调用次数；没有前端关键词路由。真实模型自动决策是否正确尚未受控评测（§08）。</td></tr>
+        <tr><td><strong>模型输出 HTML/脚本/任意 URL 会不会 XSS？</strong></td><td>不会按 HTML 执行：所有卡片文本走 React 文本节点，无 <code>dangerouslySetInnerHTML/innerHTML/eval</code>；v2 节点/字段白名单严格，URL 只允许 https、无 userinfo、非 IP、默认 443、精确白名单或子域；v1 后端与前端修复后也拒绝常见 HTML、C0/DEL 控制字符、纯空白文本。图片带 <code>referrerpolicy=no-referrer</code> 与懒加载/失败占位；外链 <code>target=_blank rel=noreferrer noopener</code>。剩余 bidi/零宽/C1 加固见 §08。</td></tr>
+        <tr><td><strong>卡片按钮会不会自动发送、调工具或审批？</strong></td><td>唯一动作 <code>addSelectionToComposer</code>：只把 <code>ui_selection</code> 引用放进本地 Composer 队列；不建 Run、不调工具、不审批、不自动发送。用户必须自己确认发送；发送失败保留草稿，发送成功才按引用清空对应卡片选择。清空选择后再次点击只产生本地撤销空值，<code>ChatInput</code> 过滤，不进后端。</td></tr>
+        <tr><td><strong>客户端伪造/篡改 ui_selection 能越权吗？</strong></td><td>不能靠客户端字段放行：服务端按可信身份/租户/会话读取已提交 assistant 条目，核对 assistant 角色、<code>interactive_ui_version</code>、<code>revision_id == source_version</code>、重新解析权威正文定位 block/control，验证按钮 sources 覆盖、选项成员、单选/多选、真实日期与 min/max；任一失败整条请求拒绝、不调用模型，错误码 coarse 不泄露跨用户存在性。测试覆盖伪造值、越界日期、跨会话/跨用户、旧版本/未知控件、跨块/错 revision 等。</td></tr>
+        <tr><td><strong>为什么原始 JSON 还在 API/事件里？不是隐私漏洞吗？</strong></td><td>权威 Transcript、<code>GET run status</code> 的 <code>final_answer</code>、<code>run.completed</code> 事件按既有架构保存/返回原文，用于历史恢复、引用重解析、<code>source_version</code>、审计；事件仍 6000 字符安全截断并标 <code>final_answer_truncated</code>。UI 不显示原始协议 JSON（无效/未启用/不可用均降级为可读提示/摘要），模型历史替换为确定性摘要。报告不再宣称“任何 API/事件都不含 JSON”。</td></tr>
+        <tr><td><strong>6000 字符截断为什么发生，旧消息能恢复吗？</strong></td><td>根因是 <code>run.completed</code> 的事件安全投影把 <code>final_answer</code> 截到 6000 字符，Runtime 又用该截断值覆盖权威 <code>FinalAnswer</code>；修复后事件继续截断+flag，但 Journal/outcome/Transcript 保存完整答案。新 Run 的 6600+ 字符后接富内容块回归通过；旧已截断消息正文丢失不可自动恢复，只能重新生成。</td></tr>
+        <tr><td><strong>取消每回答 6 块上限，模型乱输出很多块怎么办？</strong></td><td>v2 取消固定块数上限但保留单块边界（单行 49152B、深度 6、节点 80、各类数量/长度、URL allowlist），每行独立校验降级；模型可见历史摘要另有 6000 字符总预算，超出折叠为一个确定性省略标记，不影响前端渲染全部合法块或引用解析。v1 仍保持 6 块/16KiB。</td></tr>
+        <tr><td><strong>为什么助手历史摘要保留“喜剧”等未选项？不会误导模型吗？</strong></td><td>助手历史应忠实反映它曾展示的卡片内容（悬疑/科幻/喜剧都是选项），这是合理的；真正需要明确的是用户随后选了哪些。修复后 <code>ui_selection</code> 当轮投影只含所选值，后续轮次 user 历史也补上 <code>标题：已选标签/日期</code> + 用户备注；两处结合可明确区分“卡片提供的选项”与“用户确认的选择”。</td></tr>
+        <tr><td><strong>之前说 v2 指令 6195 tokens，4K/8K 不可用，现在是否要重构预算？</strong></td><td>不需要按那个结论重构。6195 是测试默认 <code>TokenEstimator()</code> 含包装口径；浏览器实际用 <code>TokenEstimator.calibrated()</code> + 预留 25%，同配置下 4096 窗口两轮成功且历史保留（本轮新增回归）。当前指令 3875 字符/5925 字节，calibrated 直接计数 1482（未含包装）；真实 Provider tokenizer 和真实费用未测。保留当前预算机制，仅补上限说明与回归测试。</td></tr>
+        <tr><td><strong>前后端校验还会再漂移吗？</strong></td><td>canonical schema 是节点/字段/枚举/长度/正则/URL 主机的单一来源，生成 Python/TS 常量并由 <code>--check</code> 门禁；36 例共享差分语料双端逐例断言 ok/错误码/规范化根对象；本次清零了空单元格、子域、非默认端口、HTML 误杀、v1 文本规则、v1 Unicode 码点长度等已知差异。手写跨字段规则（围栏、归一化优先级、关系约束）不在生成器范围，靠共享用例/测试约束，不能宣称“永远不会漂移”。</td></tr>
+        <tr><td><strong>围栏示例卡和真实卡同 ID，用户点了会怎样？</strong></td><td>修复前确实可能错位；修复后双端用同一 CommonMark 风格围栏状态机，四反引号内嵌“三反引号+js”的示例卡完全留在围栏内；同 ID 探针后端只剩 1 块且 block0=Real，<code>resolve_rich_selection</code> 返回真实卡“真实/选项”快照。非法行不占块序号；历史投影与引用解析与前端同源。</td></tr>
+        <tr><td><strong>服务端关闭 GenUI 后，历史卡片怎么办？</strong></td><td>历史版本标记保留（DTO 仍带 <code>genui.spec_version</code>）；客户端在挂载/切会话/模型或配置变化时强制重新协商能力，<code>genuiAvailable=false</code> 时 <code>genuiInteractive=false</code>，v1/v2 都显示可读文本摘要、不渲染卡片/不显示 JSON；服务端拒绝新的 genui 协商。真实浏览器级 fetch 从 true→false 的切换未做 E2E，只到组件/单测层（已如实标注）。</td></tr>
+        <tr><td><strong>用户清空选择后旧 chip 会发出去吗？v1 不也一样吗？</strong></td><td>修复前两个版本都有问题：v1 发空值但全空按钮被禁用，v2 按钮禁用且 submit 跳过空值。修复后两版按钮全空仍可用，v2 会生成 <code>values=[]</code> 撤销信号；<code>ChatInput</code> 只把它当本地撤销并移除同源旧 chip，不会把空值放进可发送引用；联合测试覆盖清空→点击→chip 移除→发送不含旧值。未选任何值且从未加入时点击是空操作。</td></tr>
+        <tr><td><strong>自定义 Runtime 指令组件为什么会被覆盖？现在怎么合并？</strong></td><td>修复前启用 GenUI 时重建 BASE 组件与 <code>system_instruction</code> 互斥抛错，或有 profile 时丢弃 trust/configured。修复后按 kind 合并：保留自定义 BASE/TRUST/CONFIGURED；profile 只占 PROFILE 槽（替换旧 PROFILE）；扩展只占 EXTENSION_PROTOCOL 槽；同 id 替换、不同 id 显式冲突不静默丢；最终 ContextBuilder 固定顺序渲染。测试覆盖普通/v1/v2、自定义+profile、同 id/不同 id、legacy 路径不变。</td></tr>
+        <tr><td><strong>模型下一轮、下下轮还记得用户选了什么吗？</strong></td><td>当轮（提交后的下一 Run）在有 untrusted ui_selection 引用投影：控件名+已选标签/日期+用户备注；修复后后续普通轮次的 user 历史也包含 <code>[referenced ui_selection: id] 标题：已选标签/日期</code> + <code>user comment</code>。v1/v2 三轮 SessionService 测试验证 Run3 含已选值/备注；assistant 摘要仍保留全部选项。</td></tr>
+        <tr><td><strong>P0 <code>withheld_facts</code> 是怎么回事？为什么会影响 GenUI？</strong></td><td>并行上下文修改给 <code>ContextBuilder</code> 公共入口和 <code>_apply_timeline_policy</code> 加了 <code>withheld_facts</code>（截断 memory 页时保留旧事实身份但不渲染正文），但漏了 <code>_plan_with_reuse()</code> 参数和 <code>evaluate()</code> 透传，所有 <code>build()</code> 调用都会 <code>TypeError</code>，与是否出卡无关，所以启用 GenUI 的 Run 也失败。修复后参数链完整；三轮 Runtime 截断 memory 回归断言 A 在首轮显示、截断页隐藏但 accepted fact 保留且无删除警告、完整页原位恢复；GenUI 指令注入与 context 199 tests 通过。</td></tr>
+        <tr><td><strong>v1 不是已经有自己的围栏逻辑吗，为什么还错位？</strong></td><td>v1 旧逻辑“看起来更严格”但不完全符合 CommonMark：四空格缩进的关闭围栏会被当真正关闭，随后下一个普通围栏又反向打开，导致示例卡/真实卡归属颠倒；Tab 缩进的开围栏会被后端当围栏而前端不是。修复后 v1/v2 都导入同一个 <code>markdown_fences.py</code>，不再各写一套；新增 3 个回归覆盖四空格缩进结束围栏、Tab 缩进围栏、四反引号内嵌 js，并验证块 0 与引用选择指向真实卡。</td></tr>
+        <tr><td><strong>页面开着的时候服务端关掉 GenUI，客户端怎么知道？HTTP 客户端会不会把错误码吞掉？</strong></td><td>第三轮已加入失效逻辑，但第四轮复查发现 <code>client.ts</code> 的 <code>SAFE_MODEL_COMMAND_ERROR_CODES</code> 漏了 GenUI 错误码，<code>postModelCommand</code> 把 <code>genui_unavailable</code>/<code>reference_type_unavailable</code>/<code>reference_invalid</code> 改写成 <code>http_error</code> 并丢弃 details，页面永远收不到信号。现已：① 客户端公开允许 <code>genui_unavailable</code>、<code>reference_type_unavailable</code>、<code>reference_invalid</code>；② <code>reference_invalid</code> 仅保留固定 <code>reason=reference_type_unavailable</code>（并过滤其他原因/详情），其余仍为 <code>http_error</code>；③ 后端把未协商 <code>genui</code> 的 <code>ui_selection</code> 返回 400 <code>genui_unavailable</code>，与附件不可用的 <code>reference_type_unavailable</code> 区分；④ helper 只把 <code>genui_unavailable</code> 或上述固定原因视为能力变化，附件错误不会误清缓存；⑤ ChatPage 发送/重试 catch 失效模型缓存、刷新只读降级并保留草稿，下一次发送重新协商。新增真实 <code>agentClient.acceptRun()</code> 正常发送/重试、<code>reference_invalid</code> 过滤、<code>genuiCapabilityFlow.test.ts</code> 缓存失效后再次请求能力共 2 次测试，全部通过；浏览器热关闭整链路仍未单独 E2E。</td></tr>
+        <tr><td><strong>v2 Fake E2E 原配置为什么失败？是产品 bug 吗？</strong></td><td>不是协议/渲染 bug。Fake agent 原来沿用测试默认 <code>TokenEstimator()</code>（utf8-bytes-v1）与 8192 窗口，把 v2 指令算得很大（首轮约 7405、次轮 7368），第二轮把上一轮 assistant 历史裁掉；<code>rich.fake</code> 又对整个请求（含系统指令示例里的“黑客帝国”）搜索，可能假通过。工作树已把 Fake agent 换为浏览器同款 <code>TokenEstimator.calibrated()</code> + <code>reserved=limit//4</code>（8192→2048），小窗口压力测试仍由 <code>test_calibrated_estimator_keeps_history_in_4096_window_with_v5_instruction</code> 独立覆盖；<code>rich.fake</code> 只断言 assistant 历史含投影片名、不含原始协议前缀。用户最终在当前工作树直接运行 v2 Fake <strong>3 passed</strong>，第二轮模型请求保留助手富内容摘要；Chromium 合计 <strong>24 passed / 1 skipped</strong>。</td></tr>
+        <tr><td><strong>真实模型是不是已经不踩坑了？KnowledgeCard 超 8 条那条旧消息呢？</strong></td><td>不能宣称。本地只读观察 14 条 v2-enabled 回答（非受控样本）中 13 条有协议行、50 行里 1 行无效即 <code>run-61df…</code> 的 KnowledgeCard &gt;8；旧消息仍会降级。新 v5 指令已明确 points≤8 等上限并补 8/9 边界测试，但修复后真实模型复测/遵循率仍 NOT RUN。</td></tr>
+        <tr><td><strong>浏览器 E2E 现在通过了吗？旧报告的通过数能用吗？</strong></td><td>用户最终在当前工作树直接运行 Chromium（Webpack 启动，无临时修补）：桌面 Mock 19 passed/1 skipped、移动端日期专项 1 passed、v1 Fake 1 passed、v2 Fake 3 passed，<strong>合计 24 passed / 1 skipped</strong>；桌面跳过的移动端专用用例已由专项单独通过。v2 Fake 的旧失败记录已经定位并修复，现三个场景全部通过且第二轮请求保留助手富内容摘要。旧 12-14 通过数仍只作历史；lead 沙盒不能启动 Chromium，未重复运行浏览器；最终合并树需在浏览器环境再确认；跨浏览器/无障碍/LCP 未测。</td></tr>
+        <tr><td><strong>旧报告的 2541 字符、6 块上限、按需加载、无提示词 E2E、F1–F6 数字能引用吗？</strong></td><td>不能原样引用。当前 v2 指令 v5 为 3875 字符/5925 字节、v2 无每回答固定块数上限、corpus 36 例/fixtures 14+19；RichParts 是静态 import（无按需加载）；rich.fake 提示词明写“用卡片展示”（无无提示词 E2E 证据）；F1–F6 报告快照可复算但与当前树漂移，部分声明找不到证据。旧报告保留为历史，本报告为最终验收口径，详见 §07。</td></tr>
+        <tr><td><strong>ADR 状态、独立审计和兼容矩阵怎么样？</strong></td><td>v1：ADR-0048/契约仍 Proposed；v2：ADR-0049/契约 Accepted 2.0，但独立隐私/安全审计 NOT RUN（执行者自查）；兼容矩阵未全部勾选/未实际跑完旧客户端/旧后端/v3 组合；schema 15 旧二进制回滚未演练。它们属于治理/验收边界，不是可以由测试数量替代的结论。</td></tr>
+        <tr><td><strong>上下文缓存改进提交了吗？凭据文件安全吗？</strong></td><td>缓存/上下文改进已作为独立提交 <code>6ee4733</code> 落库，随后上下文修复 <code>f7a4df6</code>（含 P0）与 <code>030d1fd</code> 也已独立提交；GenUI 提交对象已包含第四轮 HTTP 错误码传递修复与 final 报告，不与缓存混合。缓存 live 数字来自 review 修复前运行，两优化仍 opt-in。凭据风险已处理：<code>.gitignore</code> 忽略 <code>benchmarks/store/providers.json</code>，文件未进缓存提交或 GenUI 提交；建议移至 local/并考虑轮换。详见 §09。</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="repro">
+    <h2><span class="idx">11</span>复现命令、文件与资产清单</h2>
+    <h3>后端（在 <code>backend/</code>，使用 <code>backend/.venv/Scripts/python.exe -B</code>）</h3>
+    <code class="block">$env:PYTHONIOENCODING='utf-8'
+&amp; '.venv\Scripts\python.exe' -B -m pytest tests/harness/contracts/test_genui_output_contract.py tests/harness/contracts/test_rich_output_contract.py tests/harness/contracts/test_rich_schema_contract.py tests/harness/contracts/test_structured_message_input_ui_selection.py tests/harness/contracts/test_structured_message_input.py tests/harness/integration/test_genui_instruction_injection.py tests/harness/integration/test_genui_reference_resolution.py tests/harness/integration/test_genui_persistence.py tests/harness/integration/test_rich_output_integration.py tests/harness/integration/test_batch10_fault_matrix.py tests/harness/integration/test_transcript_reference_persistence.py tests/backend/integration/test_structured_message_lifecycle.py tests/backend/integration/test_http_genui.py -q -p no:cacheprovider --basetemp .artifacts/lead-genui-final4
+# 期望：308 passed, 1 warning；exit 0
+&amp; '.venv\Scripts\python.exe' -B scripts/generate_rich_schema.py --check
+&amp; '.venv\Scripts\python.exe' -B -m ruff check &lt;改动文件&gt;
+&amp; '.venv\Scripts\python.exe' -B -m mypy src/harness_core/contracts/rich_output.py src/harness_core/contracts/genui_output.py src/harness_core/runtime/engine.py src/harness_application/sessions/transcript.py src/otakuneko_backend/agent_http_api.py</code>
+
+    <h3>前端（在 <code>frontend/</code>；沙盒内先加载 preload 绕过 Vite 的 <code>net use</code> spawn EPERM）</h3>
+    <code class="block">$env:NODE_OPTIONS='--require frontend/.artifacts/lead-probe/preload.cjs'
+node node_modules/vitest/vitest.mjs run src/components/genui src/components/rich src/components/chat/MessageList.genui.test.tsx src/components/chat/MessageList.rich.test.tsx src/components/chat/ChatInput.uiSelection.test.tsx src/features/Settings/GenuiSettings.test.tsx src/services/agent/genuiCapability.test.ts src/services/agent/genuiCapabilityFlow.test.ts src/services/agent/client.test.ts src/components/chat/index.test.tsx --pool=threads --maxWorkers=2
+# 期望：20 files / 357 tests passed；exit 0（用户 18 文件 334 passed 为第四轮修复前的复验口径）
+node node_modules/typescript/bin/tsc --noEmit --incremental false
+node node_modules/eslint/bin/eslint.js src/components/genui src/components/rich src/components/chat/MessageList.tsx src/components/chat/index.tsx src/features/Settings/GenuiSettings.tsx src/services/agent/genuiCapability.ts src/lib/runFailure.ts e2e/genui.mock.spec.ts e2e/rich.fake.spec.ts</code>
+    <p class="small muted">独立验证日志与探针位于 <code>backend/.artifacts/evidence-qa-audit/</code>；实现期日志位于 <code>backend/.artifacts/backend-genui-audit/</code> 与 <code>frontend/.artifacts/frontend-genui-audit/</code>（均为忽略的临时产物，不是提交内容）。</p>
+
+    <h3>契约、实现与测试入口</h3>
+    <div class="files">
+      <div class="file"><div class="path">docs/contracts/rich-content-v2.md · genui-interactive-output-v1.md</div><div class="why">最终协议、安全、历史、设置、回退与验收口径（本轮同步更新）</div></div>
+      <div class="file"><div class="path">docs/contracts/rich-content-v2.schema.json · .corpus.json</div><div class="why">canonical schema（含收窄 htmlTag）与 36 例共享差分语料</div></div>
+      <div class="file"><div class="path">docs/adr/ADR-0048-*.md · ADR-0049-*.md</div><div class="why">v1 Proposed / v2 Accepted 2.0 的决策与治理边界（旧状态保留）</div></div>
+      <div class="file"><div class="path">backend/src/harness_core/contracts/{genui_output,rich_output,rich_schema_generated,markdown_fences}.py</div><div class="why">v1/v2 协议、共用围栏状态机、解析/校验/归一化、指令、历史投影、引用重授权</div></div>
+      <div class="file"><div class="path">backend/src/harness_core/runtime/engine.py · sessions/{reference_resolution,service,transcript,sqlite_transcript}.py</div><div class="why">指令注入/组件合并、能力事实、持久化、历史与重新授权</div></div>
+      <div class="file"><div class="path">backend/src/otakuneko_backend/{agent_http_api,config,http_api}.py · scripts/generate_rich_schema.py</div><div class="why">HTTP 协商/严格参数/DTO/开关、schema 生成器与 --check</div></div>
+      <div class="file"><div class="path">frontend/src/components/genui/** · components/rich/**</div><div class="why">v1 九原语与 v2 22 节点渲染、解析、校验、布局、偏好、动效、焦点</div></div>
+      <div class="file"><div class="path">frontend/src/components/chat/{MessageList,ChatInput,index,protocolLine}.tsx · services/agent/genuiCapability.ts · lib/runFailure.ts</div><div class="why">聊天集成、草稿引用/撤销、能力重验/错误失效与降级、历史恢复</div></div>
+      <div class="file"><div class="path">frontend/src/features/Settings/GenuiSettings.tsx · components/rich/preferences.ts</div><div class="why">合并后设置项、旧偏好归一化、本地持久化与 dataset</div></div>
+      <div class="file"><div class="path">frontend/e2e/{genui,rich}.{fake,mock}.spec.ts · e2e/support/agent_fake_server.py · backend/tests/**/test_{genui,rich}*</div><div class="why">端到端 specs（Chromium 用户实测见 §08）、校准预算 Fake agent、后端/前端契约/集成/回归测试</div></div>
+    </div>
+    <div class="callout blue"><div class="title">最终答复可直接引用的三句话</div><p>① GenUI v1 让聊天可以安全生成交互卡片并把用户选择带入下一轮；Rich Content v2 把内容扩展到 22 类节点、媒体/图表/流程/知识与自动布局。<br>② 经 P1/P2 与第三/四轮收尾：校验漂移、v1/v2 共用围栏、部署关闭/能力缓存过期及 HTTP 客户端错误码传递、清空撤销、自定义指令组件、跨轮已选值、HTTP 非法参数、<code>withheld_facts</code> 参数链、Fake E2E 预算与断言均已闭环；当前后端 GenUI 定向 308 passed、前端 20 文件 357 passed，36 例共享语料双端一致；用户当前工作树 Chromium 实测 24 passed / 1 skipped（桌面 Mock、移动日期、v1 Fake、v2 Fake 3 项），v2 第二轮保留助手富内容摘要。<br>③ 仍不能宣称真实模型遵循率、真实编造率/成本、跨浏览器/无障碍或最终合并树浏览器全量复跑已验收；真实样本中 <code>KnowledgeCard.points</code> 超限的旧消息仍需重新生成。上下文缓存已作为独立提交 <code>6ee4733</code>、上下文修复 <code>f7a4df6</code> 与 <code>030d1fd</code> 落库；GenUI 独立提交 <code>b657304</code> 已基于 <code>030d1fd</code> 落库（含第四轮修复与报告），凭据忽略规则作为 <code>6e3fea7</code> 提交；主仓库已落库上述提交，本报告状态修订作为后续文档提交。</p></div>
+  </section>
+
+  <footer>
+    OtakuNeko Harness · GenUI &amp; Rich Content Engineering Report · 2026-12-16 第四轮收尾修订 · 提交链 6e3fea7 → b657304 → 030d1fd（GenUI + 凭据忽略，已提交）<br>
+    旧报告保留为历史过程记录；本报告为第四轮验收口径。真实模型矩阵、跨浏览器/无障碍仍 NOT RUN；当前工作树 Chromium 24 passed / 1 skipped 见 §08；上下文缓存提交、凭据忽略与 GenUI 提交链见 §09。
+  </footer>
+</main>
+
+</body>
+</html>

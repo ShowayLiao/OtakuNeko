@@ -1,0 +1,12 @@
+{
+  "min_pass_rate": 1.0,
+  "min_completion": 1.0,
+  "max_failing_cases": 0,
+  "min_usage_coverage": 0.0,
+  "live": {
+    "max_cases": 4,
+    "max_total_tokens": 40000,
+    "max_output_tokens": 128,
+    "warmup": 1
+  }
+}

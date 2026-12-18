@@ -1,0 +1,7 @@
+event: run.event
+id: 1
+data: {"schema_version":"1.0","event_id":"evt-fixture-001","run_id":"run-fixture-001","sequence":1,"occurred_at":"2026-11-16T00:00:00.000Z","event_type":"run.started","payload_type":"RunStarted","durability":"durable_fact","step_id":null,"model_call_id":null,"invocation_id":null,"causation_id":null,"correlation_id":null,"payload":{"status":"running"}}
+
+event: run.event
+data: {"schema_version":"1.0","event_id":"evt-fixture-delta-001","run_id":"run-fixture-001","sequence":null,"occurred_at":"2026-11-16T00:00:00.100Z","event_type":"message.delta","payload_type":"MessageDelta","durability":"ephemeral_delta","step_id":null,"model_call_id":null,"invocation_id":null,"causation_id":null,"correlation_id":null,"payload":{"text":"safe answer"}}
+

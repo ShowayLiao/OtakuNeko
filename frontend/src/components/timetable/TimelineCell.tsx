@@ -4,13 +4,16 @@ import DraggableItemWrapper from './DraggableItemWrapper';
 import TimelineMediaCard from './TimelineMediaCard';
 import SubjectModal from '../Modal/SubjectModal';
 import { BangumiItem as ScheduleItem } from '@/services/bangumiService';
+import { getMediaCardKey, toSubjectFormValues } from '../collection/MediaCard';
+import type { MediaCardData } from '../collection/MediaCard';
+import type { FormData } from '../Modal/types';
 
 interface TimelineCellProps {
   dayIndex: number;
   slotIndex: number;
   items: ScheduleItem[];
   isOver: boolean;
-  activeDragItem?: any;
+  activeDragItem?: ScheduleItem | null;
   onDelete?: (id: string) => void;
   slotHeight: number;
 }
@@ -27,9 +30,9 @@ const TimelineCell: React.FC<TimelineCellProps> = ({
   const slotId = `${dayIndex}-${slotIndex}`;
   const topPosition = slotIndex * slotHeight;
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
-  const [selectedSubject, setSelectedSubject] = useState<any>(null);
+  const [selectedSubject, setSelectedSubject] = useState<Partial<FormData> | undefined>();
 
-  const handleOpenDetail = (item: any) => {
+  const handleOpenDetail = (item: MediaCardData) => {
     // 确保 item 数据格式正确
     const formattedItem = {
       ...item,
@@ -38,7 +41,7 @@ const TimelineCell: React.FC<TimelineCellProps> = ({
       // 确保 collection 字段存在
       collection: item.collection || {}
     };
-    setSelectedSubject(formattedItem);
+    setSelectedSubject(toSubjectFormValues(formattedItem));
     setIsSubjectModalOpen(true);
   };
 
@@ -71,7 +74,10 @@ const TimelineCell: React.FC<TimelineCellProps> = ({
                         <TimelineMediaCard
                           data={item}
                           currentHeight={slotHeight}
-                          onDelete={(data) => onDelete?.(`${data.subject.source}-${data.subject.source_id}`)}
+                          onDelete={(data) => {
+                            const key = getMediaCardKey(data);
+                            if (key) onDelete?.(key);
+                          }}
                           onOpenDetail={handleOpenDetail}
                           width={items.length > 1 ? undefined : undefined}
                         />
@@ -87,7 +93,10 @@ const TimelineCell: React.FC<TimelineCellProps> = ({
                     <TimelineMediaCard
                       data={item}
                       currentHeight={slotHeight}
-                      onDelete={(data) => onDelete?.(`${data.subject.source}-${data.subject.source_id}`)}
+                      onDelete={(data) => {
+                        const key = getMediaCardKey(data);
+                        if (key) onDelete?.(key);
+                      }}
                       onOpenDetail={handleOpenDetail}
                     />
                   </div>
@@ -103,7 +112,10 @@ const TimelineCell: React.FC<TimelineCellProps> = ({
                 <TimelineMediaCard
                   data={activeDragItem}
                   currentHeight={slotHeight}
-                  onDelete={(data) => onDelete?.(`${data.subject.source}-${data.subject.source_id}`)}
+                  onDelete={(data) => {
+                    const key = getMediaCardKey(data);
+                    if (key) onDelete?.(key);
+                  }}
                 />
               </div>
             </div>
@@ -116,7 +128,7 @@ const TimelineCell: React.FC<TimelineCellProps> = ({
         isOpen={isSubjectModalOpen}
         onClose={() => {
           setIsSubjectModalOpen(false);
-          setSelectedSubject(null);
+          setSelectedSubject(undefined);
         }}
         initialValues={selectedSubject}
       />

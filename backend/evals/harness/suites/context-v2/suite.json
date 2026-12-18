@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "context-v2",
+  "kind": "context",
+  "title": "Context Engineering Benchmark V2",
+  "description": "Ctx-P7 context-v2 acceptance suite (12 offline cases): fixed multi-turn and tool execution, hook injection, dynamic tail, mailbox projection, dedupe, deterministic compression, scope isolation, usage and stable identity. context-v1 stays as the historical, non-comparable baseline.",
+  "version": "1.0.0",
+  "mode": "fake",
+  "requires_live": false,
+  "repeat": 1,
+  "assembly": "host.control_api",
+  "reachability": "INTEGRATION_VERIFIED",
+  "dataset": "../datasets/context-v2.json",
+  "replaces": "context-v1",
+  "tags": [
+    "p7",
+    "context",
+    "offline"
+  ],
+  "budget": {
+    "max_cases": 12
+  }
+}

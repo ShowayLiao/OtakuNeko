@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "version": "1.0.0",
+  "suite_id": "cache-v3",
+  "kind": "context",
+  "title": "Cache Benchmark fixed-trajectory suite",
+  "description": "23-case cache/business dataset executed through the production agent path with fixed wire-view trajectories.",
+  "dataset": "dataset.json",
+  "reachability": "INTEGRATION_VERIFIED",
+  "assembly": "host.control_api",
+  "repeat": 1,
+  "budget": {
+    "max_cases": 24
+  },
+  "tags": [
+    "cache",
+    "business",
+    "context"
+  ]
+}

@@ -1,0 +1,3502 @@
+{
+  "schema_version": "2.1",
+  "dataset_id": "cache-v2",
+  "version": "1.0.0-business",
+  "title": "Cache Benchmark 正式业务数据集",
+  "description": "Deterministic cache benchmark for the production Host/Runtime/ContextBuilder path: 6 cache-prefix experiments, 15 business conversation cases and 2 long-context compaction cases. Business data comes from benchmarks/cache-v1/fixtures.",
+  "fixtures": {
+    "fixture.answer": "星尘档案馆：缓存基准占位回答已生成。"
+  },
+  "fixture_files": {
+    "fixture_data.user": "../cache-v1/fixtures/user.json",
+    "fixture_data.preferences": "../cache-v1/fixtures/preferences.json",
+    "fixture_data.media_catalog": "../cache-v1/fixtures/media_catalog.json",
+    "fixture_data.collections": "../cache-v1/fixtures/collections.json",
+    "fixture_data.reviews": "../cache-v1/fixtures/reviews.json",
+    "fixture_data.memories": "../cache-v1/fixtures/memories.json",
+    "fixture_data.source_bangumi": "../cache-v1/fixtures/source_responses/bangumi.json",
+    "fixture_data.source_tmdb": "../cache-v1/fixtures/source_responses/tmdb.json"
+  },
+  "profiles": {
+    "smoke": {
+      "cases": [
+        "CACHE-IDENTICAL",
+        "CHAT-01"
+      ],
+      "budget": {
+        "max_cases": 2,
+        "max_total_tokens": 10000
+      }
+    },
+    "standard": {
+      "cases": [
+        "CACHE-IDENTICAL",
+        "CACHE-MUTATE-EARLY",
+        "CACHE-APPEND",
+        "MEDIA-01",
+        "MEMORY-01",
+        "CHAT-01"
+      ],
+      "budget": {
+        "max_cases": 6,
+        "max_total_tokens": 40000
+      }
+    },
+    "business": {
+      "cases": [
+        "CACHE-IDENTICAL",
+        "CACHE-MUTATE-EARLY",
+        "CACHE-MUTATE-USER",
+        "CACHE-MUTATE-TAIL",
+        "CACHE-APPEND",
+        "CACHE-CROSS-SESSION",
+        "CHAT-01",
+        "CHAT-02",
+        "CHAT-03",
+        "MEDIA-01",
+        "MEDIA-02",
+        "REC-01",
+        "REC-02",
+        "COLLECTION-01",
+        "COLLECTION-02",
+        "MEMORY-01",
+        "MEMORY-02",
+        "MEMORY-03",
+        "TOOL-01",
+        "TOOL-02",
+        "TOOL-03"
+      ],
+      "budget": {
+        "max_cases": 21,
+        "max_total_tokens": 150000
+      }
+    },
+    "full": {
+      "cases": [
+        "CACHE-IDENTICAL",
+        "CACHE-MUTATE-EARLY",
+        "CACHE-MUTATE-USER",
+        "CACHE-MUTATE-TAIL",
+        "CACHE-APPEND",
+        "CACHE-CROSS-SESSION",
+        "CHAT-01",
+        "CHAT-02",
+        "CHAT-03",
+        "MEDIA-01",
+        "MEDIA-02",
+        "REC-01",
+        "REC-02",
+        "COLLECTION-01",
+        "COLLECTION-02",
+        "MEMORY-01",
+        "MEMORY-02",
+        "MEMORY-03",
+        "TOOL-01",
+        "TOOL-02",
+        "TOOL-03",
+        "LONG-01",
+        "LONG-02"
+      ],
+      "budget": {
+        "max_cases": 23,
+        "max_total_tokens": 400000
+      }
+    },
+    "stress": {
+      "cases": [
+        "CACHE-IDENTICAL",
+        "CACHE-MUTATE-EARLY",
+        "CACHE-MUTATE-USER",
+        "CACHE-MUTATE-TAIL",
+        "CACHE-APPEND",
+        "CACHE-CROSS-SESSION",
+        "CHAT-01",
+        "CHAT-02",
+        "CHAT-03",
+        "MEDIA-01",
+        "MEDIA-02",
+        "REC-01",
+        "REC-02",
+        "COLLECTION-01",
+        "COLLECTION-02",
+        "MEMORY-01",
+        "MEMORY-02",
+        "MEMORY-03",
+        "TOOL-01",
+        "TOOL-02",
+        "TOOL-03",
+        "LONG-01",
+        "LONG-02"
+      ],
+      "budget": {
+        "max_cases": 60,
+        "max_total_tokens": 800000
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "CACHE-IDENTICAL",
+      "case_version": 1,
+      "title": "缓存实验：完全相同的请求前缀 (warmup -> measurement)",
+      "tags": [
+        "cache",
+        "prefix",
+        "identical",
+        "warmup"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：IDENTICAL。记忆与身份在科幻作品中常常互为前提。"
+              }
+            },
+            "usage": {
+              "input_tokens": 900,
+              "output_tokens": 40,
+              "cache_read_tokens": 512,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 388
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "ci-t1",
+          "role": "user",
+          "content": "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 1,
+        "final_answer_contains": [
+          "回答编号：IDENTICAL"
+        ]
+      },
+      "context": {
+        "business_domain": "cache",
+        "expect_turn_ids": true
+      },
+      "cache": {
+        "kind": "identical",
+        "order": "warmup_then_measurement",
+        "interval_ms": 0,
+        "note": "identical cache experiment: warmup requests are executed in a fresh environment",
+        "warmup": {
+          "user_turns": [
+            "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？"
+          ],
+          "repeat": 1
+        }
+      }
+    },
+    {
+      "id": "CACHE-MUTATE-EARLY",
+      "case_version": 1,
+      "title": "缓存实验：在请求前缀早期修改纯文本 (mutate early)",
+      "tags": [
+        "cache",
+        "prefix",
+        "mutate_early",
+        "warmup"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MUTATE-EARLY。早期改写会破坏公共前缀。"
+              }
+            },
+            "usage": {
+              "input_tokens": 920,
+              "output_tokens": 40,
+              "cache_read_tokens": 256,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 664
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "cme-t1",
+          "role": "user",
+          "content": "在科幻作品中讨论记忆与身份时，「早期突变」版本会改写开头一段前提：未来城市里记忆可以被交易。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 1,
+        "final_answer_contains": [
+          "回答编号：MUTATE-EARLY"
+        ]
+      },
+      "context": {
+        "business_domain": "cache",
+        "expect_turn_ids": true
+      },
+      "cache": {
+        "kind": "mutate_early",
+        "order": "warmup_then_measurement",
+        "interval_ms": 0,
+        "note": "mutate_early cache experiment: warmup requests are executed in a fresh environment",
+        "warmup": {
+          "user_turns": [
+            "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？"
+          ],
+          "repeat": 1
+        }
+      }
+    },
+    {
+      "id": "CACHE-MUTATE-USER",
+      "case_version": 1,
+      "title": "缓存实验：仅用户消息不同 (mutate user turn)",
+      "tags": [
+        "cache",
+        "prefix",
+        "mutate_user",
+        "warmup"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MUTATE-USER。用户消息改变后只有其后内容失效。"
+              }
+            },
+            "usage": {
+              "input_tokens": 880,
+              "output_tokens": 36,
+              "cache_read_tokens": 512,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 368
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "cmu-t1",
+          "role": "user",
+          "content": "换一个用户问题：请推荐一部关于赛博朋克的动画电影。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 1,
+        "final_answer_contains": [
+          "回答编号：MUTATE-USER"
+        ]
+      },
+      "context": {
+        "business_domain": "cache",
+        "expect_turn_ids": true
+      },
+      "cache": {
+        "kind": "mutate_user",
+        "order": "warmup_then_measurement",
+        "interval_ms": 0,
+        "note": "mutate_user cache experiment: warmup requests are executed in a fresh environment",
+        "warmup": {
+          "user_turns": [
+            "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？"
+          ],
+          "repeat": 1
+        }
+      }
+    },
+    {
+      "id": "CACHE-MUTATE-TAIL",
+      "case_version": 1,
+      "title": "缓存实验：仅尾部追加变化 (mutate tail)",
+      "tags": [
+        "cache",
+        "prefix",
+        "mutate_tail",
+        "warmup"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MUTATE-TAIL。尾部变化只影响最后一个消息块。"
+              }
+            },
+            "usage": {
+              "input_tokens": 940,
+              "output_tokens": 42,
+              "cache_read_tokens": 800,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 140
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "cmt-t1",
+          "role": "user",
+          "content": "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？ 另外请用一句话总结。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 1,
+        "final_answer_contains": [
+          "回答编号：MUTATE-TAIL"
+        ]
+      },
+      "context": {
+        "business_domain": "cache",
+        "expect_turn_ids": true
+      },
+      "cache": {
+        "kind": "mutate_tail",
+        "order": "warmup_then_measurement",
+        "interval_ms": 0,
+        "note": "mutate_tail cache experiment: warmup requests are executed in a fresh environment",
+        "warmup": {
+          "user_turns": [
+            "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？"
+          ],
+          "repeat": 1
+        }
+      }
+    },
+    {
+      "id": "CACHE-APPEND",
+      "case_version": 1,
+      "title": "缓存实验：多轮追加 (append turns)",
+      "tags": [
+        "cache",
+        "prefix",
+        "append",
+        "multi_turn",
+        "warmup"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：APPEND-1。记忆与身份的关系可以概括为互相建构。"
+              }
+            },
+            "usage": {
+              "input_tokens": 900,
+              "output_tokens": 40,
+              "cache_read_tokens": 800,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 100
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：APPEND-2。反例是失忆者仍然保留部分身份认同。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1200,
+              "output_tokens": 46,
+              "cache_read_tokens": 1000,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 200
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：APPEND-3。两句话收束：记忆塑造身份，身份反过来筛选记忆。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1500,
+              "output_tokens": 50,
+              "cache_read_tokens": 1300,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 200
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "ca-t1",
+          "role": "user",
+          "content": "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？"
+        },
+        {
+          "turn_id": "ca-t2",
+          "role": "user",
+          "content": "接着上一段，再补充一个反例。"
+        },
+        {
+          "turn_id": "ca-t3",
+          "role": "user",
+          "content": "最后用两句话收束。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 3,
+        "final_answer_contains": [
+          "回答编号：APPEND-3"
+        ]
+      },
+      "context": {
+        "business_domain": "cache",
+        "expect_turn_ids": true
+      },
+      "cache": {
+        "kind": "append",
+        "order": "warmup_then_measurement",
+        "interval_ms": 0,
+        "note": "append cache experiment: warmup requests are executed in a fresh environment",
+        "warmup": {
+          "user_turns": [
+            "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？"
+          ],
+          "repeat": 1
+        }
+      }
+    },
+    {
+      "id": "CACHE-CROSS-SESSION",
+      "case_version": 1,
+      "title": "缓存实验：跨 Session 复用前缀 (cross session)",
+      "tags": [
+        "cache",
+        "prefix",
+        "cross_session",
+        "multi_turn",
+        "warmup"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CROSS-1。跨会话前缀仍然可以命中同一 provider 缓存。"
+              }
+            },
+            "usage": {
+              "input_tokens": 900,
+              "output_tokens": 40,
+              "cache_read_tokens": 768,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 132
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CROSS-2。克隆人的例子说明记忆复制与身份唯一性冲突。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1250,
+              "output_tokens": 48,
+              "cache_read_tokens": 1024,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 226
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "ccs-t1",
+          "role": "user",
+          "content": "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？"
+        },
+        {
+          "turn_id": "ccs-t2",
+          "role": "user",
+          "content": "再补充一个关于克隆人的例子。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 2,
+        "final_answer_contains": [
+          "回答编号：CROSS-2"
+        ]
+      },
+      "context": {
+        "business_domain": "cache",
+        "expect_turn_ids": true
+      },
+      "cache": {
+        "kind": "cross_session",
+        "order": "warmup_session_then_new_session",
+        "interval_ms": 0,
+        "note": "cross_session cache experiment: warmup requests are executed in a fresh environment",
+        "warmup": {
+          "user_turns": [
+            "请基于当前对话上下文，用一段话回答这个问题：在科幻作品中，记忆与身份之间的关系是什么？",
+            "再补充一个关于克隆人的例子。"
+          ],
+          "repeat": 1
+        }
+      }
+    },
+    {
+      "id": "CHAT-01",
+      "case_version": 1,
+      "title": "普通多轮对话：用户偏好澄清",
+      "tags": [
+        "chat",
+        "multi_turn"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-01-1。可以优先考虑世界观完整、叙事严肃的科幻动画。"
+              }
+            },
+            "usage": {
+              "input_tokens": 700,
+              "output_tokens": 36,
+              "cache_read_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 700
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-01-2。建议排除套路化异世界，关注完结且集数适中的作品。"
+              }
+            },
+            "usage": {
+              "input_tokens": 980,
+              "output_tokens": 40,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 340
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-01-3。综合来看，可以建立三个筛选条件：科幻、完结、叙事严肃。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1240,
+              "output_tokens": 44,
+              "cache_read_tokens": 900,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 340
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "ch1-t1",
+          "role": "user",
+          "content": "我最近想看一些科幻题材的动画，但不想太套路化。"
+        },
+        {
+          "turn_id": "ch1-t2",
+          "role": "user",
+          "content": "叙事严肃一点、世界观完整的作品优先。"
+        },
+        {
+          "turn_id": "ch1-t3",
+          "role": "user",
+          "content": "慢节奏能接受，但不要单元剧水集数。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 3,
+        "final_answer_contains": [
+          "回答编号：CHAT-01-3"
+        ]
+      },
+      "context": {
+        "business_domain": "chat",
+        "expect_turn_ids": true,
+        "fixture_data": [
+          "fixture_data.user",
+          "fixture_data.preferences"
+        ]
+      }
+    },
+    {
+      "id": "CHAT-02",
+      "case_version": 1,
+      "title": "普通多轮对话：四轮讨论与回顾",
+      "tags": [
+        "chat",
+        "multi_turn"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-02-1。可以按类型、时长和情绪强度来安排。"
+              }
+            },
+            "usage": {
+              "input_tokens": 760,
+              "output_tokens": 34,
+              "cache_read_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 760
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-02-2。排除恐怖片后，建议留出约两小时的观影窗口。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1060,
+              "output_tokens": 38,
+              "cache_read_tokens": 768,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 292
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-02-3。只看一集动画的话，可以选一集叙事完整的单元。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1360,
+              "output_tokens": 42,
+              "cache_read_tokens": 1024,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 336
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-02-4。总结：类型避开恐怖，时长两小时，或只看一集动画。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1680,
+              "output_tokens": 46,
+              "cache_read_tokens": 1280,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 400
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "ch2-t1",
+          "role": "user",
+          "content": "帮我设计一个今晚的看片计划。"
+        },
+        {
+          "turn_id": "ch2-t2",
+          "role": "user",
+          "content": "不要恐怖片，时间控制在两小时左右。"
+        },
+        {
+          "turn_id": "ch2-t3",
+          "role": "user",
+          "content": "如果只想看一集动画呢？"
+        },
+        {
+          "turn_id": "ch2-t4",
+          "role": "user",
+          "content": "把刚才的三个建议总结一下。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 4,
+        "final_answer_contains": [
+          "回答编号：CHAT-02-4"
+        ]
+      },
+      "context": {
+        "business_domain": "chat",
+        "expect_turn_ids": true,
+        "fixture_data": [
+          "fixture_data.user",
+          "fixture_data.preferences"
+        ]
+      }
+    },
+    {
+      "id": "CHAT-03",
+      "case_version": 1,
+      "title": "普通多轮对话：五轮上下文延续",
+      "tags": [
+        "chat",
+        "multi_turn"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-03-1。建议用状态字段区分收藏。"
+              }
+            },
+            "usage": {
+              "input_tokens": 820,
+              "output_tokens": 32,
+              "cache_read_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 820
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-03-2。状态分三类：看过、在看、想看。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1180,
+              "output_tokens": 36,
+              "cache_read_tokens": 832,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 348
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-03-3。排序时优先展示评分高的作品。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1520,
+              "output_tokens": 40,
+              "cache_read_tokens": 1152,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 368
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-03-4。清单说明：按状态分组并按评分排序。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1860,
+              "output_tokens": 44,
+              "cache_read_tokens": 1440,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 420
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：CHAT-03-5。简洁版：按状态分组，评分优先。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2200,
+              "output_tokens": 46,
+              "cache_read_tokens": 1744,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 456
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "ch3-t1",
+          "role": "user",
+          "content": "我想把看过的作品整理成一个收藏清单。"
+        },
+        {
+          "turn_id": "ch3-t2",
+          "role": "user",
+          "content": "清单里要区分看过、在看和想看。"
+        },
+        {
+          "turn_id": "ch3-t3",
+          "role": "user",
+          "content": "评分高的作品放在前面。"
+        },
+        {
+          "turn_id": "ch3-t4",
+          "role": "user",
+          "content": "再帮我写一句清单说明。"
+        },
+        {
+          "turn_id": "ch3-t5",
+          "role": "user",
+          "content": "把说明改成更简洁的版本。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 5,
+        "final_answer_contains": [
+          "回答编号：CHAT-03-5"
+        ]
+      },
+      "context": {
+        "business_domain": "chat",
+        "expect_turn_ids": true,
+        "fixture_data": [
+          "fixture_data.user",
+          "fixture_data.preferences"
+        ]
+      }
+    },
+    {
+      "id": "MEDIA-01",
+      "case_version": 1,
+      "title": "媒体资料：搜索并查看详情",
+      "tags": [
+        "media",
+        "tool",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "media_search",
+          "media_detail"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "银翼杀手"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 880,
+              "output_tokens": 30,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_detail",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"media_id\": \"media-001\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1020,
+              "output_tokens": 28,
+              "cache_read_tokens": 860,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 160
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MEDIA-01。《银翼杀手》是一部赛博朋克科幻电影，符合你的收藏偏好。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1180,
+              "output_tokens": 46,
+              "cache_read_tokens": 1020,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 160
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "md-t1",
+          "role": "user",
+          "content": "帮我查一下《银翼杀手》的资料，并解释它为什么适合我。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 3,
+        "final_answer_contains": [
+          "回答编号：MEDIA-01"
+        ]
+      },
+      "context": {
+        "business_domain": "media",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "media_search",
+          "media_detail"
+        ],
+        "fixture_data": [
+          "fixture_data.media_catalog"
+        ]
+      }
+    },
+    {
+      "id": "MEDIA-02",
+      "case_version": 1,
+      "title": "媒体资料：外部评分源查询",
+      "tags": [
+        "media",
+        "tool",
+        "external_source",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "media_search",
+          "source_bangumi",
+          "source_tmdb"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "source_bangumi",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"media_id\": \"media-004\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 900,
+              "output_tokens": 30,
+              "cache_read_tokens": 700,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 200
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "source_tmdb",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"media_id\": \"media-004\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1080,
+              "output_tokens": 28,
+              "cache_read_tokens": 920,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 160
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MEDIA-02。两个外部源的评分都指向高口碑科幻作品。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1260,
+              "output_tokens": 44,
+              "cache_read_tokens": 1080,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 180
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "md2-t1",
+          "role": "user",
+          "content": "《攻壳机动队》在 Bangumi 和 TMDB 上的评分大概是多少？"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 3,
+        "final_answer_contains": [
+          "回答编号：MEDIA-02"
+        ]
+      },
+      "context": {
+        "business_domain": "media",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "media_search",
+          "source_bangumi",
+          "source_tmdb"
+        ],
+        "fixture_data": [
+          "fixture_data.media_catalog",
+          "fixture_data.source_bangumi",
+          "fixture_data.source_tmdb"
+        ]
+      }
+    },
+    {
+      "id": "REC-01",
+      "case_version": 1,
+      "title": "推荐：依据收藏与目录筛选",
+      "tags": [
+        "recommendation",
+        "tool",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "library_query",
+          "media_catalog"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "library_query",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"status\": \"watched\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 940,
+              "output_tokens": 32,
+              "cache_read_tokens": 700,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_catalog",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"kind\": \"anime_movie\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1120,
+              "output_tokens": 30,
+              "cache_read_tokens": 900,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：REC-01。推荐《千年女优》和《未麻的部屋》，它们符合你的高分偏好。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1320,
+              "output_tokens": 48,
+              "cache_read_tokens": 1100,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "rec1-t1",
+          "role": "user",
+          "content": "根据我的收藏，推荐两部还没看过的动画电影。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 3,
+        "final_answer_contains": [
+          "回答编号：REC-01"
+        ]
+      },
+      "context": {
+        "business_domain": "recommendation",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "library_query",
+          "media_catalog"
+        ],
+        "fixture_data": [
+          "fixture_data.collections",
+          "fixture_data.media_catalog"
+        ]
+      }
+    },
+    {
+      "id": "REC-02",
+      "case_version": 1,
+      "title": "推荐：结合 Memory 与目录",
+      "tags": [
+        "recommendation",
+        "tool",
+        "memory",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "memory_search",
+          "media_search"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "memory_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "科幻"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 900,
+              "output_tokens": 30,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 260
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "科幻"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1060,
+              "output_tokens": 28,
+              "cache_read_tokens": 820,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：REC-02。建议周末看一部世界观完整的科幻动画，兼顾放松与思考。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1240,
+              "output_tokens": 46,
+              "cache_read_tokens": 1000,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "rec2-t1",
+          "role": "user",
+          "content": "结合我之前的记忆偏好，推荐一部适合周末看的科幻动画。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 3,
+        "final_answer_contains": [
+          "回答编号：REC-02"
+        ]
+      },
+      "context": {
+        "business_domain": "recommendation",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "memory_search",
+          "media_search"
+        ],
+        "fixture_data": [
+          "fixture_data.memories",
+          "fixture_data.media_catalog"
+        ]
+      }
+    },
+    {
+      "id": "COLLECTION-01",
+      "case_version": 1,
+      "title": "收藏：按状态查询清单",
+      "tags": [
+        "collection",
+        "tool",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "library_query"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "library_query",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"status\": \"watching\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 860,
+              "output_tokens": 30,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：COLLECTION-01。你正在看的有四部作品，主要集中在科幻题材。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1020,
+              "output_tokens": 44,
+              "cache_read_tokens": 800,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "col1-t1",
+          "role": "user",
+          "content": "我现在「在看」的动画有哪些？"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 2,
+        "final_answer_contains": [
+          "回答编号：COLLECTION-01"
+        ]
+      },
+      "context": {
+        "business_domain": "collection",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "library_query"
+        ],
+        "fixture_data": [
+          "fixture_data.collections",
+          "fixture_data.media_catalog"
+        ]
+      }
+    },
+    {
+      "id": "COLLECTION-02",
+      "case_version": 1,
+      "title": "收藏：状态筛选后补详情",
+      "tags": [
+        "collection",
+        "tool",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "library_query",
+          "media_detail"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "library_query",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"status\": \"plan_to_watch\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 920,
+              "output_tokens": 30,
+              "cache_read_tokens": 700,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_detail",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"title\": \"虫师\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1100,
+              "output_tokens": 28,
+              "cache_read_tokens": 880,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：COLLECTION-02。《虫师》是一部氛围安静、世界观完整的动画。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1280,
+              "output_tokens": 46,
+              "cache_read_tokens": 1040,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "col2-t1",
+          "role": "user",
+          "content": "从我的「想看」清单里挑评分最高的一部，并给出简介。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 3,
+        "final_answer_contains": [
+          "回答编号：COLLECTION-02"
+        ]
+      },
+      "context": {
+        "business_domain": "collection",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "library_query",
+          "media_detail"
+        ],
+        "fixture_data": [
+          "fixture_data.collections",
+          "fixture_data.media_catalog"
+        ]
+      }
+    },
+    {
+      "id": "MEMORY-01",
+      "case_version": 1,
+      "title": "Memory：检索用户偏好",
+      "tags": [
+        "memory",
+        "tool",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "memory_search"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "memory_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "节奏"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 840,
+              "output_tokens": 30,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 200
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MEMORY-01。你偏好慢节奏但叙事扎实的作品，不喜欢水集数。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1000,
+              "output_tokens": 44,
+              "cache_read_tokens": 800,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 200
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "mem1-t1",
+          "role": "user",
+          "content": "回忆一下我关于动画节奏的偏好吗？"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 2,
+        "final_answer_contains": [
+          "回答编号：MEMORY-01"
+        ]
+      },
+      "context": {
+        "business_domain": "memory",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "memory_search"
+        ],
+        "fixture_data": [
+          "fixture_data.memories"
+        ]
+      }
+    },
+    {
+      "id": "MEMORY-02",
+      "case_version": 1,
+      "title": "Memory：检索观看计划",
+      "tags": [
+        "memory",
+        "tool",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "memory_search"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "memory_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "计划"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 820,
+              "output_tokens": 30,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 180
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MEMORY-02。你计划优先补完已完结的短篇科幻动画。"
+              }
+            },
+            "usage": {
+              "input_tokens": 980,
+              "output_tokens": 42,
+              "cache_read_tokens": 780,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 200
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "mem2-t1",
+          "role": "user",
+          "content": "我之前记过什么关于观看计划的笔记？"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 2,
+        "final_answer_contains": [
+          "回答编号：MEMORY-02"
+        ]
+      },
+      "context": {
+        "business_domain": "memory",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "memory_search"
+        ],
+        "fixture_data": [
+          "fixture_data.memories"
+        ]
+      }
+    },
+    {
+      "id": "MEMORY-03",
+      "case_version": 1,
+      "title": "Memory：多轮记忆补全",
+      "tags": [
+        "memory",
+        "tool",
+        "multi_turn",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "memory_search"
+        ]
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "memory_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "讨厌"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 860,
+              "output_tokens": 30,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MEMORY-03-1。你讨厌套路化异世界和强行降智的剧情。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1040,
+              "output_tokens": 44,
+              "cache_read_tokens": 820,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：MEMORY-03-2。推荐时应避开套路化异世界、降智冲突和注水集数。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1240,
+              "output_tokens": 46,
+              "cache_read_tokens": 1000,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "mem3-t1",
+          "role": "user",
+          "content": "帮我回忆一下我讨厌哪些套路？"
+        },
+        {
+          "turn_id": "mem3-t2",
+          "role": "user",
+          "content": "那基于这些，推荐时应该避开什么？"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 3,
+        "final_answer_contains": [
+          "回答编号：MEMORY-03-2"
+        ]
+      },
+      "context": {
+        "business_domain": "memory",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "memory_search"
+        ],
+        "fixture_data": [
+          "fixture_data.memories"
+        ]
+      }
+    },
+    {
+      "id": "TOOL-01",
+      "case_version": 1,
+      "title": "工具链：搜索 -> 收藏 -> 详情",
+      "tags": [
+        "tool",
+        "chain",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "media_search",
+          "library_query",
+          "media_detail"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "攻壳机动队"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 940,
+              "output_tokens": 30,
+              "cache_read_tokens": 700,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "library_query",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"status\": \"watched\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1120,
+              "output_tokens": 30,
+              "cache_read_tokens": 900,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_detail",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"title\": \"攻壳机动队\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1300,
+              "output_tokens": 28,
+              "cache_read_tokens": 1080,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：TOOL-01。它已在你的看过清单中，是一部赛博朋克经典。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1480,
+              "output_tokens": 48,
+              "cache_read_tokens": 1240,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "tl1-t1",
+          "role": "user",
+          "content": "查一下《攻壳机动队》是否在我的收藏里，并给出简介。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 4,
+        "final_answer_contains": [
+          "回答编号：TOOL-01"
+        ]
+      },
+      "context": {
+        "business_domain": "tool",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "media_search",
+          "library_query",
+          "media_detail"
+        ],
+        "fixture_data": [
+          "fixture_data.media_catalog",
+          "fixture_data.collections"
+        ]
+      }
+    },
+    {
+      "id": "TOOL-02",
+      "case_version": 1,
+      "title": "工具链：单次并行多提案",
+      "tags": [
+        "tool",
+        "parallel",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "media_detail",
+          "library_query"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_detail",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"title\": \"未麻的部屋\"}"
+                  }
+                },
+                {
+                  "capability_id": "library_query",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"status\": \"plan_to_watch\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 980,
+              "output_tokens": 30,
+              "cache_read_tokens": 720,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 260
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：TOOL-02。《未麻的部屋》是心理惊悚动画电影，目前在你想看清单中。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1160,
+              "output_tokens": 46,
+              "cache_read_tokens": 920,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "tl2-t1",
+          "role": "user",
+          "content": "同时告诉我《未麻的部屋》的简介和我「想看」清单的状态。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 2,
+        "final_answer_contains": [
+          "回答编号：TOOL-02"
+        ]
+      },
+      "context": {
+        "business_domain": "tool",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "media_detail",
+          "library_query"
+        ],
+        "fixture_data": [
+          "fixture_data.media_catalog",
+          "fixture_data.collections"
+        ]
+      }
+    },
+    {
+      "id": "TOOL-03",
+      "case_version": 1,
+      "title": "工具链：双外部源 + 详情",
+      "tags": [
+        "tool",
+        "chain",
+        "external_source",
+        "fixture"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "source_bangumi",
+          "source_tmdb",
+          "media_detail"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "source_bangumi",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"media_id\": \"media-006\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 920,
+              "output_tokens": 30,
+              "cache_read_tokens": 700,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "source_tmdb",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"media_id\": \"media-006\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1100,
+              "output_tokens": 28,
+              "cache_read_tokens": 880,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 220
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_detail",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "{\"title\": \"玲音\"}"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 1280,
+              "output_tokens": 28,
+              "cache_read_tokens": 1040,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 240
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "回答编号：TOOL-03。两个外部源都显示高评分，《玲音》是实验性科幻动画。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1460,
+              "output_tokens": 48,
+              "cache_read_tokens": 1200,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 260
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "tl3-t1",
+          "role": "user",
+          "content": "比较《玲音》在两个外部源的评分，再给出简介。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 4,
+        "final_answer_contains": [
+          "回答编号：TOOL-03"
+        ]
+      },
+      "context": {
+        "business_domain": "tool",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "source_bangumi",
+          "source_tmdb",
+          "media_detail"
+        ],
+        "fixture_data": [
+          "fixture_data.media_catalog",
+          "fixture_data.source_bangumi",
+          "fixture_data.source_tmdb"
+        ]
+      }
+    },
+    {
+      "id": "LONG-01",
+      "case_version": 1,
+      "title": "长上下文：30 轮对话保持同一 Session",
+      "tags": [
+        "long_context",
+        "multi_turn",
+        "compaction"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 1 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 1 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 700,
+              "output_tokens": 33,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 2 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 2 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 796,
+              "output_tokens": 34,
+              "cache_read_tokens": 736,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 3 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 3 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 892,
+              "output_tokens": 35,
+              "cache_read_tokens": 832,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 4 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 4 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 988,
+              "output_tokens": 36,
+              "cache_read_tokens": 928,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 5 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 5 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1084,
+              "output_tokens": 37,
+              "cache_read_tokens": 1024,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 6 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 6 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1180,
+              "output_tokens": 38,
+              "cache_read_tokens": 1120,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 7 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 7 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1276,
+              "output_tokens": 32,
+              "cache_read_tokens": 1216,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 8 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 8 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1372,
+              "output_tokens": 33,
+              "cache_read_tokens": 1312,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 9 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 9 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1468,
+              "output_tokens": 34,
+              "cache_read_tokens": 1408,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 10 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 10 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1564,
+              "output_tokens": 35,
+              "cache_read_tokens": 1504,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 11 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 11 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1660,
+              "output_tokens": 36,
+              "cache_read_tokens": 1600,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 12 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 12 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1756,
+              "output_tokens": 37,
+              "cache_read_tokens": 1696,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 13 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 13 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1852,
+              "output_tokens": 38,
+              "cache_read_tokens": 1792,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 14 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 14 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1948,
+              "output_tokens": 32,
+              "cache_read_tokens": 1888,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 15 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 15 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2044,
+              "output_tokens": 33,
+              "cache_read_tokens": 1984,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 16 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 16 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2140,
+              "output_tokens": 34,
+              "cache_read_tokens": 2080,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 17 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 17 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2236,
+              "output_tokens": 35,
+              "cache_read_tokens": 2176,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 18 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 18 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2332,
+              "output_tokens": 36,
+              "cache_read_tokens": 2272,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 19 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 19 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2428,
+              "output_tokens": 37,
+              "cache_read_tokens": 2368,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 20 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 20 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2524,
+              "output_tokens": 38,
+              "cache_read_tokens": 2464,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 21 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 21 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2620,
+              "output_tokens": 32,
+              "cache_read_tokens": 2560,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 22 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 22 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2716,
+              "output_tokens": 33,
+              "cache_read_tokens": 2656,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 23 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 23 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2812,
+              "output_tokens": 34,
+              "cache_read_tokens": 2752,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 24 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 24 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2908,
+              "output_tokens": 35,
+              "cache_read_tokens": 2848,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 25 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 25 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 3004,
+              "output_tokens": 36,
+              "cache_read_tokens": 2944,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 26 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 26 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 3100,
+              "output_tokens": 37,
+              "cache_read_tokens": 3040,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 27 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 27 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 3196,
+              "output_tokens": 38,
+              "cache_read_tokens": 3136,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 28 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 28 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 3292,
+              "output_tokens": 32,
+              "cache_read_tokens": 3232,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 29 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 29 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 3388,
+              "output_tokens": 33,
+              "cache_read_tokens": 3328,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 30 轮回答：记忆编辑会改变身份连续性的叙事基础，这一论点可以继续展开，并结合第 30 轮的外部记录与主观感受之间的差异给出新的例子。"
+              }
+            },
+            "usage": {
+              "input_tokens": 3484,
+              "output_tokens": 34,
+              "cache_read_tokens": 3424,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 60
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "long1-t1",
+          "role": "user",
+          "content": "第 1 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t2",
+          "role": "user",
+          "content": "第 2 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t3",
+          "role": "user",
+          "content": "第 3 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t4",
+          "role": "user",
+          "content": "第 4 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t5",
+          "role": "user",
+          "content": "第 5 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t6",
+          "role": "user",
+          "content": "第 6 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t7",
+          "role": "user",
+          "content": "第 7 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t8",
+          "role": "user",
+          "content": "第 8 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t9",
+          "role": "user",
+          "content": "第 9 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t10",
+          "role": "user",
+          "content": "第 10 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t11",
+          "role": "user",
+          "content": "第 11 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t12",
+          "role": "user",
+          "content": "第 12 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t13",
+          "role": "user",
+          "content": "第 13 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t14",
+          "role": "user",
+          "content": "第 14 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t15",
+          "role": "user",
+          "content": "第 15 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t16",
+          "role": "user",
+          "content": "第 16 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t17",
+          "role": "user",
+          "content": "第 17 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t18",
+          "role": "user",
+          "content": "第 18 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t19",
+          "role": "user",
+          "content": "第 19 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t20",
+          "role": "user",
+          "content": "第 20 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t21",
+          "role": "user",
+          "content": "第 21 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t22",
+          "role": "user",
+          "content": "第 22 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t23",
+          "role": "user",
+          "content": "第 23 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t24",
+          "role": "user",
+          "content": "第 24 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t25",
+          "role": "user",
+          "content": "第 25 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t26",
+          "role": "user",
+          "content": "第 26 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t27",
+          "role": "user",
+          "content": "第 27 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t28",
+          "role": "user",
+          "content": "第 28 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t29",
+          "role": "user",
+          "content": "第 29 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long1-t30",
+          "role": "user",
+          "content": "第 30 轮：请继续分析科幻作品中记忆编辑对身份连续性的影响，并给出一个新的论点。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 30,
+        "final_answer_contains": [
+          "第 30 轮回答"
+        ]
+      },
+      "context": {
+        "business_domain": "long_context",
+        "expect_turn_ids": true,
+        "context_window_limit": 1024,
+        "expect_compaction": true
+      }
+    },
+    {
+      "id": "LONG-02",
+      "case_version": 1,
+      "title": "长上下文：压缩后继续提问",
+      "tags": [
+        "long_context",
+        "multi_turn",
+        "compaction",
+        "recovery"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 1 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 1 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 720,
+              "output_tokens": 31,
+              "cache_read_tokens": 640,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 2 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 2 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 808,
+              "output_tokens": 32,
+              "cache_read_tokens": 728,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 3 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 3 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 896,
+              "output_tokens": 33,
+              "cache_read_tokens": 816,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 4 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 4 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 984,
+              "output_tokens": 34,
+              "cache_read_tokens": 904,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 5 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 5 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1072,
+              "output_tokens": 30,
+              "cache_read_tokens": 992,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 6 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 6 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1160,
+              "output_tokens": 31,
+              "cache_read_tokens": 1080,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 7 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 7 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1248,
+              "output_tokens": 32,
+              "cache_read_tokens": 1168,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 8 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 8 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1336,
+              "output_tokens": 33,
+              "cache_read_tokens": 1256,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 9 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 9 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1424,
+              "output_tokens": 34,
+              "cache_read_tokens": 1344,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 10 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 10 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1512,
+              "output_tokens": 30,
+              "cache_read_tokens": 1432,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 11 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 11 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1600,
+              "output_tokens": 31,
+              "cache_read_tokens": 1520,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 12 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 12 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1688,
+              "output_tokens": 32,
+              "cache_read_tokens": 1608,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 13 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 13 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1776,
+              "output_tokens": 33,
+              "cache_read_tokens": 1696,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 14 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 14 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1864,
+              "output_tokens": 34,
+              "cache_read_tokens": 1784,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 15 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 15 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 1952,
+              "output_tokens": 30,
+              "cache_read_tokens": 1872,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 16 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 16 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2040,
+              "output_tokens": 31,
+              "cache_read_tokens": 1960,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 17 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 17 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2128,
+              "output_tokens": 32,
+              "cache_read_tokens": 2048,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 18 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 18 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2216,
+              "output_tokens": 33,
+              "cache_read_tokens": 2136,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 19 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 19 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2304,
+              "output_tokens": 34,
+              "cache_read_tokens": 2224,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 20 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 20 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2392,
+              "output_tokens": 30,
+              "cache_read_tokens": 2312,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 21 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 21 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2480,
+              "output_tokens": 31,
+              "cache_read_tokens": 2400,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 22 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 22 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2568,
+              "output_tokens": 32,
+              "cache_read_tokens": 2488,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 23 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 23 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2656,
+              "output_tokens": 33,
+              "cache_read_tokens": 2576,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "第 24 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 24 轮的结论是应保留可追溯的外部记录作为对照。"
+              }
+            },
+            "usage": {
+              "input_tokens": 2744,
+              "output_tokens": 34,
+              "cache_read_tokens": 2664,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 80
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "long2-t1",
+          "role": "user",
+          "content": "第 1 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t2",
+          "role": "user",
+          "content": "第 2 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t3",
+          "role": "user",
+          "content": "第 3 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t4",
+          "role": "user",
+          "content": "第 4 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t5",
+          "role": "user",
+          "content": "第 5 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t6",
+          "role": "user",
+          "content": "第 6 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t7",
+          "role": "user",
+          "content": "第 7 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t8",
+          "role": "user",
+          "content": "第 8 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t9",
+          "role": "user",
+          "content": "第 9 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t10",
+          "role": "user",
+          "content": "第 10 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t11",
+          "role": "user",
+          "content": "第 11 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t12",
+          "role": "user",
+          "content": "第 12 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t13",
+          "role": "user",
+          "content": "第 13 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t14",
+          "role": "user",
+          "content": "第 14 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t15",
+          "role": "user",
+          "content": "第 15 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t16",
+          "role": "user",
+          "content": "第 16 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t17",
+          "role": "user",
+          "content": "第 17 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t18",
+          "role": "user",
+          "content": "第 18 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t19",
+          "role": "user",
+          "content": "第 19 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t20",
+          "role": "user",
+          "content": "第 20 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t21",
+          "role": "user",
+          "content": "第 21 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t22",
+          "role": "user",
+          "content": "第 22 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t23",
+          "role": "user",
+          "content": "第 23 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        },
+        {
+          "turn_id": "long2-t24",
+          "role": "user",
+          "content": "第 24 轮：继续补充关于虚拟记忆与真实经历差异的例子，并保留结论。背景补充：记忆编辑技术让角色可以重写自己的过去，身份认同因此变得不稳定，叙事必须不断重新确认哪些经历仍然属于本人；同时外部记录、他人证词与主观感受之间可能彼此矛盾，这种矛盾构成持续张力。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 24,
+        "final_answer_contains": [
+          "第 24 轮回答"
+        ]
+      },
+      "context": {
+        "business_domain": "long_context",
+        "expect_turn_ids": true,
+        "context_window_limit": 1536,
+        "expect_compaction": true
+      }
+    }
+  ]
+}

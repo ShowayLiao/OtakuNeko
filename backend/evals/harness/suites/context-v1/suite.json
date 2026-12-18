@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "context-v1",
+  "kind": "context",
+  "title": "Context Engineering Benchmark V1",
+  "description": "P2 context-engineering suite: stable request identity, cross-run history, tool chain, dynamic memory and contributor injection, budget notices, tool visibility and deterministic compaction. Offline by default; live model execution requires explicit --allow-live and --allow-paid.",
+  "version": "1.0.0",
+  "mode": "fake",
+  "requires_live": false,
+  "repeat": 1,
+  "assembly": "host.control_api",
+  "reachability": "INTEGRATION_VERIFIED",
+  "dataset": "../datasets/context-v1.json",
+  "tags": ["p2", "context", "offline"],
+  "budget": {
+    "max_cases": 12
+  }
+}

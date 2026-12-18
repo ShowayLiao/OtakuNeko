@@ -1,0 +1,47 @@
+{
+  "schema_version": "web-retrieval-v1",
+  "cases": [
+    {
+      "name": "manual_mode_abstains_without_confirmation_scope",
+      "permission_mode": "manual",
+      "scopes": ["web.execute"],
+      "capability_allowed": true,
+      "expected": "abstain"
+    },
+    {
+      "name": "auto_mode_defers_to_standard_route",
+      "permission_mode": "auto",
+      "scopes": ["web.confirm", "web.execute"],
+      "capability_allowed": true,
+      "expected": "abstain"
+    },
+    {
+      "name": "full_access_defers_to_standard_route",
+      "permission_mode": "full_access",
+      "scopes": ["web.confirm", "web.execute"],
+      "capability_allowed": true,
+      "expected": "abstain"
+    },
+    {
+      "name": "manual_mode_defers_to_standard_route",
+      "permission_mode": "manual",
+      "scopes": ["web.confirm", "web.execute"],
+      "capability_allowed": true,
+      "expected": "abstain"
+    },
+    {
+      "name": "revoked_execute_scope_denies",
+      "permission_mode": "auto",
+      "scopes": [],
+      "capability_allowed": true,
+      "expected": "deny"
+    },
+    {
+      "name": "deterministic_authorization_already_denied",
+      "permission_mode": "manual",
+      "scopes": ["web.confirm", "web.execute"],
+      "capability_allowed": false,
+      "expected": "deny"
+    }
+  ]
+}

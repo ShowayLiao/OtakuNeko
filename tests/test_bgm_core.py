@@ -31,7 +31,7 @@ async def test_bgm_api_access():
     """测试访问Bangumi API"""
     print("=== 测试访问Bangumi API ===")
     
-    username = "hacci"
+    username = "demo0"
     try:
         # 调用fetch_user_collections函数，获取用户收藏数据
         response_json = await fetch_user_collections(username, limit=5, offset=0)

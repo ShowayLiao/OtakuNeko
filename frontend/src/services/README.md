@@ -1,31 +1,22 @@
 # Services 模块
 
-前端 API 服务层，封装与后端 `http://localhost:8000/api/v1` 的通信。
+前端 API 调用层。业务请求统一走同源 `/api/v2`（见 `v2/http.ts`）：相对路径请求，浏览器自动携带 HttpOnly `otakuneko_session` cookie；不读取 token，也不设置 `Authorization`。非安全方法必须带 `Idempotency-Key`，失败统一抛出 `ApiError`（`status` / `code` / `currentRevision`）。
 
-## 核心文件
+## 目录
 
-| 文件 | 职责 | 依赖 |
-|------|------|------|
-| `client.ts` | 通用 `request<T>()` 封装，自动注入 JWT Token，统一错误处理 | `localStorage` |
-| `auth.ts` | 登录/用户检查/Bangumi 用户同步 | `client.ts` |
-| `collections.ts` | 收藏 CRUD、Bangumi 同步、豆瓣上传 | `client.ts` |
-| `scheduleService.ts` | 排班数据获取与批量 upsert（含收藏→排班转换逻辑） | `client.ts` |
-| `bangumiService.ts` | Bangumi 日历数据获取与类型定义（BangumiItem, SubjectInfo, CollectionInfo） | `client.ts` |
-| `CalendarService.ts` | 日历事件生成（CSV 导出、iCal 结构） | `dayjs`, `bangumiService.ts` |
-| `rss.ts` | RSS 订阅源管理（规则 CRUD、订阅项列表） | `client.ts` |
-| `dashboard.ts` | 仪表板统计数据 | `client.ts` |
-| `search.ts` | 条目搜索 | 原生 `fetch`（**未使用 client.ts**） |
+| 路径 | 职责 |
+|------|------|
+| `client.ts` | 兼容出口，re-export `v2/http` 的 `request` |
+| `v2/http.ts` | `/api/v2` 传输层、查询参数、幂等键与 `ApiError` |
+| `v2/auth.ts`、`v2/business.ts`、`v2/library.ts`、`v2/calendar.ts`、`v2/settings.ts`、`v2/catalog.ts`、`v2/plans.ts`、`v2/progress.ts`、`v2/merge.ts`、`v2/accountSync.ts` | v2 业务客户端与类型 |
+| `agent/client.ts` | Agent 会话、Transcript、Run 状态、approve / cancel / answer |
+| `agent/sse.ts` | Agent SSE 事件解析、durable sequence 恢复与重连 |
+| `agent/identity.ts`、`agent/modelCheck.ts` | 身份与模型连接检查 |
 
-## 类型体系
+`bangumiService.ts`、`scheduleService.ts`、`CalendarService.ts`、`dashboard.ts`、`rss.ts` 是仍被页面使用的旧领域服务；新代码优先使用 `v2/` 下客户端。
 
-核心数据模型定义分布在：
-- [bangumiService.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/services/bangumiService.ts) — `BangumiItem`, `SubjectInfo`, `CollectionInfo`, `WatchType` 枚举
-- [collections.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/services/collections.ts) — `CollectionItem`, `CollectionListResponse`
-- [scheduleService.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/services/scheduleService.ts) — `ScheduleBase`, `ScheduleRead`, `ScheduleUpsertList`
-- [auth.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/services/auth.ts) — `LoginRequest`, `LoginResponse`, `UserInfo`
+## 约定
 
-## 注意事项
-
-- `client.ts` 在模块顶层访问 `localStorage`，SSR 场景下会报错（仅客户端组件使用，实际无影响）
-- `search.ts` 未复用 `client.ts` 的 `request()`，存在代码风格不一致
-- `scheduleService.ts` 包含业务逻辑（收藏搜索空结果时回退到 subjects 接口），职责略超 API 层
+- 不硬编码后端 origin：浏览器请求走同源代理 `frontend/src/app/api/[...path]/route.ts`，由 `server.mjs` 注入可信代理信息。
+- 认证、权限与隐私按同源 cookie 会话处理，不在前端持久化凭据。
+- 单测使用 Vitest（`pnpm test`）；Agent 流程的浏览器验收使用 Playwright mock/fake 后端（`pnpm test:e2e`）。

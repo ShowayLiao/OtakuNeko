@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "session_id": "session-web-legacy",
+  "input": {
+    "text": "查询今天的公开资讯并给出来源",
+    "input_ref": null
+  },
+  "agent_profile_ref": "profile-web-legacy",
+  "client_request_id": "client-request-web-legacy",
+  "run_options": {}
+}

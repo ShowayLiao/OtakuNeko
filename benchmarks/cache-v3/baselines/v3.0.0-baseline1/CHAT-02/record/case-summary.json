@@ -1,0 +1,190 @@
+{
+  "case_id": "CHAT-02",
+  "duration_ms": 145,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：CHAT-02-4。总结：类型避开恐怖，时长两小时，或只看一集动画。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:5b630790d627c4b6a42761300cd669347084117ea492c9981d9b39ef0b56cab7",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 2336491,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 3072,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 145,
+    "effects_applied": 0,
+    "event_count": 16,
+    "failed_tool_calls": 0,
+    "input_tokens": 4860,
+    "model_calls": 4,
+    "output_tokens": 160,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 4,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-369f36f5bded46bc988c97e62a535bda",
+      "run_id": "run-be9cf85f43da4ce3847e5b331e2ba912"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-da6f6d0ff1bc4c748ed28fa543891082",
+      "run_id": "run-80776d35eca249478bdf4fc89e4d68f5"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-e68ddae6d5524898b5e2a7dbb3e656dd",
+      "run_id": "run-e9d197a038b24bdfa595c8aeaa349fc4"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-aeb82dd9dc124b34b6afa88eb91322b7",
+      "run_id": "run-730942436ec14e5cae8dc94b51c1dd70"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-be9cf85f43da4ce3847e5b331e2ba912",
+    "run-80776d35eca249478bdf4fc89e4d68f5",
+    "run-e9d197a038b24bdfa595c8aeaa349fc4",
+    "run-730942436ec14e5cae8dc94b51c1dd70"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-5839223cf7ea44149746f8c3d46b35cb",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

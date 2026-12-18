@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "otakuneko-backend"
+version = "0.1.0"
+description = "OtakuNeko business services and infrastructure"
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=43,<51",
+    "httpx>=0.27,<1",
+    "starlette>=0.46,<1",
+    "tzdata>=2024.1",
+    "uvicorn>=0.34,<1",
+]
+
+[project.scripts]
+otakuneko-backend = "otakuneko_backend.http_api:main"
+otakuneko-mcp = "otakuneko_backend.mcp.server:main"
+
+[project.optional-dependencies]
+mcp = ["mcp==2.3.0"]
+postgresql = ["psycopg[binary]>=3.2,<4"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"../src/otakuneko_services" = "otakuneko_services"
+"../src/otakuneko_infrastructure" = "otakuneko_infrastructure"
+"../src/otakuneko_backend" = "otakuneko_backend"
+"../src/otakuneko_personal" = "otakuneko_personal"
+"../src/otakuneko_personal_infrastructure" = "otakuneko_personal_infrastructure"
+"../migrations/sqlite" = "otakuneko_infrastructure/migrations/sqlite"
+"../migrations/postgresql" = "otakuneko_infrastructure/migrations/postgresql"

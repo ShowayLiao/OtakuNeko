@@ -1,0 +1,460 @@
+/* GENUI-R3 rich content — protocol v2 base styles.
+ *
+ * Owned by the core layer (`components/rich/{layout,registry,RichParts}`).
+ * Loaded BEFORE `styles/components.css` (leaf layer) so leaf rules can refine
+ * these primitives. Consumes the `--rich-*` tokens declared in components.css and
+ * the global design tokens; never defines selectors outside `.rich-*`.
+ */
+
+/* ------------------------------------------------------------------------- */
+/* Block shell / rhythm                                                       */
+/* ------------------------------------------------------------------------- */
+
+.rich-block-card {
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 12px;
+}
+
+.rich-block-card > * {
+  margin-block: 0;
+}
+
+.rich-block-card > * + * {
+  margin-block-start: var(--rich-layout-gap, var(--rich-density-gap, 12px));
+}
+
+.rich-fallback {
+  padding: 8px 12px;
+  border: 1px dashed var(--rich-border, rgba(15, 23, 42, 0.16));
+  border-radius: var(--rich-radius-sm, 8px);
+  color: var(--rich-text-tertiary, #667085);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rich-text-projection {
+  margin-block: 4px;
+  color: var(--rich-text-secondary, #475467);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Layout containers                                                          */
+/* ------------------------------------------------------------------------- */
+
+.rich-stack {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--rich-layout-gap, var(--rich-density-gap, 12px));
+}
+
+.rich-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--rich-layout-gap, var(--rich-density-gap, 12px));
+}
+
+.rich-row > * {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.rich-grid {
+  display: grid;
+  min-width: 0;
+  gap: var(--rich-layout-gap, var(--rich-density-gap, 12px));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rich-grid > * {
+  min-width: 0;
+}
+
+.rich-grid--cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rich-grid--cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rich-grid--cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rich-grid--cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* ------------------------------------------------------------------------- */
+/* Carousel                                                                   */
+/* ------------------------------------------------------------------------- */
+
+.rich-carousel {
+  min-width: 0;
+}
+
+.rich-carousel__label {
+  margin-block-end: 6px;
+  color: var(--rich-text-secondary, #475467);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.rich-carousel__viewport {
+  position: relative;
+  min-width: 0;
+}
+
+.rich-carousel__scroller {
+  display: flex;
+  gap: var(--rich-layout-gap, var(--rich-density-gap, 12px));
+  padding-block-end: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.rich-carousel__scroller:focus-visible {
+  outline: 2px solid var(--rich-accent, #3b6cf6);
+  outline-offset: 2px;
+  border-radius: var(--rich-radius-sm, 8px);
+}
+
+.rich-carousel__slide {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: min(100%, 340px);
+  scroll-snap-align: start;
+}
+
+.rich-carousel__button {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--rich-border, rgba(15, 23, 42, 0.12));
+  border-radius: 999px;
+  background: var(--rich-surface, #fff);
+  box-shadow: var(--rich-shadow, 0 1px 2px rgba(16, 24, 40, 0.08));
+  color: var(--rich-text, #101828);
+  font-size: 16px;
+  line-height: 0;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.rich-carousel__button svg {
+  display: block;
+}
+
+.rich-carousel__button:hover {
+  background: var(--rich-surface-hover, #eef1f6);
+}
+
+.rich-carousel__button:focus-visible {
+  outline: 2px solid var(--rich-accent, #3b6cf6);
+  outline-offset: 2px;
+}
+
+.rich-carousel__button--prev {
+  left: -6px;
+}
+
+.rich-carousel__button--next {
+  right: -6px;
+}
+
+/* ------------------------------------------------------------------------- */
+/* SplitView                                                                  */
+/* ------------------------------------------------------------------------- */
+
+.rich-split {
+  display: grid;
+  min-width: 0;
+  gap: var(--rich-layout-gap, var(--rich-density-gap, 12px));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.rich-split__pane {
+  min-width: 0;
+}
+
+.rich-split--stacked {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Below 768px the ratio is meaningless: fold regardless of the JS hint (SSR). */
+@media (max-width: 767px) {
+  .rich-split {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Interactive controls                                                       */
+/* ------------------------------------------------------------------------- */
+
+.rich-interactive {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--rich-border, rgba(15, 23, 42, 0.1));
+}
+
+.rich-choice-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rich-choice-group__label,
+.rich-date-field__label {
+  color: var(--rich-text, #101828);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.rich-choice-group__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rich-choice-option {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 14px;
+  border: 1px solid var(--rich-border, rgba(15, 23, 42, 0.14));
+  border-radius: var(--rich-radius, 12px);
+  background: var(--rich-surface, #fff);
+  color: var(--rich-text, #101828);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  text-align: start;
+  cursor: pointer;
+  box-shadow: 0 1px 1px rgba(16, 24, 40, 0.03);
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.rich-choice-option:hover:not(:disabled) {
+  border-color: var(--rich-accent, #3b6cf6);
+  background: var(--rich-surface-hover, #eef1f6);
+  box-shadow: var(--rich-shadow, 0 1px 2px rgba(16, 24, 40, 0.08));
+  transform: translateY(-1px);
+}
+
+.rich-choice-option:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.rich-choice-option:focus-visible {
+  outline: 2px solid var(--rich-accent, #3b6cf6);
+  outline-offset: 2px;
+}
+
+.rich-choice-option--selected {
+  border-color: var(--rich-accent, #3b6cf6);
+  background: var(--rich-accent-soft, rgba(59, 108, 246, 0.1));
+  box-shadow:
+    0 0 0 1px var(--rich-accent, #3b6cf6),
+    var(--rich-shadow, 0 1px 2px rgba(16, 24, 40, 0.08));
+}
+
+.rich-choice-option--selected .rich-choice-option__label {
+  color: var(--rich-text, #101828);
+  font-weight: 600;
+}
+
+.rich-choice-option--selected .rich-choice-option__description {
+  color: var(--rich-text-secondary, #475467);
+}
+
+.rich-choice-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.rich-choice-option__description {
+  color: var(--rich-text-tertiary, #667085);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.rich-date-field {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rich-date-input {
+  padding: 5px 8px;
+  border: 1px solid var(--rich-border, rgba(15, 23, 42, 0.14));
+  border-radius: var(--rich-radius-sm, 8px);
+  background: var(--rich-surface, #fff);
+  color: var(--rich-text, #101828);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.rich-date-input:focus-visible {
+  outline: 2px solid var(--rich-accent, #3b6cf6);
+  outline-offset: 2px;
+}
+
+.rich-date-input:disabled {
+  opacity: 0.6;
+}
+
+.rich-add-to-composer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 38px;
+  padding: 8px 18px;
+  border: 1px solid var(--rich-accent, #3b6cf6);
+  border-radius: 999px;
+  background: var(--rich-accent-soft, rgba(59, 108, 246, 0.1));
+  color: var(--rich-accent, #3b6cf6);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease,
+    filter 140ms ease;
+}
+
+.rich-add-to-composer--primary {
+  border-color: transparent;
+  background: var(--rich-accent, #3b6cf6);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(59, 108, 246, 0.22);
+}
+
+.rich-add-to-composer:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--rich-shadow-raised, 0 8px 24px rgba(16, 24, 40, 0.14));
+}
+
+.rich-add-to-composer--primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.rich-add-to-composer:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: var(--rich-shadow, 0 1px 2px rgba(16, 24, 40, 0.08));
+  filter: none;
+}
+
+.rich-add-to-composer:focus-visible {
+  outline: 2px solid var(--rich-accent, #3b6cf6);
+  outline-offset: 2px;
+}
+
+.rich-add-to-composer:disabled {
+  cursor: not-allowed;
+  border-color: var(--rich-border, rgba(15, 23, 42, 0.12));
+  background: var(--rich-surface-muted, #f6f7f9);
+  color: var(--rich-text-tertiary, #667085);
+  box-shadow: none;
+  filter: none;
+  opacity: 1;
+  transform: none;
+}
+
+.rich-add-to-composer svg {
+  flex: none;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Responsive / motion                                                        */
+/* ------------------------------------------------------------------------- */
+
+@media (max-width: 480px) {
+  .rich-grid--cols-2,
+  .rich-grid--cols-3,
+  .rich-grid--cols-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rich-carousel__button--prev {
+    left: 0;
+  }
+
+  .rich-carousel__button--next {
+    right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rich-carousel__button,
+  .rich-choice-option,
+  .rich-add-to-composer {
+    transition: none;
+  }
+
+  .rich-choice-option:hover:not(:disabled),
+  .rich-add-to-composer:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Explicit user preference: same motion-off contract as reduced motion. */
+:root[data-genui-animations="off"] .rich-carousel__button,
+:root[data-genui-animations="off"] .rich-choice-option,
+:root[data-genui-animations="off"] .rich-add-to-composer {
+  transition: none;
+}
+
+:root[data-genui-animations="off"] .rich-choice-option:hover:not(:disabled),
+:root[data-genui-animations="off"] .rich-add-to-composer:hover:not(:disabled) {
+  transform: none;
+}
+
+/* Density overrides — set by preferences.ts on <html data-genui-density>. */
+:root[data-genui-density="compact"] .rich-block-card {
+  margin-block: 8px;
+}
+
+:root[data-genui-density="cozy"] .rich-block-card {
+  margin-block: 16px;
+}

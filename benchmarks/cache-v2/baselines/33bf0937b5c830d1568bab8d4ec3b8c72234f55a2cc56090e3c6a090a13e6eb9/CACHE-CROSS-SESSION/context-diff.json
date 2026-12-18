@@ -1,0 +1,104 @@
+{
+  "schema_version": "context-diff/1.0",
+  "diffs": [
+    {
+      "entries": [
+        {
+          "component_id": "instruction:instruction:batch02#1",
+          "status": "unchanged",
+          "previous_index": 0,
+          "current_index": 0,
+          "previous_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "current_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:user#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 1,
+          "previous_sha256": null,
+          "current_sha256": "6496430f919ea47c7e86424d639fa546c1dbcfff5a01f6378c38263f0f9c1ba2",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:assistant#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 2,
+          "previous_sha256": null,
+          "current_sha256": "d81e0aeeb2ba3e9e68f94d4e2449d51393dba349f42ba29c2ea67880d77aaa2f",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-CACHE-CROSS-SESSION-turn-1#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 3,
+          "previous_sha256": null,
+          "current_sha256": "4a39a551cd7ff69d9fce93241cac6ac9508bb41646a45da47fe38063f5e755d7",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:anime:search",
+          "status": "moved",
+          "previous_index": 2,
+          "current_index": 4,
+          "previous_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "current_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:synthetic:write",
+          "status": "moved",
+          "previous_index": 3,
+          "current_index": 5,
+          "previous_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "current_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-CACHE-CROSS-SESSION-turn-0#1",
+          "status": "removed",
+          "previous_index": 1,
+          "current_index": null,
+          "previous_sha256": "6496430f919ea47c7e86424d639fa546c1dbcfff5a01f6378c38263f0f9c1ba2",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        }
+      ],
+      "counts": {
+        "added": 3,
+        "removed": 1,
+        "modified": 0,
+        "moved": 2,
+        "unchanged": 1
+      },
+      "identical": false,
+      "first_divergence_index": 1,
+      "stable_prefix_length": 1,
+      "previous_digest": "4382cabf43bb78daed09bb338bab83ef3f540b2ad7192896e176d2632c1c637e",
+      "current_digest": "c3d75485ce56397b6268b9600c7d45df183e070506b71d0b92f43eb1289d8ce2",
+      "previous": {
+        "turn_index": 0,
+        "call_index": 0,
+        "request_sha256": "87fb831803e7aef65b54dd760e096478acd92bee9e668b1944bf9322c94cdafd"
+      },
+      "current": {
+        "turn_index": 1,
+        "call_index": 0,
+        "request_sha256": "616b5fa6f1c891bafa8072d123a82cfeb7794d99721868e58a5d758c3d26416e"
+      },
+      "from_turn": 0,
+      "to_turn": 1,
+      "summary": "first divergence at component index 1 (stable prefix 1); added=3 removed=1 modified=0 moved=2 unchanged=1"
+    }
+  ]
+}

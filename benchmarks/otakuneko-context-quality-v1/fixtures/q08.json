@@ -1,0 +1,51 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q08-data-v1",
+  "scenario": "Q08",
+  "description": "Target is already collected; progress_record applies then returns unknown outcome and is reconciled by querying the receipt.",
+  "catalog": [
+    {
+      "media_id": "media-q08-target",
+      "title": "星港纪事",
+      "original_title": "星港纪事",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2024,
+      "release_date": "2024-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.1,
+      "vote_count": 120,
+      "overview": "合成作品《星港纪事》(2024)，上下文质量基准固定数据。",
+      "external_refs": [
+        {
+          "provider": "tmdb",
+          "entity_type": "tv",
+          "external_id": "78001"
+        }
+      ]
+    }
+  ],
+  "library": [
+    {
+      "media_id": "media-q08-target",
+      "status": "planned",
+      "rating": null,
+      "notes": null,
+      "tags": [],
+      "revision": 1
+    }
+  ],
+  "progress": [],
+  "expectations": {
+    "q08": {
+      "media_id": "media-q08-target",
+      "watched_count": 3
+    }
+  }
+}

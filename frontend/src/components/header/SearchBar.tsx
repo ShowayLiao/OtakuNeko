@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { SearchBar as LobeSearchBar, SearchBarProps } from '@lobehub/ui';
 import { debounce } from 'lodash';
 
@@ -14,13 +14,16 @@ const SearchBar: React.FC<HeaderSearchBarProps> = ({
   onSearch,
   className,
   debounceDelay = 500,
+  placeholder = '搜索...',
+  shortKey = 'f',
+  enableShortKey = true,
   ...props
 }) => {
   const [value, setValue] = useState<string>('');
 
   // 防抖处理函数
-  const debouncedSearch = useCallback(
-    debounce((searchValue: string) => {
+  const debouncedSearch = useMemo(
+    () => debounce((searchValue: string) => {
       onSearch?.(searchValue);
     }, debounceDelay),
     [onSearch, debounceDelay]
@@ -43,10 +46,10 @@ const SearchBar: React.FC<HeaderSearchBarProps> = ({
     <div className={className}>
       <LobeSearchBar
         {...props}
-        placeholder="搜索..."
-        variant="filled"
-        enableShortKey={true}
-        shortKey="f"
+        placeholder={placeholder}
+        variant={props.variant ?? 'filled'}
+        enableShortKey={enableShortKey}
+        shortKey={shortKey}
         value={value}
         onChange={handleChange}
       />

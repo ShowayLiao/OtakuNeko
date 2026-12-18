@@ -1,31 +1,74 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
+import type { ChatActivity } from '@/lib/activityTimeline';
+import type { RunTerminalStatus } from '@/components/chat/chatDisplayTypes';
+import type {
+  AgentReferenceDisplayItem,
+  AgentReferenceItem,
+  AgentSourceCitation,
+} from '@/services/agent/client';
 
 // 定义工具调用类型
 export interface ToolCall {
   id: string; // 工具调用的唯一标识 (可以是工具名+时间戳)
   name: string; // 工具名称
-  inputs?: any; // 传入的参数
-  status: 'running' | 'success' | 'error';
-  output?: any; // 工具的返回结果
+  inputs?: unknown; // 传入的参数
+  status: 'running' | 'success' | 'error' | 'interrupted';
+  output?: unknown; // 工具的返回结果
 }
 
 // 定义消息类型
-interface Message {
+export interface MessageExtra {
+  contextItems?: { id: string; title: string }[];
+  /** Submitted structured references (only for messages that carried any). */
+  references?: AgentReferenceItem[];
+  /** Server display snapshot for reference cards (optimistic messages build it client-side). */
+  referenceDisplay?: AgentReferenceDisplayItem[];
+  [key: string]: unknown;
+}
+
+export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
-  createdAt: Date;
-  extra?: any;
+  createdAt: Date | null;
+  runId?: string;
+  /** Logical turn this message belongs to; every retry attempt shares it. */
+  turnId?: string;
+  /** Attempt number of the Run that produced this message. */
+  attemptNo?: number;
+  /** Stable Transcript entry id; required to quote a persisted message. */
+  entryId?: string;
+  /** Source version of the message content at write time. */
+  sourceVersion?: string | null;
+  /** Server-projected, verified web citations (display-only). */
+  citations?: AgentSourceCitation[];
+  /**
+   * Server-projected count of citation markers that could not be resolved to a
+   * verified source. Shown even when every citation failed verification.
+   */
+  unresolvedCitationCount?: number | null;
+  /**
+   * GENUI: the Run that produced this answer negotiated the interactive output
+   * format (1 = v1 cards, 2 = rich content v2). Only then may card/rich blocks
+   * be parsed/rendered; absent means plain Markdown (including every
+   * historical answer before the capability).
+   */
+  interactiveUi?: 1 | 2;
+  extra?: MessageExtra;
   toolCalls?: ToolCall[];
+  /** Activity timeline projected from public run events. */
+  activities?: ChatActivity[];
+  /** Terminal outcome of the run that produced this message. */
+  activityTerminalStatus?: RunTerminalStatus | null;
 }
 
 // 定义会话元数据类型
-interface Session {
+export interface Session {
   id: string;
   title: string;
-  updatedAt: Date;
+  updatedAt: Date | null;
 }
 
 // 定义聊天存储状态类型
@@ -38,7 +81,12 @@ interface ChatStore {
   // 核心 Action
   createSession: () => string;
   sendMessage: (sessionId: string, content: string | Message) => void;
-  updateMessage: (sessionId: string, content: string, messageId?: string) => void;
+  updateMessage: (
+    sessionId: string,
+    content: string,
+    messageId?: string,
+    toolCallUpdate?: Partial<ToolCall>,
+  ) => void;
   switchSession: (sessionId: string) => void;
   deleteSession: (sessionId: string) => void;
   updateSessionTitle: (sessionId: string, title: string) => void;
@@ -47,7 +95,7 @@ interface ChatStore {
 // 创建聊天存储
 const useChatStore = create<ChatStore>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       // 初始状态
       sessions: [],
       chatMessages: new Map(),
@@ -80,7 +128,7 @@ const useChatStore = create<ChatStore>()(
       },
 
       // 发送消息
-      sendMessage: (sessionId, content, extra?: any) => {
+      sendMessage: (sessionId, content, extra?: MessageExtra) => {
         set((state) => {
           // 获取当前会话的消息
           const currentMessages = state.chatMessages && typeof state.chatMessages.get === 'function'
@@ -131,7 +179,7 @@ const useChatStore = create<ChatStore>()(
             ? state.chatMessages.get(sessionId) || []
             : [];
 
-          let updatedMessages = [...currentMessages];
+          const updatedMessages = [...currentMessages];
 
           if (messageId) {
             // 如果提供了 messageId，更新指定的消息
@@ -312,4 +360,3 @@ const useChatStore = create<ChatStore>()(
 );
 
 export default useChatStore;
-export type { Message, Session };

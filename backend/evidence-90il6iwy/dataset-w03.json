@@ -1,0 +1,27 @@
+{
+  "schema_version": "web-external-v1",
+  "description": "WEB-R1 offline evaluation dataset. Deterministic, zero-network W01-W10 scenarios driven through the real browser-Agent composition with a scripted model and an httpx.MockTransport provider. Every expect key is consumed by the runner and compared against facts reported by the scenario (expected=... actual=...).",
+  "model": {
+    "provider_id": "web-external-eval-fake",
+    "model_id": "web-external-eval-script",
+    "kind": "scripted"
+  },
+  "cases": [
+    {
+      "id": "W03",
+      "title": "搜索后抓取",
+      "kind": "search_fetch",
+      "scenario": "search then one fetch; a body-only fact that never appears in the search snippet is extracted from the observation only and cited through the fetched source",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 42,
+        "web_tool_calls": 2,
+        "approvals": 2,
+        "billed": 2,
+        "citations": 3,
+        "unresolved": 0,
+        "read_citations": 1
+      }
+    }
+  ]
+}

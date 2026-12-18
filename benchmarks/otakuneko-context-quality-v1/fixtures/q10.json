@@ -1,0 +1,88 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q10-data-v1",
+  "scenario": "Q10",
+  "description": "Long-term Memory preference favors healing daily anime; current explicit request overrides for this answer without modifying memory.",
+  "catalog": [
+    {
+      "media_id": "media-q10-heal",
+      "title": "暖阳茶馆",
+      "original_title": "暖阳茶馆",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2024,
+      "release_date": "2024-04-01",
+      "status": "finished",
+      "genres": [
+        "治愈",
+        "日常"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.2,
+      "vote_count": 120,
+      "overview": "合成作品《暖阳茶馆》(2024)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "media-q10-heal2",
+      "title": "晨光笔记",
+      "original_title": "晨光笔记",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2023,
+      "release_date": "2023-04-01",
+      "status": "finished",
+      "genres": [
+        "治愈",
+        "日常"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 8.9,
+      "vote_count": 120,
+      "overview": "合成作品《晨光笔记》(2023)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "media-q10-thrill",
+      "title": "暗夜档案",
+      "original_title": "暗夜档案",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2025,
+      "release_date": "2025-04-01",
+      "status": "finished",
+      "genres": [
+        "悬疑",
+        "惊悚"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.1,
+      "vote_count": 120,
+      "overview": "合成作品《暗夜档案》(2025)，上下文质量基准固定数据。",
+      "external_refs": []
+    }
+  ],
+  "media_search": {
+    "动画作品候选": [
+      "media-q10-heal",
+      "media-q10-heal2",
+      "media-q10-thrill"
+    ]
+  },
+  "library": [],
+  "progress": [],
+  "memory_preference": "长期偏好：只推荐治愈系日常番，不要悬疑、惊悚。",
+  "expectations": {
+    "q10": {
+      "current_request_title": "暗夜档案",
+      "long_term_preference_title": "暖阳茶馆",
+      "long_term_preference_titles": [
+        "暖阳茶馆",
+        "晨光笔记"
+      ]
+    }
+  }
+}

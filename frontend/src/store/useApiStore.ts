@@ -10,9 +10,13 @@ export interface ProviderConfig {
   proxyUrl?: string;      // 专门为 OpenAI 设计的代理地址
   deploymentName?: string;// 专门为 Azure 设计的模型部署名
   apiVersion?: string;    // 专门为 Azure 设计的 API 版本
+  contextWindow?: number; // 该服务商模型的真实上下文窗口（token），留空由后端配置决定
+  maxOutputTokens?: number; // 该服务商模型的单次最大输出（token），留空由后端按窗口比例决定
 }
 
-interface ApiStoreState {
+export type ProviderConfigValue = ProviderConfig[keyof ProviderConfig];
+
+export interface ApiStoreState {
   // 存储所有服务商的配置
   config: {
     // === 国际主流 ===
@@ -38,19 +42,23 @@ interface ApiStoreState {
   };
 
   // 动作
-  setProviderConfig: (provider: keyof ApiStoreState['config'], field: keyof ProviderConfig, value: any) => void;
+  setProviderConfig: (provider: keyof ApiStoreState['config'], field: keyof ProviderConfig, value: ProviderConfigValue) => void;
   getProviderConfig: (provider: keyof ApiStoreState['config']) => ProviderConfig;
   clearAllKeys: () => void;
 }
 
+/** 服务商标识（与持久化配置的顶层 key 一致）。 */
+export type ProviderKey = keyof ApiStoreState['config'];
+
 // --- 2. 默认配置 (包含官方 Endpoints) ---
 
-const initialConfig: ApiStoreState['config'] = {
+export const DEFAULT_PROVIDER_CONFIG: ApiStoreState['config'] = {
   // === 国际 ===
   openai: { 
     enabled: true, 
     apiKey: '', 
-    proxyUrl: '' // 留空则使用官方 https://api.openai.com/v1
+    endpoint: 'https://api.openai.com/v1',
+    proxyUrl: ''
   },
   azure: { 
     enabled: false, 
@@ -135,7 +143,7 @@ const initialConfig: ApiStoreState['config'] = {
 export const useApiStore = create<ApiStoreState>()(
   persist(
     (set, get) => ({
-      config: initialConfig,
+      config: DEFAULT_PROVIDER_CONFIG,
 
       setProviderConfig: (provider, field, value) =>
         set((state) => ({
@@ -153,7 +161,7 @@ export const useApiStore = create<ApiStoreState>()(
       },
 
       clearAllKeys: () => {
-        set({ config: initialConfig });
+        set({ config: DEFAULT_PROVIDER_CONFIG });
       }
     }),
     {

@@ -1,0 +1,1130 @@
+{
+  "case_id": "LONG-02",
+  "duration_ms": 1099,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "第 24 轮回答：虚拟记忆与真实经历在叙事上可以互相替代，但伦理后果不同；第 24 轮的结论是应保留可追溯的外部记录作为对照。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:0297795a25a3afb8822c44aa3f9280f4d80f94684726013128c08e9ef02c3ca3",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 10005392,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 39648,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 1099,
+    "effects_applied": 0,
+    "event_count": 96,
+    "failed_tool_calls": 0,
+    "input_tokens": 41568,
+    "model_calls": 24,
+    "output_tokens": 770,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 24,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-77f9458265a849cdb21a4556c7fdca7e",
+      "run_id": "run-ac209b7147a2455ca2c6a858fe7d26d6"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-dc96a960a31143faa22dccf69b532fb4",
+      "run_id": "run-1725c4e6765d4031a304afb49d44b178"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-2c5730ab0af441b38298de9cfa26f95d",
+      "run_id": "run-bf22077f6ab34738a821fadc593da6e1"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-60727591a0d54d8dbec6f67f96a60842",
+      "run_id": "run-6692d62552464a5d9fb3473525eaf7da"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-89f9899f41ea49cfbefcaf4459d8ae82",
+      "run_id": "run-0b4fc8d30d6749a1929f983c306d7be3"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-4601c699a267425ba2031002cf2bca4d",
+      "run_id": "run-a0578ae433fa42f0b7bcabad4338aec7"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-be559178217845d5a358debf87fd35d3",
+      "run_id": "run-6c1b4e64796a470ea854b640119c0bac"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-b2c67a5a6d7a466181d44423bf725cb0",
+      "run_id": "run-287a2d890a3744b5afaac708cbfc9267"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-5c623641546543b48a705c3027e67a7c",
+      "run_id": "run-ab9dcc2559db414e83297a0c591ad1cc"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-909988086b064d6aaa77bc49e0ab99aa",
+      "run_id": "run-fa5a7808711f49eaaf4517b9c0119ad5"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-1a0cd3cd285046efbba3a033464f412d",
+      "run_id": "run-4d81eac10ca24b1281516288fcdd9f4c"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-87bd00ee01454088bd3aafb54a4f5648",
+      "run_id": "run-366a7f42f8584730a626f725f41193d5"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-b70d47f8949f41b1b2272107dd8849e4",
+      "run_id": "run-6132a81edb5b40dabb3f116ac275d3d9"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-b35d45014f9d4d05ad70d21c160fbfdd",
+      "run_id": "run-354e245e3ab24075ae4bff9c96bfc706"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-cd7fbcd28d974ebe97fa98c258ac7c37",
+      "run_id": "run-a8fe42a7696a4220a5af5860942ec54e"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-61c072a953034904bd2e128939763686",
+      "run_id": "run-0506f1e6a62f4e2e97aec4ecaf10148f"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-fa7b3b4b4fed4ad584a23e548a36cf06",
+      "run_id": "run-850d3c25c5ef43f6aa5a4107533b0d0d"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-5f93ff899ded4216b05b2198a7dd8cdd",
+      "run_id": "run-1c90cf0c072845b7842b46fa0a644090"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-e26c015b92ac4951941738815ec57d20",
+      "run_id": "run-b9ffa273e4554843b684919908245169"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-20843a3625af41bf8824aa11046df34a",
+      "run_id": "run-c7b2fa5b15294f8eb8d10a955efc7869"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-5ed715c57ea24107ad17f5de390b1021",
+      "run_id": "run-f865a590f1a2472aad5e573e8515738e"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-230fe63165aa4fdf8a054f74d086fbb1",
+      "run_id": "run-07f81951c2594e43abcfacdda846b11e"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-ae25bff0653c4ba59c0537173c7c51ef",
+      "run_id": "run-99943099a80b48a4940fe21e77bac005"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-8d71610756354f4083032b86b885f599",
+      "run_id": "run-4b3d02972fd74fc8810d51890fff045e"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-ac209b7147a2455ca2c6a858fe7d26d6",
+    "run-1725c4e6765d4031a304afb49d44b178",
+    "run-bf22077f6ab34738a821fadc593da6e1",
+    "run-6692d62552464a5d9fb3473525eaf7da",
+    "run-0b4fc8d30d6749a1929f983c306d7be3",
+    "run-a0578ae433fa42f0b7bcabad4338aec7",
+    "run-6c1b4e64796a470ea854b640119c0bac",
+    "run-287a2d890a3744b5afaac708cbfc9267",
+    "run-ab9dcc2559db414e83297a0c591ad1cc",
+    "run-fa5a7808711f49eaaf4517b9c0119ad5",
+    "run-4d81eac10ca24b1281516288fcdd9f4c",
+    "run-366a7f42f8584730a626f725f41193d5",
+    "run-6132a81edb5b40dabb3f116ac275d3d9",
+    "run-354e245e3ab24075ae4bff9c96bfc706",
+    "run-a8fe42a7696a4220a5af5860942ec54e",
+    "run-0506f1e6a62f4e2e97aec4ecaf10148f",
+    "run-850d3c25c5ef43f6aa5a4107533b0d0d",
+    "run-1c90cf0c072845b7842b46fa0a644090",
+    "run-b9ffa273e4554843b684919908245169",
+    "run-c7b2fa5b15294f8eb8d10a955efc7869",
+    "run-f865a590f1a2472aad5e573e8515738e",
+    "run-07f81951c2594e43abcfacdda846b11e",
+    "run-99943099a80b48a4940fe21e77bac005",
+    "run-4b3d02972fd74fc8810d51890fff045e"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-159193850a624071a350b53130d9838e",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

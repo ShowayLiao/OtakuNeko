@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Harness Runtime Profile — 一次真实 Run 的轨迹</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #161d2b;
+    --line: #232c3d;
+    --text: #d7deea;
+    --muted: #8894a8;
+    --dim: #5c6879;
+    --l7: #8b93a7;
+    --l1a: #4f8cff;
+    --l1b: #8b6bff;
+    --l2: #17b8a6;
+    --l3: #f0a23a;
+    --l4: #e5484d;
+    --l5: #34d399;
+    --l6: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 20% -10%, #17213a 0%, var(--bg) 55%);
+    color: var(--text);
+    font: 13px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 22px 10px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  h1 span { color: var(--muted); font-weight: 400; margin-left: 8px; font-size: 12px; }
+  .runid { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--dim); }
+  .status-chip {
+    padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: rgba(52, 211, 153, .12); color: var(--l5); border: 1px solid rgba(52,211,153,.35);
+  }
+  .spacer { flex: 1; }
+  .hint { color: var(--dim); font-size: 11px; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 0; min-height: 0; }
+  .stage-wrap { position: relative; padding: 8px 6px 0 10px; min-width: 0; overflow: hidden; }
+  svg#stage { width: 100%; height: auto; display: block; }
+  aside {
+    border-left: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(22,29,43,.85), rgba(16,21,31,.95));
+    padding: 14px 16px;
+    overflow-y: auto;
+    max-height: calc(100vh - 150px);
+  }
+  .ins-empty { color: var(--dim); font-size: 12px; padding: 24px 4px; line-height: 1.8; }
+  .ins-title { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+  .ins-sub { color: var(--muted); font-size: 11px; margin-bottom: 12px; font-family: ui-monospace, Consolas, monospace; }
+  .kv { display: grid; grid-template-columns: 74px 1fr; gap: 6px 10px; font-size: 12px; margin-bottom: 12px; }
+  .kv dt { color: var(--dim); }
+  .kv dd { margin: 0; color: var(--text); word-break: break-word; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 10px;
+    border: 1px solid var(--line); color: var(--muted); background: rgba(255,255,255,.03);
+    margin-right: 4px;
+  }
+  .badge.ok { color: var(--l5); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.08); }
+  .badge.warn { color: var(--l3); border-color: rgba(240,162,58,.35); background: rgba(240,162,58,.08); }
+  .payload {
+    background: #0a0d13; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px; max-height: 300px; overflow: auto; margin: 0;
+    font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #b9c4d6;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .tabs { display: flex; gap: 6px; margin-left: 4px; }
+  .tabs button { padding: 4px 12px; font-size: 12px; }
+  .tabs button[data-active="1"] { background: rgba(79,140,255,.18); border-color: rgba(79,140,255,.55); color: #cfe0ff; }
+  .sec-title { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 16px 0 6px; }
+  details.evidence { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 11px; color: var(--muted); }
+  details.evidence summary { cursor: pointer; color: var(--dim); font-size: 11px; }
+  details.evidence ul { margin: 6px 0 0; padding-left: 16px; line-height: 1.7; }
+  details.evidence b { color: var(--text); font-weight: 600; }
+  .lane-info { font-size: 11.5px; color: var(--muted); line-height: 1.7; }
+  .lane-info b { color: var(--text); font-weight: 600; }
+  footer {
+    border-top: 1px solid var(--line); padding: 10px 22px 14px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    background: rgba(11,14,20,.9);
+  }
+  button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover { background: #1d2637; border-color: #33405a; }
+  button.primary { background: rgba(79,140,255,.16); border-color: rgba(79,140,255,.5); color: #cfe0ff; }
+  input[type=range] { flex: 1; min-width: 180px; accent-color: var(--l1a); }
+  .counter { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); min-width: 78px; }
+  .legend { display: flex; gap: 14px; align-items: center; color: var(--dim); font-size: 11px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 12px; }
+  .statebar { display: flex; gap: 6px; flex-wrap: wrap; }
+  .st { font-size: 10px; padding: 1px 7px; border-radius: 5px; border: 1px solid var(--line); color: var(--dim); }
+  .st.on { color: #06121a; background: var(--l5); border-color: var(--l5); font-weight: 700; }
+  .st.seen { color: var(--muted); border-color: #33405a; }
+  .budget { display: flex; gap: 16px; align-items: center; font-size: 11px; color: var(--muted); }
+  .budget .b { display: flex; flex-direction: column; gap: 3px; min-width: 84px; }
+  .budget .bar { height: 4px; background: #1c2534; border-radius: 3px; overflow: hidden; }
+  .budget .bar > div { height: 100%; background: var(--l1a); width: 0; transition: width .25s; }
+  .budget .bar.tool > div { background: var(--l3); }
+  .budget .bar.step > div { background: var(--l2); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Harness Runtime Inspector <span>一次真实 Run · 七大责任领域</span></h1>
+  <div class="tabs">
+    <button data-view="boxes" data-active="1">模块图</button>
+    <button data-view="lanes">泳道图</button>
+  </div>
+  <span class="status-chip" id="runStatus">—</span>
+  <span class="runid" id="runId"></span>
+  <div class="spacer"></div>
+  <div class="statebar" id="statebar"></div>
+  <div class="budget" id="budget"></div>
+</header>
+
+<main>
+  <section class="stage-wrap">
+    <svg id="stage-box" viewBox="0 0 1240 780" preserveAspectRatio="xMidYMin meet" aria-label="Harness 模块运行图"></svg>
+    <svg id="stage" viewBox="0 0 1240 780" preserveAspectRatio="xMidYMin meet" aria-label="Harness 泳道回放" style="display:none"></svg>
+  </section>
+  <aside id="inspector">
+    <div id="inspector-body">
+      <div class="ins-empty">
+        点时间轴上任一节点，或按 <b>播放</b> 沿这次 Run 走一遍。<br />
+        每条竖线都是一次<b>真实记录</b>：发起方 → 目标，位置来自执行栈，不是画出来的。
+      </div>
+    </div>
+    <details class="evidence">
+      <summary>证据口径 · 哪些是实测，哪些是推导</summary>
+      <div id="evidence-body"></div>
+    </details>
+  </aside>
+</main>
+
+<footer>
+  <button id="btnReset">↺</button>
+  <button id="btnPrev">◀</button>
+  <button id="btnPlay" class="primary">▶ 播放</button>
+  <button id="btnNext">▶</button>
+  <input type="range" id="scrub" min="0" value="0" />
+  <span class="counter" id="counter">0 / 0</span>
+  <select id="speed">
+    <option value="1">1×</option>
+    <option value="1.6" selected>1.6×</option>
+    <option value="2.6">2.6×</option>
+    <option value="4">4×</option>
+  </select>
+  <button id="btnCommit">跳到下一次落盘</button>
+  <div class="spacer"></div>
+  <div class="legend">
+    <span><i style="background:var(--l1a)"></i>事件构造</span>
+    <span><i style="background:var(--l5)"></i>落盘确认</span>
+    <span><i style="background:var(--l1b)"></i>LoopIntent</span>
+    <span><i style="background:var(--l4)"></i>放行决策</span>
+    <span><i style="background:var(--l6)"></i>出站调用</span>
+    <span style="color:#525d6e">实心=已确认 durable · 空心=未落盘/ephemeral</span>
+  </div>
+</footer>
+
+<script>
+const TRACE = /*__TRACE__*/null;
+const NS = "http://www.w3.org/2000/svg";
+
+const LANES = [
+  { id: "7",  y: 72,  color: "#8b93a7", title: "⑦ 表现与入口", role: "Command 输入 / Public Event 输出", state: "会话身份 · 入口命令 · 事件呈现", fail: "人不知道它在干嘛、打断不了" },
+  { id: "1a", y: 178, color: "#4f8cff", title: "①a Runtime", role: "唯一拥有 RunState 转换权", state: "状态转换 · 终止判定 · 重入点", fail: "该停不停 / 提前退出" },
+  { id: "1b", y: 262, color: "#8b6bff", title: "①b Loop", role: "只生成意图，不写状态、不执行副作用", state: "LoopIntent（CallModel / InvokeTool / Finish / Fail）", fail: "意图与状态不一致" },
+  { id: "2",  y: 346, color: "#17b8a6", title: "② 上下文", role: "把历史投影成不可变 ContextSnapshot", state: "消息数组的投影 · 来源与信任标签", fail: "该给的没给 / 给了又丢" },
+  { id: "3",  y: 430, color: "#f0a23a", title: "③ 工具面", role: "注册表 · Schema 校验 · 幂等 · 执行编排", state: "注册表 · schema · 并发分区", fail: "该做的没做 / 做错" },
+  { id: "4",  y: 514, color: "#e5484d", title: "④ 策略与安全", role: "放行决策与审批绑定", state: "放行决策（allow / deny / require_approval）", fail: "不该做的做了" },
+  { id: "5",  y: 638, color: "#34d399", title: "⑤ 会话与状态（持久化轨道）", role: "只有确认落盘的事实才配 durable 实心标记", state: "账本 · state_version · last_durable_sequence", fail: "重开就丢 / 说不清" },
+];
+const WALL = { id: "6", x: 1156, color: "#a78bfa", title: "⑥ 扩展点", role: "外部依赖边界：Model / Memory / Tool", state: "出站调用与返回", fail: "想加能力就得改内核" };
+
+const STATUSES = ["queued","running","waiting_approval","waiting_reconciliation","interrupted","recovering","succeeded","failed","cancelled","timed_out"];
+const CONTRACTS = {
+  "event.build": ["backend/src/harness_core/contracts/events.py", "EventEnvelope"],
+  "commit.begin": ["backend/src/harness_core/contracts/journal.py", "JournalCommit"],
+  "commit.accepted": ["backend/src/harness_core/contracts/journal.py", "CommitResult"],
+  "loop.intent": ["backend/src/harness_core/loop/intents.py", "CallModel / InvokeTool / Finish / Fail"],
+  "context.build": ["backend/src/harness_core/contracts/context.py", "ContextSnapshot"],
+  "policy.decide": ["backend/src/harness_core/policy/authorization.py", "PolicyDecision"],
+  "tool.prepare": ["backend/src/harness_core/tools/executor.py", "PreparedTool / ToolRejection"],
+  "tool.execute": ["backend/src/harness_core/contracts/tools.py", "ToolResult"],
+  "outbound.model": ["backend/src/harness_core/contracts/models.py", "ModelRequest"],
+  "outbound.model.result": ["backend/src/harness_core/contracts/models.py", "ModelResponse"],
+  "outbound.tool": ["backend/src/harness_core/contracts/tools.py", "ToolInvocation"],
+  "outbound.tool.result": ["backend/src/harness_core/contracts/tools.py", "ToolResult"],
+  "command.run": ["backend/src/harness_core/contracts/execution.py", "RunRequest / ExecutionContext"],
+  "outcome": ["backend/src/harness_core/contracts/execution.py", "RunState / RunResult"],
+  "journal.event": ["backend/src/harness_core/contracts/events.py", "EventEnvelope（来自 runtime_events 表）"],
+};
+const KIND_LABEL = {
+  "event.build": "事件构造", "commit.begin": "提交意图", "commit.accepted": "落盘确认",
+  "loop.intent": "Loop 意图", "context.build": "上下文投影", "policy.decide": "放行决策",
+  "tool.prepare": "工具校验", "tool.execute": "工具执行",
+  "outbound.model": "模型出站", "outbound.model.result": "模型返回",
+  "outbound.tool": "工具出站", "outbound.tool.result": "工具返回",
+  "command.run": "入口命令", "outcome": "公开投影",
+  "journal.event": "Journal 事实",
+};
+
+const state = { index: 0, playing: false, timer: null, speed: 1.6, view: "boxes" };
+const svg = document.getElementById("stage");
+const records = TRACE.records;
+const LANE_BY_ID = Object.fromEntries(LANES.map(l => [l.id, l]));
+
+function laneOf(moduleName) {
+  if (!moduleName) return "7";
+  if (moduleName.startsWith("harness_core.runtime")) return "1a";
+  if (moduleName.startsWith("harness_core.loop")) return "1b";
+  if (moduleName.startsWith("harness_core.context")) return "2";
+  if (moduleName.startsWith("harness_core.tools")) return "3";
+  if (moduleName.startsWith("harness_core.policy")) return "4";
+  if (moduleName.startsWith("harness_core.state") || moduleName.startsWith("harness_adapters.state")) return "5";
+  if (moduleName.startsWith("harness_adapters") || moduleName.startsWith("harness_core.ports")) return "6";
+  return "7";
+}
+function yOf(id) { return id === "6" ? null : LANE_BY_ID[id].y; }
+function colorOf(id) { return id === "6" ? WALL.color : LANE_BY_ID[id].color; }
+function actorLane(rec) { return rec.actor ? laneOf(rec.actor.module) : rec.lane; }
+function esc(text) { return String(text).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function node(tag, attrs, parent) {
+  const element = document.createElementNS(NS, tag);
+  for (const [key, value] of Object.entries(attrs || {})) element.setAttribute(key, value);
+  if (parent) parent.appendChild(element);
+  return element;
+}
+
+const GUTTER = 214;
+const LEFT = 230;
+const RIGHT = 1130;
+const GAP = (RIGHT - LEFT) / Math.max(records.length, 1);
+const xOf = (i) => LEFT + (i + 0.5) * GAP;
+
+function buildStatic() {
+  const bg = node("g", {}, svg);
+  LANES.forEach((lane) => {
+    const isRail = lane.id === "5";
+    node("line", { x1: 12, x2: 1228, y1: lane.y, y2: lane.y, stroke: isRail ? "#243244" : "#1a2231", "stroke-width": isRail ? 2 : 1 }, bg);
+    if (isRail) node("rect", { x: 12, y: lane.y - 10, width: 1216, height: 20, rx: 10, fill: "rgba(52,211,153,.05)", stroke: "#1f3a31" }, bg);
+    const title = node("text", { x: 22, y: lane.y - 6, fill: lane.color, "font-size": 13.5, "font-weight": 600 }, bg);
+    title.textContent = lane.title;
+    const role = node("text", { x: 22, y: lane.y + 11, fill: "#61708a", "font-size": 10.8 }, bg);
+    role.textContent = lane.role;
+    node("rect", { x: 20, y: lane.y - 20, width: 3, height: 34, rx: 2, fill: lane.color, opacity: .55 }, bg);
+  });
+  node("line", { x1: 12, x2: 1228, y1: 736, y2: 736, stroke: "#1a2231" }, bg);
+  const wallBg = node("g", { id: "wall" }, svg);
+  node("rect", { x: WALL.x - 26, y: 26, width: 108, height: 700, rx: 10, fill: "rgba(167,139,250,.05)", stroke: "rgba(167,139,250,.25)", "stroke-dasharray": "4 4" }, wallBg);
+  const wallTitle = node("text", { x: WALL.x - 16, y: 50, fill: WALL.color, "font-size": 13, "font-weight": 600 }, wallBg);
+  wallTitle.textContent = "⑥ 扩展点";
+  const wallSub = node("text", { x: WALL.x - 16, y: 68, fill: "#61708a", "font-size": 10.2 }, wallBg);
+  wallSub.textContent = "Model / Memory / Tool";
+  const wallFoot = node("text", { x: WALL.x - 16, y: 714, fill: "#4b5668", "font-size": 9.6 }, wallBg);
+  wallFoot.textContent = "出站调用在此穿墙";
+  const label = node("text", { x: 22, y: 758, fill: "#4b5668", "font-size": 10.5 }, bg);
+  label.textContent = "时间 →　每条竖线 = 一次实测记录（发起方 → 目标）；x 轴是记录序号，不是墙钟时间";
+  const evidence = node("text", { x: 22, y: 774, fill: "#3f4a5c", "font-size": 10 }, bg);
+  evidence.textContent = `证据：${records.length} 条运行时记录 · ${TRACE.run.eventCount} 个事件 · ${TRACE.run.stepCount} 个 Step · ${TRACE.generatedAt}`;
+  const g = node("g", { id: "history" }, svg);
+  const gcur = node("g", { id: "current" }, svg);
+  const play = node("line", { id: "playhead", x1: 0, x2: 0, y1: 30, y2: 730, stroke: "#e8eefc", "stroke-width": 1.2, opacity: .55 }, svg);
+  return { g, gcur, play };
+}
+
+const layers = buildStatic();
+
+// ───────────────────────── 视图 A：固定模块图 ─────────────────────────
+const boxSvg = document.getElementById("stage-box");
+
+const BOX = {
+  app:     { x: 400, y: 14,  w: 440, h: 74, color: "#8b93a7", title: "⑦ Application / API",            sub: "认证 · 用户命令 · 入口" },
+  runtime: { x: 400, y: 116, w: 440, h: 76, color: "#4f8cff", title: "①a Runtime",                     sub: "RunState 转换权威 · 调度 · 终止" },
+  loop:    { x: 470, y: 228, w: 300, h: 74, color: "#8b6bff", title: "①b Loop",                        sub: "只生成 LoopIntent，不写状态" },
+  context: { x: 120, y: 336, w: 280, h: 92, color: "#17b8a6", title: "② Context",                      sub: "Snapshot · Budget · Compaction" },
+  policy:  { x: 120, y: 462, w: 280, h: 92, color: "#e5484d", title: "④ Policy / Approval",            sub: "可信身份 · 放行 · 审批" },
+  model:   { x: 800, y: 336, w: 280, h: 92, color: "#a78bfa", title: "⑥ Model Gateway",                sub: "出站边界 → Model Provider" },
+  tools:   { x: 800, y: 462, w: 280, h: 92, color: "#f0a23a", title: "③ Tool Registry / Executor",     sub: "Schema · 幂等 · 执行" },
+  journal: { x: 60,  y: 620, w: 1120, h: 76, color: "#34d399", title: "⑤ State / Journal / Checkpoint", sub: "durable 事实 · 版本 · 恢复" },
+  events:  { x: 400, y: 722, w: 440, h: 48, color: "#8b93a7", title: "⑦ Public Event Projection",      sub: "SSE · Message Delta · 安全投影" },
+};
+const OUT = { model: { x: 1112, y: 382 }, tools: { x: 1112, y: 508 } };
+
+function buildBoxStatic() {
+  const edges = node("g", {}, boxSvg);
+  const bg = node("g", {}, boxSvg);
+  const top = node("g", {}, boxSvg);
+  const statusTexts = {};
+  Object.entries(BOX).forEach(([key, box]) => {
+    node("rect", { x: box.x, y: box.y, width: box.w, height: box.h, rx: 10, fill: "#111823", stroke: box.color, "stroke-opacity": .4, "stroke-width": 1.2 }, bg);
+    node("rect", { x: box.x + 1, y: box.y + 9, width: 3, height: box.h - 18, rx: 2, fill: box.color, opacity: .8 }, bg);
+    const title = node("text", { x: box.x + 16, y: box.y + 25, fill: box.color, "font-size": 13, "font-weight": 600 }, bg);
+    title.textContent = box.title;
+    const sub = node("text", { x: box.x + 16, y: box.y + 43, fill: "#5c6879", "font-size": 9.6 }, bg);
+    sub.textContent = box.sub;
+    const status = node("text", { x: box.x + 16, y: box.y + box.h - 12, fill: "#a9b6c9", "font-size": 10.4, "font-family": "ui-monospace, Consolas, monospace" }, bg);
+    status.textContent = "未观测";
+    statusTexts[key] = status;
+  });
+  [["model", "Model Provider"], ["tools", "Tool Adapter"]].forEach(([key, label]) => {
+    const point = OUT[key];
+    node("line", { x1: BOX[key].x + BOX[key].w, y1: point.y, x2: point.x + 16, y2: point.y, stroke: BOX[key].color, "stroke-width": 1.2, "stroke-dasharray": "2 4", opacity: .6 }, bg);
+    const text = node("text", { x: point.x + 22, y: point.y + 4, fill: "#7c8aa0", "font-size": 9.2 }, bg);
+    text.textContent = label;
+  });
+  node("line", { x1: 60, x2: 1180, y1: 708, y2: 708, stroke: "#1a2231" }, bg);
+  return { edges, bg, top, statusTexts };
+}
+
+const boxLayers = buildBoxStatic();
+
+function centerOf(key) {
+  if (key === "tools-out") return OUT.tools;
+  if (key === "model-out") return OUT.model;
+  const box = BOX[key];
+  return { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+}
+
+function nodeKeyOfLane(lane, target) {
+  if (lane === "1a") return "runtime";
+  if (lane === "1b") return "loop";
+  if (lane === "2") return "context";
+  if (lane === "3") return "tools";
+  if (lane === "4") return "policy";
+  if (lane === "5") return "journal";
+  if (lane === "6") return /infer/.test(target || "") ? "model" : "tools";
+  return "app";
+}
+
+function boxEnds(record) {
+  if (!record.actor) {
+    const key = record.lane === "7" ? "events" : nodeKeyOfLane(record.lane, record.target);
+    return { from: key, to: key };
+  }
+  if (record.kind === "command.run") return { from: "app", to: "runtime" };
+  if (record.kind === "outcome") return { from: "runtime", to: "events" };
+  if (record.kind === "outbound.tool" || record.kind === "outbound.tool.result") {
+    return { from: "tools", to: "tools-out" };
+  }
+  return {
+    from: nodeKeyOfLane(actorLane(record), record.target),
+    to: nodeKeyOfLane(record.lane, record.target),
+  };
+}
+
+function boxStatus(limit) {
+  const box = {};
+  for (let i = 0; i < limit; i += 1) {
+    const record = records[i];
+    const data = record.data || {};
+    if (record.kind === "command.run") box.app = "RunRequest 已接收";
+    if (record.kind === "commit.begin" && data.new_state) {
+      box.runtime = `${data.new_state.status} · v${data.new_state.state_version}`;
+    }
+    if (record.kind === "loop.intent") box.loop = data.intent_type || "—";
+    if (record.kind === "context.build" && data.snapshot) {
+      box.context = `snapshot · ${data.snapshot.estimated_input_tokens ?? "?"} tok`;
+    }
+    if (record.kind === "policy.decide" && data.decision) {
+      box.policy = data.decision.allowed
+        ? "allow"
+        : (data.decision.approval_required ? "require_approval" : (data.decision.reason_code || "deny"));
+    }
+    if (record.kind === "tool.prepare") box.tools = String(record.summary).replace("③ ", "");
+    if (record.kind === "outbound.model") box.model = "调用中…";
+    if (record.kind === "outbound.model.result") box.model = "已返回决策";
+    if (record.kind === "commit.accepted") {
+      box.journal = `seq ${data.last_durable_sequence} · v${data.state_version}`;
+    }
+    if (record.kind === "outcome") box.events = `${(data.events || []).length} 个公开事件`;
+    if (record.kind === "journal.event") {
+      const type = record.event_type || "";
+      box.journal = `seq ${record.sequence}`;
+      if (type === "run.started") box.runtime = "running";
+      if (type === "run.completed") box.runtime = "succeeded";
+      if (type === "run.failed") box.runtime = "failed";
+      if (type === "run.cancelled") box.runtime = "cancelled";
+      if (type === "run.timed_out") box.runtime = "timed_out";
+      if (type === "run.recovering") box.runtime = "recovering";
+      if (type === "run.resumed") box.runtime = "running（已恢复）";
+      if (type === "model.started") box.model = "调用中…";
+      if (type === "model.completed") box.model = "已返回";
+      if (type === "model.failed") box.model = "失败";
+      if (type === "tool.intent") box.tools = "意图已记录";
+      if (type === "tool.completed") box.tools = "执行完成";
+      if (type === "tool.failed") box.tools = "执行失败";
+      if (type === "tool.unknown_outcome") box.tools = "结果未知";
+      if (type === "approval.requested") box.policy = "waiting_approval";
+      if (type === "approval.resolved") box.policy = "审批已决";
+      if (type.startsWith("message.") || type.startsWith("progress.")) box.events = type;
+    }
+  }
+  Object.keys(box).forEach((key) => { box[key] = String(box[key]).slice(0, 34); });
+  return box;
+}
+
+function edgeGeometry(fromKey, toKey) {
+  if (fromKey === "runtime" && toKey === "journal") {
+    const x = 786;
+    return { a: { x, y: BOX.runtime.y + BOX.runtime.h }, b: { x, y: BOX.journal.y - 1 } };
+  }
+  const a0 = centerOf(fromKey);
+  const b0 = centerOf(toKey);
+  const dx = b0.x - a0.x;
+  const dy = b0.y - a0.y;
+  const boxA = BOX[fromKey];
+  const boxB = BOX[toKey];
+  let a = a0;
+  let b = b0;
+  if (boxA) {
+    const scale = 1 / Math.max(Math.abs(dx) / (boxA.w / 2), Math.abs(dy) / (boxA.h / 2));
+    a = { x: a0.x + dx * scale, y: a0.y + dy * scale };
+  }
+  if (boxB) {
+    const scale = 1 / Math.max(Math.abs(dx) / (boxB.w / 2), Math.abs(dy) / (boxB.h / 2));
+    b = { x: b0.x - dx * scale, y: b0.y - dy * scale };
+  }
+  return { a, b };
+}
+
+function dashFor(kind) {
+  if (kind === "loop.intent" || kind === "policy.decide") return "5 4";
+  if (kind.startsWith("outbound.")) return "2 4";
+  return "";
+}
+
+function drawBoxEdge(container, from, to, kind, opacity, width, color) {
+  const { a, b } = edgeGeometry(from, to);
+  node("line", {
+    x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+    stroke: color, "stroke-opacity": opacity, "stroke-width": width,
+    "stroke-dasharray": dashFor(kind), "stroke-linecap": "round",
+  }, container);
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  const size = width * 2.8;
+  const p1 = { x: b.x - size * Math.cos(angle - 0.42), y: b.y - size * Math.sin(angle - 0.42) };
+  const p2 = { x: b.x - size * Math.cos(angle + 0.42), y: b.y - size * Math.sin(angle + 0.42) };
+  node("polygon", {
+    points: `${b.x},${b.y} ${p1.x},${p1.y} ${p2.x},${p2.y}`,
+    fill: color, opacity,
+  }, container);
+}
+
+function renderBoxDyn(limit) {
+  const { edges, top, statusTexts } = boxLayers;
+  edges.replaceChildren();
+  top.replaceChildren();
+  const seen = new Set();
+  for (let i = 0; i < limit; i += 1) {
+    const { from, to } = boxEnds(records[i]);
+    if (from === to) continue;
+    const key = `${from}>${to}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    drawBoxEdge(edges, from, to, records[i].kind, .16, 1, "#8b93a7");
+  }
+  const current = records[limit - 1];
+  if (current) {
+    const { from, to } = boxEnds(current);
+    const color = colorOf(current.lane);
+    const label = KIND_LABEL[current.kind] || current.kind;
+    let mx;
+    let my;
+    if (from === to) {
+      const center = centerOf(from);
+      const boxDef = BOX[from];
+      mx = center.x;
+      my = boxDef ? center.y + boxDef.h / 2 + 34 : center.y - 26;
+      node("circle", { cx: center.x, cy: center.y, r: 16, fill: "none", stroke: color, "stroke-width": 2, "stroke-opacity": .75 }, top);
+    } else {
+      drawBoxEdge(top, from, to, current.kind, .95, 2.4, color);
+      const { a, b } = edgeGeometry(from, to);
+      mx = a.x + (b.x - a.x) * 0.5;
+      my = a.y + (b.y - a.y) * 0.5;
+      node("circle", { cx: mx, cy: my, r: 4.2, fill: color }, top);
+    }
+    const chipW = Math.max(58, label.length * 11 + 18);
+    node("rect", { x: mx - chipW / 2, y: my - 32, width: chipW, height: 20, rx: 6, fill: "#0b0e14", stroke: color, "stroke-opacity": .55 }, top);
+    const text = node("text", { x: mx, y: my - 18, fill: color, "font-size": 10.5, "text-anchor": "middle" }, top);
+    text.textContent = label;
+  }
+  const status = boxStatus(limit);
+  Object.entries(statusTexts).forEach(([key, element]) => {
+    element.textContent = status[key] || "未观测";
+  });
+}
+
+function shapeFor(kind, container, x, y, color, current, record) {
+  const opacity = current ? 1 : .34;
+  const durable = record.durable === true;
+  let element;
+  if (kind === "event.build" || kind === "journal.event") {
+    element = node("circle", {
+      cx: x, cy: y, r: current ? 7 : 5,
+      fill: durable ? color : "#0b0e14",
+      stroke: color, "stroke-width": durable ? 1.6 : 2,
+      "stroke-dasharray": durable ? "" : "2.5 2.5",
+      opacity,
+    }, container);
+  } else if (kind === "commit.begin" || kind === "commit.accepted") {
+    element = node("rect", {
+      x: x - (current ? 5.5 : 4), y: y - (current ? 5.5 : 4),
+      width: current ? 11 : 8, height: current ? 11 : 8, rx: 2,
+      fill: kind === "commit.accepted" ? color : "none",
+      stroke: color, "stroke-width": kind === "commit.accepted" ? 1.2 : 1.8,
+      opacity,
+    }, container);
+  } else if (kind === "loop.intent") {
+    element = node("polygon", {
+      points: `${x},${y - 7} ${x + 7},${y} ${x},${y + 7} ${x - 7},${y}`,
+      fill: "rgba(139,107,255,.22)", stroke: color, "stroke-width": 1.6, opacity,
+    }, container);
+  } else if (kind === "policy.decide") {
+    const r = current ? 8 : 6;
+    const points = Array.from({ length: 6 }, (_, k) => {
+      const angle = (Math.PI / 3) * k - Math.PI / 2;
+      return `${(x + r * Math.cos(angle)).toFixed(1)},${(y + r * Math.sin(angle)).toFixed(1)}`;
+    }).join(" ");
+    element = node("polygon", { points, fill: "rgba(229,72,77,.18)", stroke: color, "stroke-width": 1.6, opacity }, container);
+  } else if (kind.startsWith("outbound.")) {
+    const r = current ? 8 : 6;
+    const points = `${x - r},${y - r} ${x + r},${y} ${x - r},${y + r}`;
+    element = node("polygon", { points, fill: "rgba(167,139,250,.18)", stroke: color, "stroke-width": 1.5, opacity }, container);
+  } else {
+    element = node("circle", { cx: x, cy: y, r: current ? 6.5 : 5, fill: "rgba(255,255,255,.06)", stroke: color, "stroke-width": 1.6, opacity }, container);
+  }
+  element.setAttribute("data-i", record.i);
+  element.style.cursor = "pointer";
+  element.addEventListener("click", () => select(record.i));
+  const title = node("title", {}, element);
+  title.textContent = `#${record.i} ${record.summary}`;
+  return element;
+}
+
+function drawHistory(limit) {
+  layers.g.replaceChildren();
+  const upper = limit == null ? records.length : limit;
+  records.slice(0, upper).forEach((record, i) => {
+    const from = actorLane(record);
+    const to = record.lane;
+    const x = xOf(i);
+    const y1 = yOf(from);
+    if (to === "6") {
+      const y = y1;
+      node("line", { x1: x, x2: WALL.x - 26, y1: y, y2: y, stroke: colorOf("6"), "stroke-width": .8, "stroke-dasharray": "3 5", opacity: .16 }, layers.g);
+      shapeFor(record.kind, layers.g, WALL.x - 8, y, colorOf("6"), false, record);
+      return;
+    }
+    const y2 = yOf(to);
+    if (y1 !== y2) {
+      node("line", { x1: x, x2: x, y1, y2, stroke: colorOf(to), "stroke-width": .9, opacity: .18 }, layers.g);
+    }
+    shapeFor(record.kind, layers.g, x, y2, colorOf(to), false, record);
+    if (record.kind === "loop.intent") {
+      node("line", { x1: x, x2: x, y1, y2, stroke: colorOf("1b"), "stroke-width": 1, "stroke-dasharray": "2 3", opacity: .3 }, layers.g);
+    }
+  });
+}
+
+function drawCurrent() {
+  layers.gcur.replaceChildren();
+  const record = records[state.index];
+  if (!record) return;
+  const from = actorLane(record);
+  const to = record.lane;
+  const x = xOf(state.index);
+  layers.play.setAttribute("x1", x);
+  layers.play.setAttribute("x2", x);
+  layers.play.setAttribute("opacity", ".7");
+
+  const y1 = yOf(from);
+  const y2 = to === "6" ? y1 : yOf(to);
+  if (to === "6") {
+    node("line", { x1: x, x2: WALL.x - 26, y1, y2, stroke: colorOf("6"), "stroke-width": 1.4, "stroke-dasharray": "4 4" }, layers.gcur);
+    node("circle", { cx: x, cy: y1, r: 3, fill: colorOf("6") }, layers.gcur);
+    shapeFor(record.kind, layers.gcur, WALL.x - 8, y1, colorOf("6"), true, record);
+  } else {
+    if (y1 !== y2) {
+      const line = node("line", { x1: x, x2: x, y1, y2, stroke: colorOf(to), "stroke-width": 2, "stroke-linecap": "round" }, layers.gcur);
+      const length = Math.abs(y2 - y1);
+      line.setAttribute("stroke-dasharray", String(length));
+      line.setAttribute("stroke-dashoffset", String(length));
+      line.animate([{ strokeDashoffset: length }, { strokeDashoffset: 0 }], { duration: 320, easing: "ease-out", fill: "forwards" });
+      node("circle", { cx: x, cy: y1, r: 2.6, fill: colorOf(from) }, layers.gcur);
+    }
+    shapeFor(record.kind, layers.gcur, x, y2, colorOf(to), true, record);
+  }
+
+  const tag = node("g", {}, layers.gcur);
+  const text = node("text", { x: x + 10, y: (y2 || y1) - 12, fill: colorOf(to), "font-size": 10.5, "font-weight": 600 }, tag);
+  text.textContent = KIND_LABEL[record.kind] || record.kind;
+  if (record.lane === "5" && record.kind === "commit.accepted") {
+    const tick = node("text", { x: WALL.x - 12, y: 726, fill: "#34d399", "font-size": 10, "text-anchor": "end" }, layers.gcur);
+    tick.textContent = `last_durable_sequence=${record.data.last_durable_sequence}`;
+  }
+}
+
+function currentSnapshot() {
+  let status = null;
+  let budget = null;
+  let durable = 0;
+  let modelCalls = 0;
+  let toolCalls = 0;
+  const steps = new Set();
+  for (let i = 0; i <= state.index; i += 1) {
+    const record = records[i];
+    if (record.kind === "commit.begin") {
+      status = record.data.new_state.status;
+      budget = record.data.new_state.budget_snapshot;
+    }
+    if (record.kind === "commit.accepted") durable += record.data.events_accepted;
+    if (record.kind === "journal.event") {
+      const type = record.event_type;
+      durable += 1;
+      if (type === "run.started") status = "running";
+      if (type === "run.completed") status = "succeeded";
+      if (type === "run.failed") status = "failed";
+      if (type === "run.cancelled") status = "cancelled";
+      if (type === "run.timed_out") status = "timed_out";
+      if (type === "approval.requested") status = "waiting_approval";
+      if (type === "approval.resolved" && status === "waiting_approval") status = "running";
+      if (type === "model.started") modelCalls += 1;
+      if (type === "tool.intent") toolCalls += 1;
+    }
+    const envelope = record.data && record.data.envelope;
+    if (envelope && envelope.step_id) steps.add(envelope.step_id);
+  }
+  return { status, budget, durable, modelCalls, toolCalls, stepCount: steps.size };
+}
+
+function renderHeader() {
+  const run = TRACE.run;
+  const snap = currentSnapshot();
+  document.getElementById("runStatus").textContent = snap.status || "未开始";
+  document.getElementById("runId").textContent =
+    run.runId + " · v" + run.stateVersion + (TRACE.source === "journal" ? " · journal 只读" : " · instrumented");
+  const bar = document.getElementById("statebar");
+  bar.replaceChildren();
+  const seen = new Set();
+  for (let i = 0; i <= state.index; i += 1) {
+    if (records[i].kind === "commit.begin") seen.add(records[i].data.new_state.status);
+  }
+  STATUSES.forEach((name) => {
+    const span = document.createElement("span");
+    span.className = "st" + (snap.status === name ? " on" : (seen.has(name) ? " seen" : ""));
+    span.textContent = name;
+    bar.appendChild(span);
+  });
+  const base = run.budget;
+  const budget = snap.budget || Object.assign({}, base, {
+    used_model_calls: snap.modelCalls,
+    used_tool_calls: snap.toolCalls,
+    used_steps: snap.stepCount,
+  });
+  const cells = [
+    ["model", budget.used_model_calls, budget.max_model_calls],
+    ["tool", budget.used_tool_calls, budget.max_tool_calls],
+    ["step", budget.used_steps, budget.max_steps],
+  ];
+  const holder = document.getElementById("budget");
+  holder.replaceChildren();
+  cells.forEach(([name, used, max]) => {
+    const box = document.createElement("div");
+    box.className = "b";
+    box.innerHTML = `<div class="bar ${name}"><div style="width:${max ? Math.min(100, used / max * 100) : 0}%"></div></div><span>${name} ${used}/${max}</span>`;
+    holder.appendChild(box);
+  });
+  const usage = document.createElement("span");
+  usage.style.color = "#5c6879";
+  usage.textContent = `durable 事件 ${snap.durable}/${run.eventCount}`;
+  holder.appendChild(usage);
+}
+
+function renderInspector() {
+  const record = records[state.index];
+  const host = document.getElementById("inspector-body");
+  if (!record) return;
+  const lane = record.lane === "6" ? WALL : LANE_BY_ID[record.lane];
+  const actor = record.actor || null;
+  const contract = CONTRACTS[record.kind] || [];
+  const durability = record.kind === "event.build"
+    ? (record.durable ? '<span class="badge ok">已落盘（durable 实心）</span>' : '<span class="badge warn">未落盘（空心）</span>')
+    : (record.durability === "confirmed"
+      ? '<span class="badge ok">已确认落盘</span>'
+      : (record.durability === "requested" ? '<span class="badge warn">提交请求（未确认）</span>' : '<span class="badge">非持久事实</span>'));
+  const evidence = record.evidence === "structural"
+    ? '<span class="badge warn">组合结构</span>'
+    : (record.evidence === "journal" ? '<span class="badge">Journal 事实</span>' : '<span class="badge ok">实测调用栈</span>');
+  const actorCell = actor
+    ? `${esc(actor.module || "?")}<br/>${esc(actor.file || "")}${actor.line ? ":" + actor.line : ""}<br/><span style="color:#5c6879">${esc(actor.func || "")}</span>`
+    : '<span style="color:#5c6879">Journal 不记录产生模块（本 trace 无调用栈）</span>';
+  host.innerHTML = `
+    <h2 class="ins-title">#${record.i} ${esc(record.summary)}</h2>
+    <div class="ins-sub">${esc(record.kind)} · ${lane.title}</div>
+    <dl class="kv">
+      <dt>发起方</dt><dd class="mono">${actorCell}</dd>
+      <dt>目标</dt><dd class="mono">${esc(record.target || "")}</dd>
+      <dt>职责</dt><dd>${esc(lane.role)}</dd>
+      <dt>失败模式</dt><dd style="color:#8894a8">${esc(lane.fail)}</dd>
+      <dt>证据</dt><dd>${evidence}${durability}</dd>
+      <dt>契约</dt><dd class="mono">${contract.length ? esc(contract[0]) + "<br/>" + esc(contract[1]) : "—"}</dd>
+    </dl>
+    <div class="sec-title">payload（已做安全投影）</div>
+    <pre class="payload">${esc(JSON.stringify(record.data, null, 2))}</pre>
+  `;
+}
+
+function select(i) {
+  state.index = Math.max(0, Math.min(records.length - 1, i));
+  document.getElementById("scrub").value = String(state.index);
+  document.getElementById("counter").textContent = `${state.index + 1} / ${records.length}`;
+  drawHistory(state.index + 1);
+  drawCurrent();
+  renderBoxDyn(state.index + 1);
+  renderHeader();
+  renderInspector();
+}
+
+function playing(on) {
+  state.playing = on;
+  document.getElementById("btnPlay").textContent = on ? "❚❚ 暂停" : "▶ 播放";
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  if (on) {
+    state.timer = setInterval(() => {
+      if (state.index >= records.length - 1) { playing(false); return; }
+      select(state.index + 1);
+    }, 900 / state.speed);
+  }
+}
+
+document.getElementById("btnPlay").addEventListener("click", () => playing(!state.playing));
+document.getElementById("btnNext").addEventListener("click", () => { playing(false); select(state.index + 1); });
+document.getElementById("btnPrev").addEventListener("click", () => { playing(false); select(state.index - 1); });
+document.getElementById("btnReset").addEventListener("click", () => { playing(false); select(0); });
+document.getElementById("btnCommit").addEventListener("click", () => {
+  playing(false);
+  for (let i = state.index + 1; i < records.length; i += 1) {
+    if (records[i].kind === "commit.accepted") { select(i); return; }
+  }
+});
+document.getElementById("scrub").max = String(records.length - 1);
+document.getElementById("scrub").addEventListener("input", (event) => { playing(false); select(Number(event.target.value)); });
+document.getElementById("speed").addEventListener("change", (event) => { state.speed = Number(event.target.value); if (state.playing) playing(true); });
+document.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowRight") { event.preventDefault(); playing(false); select(state.index + 1); }
+  if (event.key === "ArrowLeft") { event.preventDefault(); playing(false); select(state.index - 1); }
+  if (event.key === " ") { event.preventDefault(); playing(!state.playing); }
+});
+
+function renderEvidence() {
+  const host = document.getElementById("evidence-body");
+  const evidence = TRACE.evidence || {};
+  const block = (title, items) => items && items.length
+    ? `<div style="margin:8px 0 2px"><b>${esc(title)}</b></div><ul>${items.map(item => `<li>${esc(item)}</li>`).join("")}</ul>`
+    : "";
+  host.innerHTML =
+    block("运行时事实", evidence.runtimeFacts) +
+    block("静态推导（已与事实分开标注）", evidence.staticInference) +
+    block("本次未覆盖", evidence.notInstrumented);
+}
+
+function setView(view) {
+  state.view = view;
+  document.getElementById("stage-box").style.display = view === "boxes" ? "" : "none";
+  document.getElementById("stage").style.display = view === "lanes" ? "" : "none";
+  const tabs = document.querySelectorAll ? document.querySelectorAll(".tabs button") : [];
+  Array.from(tabs).forEach((button) => {
+    if (button.dataset && button.dataset.view === view) button.setAttribute("data-active", "1");
+    else button.removeAttribute("data-active");
+  });
+}
+if (document.querySelectorAll) {
+  Array.from(document.querySelectorAll(".tabs button")).forEach((button) => {
+    button.addEventListener("click", () => setView(button.dataset.view));
+  });
+}
+
+function initialParam(name) {
+  try {
+    if (typeof location === "undefined") return null;
+    return new URLSearchParams((location.hash || "").replace(/^#/, "")).get(name);
+  } catch (error) {
+    return null;
+  }
+}
+
+function initialIndex() {
+  const parsed = Number(initialParam("i"));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+select(initialIndex());
+setView(initialParam("view") === "lanes" ? "lanes" : "boxes");
+renderEvidence();
+</script>
+</body>
+</html>

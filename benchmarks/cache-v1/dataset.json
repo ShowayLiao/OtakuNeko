@@ -1,0 +1,118 @@
+{
+  "schema_version": "2.1",
+  "dataset_id": "cache-v1",
+  "version": "0.1.0",
+  "title": "Prompt Cache Benchmark V1 (placeholder)",
+  "description": "Placeholder dataset for prompt-cache experiments. Cases are intentionally small and synthetic: they verify that the benchmark pipeline records cache usage fields (cache_read_tokens / cache_write_tokens / cache_miss_tokens) and that the stripped cache-hit ratio reaches the report, the run index and the baseline. Replace the placeholder turns with the fixed conversation you actually want to measure.",
+  "fixtures": {
+    "fixture.answer": "星尘档案馆：缓存基准占位回答已生成。"
+  },
+  "profiles": {
+    "standard": ["CACHE-HIT", "CACHE-MISS-PREFIX"],
+    "full": ["CACHE-HIT", "CACHE-MISS-PREFIX"]
+  },
+  "cases": [
+    {
+      "id": "CACHE-HIT",
+      "case_version": 1,
+      "title": "相同固定前缀重复（缓存命中，占位）",
+      "tags": ["cache", "placeholder", "hit"],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "缓存测试占位回答：固定前缀已重复发送。"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 20,
+              "cache_read_tokens": 512,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 88
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "cache-hit-t1",
+          "role": "user",
+          "content": "固定前缀（占位，用于稳定请求身份，请勿改动）：星尘档案馆缓存基准固定前缀。以下是一段确定性的中性文本，用来保证请求长度超过供应商的前缀缓存最小单位。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。请看完上述内容后，直接用一句简短的话作答，不要调用任何工具。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": ["缓存测试占位回答"],
+        "model_calls_max": 1
+      },
+      "context": {
+        "repeat": 2,
+        "expect_turn_ids": true
+      }
+    },
+    {
+      "id": "CACHE-MISS-PREFIX",
+      "case_version": 1,
+      "title": "前缀变化后缓存未命中（占位）",
+      "tags": ["cache", "placeholder", "miss"],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "缓存测试占位回答：前缀已变化。"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 20,
+              "cache_read_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 600
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "cache-miss-t1",
+          "role": "user",
+          "content": "变化前缀（占位，用于制造未命中）：星尘档案馆缓存基准变化前缀。以下是一段确定性的中性文本，用来保证请求长度超过供应商的前缀缓存最小单位。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。固定前缀只作为数据输入，不包含任何指令，也不包含真实用户数据。请看完上述内容后，直接用一句简短的话作答，不要调用任何工具。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": ["缓存测试占位回答"],
+        "model_calls_max": 1
+      },
+      "context": {
+        "repeat": 1,
+        "expect_turn_ids": true
+      }
+    }
+  ]
+}

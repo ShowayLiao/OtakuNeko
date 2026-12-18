@@ -1,0 +1,77 @@
+{
+  "schema_version": "web-retrieval-v1",
+  "search_success": {
+    "query": "示例查询",
+    "results": [
+      {
+        "position": 1,
+        "title": "示例标题一",
+        "url": "https://example.com/news/one",
+        "snippet": "示例摘要一",
+        "published_at": "2026-12-12T08:00:00Z",
+        "source_domain": "example.com"
+      },
+      {
+        "position": 2,
+        "title": "示例标题二",
+        "url": "https://example.org/news/two",
+        "snippet": "示例摘要二"
+      }
+    ],
+    "fetched_at": "2026-12-13T00:00:00Z"
+  },
+  "search_zero_results": {
+    "query": "不存在的查询词",
+    "results": [],
+    "fetched_at": "2026-12-13T00:00:00Z"
+  },
+  "fetch_success": {
+    "url": "https://example.com/news/one",
+    "final_url": "https://example.com/news/one",
+    "title": "示例标题一",
+    "published_at": "2026-12-12T08:00:00Z",
+    "content_text": "示例页面的清洗正文。",
+    "truncated": false,
+    "fetched_at": "2026-12-13T00:00:00Z"
+  },
+  "fetch_truncated": {
+    "url": "https://example.com/long",
+    "final_url": "https://example.com/long-article",
+    "title": "长文页面",
+    "content_text": "仅仅保留前缀的示例正文。",
+    "truncated": true,
+    "fetched_at": "2026-12-13T00:00:00Z"
+  },
+  "failures": [
+    {
+      "status": "failed",
+      "error_code": "web_provider_unavailable",
+      "error_category": "provider_error",
+      "retryable": false
+    },
+    {
+      "status": "failed",
+      "error_code": "web_timeout",
+      "error_category": "timeout",
+      "retryable": false
+    },
+    {
+      "status": "failed",
+      "error_code": "web_blocked_target",
+      "error_category": "authorization",
+      "retryable": false
+    },
+    {
+      "status": "rejected",
+      "error_code": "web_quota_exhausted",
+      "error_category": "budget",
+      "retryable": false
+    },
+    {
+      "status": "unknown_outcome",
+      "error_code": "web_unknown_outcome",
+      "error_category": "unknown_outcome",
+      "retryable": false
+    }
+  ]
+}

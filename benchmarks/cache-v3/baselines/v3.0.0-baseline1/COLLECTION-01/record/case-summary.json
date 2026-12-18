@@ -1,0 +1,125 @@
+{
+  "case_id": "COLLECTION-01",
+  "duration_ms": 100,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：COLLECTION-01。你正在看的有四部作品，主要集中在科幻题材。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"status\": \"watching\"}"
+      },
+      "arguments_digest": "sha256:f6f348dd7afe9bb9ffef33f07b349dd4fff896d846aebf05a30c8fcc43455a66",
+      "attempt": 1,
+      "capability_id": "library_query",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:139b8cabc76c48c0b6f7736966a660edc521ea7fb56e16c1f5ecd4d24dcc9334",
+      "invocation_id": "inv-1deb009d4e73578a5b7049e640d1ed802666d63bfe466842de041eef55de77d2",
+      "run_id": "run-a341726bd5ae4a7684e985c59ce46580",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:00cd13efb9748e9afe3fcd1a9d22c4896c9c3eb27ef23d51e9140086a0a8210a",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1274219,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 1440,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 100,
+    "effects_applied": 0,
+    "event_count": 8,
+    "failed_tool_calls": 0,
+    "input_tokens": 1880,
+    "model_calls": 2,
+    "output_tokens": 74,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 3,
+    "successful_tool_calls": 1,
+    "tool_calls": 1,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-d169782f2d9242449a727ea8ae7520b5",
+      "run_id": "run-a341726bd5ae4a7684e985c59ce46580"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-202d3b856fa94316ba7f00cd45a98e09",
+      "run_id": "run-a341726bd5ae4a7684e985c59ce46580"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-a341726bd5ae4a7684e985c59ce46580"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-a9f3cfe79cff443e94111e2bf8059d38",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-1deb009d4e73578a5b7049e640d1ed802666d63bfe466842de041eef55de77d2",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

@@ -1,8 +1,8 @@
 # OtakuNeko Frontend `src/` 调研总结报告
 
 > **调研日期**: 2026-05-09  
-> **调研范围**: `e:\HACCI\Documents\tools\OtakuNeko\frontend\src\`  
-> **关联后端**: `e:\HACCI\Documents\tools\OtakuNeko\backend\`
+> **调研范围**: `<LEGACY_WORKSPACE>/frontend/src\`  
+> **关联后端**: `<LEGACY_WORKSPACE>/backend\`
 
 ---
 
@@ -139,27 +139,27 @@ src/
 
 | # | 问题 | 位置 | 影响 |
 |---|------|------|------|
-| 1 | **FRONTEND_DOCUMENTATION.md 严重过期** — 文档描述了大量不存在的文件（`components/dashboard/`、`components/ui/`、`contexts/`、`hooks/` 等），与当前代码完全脱节 | [FRONTEND_DOCUMENTATION.md](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/FRONTEND_DOCUMENTATION.md) | 新人误导、AI Agent 误判代码结构 |
-| 2 | **`useChatStore` 的 `chatMessages: Map` 持久化问题** — Zustand persist 中间件对 Map 类型序列化/反序列化不可靠，代码中多处加了 `typeof ...get === 'function'` 防御检查 | [useChatStore.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/stores/useChatStore.ts) | 潜在数据丢失、维护负担 |
-| 3 | **`services/search.ts` 未复用 `client.ts`** — 直接用 `fetch` 而非 `request<T>()`，Token 注入和错误处理不一致 | [search.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/services/search.ts) | 代码风格分裂、Token 管理风险 |
+| 1 | **FRONTEND_DOCUMENTATION.md 严重过期** — 文档描述了大量不存在的文件（`components/dashboard/`、`components/ui/`、`contexts/`、`hooks/` 等），与当前代码完全脱节 | [FRONTEND_DOCUMENTATION.md](file:///<LEGACY_WORKSPACE>/frontend/FRONTEND_DOCUMENTATION.md) | 新人误导、AI Agent 误判代码结构 |
+| 2 | **`useChatStore` 的 `chatMessages: Map` 持久化问题** — Zustand persist 中间件对 Map 类型序列化/反序列化不可靠，代码中多处加了 `typeof ...get === 'function'` 防御检查 | [useChatStore.ts](file:///<LEGACY_WORKSPACE>/frontend/src/stores/useChatStore.ts) | 潜在数据丢失、维护负担 |
+| 3 | **`services/search.ts` 未复用 `client.ts`** — 直接用 `fetch` 而非 `request<T>()`，Token 注入和错误处理不一致 | [search.ts](file:///<LEGACY_WORKSPACE>/frontend/src/services/search.ts) | 代码风格分裂、Token 管理风险 |
 
 ### 5.2 中等问题 (Moderate)
 
 | # | 问题 | 位置 | 建议 |
 |---|------|------|------|
 | 4 | **`store/` vs `stores/` 目录分裂** — 无明确划分标准，`useChatStore.ts` 孤零零放在 `stores/` | 两个目录 | 合并到 `store/` |
-| 5 | **硬编码的 API 地址** — `client.ts` 和 `fetcher.ts` 都硬编码 `localhost:8000`，生产环境依赖 Next.js rewrite | [client.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/services/client.ts) + [fetcher.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/lib/fetcher.ts) | 统一为环境变量 |
-| 6 | **APPLayout 大量 inline styles** — 应迁移至 Tailwind 或 CSS Modules | [APPLayout.tsx](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/app/APPLayout.tsx) | 可维护性差 |
-| 7 | **`scheduleService.ts` 职责越界** — API 层包含业务逻辑（空结果回退到 subjects 接口） | [scheduleService.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/services/scheduleService.ts#L28-L70) | 抽取到 hook 或 utils |
+| 5 | **硬编码的 API 地址** — `client.ts` 和 `fetcher.ts` 都硬编码 `localhost:8000`，生产环境依赖 Next.js rewrite | [client.ts](file:///<LEGACY_WORKSPACE>/frontend/src/services/client.ts) + [fetcher.ts](file:///<LEGACY_WORKSPACE>/frontend/src/lib/fetcher.ts) | 统一为环境变量 |
+| 6 | **APPLayout 大量 inline styles** — 应迁移至 Tailwind 或 CSS Modules | [APPLayout.tsx](file:///<LEGACY_WORKSPACE>/frontend/src/app/APPLayout.tsx) | 可维护性差 |
+| 7 | **`scheduleService.ts` 职责越界** — API 层包含业务逻辑（空结果回退到 subjects 接口） | [scheduleService.ts](file:///<LEGACY_WORKSPACE>/frontend/src/services/scheduleService.ts#L28-L70) | 抽取到 hook 或 utils |
 | 8 | **类型定义分散** — `BangumiItem`, `SubjectInfo` 等核心类型在 `bangumiService.ts`，但 `CollectionItem` 在 `collections.ts`，CalendarService、scheduleService 都依赖前者 | 多个文件 | 建立统一 `src/types/` 目录 |
 
 ### 5.3 轻微问题 (Minor)
 
 | # | 问题 | 位置 |
 |---|------|------|
-| 9 | `globals.css` 定义了三套 CSS 变量主题（default/ocean/sakura），但有独立的 `ColorSchemes.ts` 和 LobeProvider 主题系统，两套主题体系并存 | [globals.css](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/app/globals.css) + [ColorSchemes.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/components/providers/ColorSchemes.ts) |
+| 9 | `globals.css` 定义了三套 CSS 变量主题（default/ocean/sakura），但有独立的 `ColorSchemes.ts` 和 LobeProvider 主题系统，两套主题体系并存 | [globals.css](file:///<LEGACY_WORKSPACE>/frontend/src/app/globals.css) + [ColorSchemes.ts](file:///<LEGACY_WORKSPACE>/frontend/src/components/providers/ColorSchemes.ts) |
 | 10 | 前端无任何测试文件（单元/集成/E2E），后端有完整的 `tests/` 目录 | — |
-| 11 | `MODEL_LIST` 中模型 ID 为旧版（如 `gpt-3.5-turbo`, `claude-3-opus-20240229`），部分已退役 | [models.ts](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/store/models.ts) |
+| 11 | `MODEL_LIST` 中模型 ID 为旧版（如 `gpt-3.5-turbo`, `claude-3-opus-20240229`），部分已退役 | [models.ts](file:///<LEGACY_WORKSPACE>/frontend/src/store/models.ts) |
 
 ---
 
@@ -189,10 +189,10 @@ src/
 
 | 文档 | 路径 |
 |------|------|
-| Components 模块说明 | [frontend/src/components/README.md](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/components/README.md) |
-| Services 模块说明 | [frontend/src/services/README.md](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/services/README.md) |
-| Store 模块说明 | [frontend/src/store/README.md](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/store/README.md) |
-| Lib 模块说明 | [frontend/src/lib/README.md](file:///e:/HACCI/Documents/tools/OtakuNeko/frontend/src/lib/README.md) |
+| Components 模块说明 | [frontend/src/components/README.md](file:///<LEGACY_WORKSPACE>/frontend/src/components/README.md) |
+| Services 模块说明 | [frontend/src/services/README.md](file:///<LEGACY_WORKSPACE>/frontend/src/services/README.md) |
+| Store 模块说明 | [frontend/src/store/README.md](file:///<LEGACY_WORKSPACE>/frontend/src/store/README.md) |
+| Lib 模块说明 | [frontend/src/lib/README.md](file:///<LEGACY_WORKSPACE>/frontend/src/lib/README.md) |
 
 ---
 

@@ -1,0 +1,85 @@
+{
+  "schema_version": "web-source-reference-v1",
+  "source_references": [
+    {
+      "schema_version": "web-source-reference-v1",
+      "source_id": "web-src-0001",
+      "run_id": "run-1",
+      "invocation_id": "inv-1",
+      "result_ordinal": 0,
+      "url": "https://example.com/news",
+      "title": "示例新闻"
+    },
+    {
+      "schema_version": "web-source-reference-v1",
+      "source_id": "web-src-0002",
+      "run_id": "run-1",
+      "invocation_id": "inv-1",
+      "result_ordinal": 1,
+      "url": "https://example.com/second",
+      "title": ""
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missing-url",
+      "payload": {
+        "schema_version": "web-source-reference-v1",
+        "source_id": "web-src-0003",
+        "run_id": "run-1",
+        "invocation_id": "inv-1",
+        "result_ordinal": 0,
+        "title": "无链接"
+      }
+    },
+    {
+      "name": "negative-ordinal",
+      "payload": {
+        "schema_version": "web-source-reference-v1",
+        "source_id": "web-src-0004",
+        "run_id": "run-1",
+        "invocation_id": "inv-1",
+        "result_ordinal": -1,
+        "url": "https://example.com/a",
+        "title": ""
+      }
+    },
+    {
+      "name": "unknown-schema-version",
+      "payload": {
+        "schema_version": "web-source-reference-v2",
+        "source_id": "web-src-0005",
+        "run_id": "run-1",
+        "invocation_id": "inv-1",
+        "result_ordinal": 0,
+        "url": "https://example.com/a",
+        "title": ""
+      }
+    },
+    {
+      "name": "unknown-field",
+      "payload": {
+        "schema_version": "web-source-reference-v1",
+        "source_id": "web-src-0006",
+        "run_id": "run-1",
+        "invocation_id": "inv-1",
+        "result_ordinal": 0,
+        "url": "https://example.com/a",
+        "title": "",
+        "verified": true
+      }
+    },
+    {
+      "name": "empty-source-id",
+      "payload": {
+        "schema_version": "web-source-reference-v1",
+        "source_id": "",
+        "run_id": "run-1",
+        "invocation_id": "inv-1",
+        "result_ordinal": 0,
+        "url": "https://example.com/a",
+        "title": ""
+      }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+.panel {
+  display: flex;
+  width: min(280px, calc(100vw - 32px));
+  flex-direction: column;
+  gap: 14px;
+  color: var(--ant-color-text, #1f2937);
+  font-size: 12px;
+}
+
+.title {
+  margin: 0;
+  color: var(--ant-color-text, #1f2937);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tokenMetrics {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.metricRow,
+.contextHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.metricRow dt,
+.contextHeading > span:first-child {
+  color: var(--ant-color-text-secondary, #6b7280);
+}
+
+.metricRow dd {
+  margin: 0;
+  color: var(--ant-color-text, #1f2937);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.contextSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.contextHeading > span:last-child {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.progressTrack {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ant-color-fill-secondary, #e5e7eb);
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ant-color-primary, #1677ff);
+  transition: width 160ms ease;
+}
+
+.percentage {
+  align-self: flex-end;
+  color: var(--ant-color-text-secondary, #6b7280);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--ant-color-border-secondary, #e5e7eb);
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.trigger {
+  display: inline-flex;
+  min-width: 64px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--ant-color-border-secondary, #e5e7eb);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.trigger:hover {
+  border-color: var(--ant-color-primary, #1677ff);
+  background: var(--ant-color-fill-quaternary, rgba(22, 119, 255, 0.06));
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: 2px;
+}
+
+.compact {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 12px;
+}

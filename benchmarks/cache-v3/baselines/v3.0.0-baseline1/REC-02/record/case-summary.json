@@ -1,0 +1,174 @@
+{
+  "case_id": "REC-02",
+  "duration_ms": 117,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：REC-02。建议周末看一部世界观完整的科幻动画，兼顾放松与思考。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "科幻"
+      },
+      "arguments_digest": "sha256:9c8ddf083f4a73def151442b6f91f7f5cb5101d2aeb0ee436878ba6ef92ca515",
+      "attempt": 1,
+      "capability_id": "memory_search",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:17d87b9b65f6ff4297c62ec5cc370fa06559e8a2bb7534762e3eed93a6e3236f",
+      "invocation_id": "inv-1cd751bbde04e85c962d088a60dc3c829d4f137abd0b1518223afbc42300e7e0",
+      "run_id": "run-a7c5959d78564281a5a02c058042277f",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "科幻"
+      },
+      "arguments_digest": "sha256:9c8ddf083f4a73def151442b6f91f7f5cb5101d2aeb0ee436878ba6ef92ca515",
+      "attempt": 1,
+      "capability_id": "media_search",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:9802a72ee4bde00dfd98fd41819873f41a31f24278a5a3c4feee36e28f693a94",
+      "invocation_id": "inv-c67406842fd876f278dfa5907f437d887ac48d3e879c3e0839c3aedc11b78406",
+      "run_id": "run-a7c5959d78564281a5a02c058042277f",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:1b41119806638562857e206d16c941c207bc8c8dc9fc2c548b8942eea3579dca",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1422888,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 2460,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 117,
+    "effects_applied": 0,
+    "event_count": 12,
+    "failed_tool_calls": 0,
+    "input_tokens": 3200,
+    "model_calls": 3,
+    "output_tokens": 104,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 5,
+    "successful_tool_calls": 2,
+    "tool_calls": 2,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-5bedecb3aeed41d58ae44a15469d4d3b",
+      "run_id": "run-a7c5959d78564281a5a02c058042277f"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-641c4381ba6d400997e30880d86e616f",
+      "run_id": "run-a7c5959d78564281a5a02c058042277f"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-46559f8060e84dd3b1a3e8cc6edc59af",
+      "run_id": "run-a7c5959d78564281a5a02c058042277f"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-a7c5959d78564281a5a02c058042277f"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-132ff321d17249b7922e78100110bb79",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-1cd751bbde04e85c962d088a60dc3c829d4f137abd0b1518223afbc42300e7e0",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-c67406842fd876f278dfa5907f437d887ac48d3e879c3e0839c3aedc11b78406",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

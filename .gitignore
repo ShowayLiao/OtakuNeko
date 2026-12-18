@@ -19,6 +19,7 @@ env/
 # 2. Node.js & Frontend
 # ==========================
 node_modules/
+/.pnpm-store/
 
 # Package Locks
 # 我们只用 pnpm，所以忽略其他包管理器的锁文件，防止混乱
@@ -101,6 +102,23 @@ npm.cmd
 npx.cmd
 
 # ==========================
+# 7b. Harness Core 本地产物
+# ==========================
+# 本地 provider/部署配置与凭据，不进入 Git（见 docs/runbooks）
+.local/
+# 构建、wheel 安装验证、JUnit 等门禁产物
+.artifacts/
+# pytest 缓存与临时目录：pytest 会在仓库根批量生成 pytest-cache-files-<随机后缀>/
+.pytest_cache/
+pytest-cache-files-*
+backend/pytest-of-*/
+# Python 构建隔离环境与临时依赖清单
+backend/build-env-*/
+backend/build-requirements-*.txt
+.mypy_cache/
+.ruff_cache/
+
+# ==========================
 # 8. Logs & Temp
 # ==========================
 logs/
@@ -127,5 +145,46 @@ Thumbs.db
 # 9. 文档
 # ==========================
 docs/goal/
+# 本地 plan TODO 草稿，不提交
+docs/superpowers/plans/todo/
 
 backend/spec/
+
+.agents/
+
+# ==========================
+# 10. Bangumi 数据 dump
+# ==========================
+# Bangumi 全量数据 dump（本机分析用，体积数 GB，不提交）
+dump-*/
+
+# ==========================
+# 11. 本地测试产物、凭据与临时文件
+# ==========================
+# 浏览器子代理 e2e 临时目录：内含 browser-agent/mcp-credential.key 凭据
+backend/otakuneko-agent-e2e-*/
+# Inspector 浏览器/调试临时目录：同样可能残留 browser-agent/mcp-credential.key
+backend/otakuneko-inspector-browser-*/
+backend/ri3-debug-*/
+# pytest 临时 basetemp 与手工调试用的临时目录
+backend/.pytest-tmp-*/
+backend/tmp*/
+# 一次性调试脚本
+backend/probe_switch_tmp.py
+# 本机分析草稿（未纳入评审，不提交）
+media-library-sync-audit.md
+# 前端本地 UI 截图与临时页面
+frontend/.runtime_toast*
+frontend/.tmp-index*
+
+# ==========================
+# 12. Benchmark 测试集本地产物
+# ==========================
+# 供应商密钥与本地配置：只提交 providers.example.json
+benchmarks/store/local/
+# 旧路径误放的本地真实配置（只应存在 local/，绝不能进入提交）
+benchmarks/store/providers.json
+# 每次运行的结果归档（report/index/calls）体积大且可重建
+benchmarks/*/runs/
+# 本地发布的基线由使用者决定是否提交；默认保留（可操作 baseline 命令生成）
+

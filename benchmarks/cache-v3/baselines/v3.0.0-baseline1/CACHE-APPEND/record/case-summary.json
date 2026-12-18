@@ -1,0 +1,143 @@
+{
+  "case_id": "CACHE-APPEND",
+  "duration_ms": 123,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：APPEND-3。两句话收束：记忆塑造身份，身份反过来筛选记忆。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:ad654645883e09d247e232b6573cd34f6d1c5571999e2325c61a4c86e5a10a29",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1939702,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 3100,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 123,
+    "effects_applied": 0,
+    "event_count": 12,
+    "failed_tool_calls": 0,
+    "input_tokens": 3600,
+    "model_calls": 3,
+    "output_tokens": 136,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 3,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-7dcc456bcfd7491ebe529e1c252c4393",
+      "run_id": "run-8ae6a2fe980c49b9981742cab1a64b6d"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-82a6ea9511df47a18e6981056f9ebe20",
+      "run_id": "run-5ee6e3efb65b400098bccca7e67306fd"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-6ba92615bb97475e808039bb221972ee",
+      "run_id": "run-e39e3a4ab8154ca88020910d6bf5f973"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-8ae6a2fe980c49b9981742cab1a64b6d",
+    "run-5ee6e3efb65b400098bccca7e67306fd",
+    "run-e39e3a4ab8154ca88020910d6bf5f973"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-b0c62180bb4844d7acbd871ae0593b3c",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

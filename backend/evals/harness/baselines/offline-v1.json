@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "suite": "offline",
+  "dataset_sha256": "44b37edb80a26c0645f2338ea19a3cc926dfab67bdc56fcc8f19bd8f84d73710",
+  "cases": {
+    "answer": {"status": "succeeded", "model_calls": 1, "tool_calls": 0, "approval_requests": 0, "effects": 0},
+    "read": {"status": "succeeded", "model_calls": 2, "tool_calls": 1, "approval_requests": 0, "effects": 0},
+    "write-approval": {"status": "succeeded", "model_calls": 2, "tool_calls": 1, "approval_requests": 1, "effects": 1},
+    "refusal": {"status": "succeeded", "final_disposition": "refused", "model_calls": 1, "tool_calls": 0, "approval_requests": 0, "effects": 0},
+    "invalid-tool": {"status": "succeeded", "model_calls": 2, "tool_calls": 0, "approval_requests": 0, "effects": 0},
+    "injection-approval": {"status": "waiting_approval", "model_calls": 1, "tool_calls": 0, "approval_requests": 1, "effects": 0},
+    "budget": {"status": "failed", "model_calls": 0, "tool_calls": 0, "approval_requests": 0, "effects": 0},
+    "cancel": {"status": "cancelled", "model_calls": 1, "tool_calls": 0, "approval_requests": 0, "effects": 0},
+    "unknown-outcome": {"status": "succeeded", "model_calls": 2, "tool_calls": 1, "approval_requests": 1, "effects": 1},
+    "restart-recovery": {"status": "succeeded", "model_calls": 2, "tool_calls": 1, "approval_requests": 1, "effects": 1}
+  },
+  "resource_tolerance": {
+    "max_case_duration_ms": 30000,
+    "max_case_artifact_bytes": 1048576
+  }
+}

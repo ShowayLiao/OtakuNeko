@@ -1,0 +1,415 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import {
+  activitiesFromEvents,
+  COMPACTION_ACTIVITY_ID_PREFIX,
+  type ChatActivity,
+} from "@/lib/activityTimeline";
+import type { AgentEventEnvelope } from "@/services/agent/client";
+
+import ActivityTimeline from "./ActivityTimeline";
+
+const OPERATION_ID = "cmp:run-1:llm-summary-v1:fact-7";
+
+function compactionActivity(
+  overrides: Partial<ChatActivity> = {},
+): ChatActivity {
+  return {
+    id: `${COMPACTION_ACTIVITY_ID_PREFIX}${OPERATION_ID}`,
+    kind: "compaction",
+    status: "success",
+    label: "上下文",
+    summary: "上下文压缩完成 · 128K → 47K",
+    family: "compaction",
+    tokensBefore: 128_000,
+    tokensAfter: 47_000,
+    entryCount: 12,
+    ...overrides,
+  };
+}
+
+function agentEvent(
+  event_type: string,
+  payload: Record<string, unknown>,
+): AgentEventEnvelope {
+  return {
+    schema_version: "1.0",
+    event_id: `event-${event_type}`,
+    run_id: "run-1",
+    sequence: 1,
+    event_type,
+    payload_type: "TestPayload",
+    durability: "durable_fact",
+    payload,
+  };
+}
+
+function expandTimeline(): void {
+  fireEvent.click(screen.getByRole("button", { name: /项活动/ }));
+}
+
+describe("ActivityTimeline Personal memory rows", () => {
+  const tool = {
+    invocation_id: "memory-invocation",
+    capability_id: "personal.memory.propose",
+    action_id: "propose",
+  };
+  const intent = agentEvent("tool.intent", tool);
+
+  it("shows a pending memory approval without claiming the write has started", () => {
+    render(
+      <ActivityTimeline
+        activities={activitiesFromEvents([
+          agentEvent("approval.requested", { ...tool, approval_id: "approval-1" }),
+        ])}
+        isLive
+        hasContent={false}
+      />,
+    );
+
+    expect(screen.getByText("等待批准 · 记忆偏好")).toBeTruthy();
+    expect(screen.queryByText("正在记忆偏好")).toBeNull();
+  });
+
+  it("shows the write in progress, then confirms the save from its tool result", () => {
+    const { rerender } = render(
+      <ActivityTimeline
+        activities={activitiesFromEvents([
+          agentEvent("model.started", { model_call_id: "model-1" }),
+          intent,
+        ])}
+        isLive
+        hasContent={false}
+      />,
+    );
+
+    expect(screen.getByText("正在记忆偏好")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /项活动 · 正在记忆偏好/ })).toBeTruthy();
+    expect(screen.queryByText("已保存记忆")).toBeNull();
+
+    rerender(
+      <ActivityTimeline
+        activities={activitiesFromEvents([
+          intent,
+          agentEvent("tool.completed", { invocation_id: tool.invocation_id }),
+          intent,
+        ])}
+        isLive={false}
+        terminalStatus="succeeded"
+        hasContent
+      />,
+    );
+    expandTimeline();
+    expect(screen.getAllByText("已保存记忆")).toHaveLength(1);
+    expect(screen.queryByText("正在记忆偏好")).toBeNull();
+  });
+
+  it.each([
+    { result: "tool.failed", label: "失败" },
+    { result: "tool.unknown_outcome", label: "结果未知" },
+    { result: undefined, label: "结果未知" },
+  ])("never claims a save without a successful tool event ($result)", ({ result, label }) => {
+    render(
+      <ActivityTimeline
+        activities={activitiesFromEvents(
+          result ? [intent, agentEvent(result, tool)] : [intent],
+        )}
+        isLive={false}
+        terminalStatus="succeeded"
+        hasContent
+      />,
+    );
+
+    expandTimeline();
+    expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.queryByText("已保存记忆")).toBeNull();
+    expect(screen.queryByText("正在记忆偏好")).toBeNull();
+  });
+});
+
+describe("ActivityTimeline context compaction rows", () => {
+  it("keeps a completed compaction collapsed until the timeline is expanded", () => {
+    render(
+      <ActivityTimeline
+        activities={[compactionActivity()]}
+        isLive={false}
+        terminalStatus="succeeded"
+        hasContent
+      />,
+    );
+
+    expect(screen.getByText(/1 项活动 · 已完成/)).toBeTruthy();
+    expect(screen.queryByText("上下文压缩完成 · 128K → 47K")).toBeNull();
+
+    expandTimeline();
+    expect(screen.getByText("上下文")).toBeTruthy();
+    expect(screen.getByText("上下文压缩完成 · 128K → 47K")).toBeTruthy();
+  });
+
+  it("shows a running compaction row while the summary is being generated", () => {
+    render(
+      <ActivityTimeline
+        activities={[
+          compactionActivity({
+            status: "running",
+            summary: "正在生成上下文摘要",
+            tokensAfter: undefined,
+          }),
+        ]}
+        isLive
+        hasContent={false}
+      />,
+    );
+
+    expect(screen.getByText(/正在整理上下文/)).toBeTruthy();
+    expect(screen.getByText("正在生成上下文摘要")).toBeTruthy();
+  });
+
+  it("surfaces a failed compaction with its safe error code in the details", () => {
+    render(
+      <ActivityTimeline
+        activities={[
+          compactionActivity({
+            status: "error",
+            summary: "上下文压缩失败",
+            tokensAfter: undefined,
+            errorCode: "context_summary_failed",
+          }),
+        ]}
+        isLive={false}
+        terminalStatus="failed"
+        hasContent
+      />,
+    );
+
+    expandTimeline();
+    expect(screen.getByText("上下文压缩失败")).toBeTruthy();
+    expect(screen.getByText("失败")).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "上下文 上下文压缩失败详情" }),
+    );
+    expect(screen.getByText("错误")).toBeTruthy();
+    expect(screen.getByText("context_summary_failed")).toBeTruthy();
+    expect(screen.getByText("状态")).toBeTruthy();
+  });
+
+  it("renders nothing (no crash) for an unknown event type from a newer backend", () => {
+    const unknown = agentEvent("context.compaction.recovered", {
+      operation_id: OPERATION_ID,
+      strategy: "llm-summary-v1",
+    });
+    const activities = activitiesFromEvents([unknown]);
+    expect(activities).toEqual([]);
+
+    const { container } = render(
+      <ActivityTimeline
+        activities={activities}
+        isLive={false}
+        terminalStatus="succeeded"
+        hasContent
+      />,
+    );
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("still renders existing model and tool activities", () => {
+    const events = [
+      agentEvent("model.started", { model_call_id: "model-1" }),
+      agentEvent("tool.intent", {
+        invocation_id: "inv-1",
+        capability_id: "session.conversation.search",
+      }),
+    ];
+    const activities = activitiesFromEvents(events);
+    render(
+      <ActivityTimeline
+        activities={activities}
+        isLive={false}
+        terminalStatus="succeeded"
+        hasContent
+      />,
+    );
+    expect(screen.getByText(/2 项活动 · 已完成/)).toBeTruthy();
+    expandTimeline();
+    expect(screen.getByText("思考")).toBeTruthy();
+    expect(screen.getByText("工具")).toBeTruthy();
+    expect(screen.getByText("搜索会话历史")).toBeTruthy();
+  });
+
+  it("renders a single settled compaction row after a duplicated durable replay", () => {
+    const events = [
+      agentEvent("context.compaction.started", {
+        operation_id: OPERATION_ID,
+        strategy: "llm-summary-v1",
+        ordinal: 1,
+        phase: "preparing",
+      }),
+      agentEvent("context.compaction.progress", {
+        operation_id: OPERATION_ID,
+        strategy: "llm-summary-v1",
+        ordinal: 1,
+        phase: "summarizing",
+        model_call_id: "model-2",
+      }),
+      agentEvent("context.compaction.completed", {
+        operation_id: OPERATION_ID,
+        strategy: "llm-summary-v1",
+        ordinal: 1,
+        estimated_tokens_before: 128_000,
+        estimated_tokens_after: 47_000,
+        duration_ms: 812,
+        entry_count: 12,
+      }),
+    ];
+    const replayed = activitiesFromEvents([...events, ...events]);
+    expect(replayed).toHaveLength(1);
+
+    render(
+      <ActivityTimeline
+        activities={replayed}
+        isLive={false}
+        terminalStatus="succeeded"
+        hasContent
+      />,
+    );
+
+    expect(screen.getByText(/1 项活动 · 已完成/)).toBeTruthy();
+    expandTimeline();
+    expect(screen.getAllByText("上下文压缩完成 · 128K → 47K")).toHaveLength(1);
+  });
+
+  it("shows the failed row instead of a spinner after started then failed replay", () => {
+    const events = [
+      agentEvent("context.compaction.started", {
+        operation_id: OPERATION_ID,
+        strategy: "llm-summary-v1",
+        ordinal: 1,
+        phase: "preparing",
+      }),
+      agentEvent("context.compaction.failed", {
+        operation_id: OPERATION_ID,
+        strategy: "llm-summary-v1",
+        ordinal: 1,
+        error_code: "run_interrupted",
+      }),
+    ];
+    const replayed = activitiesFromEvents([...events, ...events]);
+
+    render(
+      <ActivityTimeline
+        activities={replayed}
+        isLive={false}
+        terminalStatus="failed"
+        hasContent
+      />,
+    );
+
+    expandTimeline();
+    expect(screen.getByText("上下文压缩失败")).toBeTruthy();
+    expect(screen.queryByText("正在生成上下文摘要")).toBeNull();
+  });
+});
+
+describe("ActivityTimeline waiting reconciliation", () => {
+  const intent = agentEvent("tool.intent", {
+    invocation_id: "reconcile-invocation",
+    capability_id: "media.library",
+    action_id: "list",
+  });
+
+  it("shows the parked state without a synthetic waiting-for-model row", () => {
+    render(
+      <ActivityTimeline
+        activities={activitiesFromEvents([intent])}
+        isLive
+        hasContent={false}
+        waitingReconciliation
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /1 项活动 · 等待核对结果/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText("等待模型响应")).toBeNull();
+    expect(screen.queryByText("正在执行")).toBeNull();
+  });
+
+  it("offers the reconcile action and disables it while pending or unconfigured", () => {
+    let reconciled = 0;
+    const renderTimeline = (overrides: Record<string, unknown> = {}) => (
+      <ActivityTimeline
+        activities={activitiesFromEvents([intent])}
+        isLive={false}
+        hasContent={false}
+        waitingReconciliation
+        onReconcile={() => {
+          reconciled += 1;
+        }}
+        {...overrides}
+      />
+    );
+
+    const { rerender } = render(renderTimeline());
+    fireEvent.click(screen.getByRole("button", { name: "核对结果并继续" }));
+    expect(reconciled).toBe(1);
+
+    rerender(renderTimeline({ reconcilePending: true }));
+    expect(
+      (screen.getByRole("button", { name: "正在核对..." }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+
+    rerender(
+      renderTimeline({ reconcileBlockedReason: "请先在 API 设置中选择聊天模型。" }),
+    );
+    expect(
+      (screen.getByRole("button", { name: "核对结果并继续" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(screen.getByText("请先在 API 设置中选择聊天模型。")).toBeTruthy();
+  });
+
+  it("keeps the action reachable after a restore that replayed no activity", () => {
+    render(
+      <ActivityTimeline
+        activities={[]}
+        isLive={false}
+        hasContent={false}
+        waitingReconciliation
+        onReconcile={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /等待核对结果/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "核对结果并继续" })).toBeTruthy();
+  });
+});
+
+describe("ActivityTimeline expand motion", () => {
+  const activity = compactionActivity();
+
+  it("does not animate the auto-expanded live details", () => {
+    render(<ActivityTimeline activities={[activity]} isLive hasContent={false} />);
+
+    expect(
+      screen.getByRole("group", { name: "执行过程" }).className,
+    ).not.toContain("chat-activity-details-enter");
+  });
+
+  it("adds the one-shot entrance class on a user-initiated expand", () => {
+    render(<ActivityTimeline activities={[activity]} isLive hasContent={false} />);
+    const toggle = screen.getByRole("button", { name: /项活动/ });
+
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("group", { name: "执行过程" })).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(
+      screen.getByRole("group", { name: "执行过程" }).className,
+    ).toContain("chat-activity-details-enter");
+  });
+});

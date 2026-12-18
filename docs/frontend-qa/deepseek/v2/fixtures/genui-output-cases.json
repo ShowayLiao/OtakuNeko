@@ -1,0 +1,42 @@
+{
+  "spec_version": 1,
+  "positive": [
+    {
+      "name": "single_choice_block",
+      "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Heading\",\"text\":\"先确认偏好\"},{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"电影类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"genre\"]}]}}",
+      "blocks": 1
+    },
+    {
+      "name": "date_block_with_bounds",
+      "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"DatePicker\",\"id\":\"day\",\"label\":\"观影日期\",\"min\":\"2027-01-01\",\"max\":\"2027-01-31\"},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"day\"]}]}}",
+      "blocks": 1
+    },
+    {
+      "name": "two_blocks_in_one_answer",
+      "lines": [
+        ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Heading\",\"text\":\"先确认偏好\"},{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"电影类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"comedy\",\"label\":\"喜剧\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"genre\"]}]}}",
+        "可以多选。",
+        ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"DatePicker\",\"id\":\"day\",\"label\":\"观影日期\",\"min\":\"2027-01-01\",\"max\":\"2027-01-31\"},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"day\"]}]}}",
+        "最后确认日期。"
+      ],
+      "blocks": 2
+    },
+    {
+      "name": "nested_layout",
+      "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Grid\",\"columns\":2,\"children\":[{\"type\":\"Text\",\"text\":\"A\"},{\"type\":\"Row\",\"children\":[{\"type\":\"Text\",\"text\":\"B\",\"tone\":\"secondary\"},{\"type\":\"Divider\"}]}]}]}}",
+      "blocks": 1
+    }
+  ],
+  "negative": [
+    { "name": "bad_json", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{", "error": "invalid_json" },
+    { "name": "wrong_spec_version", "line": ":::otaku-ui-v1 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"children\":[]}}", "error": "unsupported_spec_version" },
+    { "name": "unknown_type", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Iframe\"}]}}", "error": "unknown_type" },
+    { "name": "unknown_prop", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"style\":\"color:red\",\"children\":[]}}", "error": "unknown_prop" },
+    { "name": "root_not_stack", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Text\",\"text\":\"hi\"}}", "error": "root_not_stack" },
+    { "name": "unknown_action", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Button\",\"label\":\"x\",\"action\":\"sendMessage\",\"sources\":[]}]}}", "error": "unknown_action" },
+    { "name": "source_not_control", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Button\",\"label\":\"x\",\"action\":\"addSelectionToComposer\",\"sources\":[\"missing\"]}]}}", "error": "unknown_source" },
+    { "name": "bad_date", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"DatePicker\",\"id\":\"day\",\"defaultValue\":\"2027-02-29\"}]}}", "error": "invalid_date" },
+    { "name": "duplicate_control_ids", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Text\",\"text\":\"x\"},{\"type\":\"DatePicker\",\"id\":\"d\"},{\"type\":\"DatePicker\",\"id\":\"d\"}]}}", "error": "duplicate_id" },
+    { "name": "too_deep", "line": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Text\",\"text\":\"x\"}]}]}]}]}]}]}}", "error": "depth_exceeded" }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": "web-retrieval-v1",
+  "cases": [
+    {
+      "name": "disabled_omits_the_option",
+      "options": null,
+      "authorized": true,
+      "expected_scopes": []
+    },
+    {
+      "name": "server_policy_rejects_the_capability",
+      "options": {"enabled": true},
+      "authorized": false,
+      "expected_scopes": []
+    },
+    {
+      "name": "confirm_each_call_defaults_to_true",
+      "options": {"enabled": true},
+      "authorized": true,
+      "expected_scopes": ["web.confirm", "web.execute"]
+    },
+    {
+      "name": "explicit_confirmation_per_call",
+      "options": {"enabled": true, "confirm_each_call": true},
+      "authorized": true,
+      "expected_scopes": ["web.confirm", "web.execute"]
+    },
+    {
+      "name": "confirmation_off_once_per_run",
+      "options": {"enabled": true, "confirm_each_call": false},
+      "authorized": true,
+      "expected_scopes": ["web.execute"]
+    }
+  ]
+}

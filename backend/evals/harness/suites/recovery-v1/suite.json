@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "recovery-v1",
+  "kind": "recovery",
+  "title": "L2 recovery matrix",
+  "description": "Offline integration recovery matrix: real child-process kill and restart at each durable boundary, crash-effect windows, unknown-outcome reconciliation, and host recovery entry points. No live model, network, or production data is used.",
+  "version": "1.0.0",
+  "mode": "fake",
+  "requires_live": false,
+  "repeat": 1,
+  "assembly": "pytest.suite",
+  "reachability": "INTEGRATION_VERIFIED",
+  "tags": [
+    "l2",
+    "recovery",
+    "restart"
+  ],
+  "tests": [
+    "tests/harness/integration/test_batch05_restart.py::test_independent_process_kill_and_restart",
+    "tests/harness/integration/test_batch07_effect_windows.py::test_process_kill_at_each_effect_window_keeps_effect_count_at_most_one",
+    "tests/harness/integration/test_batch10_fault_matrix.py::test_cancel_during_model_call_finishes_without_tool_effect",
+    "tests/harness/integration/test_batch10_fault_matrix.py::test_lost_write_response_is_reconciled_from_synthetic_ledger",
+    "tests/harness/integration/test_recovery_entry_points.py::test_suspend_commits_interrupted_for_a_running_run",
+    "tests/harness/integration/test_recovery_entry_points.py::test_suspend_leaves_terminal_runs_untouched",
+    "tests/harness/integration/test_recovery_entry_points.py::test_task_run_recovery_resumes_from_the_trusted_reservation",
+    "tests/harness/integration/test_recovery_entry_points.py::test_task_run_recovery_requires_task_hooks",
+    "tests/harness/integration/test_recovery_entry_points.py::test_execution_gate_rejects_runs_without_the_journal_lease",
+    "tests/harness/integration/test_recovery_entry_points.py::test_session_service_gate_blocks_direct_runs",
+    "tests/harness/integration/test_recovery_entry_points.py::test_recovered_admission_preserves_the_admitted_request",
+    "tests/harness/integration/test_batch04_review_fixes.py::test_cancel_receipt_after_restart_prevents_model_decision_from_dispatching_tool",
+    "tests/harness/integration/test_batch05_restart.py::test_restart_after_terminal_commit_returns_existing_result_without_calls",
+    "tests/harness/integration/test_run_supervision.py::test_host_startup_recovers_crashed_run_without_manual_resume"
+  ]
+}

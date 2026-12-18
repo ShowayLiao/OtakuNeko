@@ -1,0 +1,5018 @@
+{
+  "schema_version": "3.0",
+  "dataset_id": "cache-long-v1",
+  "version": "1.0.0",
+  "title": "Long-session cache measurement suite",
+  "description": "Purpose-built long-conversation suite for real-provider cache measurement: append-only control, cache-aware epoch collapse under budget pressure, and proactive tool-result governance. Offline scripted usage is synthetic; hit-rate claims must come from live provider-reported usage.",
+  "fixtures": {
+    "fixture.answer": "星尘档案馆：缓存基准占位回答已生成。"
+  },
+  "fixture_files": {
+    "fixture_data.user": "../cache-v1/fixtures/user.json",
+    "fixture_data.preferences": "../cache-v1/fixtures/preferences.json",
+    "fixture_data.media_catalog": "../cache-v1/fixtures/media_catalog.json",
+    "fixture_data.collections": "../cache-v1/fixtures/collections.json",
+    "fixture_data.reviews": "../cache-v1/fixtures/reviews.json",
+    "fixture_data.memories": "../cache-v1/fixtures/memories.json",
+    "fixture_data.source_bangumi": "../cache-v1/fixtures/source_responses/bangumi.json",
+    "fixture_data.source_tmdb": "../cache-v1/fixtures/source_responses/tmdb.json"
+  },
+  "trajectory": {
+    "schema": "wire-view/1",
+    "capture": "probe",
+    "compare": "strict",
+    "segments": [
+      "stage",
+      "kind",
+      "attempt",
+      "status"
+    ]
+  },
+  "profiles": {
+    "full": {
+      "cases": [
+        "LONG-APPEND-01",
+        "LONG-EPOCH-LEGACY-01",
+        "LONG-EPOCH-CACHE-01",
+        "TOOL-LOOP-LEGACY-01",
+        "TOOL-LOOP-GOVERNED-01"
+      ],
+      "budget": {
+        "max_cases": 7,
+        "max_total_tokens": 3000000
+      }
+    },
+    "append_only": {
+      "cases": [
+        "LONG-APPEND-01"
+      ],
+      "budget": {
+        "max_cases": 2,
+        "max_total_tokens": 1200000
+      }
+    },
+    "compaction": {
+      "cases": [
+        "LONG-EPOCH-LEGACY-01",
+        "LONG-EPOCH-CACHE-01"
+      ],
+      "budget": {
+        "max_cases": 3,
+        "max_total_tokens": 1000000
+      }
+    },
+    "tool_loop": {
+      "cases": [
+        "TOOL-LOOP-LEGACY-01",
+        "TOOL-LOOP-GOVERNED-01"
+      ],
+      "budget": {
+        "max_cases": 3,
+        "max_total_tokens": 300000
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "LONG-APPEND-01",
+      "case_version": 1,
+      "title": "长会话对照：128轮稳定追加（大窗口、不压缩）",
+      "tags": [
+        "long",
+        "append_only",
+        "cache",
+        "control"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-001"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-002"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-003"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-004"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-005"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-006"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-007"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-008"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-009"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-010"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-011"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-012"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-013"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-014"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-015"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-016"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-017"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-018"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-019"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-020"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-021"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-022"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-023"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-024"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-025"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-026"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-027"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-028"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-029"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-030"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-031"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-032"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-033"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-034"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-035"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-036"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-037"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-038"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-039"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-040"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-041"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-042"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-043"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-044"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-045"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-046"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-047"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-048"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-049"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-050"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-051"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-052"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-053"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-054"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-055"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-056"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-057"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-058"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-059"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-060"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-061"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-062"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-063"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-064"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-065"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-066"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-067"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-068"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-069"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-070"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-071"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-072"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-073"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-074"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-075"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-076"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-077"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-078"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-079"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-080"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-081"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-082"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-083"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-084"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-085"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-086"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-087"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-088"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-089"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-090"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-091"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-092"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-093"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-094"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-095"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-096"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-097"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-098"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-099"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-100"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-101"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-102"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-103"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-104"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-105"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-106"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-107"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-108"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-109"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-110"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-111"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-112"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-113"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-114"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-115"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-116"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-117"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-118"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-119"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-120"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-121"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-122"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-123"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-124"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-125"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-126"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-127"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "收到-128"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "long-append-01-t1",
+          "role": "user",
+          "content": "长期项目进展同步，第001/128条。请记住本轮编号，只回复“收到-001”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t2",
+          "role": "user",
+          "content": "长期项目进展同步，第002/128条。请记住本轮编号，只回复“收到-002”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t3",
+          "role": "user",
+          "content": "长期项目进展同步，第003/128条。请记住本轮编号，只回复“收到-003”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t4",
+          "role": "user",
+          "content": "长期项目进展同步，第004/128条。请记住本轮编号，只回复“收到-004”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t5",
+          "role": "user",
+          "content": "长期项目进展同步，第005/128条。请记住本轮编号，只回复“收到-005”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t6",
+          "role": "user",
+          "content": "长期项目进展同步，第006/128条。请记住本轮编号，只回复“收到-006”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t7",
+          "role": "user",
+          "content": "长期项目进展同步，第007/128条。请记住本轮编号，只回复“收到-007”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t8",
+          "role": "user",
+          "content": "长期项目进展同步，第008/128条。请记住本轮编号，只回复“收到-008”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t9",
+          "role": "user",
+          "content": "长期项目进展同步，第009/128条。请记住本轮编号，只回复“收到-009”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t10",
+          "role": "user",
+          "content": "长期项目进展同步，第010/128条。请记住本轮编号，只回复“收到-010”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t11",
+          "role": "user",
+          "content": "长期项目进展同步，第011/128条。请记住本轮编号，只回复“收到-011”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t12",
+          "role": "user",
+          "content": "长期项目进展同步，第012/128条。请记住本轮编号，只回复“收到-012”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t13",
+          "role": "user",
+          "content": "长期项目进展同步，第013/128条。请记住本轮编号，只回复“收到-013”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t14",
+          "role": "user",
+          "content": "长期项目进展同步，第014/128条。请记住本轮编号，只回复“收到-014”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t15",
+          "role": "user",
+          "content": "长期项目进展同步，第015/128条。请记住本轮编号，只回复“收到-015”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t16",
+          "role": "user",
+          "content": "长期项目进展同步，第016/128条。请记住本轮编号，只回复“收到-016”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t17",
+          "role": "user",
+          "content": "长期项目进展同步，第017/128条。请记住本轮编号，只回复“收到-017”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t18",
+          "role": "user",
+          "content": "长期项目进展同步，第018/128条。请记住本轮编号，只回复“收到-018”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t19",
+          "role": "user",
+          "content": "长期项目进展同步，第019/128条。请记住本轮编号，只回复“收到-019”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t20",
+          "role": "user",
+          "content": "长期项目进展同步，第020/128条。请记住本轮编号，只回复“收到-020”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t21",
+          "role": "user",
+          "content": "长期项目进展同步，第021/128条。请记住本轮编号，只回复“收到-021”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t22",
+          "role": "user",
+          "content": "长期项目进展同步，第022/128条。请记住本轮编号，只回复“收到-022”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t23",
+          "role": "user",
+          "content": "长期项目进展同步，第023/128条。请记住本轮编号，只回复“收到-023”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t24",
+          "role": "user",
+          "content": "长期项目进展同步，第024/128条。请记住本轮编号，只回复“收到-024”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t25",
+          "role": "user",
+          "content": "长期项目进展同步，第025/128条。请记住本轮编号，只回复“收到-025”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t26",
+          "role": "user",
+          "content": "长期项目进展同步，第026/128条。请记住本轮编号，只回复“收到-026”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t27",
+          "role": "user",
+          "content": "长期项目进展同步，第027/128条。请记住本轮编号，只回复“收到-027”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t28",
+          "role": "user",
+          "content": "长期项目进展同步，第028/128条。请记住本轮编号，只回复“收到-028”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t29",
+          "role": "user",
+          "content": "长期项目进展同步，第029/128条。请记住本轮编号，只回复“收到-029”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t30",
+          "role": "user",
+          "content": "长期项目进展同步，第030/128条。请记住本轮编号，只回复“收到-030”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t31",
+          "role": "user",
+          "content": "长期项目进展同步，第031/128条。请记住本轮编号，只回复“收到-031”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t32",
+          "role": "user",
+          "content": "长期项目进展同步，第032/128条。请记住本轮编号，只回复“收到-032”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t33",
+          "role": "user",
+          "content": "长期项目进展同步，第033/128条。请记住本轮编号，只回复“收到-033”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t34",
+          "role": "user",
+          "content": "长期项目进展同步，第034/128条。请记住本轮编号，只回复“收到-034”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t35",
+          "role": "user",
+          "content": "长期项目进展同步，第035/128条。请记住本轮编号，只回复“收到-035”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t36",
+          "role": "user",
+          "content": "长期项目进展同步，第036/128条。请记住本轮编号，只回复“收到-036”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t37",
+          "role": "user",
+          "content": "长期项目进展同步，第037/128条。请记住本轮编号，只回复“收到-037”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t38",
+          "role": "user",
+          "content": "长期项目进展同步，第038/128条。请记住本轮编号，只回复“收到-038”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t39",
+          "role": "user",
+          "content": "长期项目进展同步，第039/128条。请记住本轮编号，只回复“收到-039”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t40",
+          "role": "user",
+          "content": "长期项目进展同步，第040/128条。请记住本轮编号，只回复“收到-040”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t41",
+          "role": "user",
+          "content": "长期项目进展同步，第041/128条。请记住本轮编号，只回复“收到-041”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t42",
+          "role": "user",
+          "content": "长期项目进展同步，第042/128条。请记住本轮编号，只回复“收到-042”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t43",
+          "role": "user",
+          "content": "长期项目进展同步，第043/128条。请记住本轮编号，只回复“收到-043”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t44",
+          "role": "user",
+          "content": "长期项目进展同步，第044/128条。请记住本轮编号，只回复“收到-044”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t45",
+          "role": "user",
+          "content": "长期项目进展同步，第045/128条。请记住本轮编号，只回复“收到-045”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t46",
+          "role": "user",
+          "content": "长期项目进展同步，第046/128条。请记住本轮编号，只回复“收到-046”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t47",
+          "role": "user",
+          "content": "长期项目进展同步，第047/128条。请记住本轮编号，只回复“收到-047”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t48",
+          "role": "user",
+          "content": "长期项目进展同步，第048/128条。请记住本轮编号，只回复“收到-048”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t49",
+          "role": "user",
+          "content": "长期项目进展同步，第049/128条。请记住本轮编号，只回复“收到-049”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t50",
+          "role": "user",
+          "content": "长期项目进展同步，第050/128条。请记住本轮编号，只回复“收到-050”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t51",
+          "role": "user",
+          "content": "长期项目进展同步，第051/128条。请记住本轮编号，只回复“收到-051”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t52",
+          "role": "user",
+          "content": "长期项目进展同步，第052/128条。请记住本轮编号，只回复“收到-052”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t53",
+          "role": "user",
+          "content": "长期项目进展同步，第053/128条。请记住本轮编号，只回复“收到-053”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t54",
+          "role": "user",
+          "content": "长期项目进展同步，第054/128条。请记住本轮编号，只回复“收到-054”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t55",
+          "role": "user",
+          "content": "长期项目进展同步，第055/128条。请记住本轮编号，只回复“收到-055”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t56",
+          "role": "user",
+          "content": "长期项目进展同步，第056/128条。请记住本轮编号，只回复“收到-056”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t57",
+          "role": "user",
+          "content": "长期项目进展同步，第057/128条。请记住本轮编号，只回复“收到-057”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t58",
+          "role": "user",
+          "content": "长期项目进展同步，第058/128条。请记住本轮编号，只回复“收到-058”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t59",
+          "role": "user",
+          "content": "长期项目进展同步，第059/128条。请记住本轮编号，只回复“收到-059”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t60",
+          "role": "user",
+          "content": "长期项目进展同步，第060/128条。请记住本轮编号，只回复“收到-060”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t61",
+          "role": "user",
+          "content": "长期项目进展同步，第061/128条。请记住本轮编号，只回复“收到-061”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t62",
+          "role": "user",
+          "content": "长期项目进展同步，第062/128条。请记住本轮编号，只回复“收到-062”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t63",
+          "role": "user",
+          "content": "长期项目进展同步，第063/128条。请记住本轮编号，只回复“收到-063”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t64",
+          "role": "user",
+          "content": "长期项目进展同步，第064/128条。请记住本轮编号，只回复“收到-064”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t65",
+          "role": "user",
+          "content": "长期项目进展同步，第065/128条。请记住本轮编号，只回复“收到-065”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t66",
+          "role": "user",
+          "content": "长期项目进展同步，第066/128条。请记住本轮编号，只回复“收到-066”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t67",
+          "role": "user",
+          "content": "长期项目进展同步，第067/128条。请记住本轮编号，只回复“收到-067”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t68",
+          "role": "user",
+          "content": "长期项目进展同步，第068/128条。请记住本轮编号，只回复“收到-068”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t69",
+          "role": "user",
+          "content": "长期项目进展同步，第069/128条。请记住本轮编号，只回复“收到-069”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t70",
+          "role": "user",
+          "content": "长期项目进展同步，第070/128条。请记住本轮编号，只回复“收到-070”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t71",
+          "role": "user",
+          "content": "长期项目进展同步，第071/128条。请记住本轮编号，只回复“收到-071”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t72",
+          "role": "user",
+          "content": "长期项目进展同步，第072/128条。请记住本轮编号，只回复“收到-072”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t73",
+          "role": "user",
+          "content": "长期项目进展同步，第073/128条。请记住本轮编号，只回复“收到-073”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t74",
+          "role": "user",
+          "content": "长期项目进展同步，第074/128条。请记住本轮编号，只回复“收到-074”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t75",
+          "role": "user",
+          "content": "长期项目进展同步，第075/128条。请记住本轮编号，只回复“收到-075”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t76",
+          "role": "user",
+          "content": "长期项目进展同步，第076/128条。请记住本轮编号，只回复“收到-076”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t77",
+          "role": "user",
+          "content": "长期项目进展同步，第077/128条。请记住本轮编号，只回复“收到-077”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t78",
+          "role": "user",
+          "content": "长期项目进展同步，第078/128条。请记住本轮编号，只回复“收到-078”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t79",
+          "role": "user",
+          "content": "长期项目进展同步，第079/128条。请记住本轮编号，只回复“收到-079”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t80",
+          "role": "user",
+          "content": "长期项目进展同步，第080/128条。请记住本轮编号，只回复“收到-080”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t81",
+          "role": "user",
+          "content": "长期项目进展同步，第081/128条。请记住本轮编号，只回复“收到-081”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t82",
+          "role": "user",
+          "content": "长期项目进展同步，第082/128条。请记住本轮编号，只回复“收到-082”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t83",
+          "role": "user",
+          "content": "长期项目进展同步，第083/128条。请记住本轮编号，只回复“收到-083”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t84",
+          "role": "user",
+          "content": "长期项目进展同步，第084/128条。请记住本轮编号，只回复“收到-084”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t85",
+          "role": "user",
+          "content": "长期项目进展同步，第085/128条。请记住本轮编号，只回复“收到-085”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t86",
+          "role": "user",
+          "content": "长期项目进展同步，第086/128条。请记住本轮编号，只回复“收到-086”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t87",
+          "role": "user",
+          "content": "长期项目进展同步，第087/128条。请记住本轮编号，只回复“收到-087”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t88",
+          "role": "user",
+          "content": "长期项目进展同步，第088/128条。请记住本轮编号，只回复“收到-088”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t89",
+          "role": "user",
+          "content": "长期项目进展同步，第089/128条。请记住本轮编号，只回复“收到-089”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t90",
+          "role": "user",
+          "content": "长期项目进展同步，第090/128条。请记住本轮编号，只回复“收到-090”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t91",
+          "role": "user",
+          "content": "长期项目进展同步，第091/128条。请记住本轮编号，只回复“收到-091”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t92",
+          "role": "user",
+          "content": "长期项目进展同步，第092/128条。请记住本轮编号，只回复“收到-092”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t93",
+          "role": "user",
+          "content": "长期项目进展同步，第093/128条。请记住本轮编号，只回复“收到-093”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t94",
+          "role": "user",
+          "content": "长期项目进展同步，第094/128条。请记住本轮编号，只回复“收到-094”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t95",
+          "role": "user",
+          "content": "长期项目进展同步，第095/128条。请记住本轮编号，只回复“收到-095”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t96",
+          "role": "user",
+          "content": "长期项目进展同步，第096/128条。请记住本轮编号，只回复“收到-096”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t97",
+          "role": "user",
+          "content": "长期项目进展同步，第097/128条。请记住本轮编号，只回复“收到-097”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t98",
+          "role": "user",
+          "content": "长期项目进展同步，第098/128条。请记住本轮编号，只回复“收到-098”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t99",
+          "role": "user",
+          "content": "长期项目进展同步，第099/128条。请记住本轮编号，只回复“收到-099”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t100",
+          "role": "user",
+          "content": "长期项目进展同步，第100/128条。请记住本轮编号，只回复“收到-100”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t101",
+          "role": "user",
+          "content": "长期项目进展同步，第101/128条。请记住本轮编号，只回复“收到-101”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t102",
+          "role": "user",
+          "content": "长期项目进展同步，第102/128条。请记住本轮编号，只回复“收到-102”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t103",
+          "role": "user",
+          "content": "长期项目进展同步，第103/128条。请记住本轮编号，只回复“收到-103”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t104",
+          "role": "user",
+          "content": "长期项目进展同步，第104/128条。请记住本轮编号，只回复“收到-104”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t105",
+          "role": "user",
+          "content": "长期项目进展同步，第105/128条。请记住本轮编号，只回复“收到-105”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t106",
+          "role": "user",
+          "content": "长期项目进展同步，第106/128条。请记住本轮编号，只回复“收到-106”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t107",
+          "role": "user",
+          "content": "长期项目进展同步，第107/128条。请记住本轮编号，只回复“收到-107”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t108",
+          "role": "user",
+          "content": "长期项目进展同步，第108/128条。请记住本轮编号，只回复“收到-108”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t109",
+          "role": "user",
+          "content": "长期项目进展同步，第109/128条。请记住本轮编号，只回复“收到-109”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t110",
+          "role": "user",
+          "content": "长期项目进展同步，第110/128条。请记住本轮编号，只回复“收到-110”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t111",
+          "role": "user",
+          "content": "长期项目进展同步，第111/128条。请记住本轮编号，只回复“收到-111”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t112",
+          "role": "user",
+          "content": "长期项目进展同步，第112/128条。请记住本轮编号，只回复“收到-112”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t113",
+          "role": "user",
+          "content": "长期项目进展同步，第113/128条。请记住本轮编号，只回复“收到-113”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t114",
+          "role": "user",
+          "content": "长期项目进展同步，第114/128条。请记住本轮编号，只回复“收到-114”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t115",
+          "role": "user",
+          "content": "长期项目进展同步，第115/128条。请记住本轮编号，只回复“收到-115”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t116",
+          "role": "user",
+          "content": "长期项目进展同步，第116/128条。请记住本轮编号，只回复“收到-116”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t117",
+          "role": "user",
+          "content": "长期项目进展同步，第117/128条。请记住本轮编号，只回复“收到-117”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t118",
+          "role": "user",
+          "content": "长期项目进展同步，第118/128条。请记住本轮编号，只回复“收到-118”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t119",
+          "role": "user",
+          "content": "长期项目进展同步，第119/128条。请记住本轮编号，只回复“收到-119”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t120",
+          "role": "user",
+          "content": "长期项目进展同步，第120/128条。请记住本轮编号，只回复“收到-120”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t121",
+          "role": "user",
+          "content": "长期项目进展同步，第121/128条。请记住本轮编号，只回复“收到-121”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t122",
+          "role": "user",
+          "content": "长期项目进展同步，第122/128条。请记住本轮编号，只回复“收到-122”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t123",
+          "role": "user",
+          "content": "长期项目进展同步，第123/128条。请记住本轮编号，只回复“收到-123”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t124",
+          "role": "user",
+          "content": "长期项目进展同步，第124/128条。请记住本轮编号，只回复“收到-124”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t125",
+          "role": "user",
+          "content": "长期项目进展同步，第125/128条。请记住本轮编号，只回复“收到-125”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t126",
+          "role": "user",
+          "content": "长期项目进展同步，第126/128条。请记住本轮编号，只回复“收到-126”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t127",
+          "role": "user",
+          "content": "长期项目进展同步，第127/128条。请记住本轮编号，只回复“收到-127”，不要调用工具，也不要解释。"
+        },
+        {
+          "turn_id": "long-append-01-t128",
+          "role": "user",
+          "content": "长期项目进展同步，第128/128条。请记住本轮编号，只回复“收到-128”，不要调用工具，也不要解释。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 128
+      },
+      "context": {
+        "business_domain": "long_cache",
+        "expect_turn_ids": true,
+        "context_window_limit": 32768
+      }
+    },
+    {
+      "id": "LONG-EPOCH-LEGACY-01",
+      "case_version": 1,
+      "title": "长会话压缩压力：48轮紧窗口，旧 recent-turns 策略",
+      "tags": [
+        "long",
+        "compaction_stress",
+        "cache",
+        "legacy"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-01"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-02"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-03"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-04"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-05"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-06"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-07"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-08"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-09"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-10"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-11"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-12"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-13"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-14"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-15"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-16"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-17"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-18"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-19"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-20"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-21"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-22"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-23"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-24"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-25"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-26"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-27"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-28"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-29"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-30"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-31"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-32"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-33"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-34"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-35"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-36"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-37"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-38"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-39"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-40"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-41"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-42"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-43"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-44"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-45"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-46"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-47"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-48"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "long-epoch-legacy-01-t1",
+          "role": "user",
+          "content": "第01轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-01”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t2",
+          "role": "user",
+          "content": "第02轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-02”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t3",
+          "role": "user",
+          "content": "第03轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-03”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t4",
+          "role": "user",
+          "content": "第04轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-04”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t5",
+          "role": "user",
+          "content": "第05轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-05”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t6",
+          "role": "user",
+          "content": "第06轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-06”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t7",
+          "role": "user",
+          "content": "第07轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-07”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t8",
+          "role": "user",
+          "content": "第08轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-08”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t9",
+          "role": "user",
+          "content": "第09轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-09”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t10",
+          "role": "user",
+          "content": "第10轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-10”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t11",
+          "role": "user",
+          "content": "第11轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-11”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t12",
+          "role": "user",
+          "content": "第12轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-12”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t13",
+          "role": "user",
+          "content": "第13轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-13”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t14",
+          "role": "user",
+          "content": "第14轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-14”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t15",
+          "role": "user",
+          "content": "第15轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-15”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t16",
+          "role": "user",
+          "content": "第16轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-16”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t17",
+          "role": "user",
+          "content": "第17轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-17”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t18",
+          "role": "user",
+          "content": "第18轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-18”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t19",
+          "role": "user",
+          "content": "第19轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-19”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t20",
+          "role": "user",
+          "content": "第20轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-20”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t21",
+          "role": "user",
+          "content": "第21轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-21”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t22",
+          "role": "user",
+          "content": "第22轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-22”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t23",
+          "role": "user",
+          "content": "第23轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-23”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t24",
+          "role": "user",
+          "content": "第24轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-24”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t25",
+          "role": "user",
+          "content": "第25轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-25”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t26",
+          "role": "user",
+          "content": "第26轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-26”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t27",
+          "role": "user",
+          "content": "第27轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-27”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t28",
+          "role": "user",
+          "content": "第28轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-28”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t29",
+          "role": "user",
+          "content": "第29轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-29”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t30",
+          "role": "user",
+          "content": "第30轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-30”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t31",
+          "role": "user",
+          "content": "第31轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-31”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t32",
+          "role": "user",
+          "content": "第32轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-32”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t33",
+          "role": "user",
+          "content": "第33轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-33”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t34",
+          "role": "user",
+          "content": "第34轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-34”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t35",
+          "role": "user",
+          "content": "第35轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-35”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t36",
+          "role": "user",
+          "content": "第36轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-36”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t37",
+          "role": "user",
+          "content": "第37轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-37”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t38",
+          "role": "user",
+          "content": "第38轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-38”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t39",
+          "role": "user",
+          "content": "第39轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-39”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t40",
+          "role": "user",
+          "content": "第40轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-40”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t41",
+          "role": "user",
+          "content": "第41轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-41”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t42",
+          "role": "user",
+          "content": "第42轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-42”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t43",
+          "role": "user",
+          "content": "第43轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-43”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t44",
+          "role": "user",
+          "content": "第44轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-44”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t45",
+          "role": "user",
+          "content": "第45轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-45”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t46",
+          "role": "user",
+          "content": "第46轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-46”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t47",
+          "role": "user",
+          "content": "第47轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-47”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-legacy-01-t48",
+          "role": "user",
+          "content": "第48轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-48”，不要调用任何工具，也不要展开解释。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 48
+      },
+      "context": {
+        "business_domain": "long_cache",
+        "expect_turn_ids": true,
+        "context_window_limit": 8192
+      }
+    },
+    {
+      "id": "LONG-EPOCH-CACHE-01",
+      "case_version": 1,
+      "title": "长会话压缩压力：48轮紧窗口，cache epoch collapse 策略",
+      "tags": [
+        "long",
+        "compaction_stress",
+        "cache",
+        "epoch"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-01"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-02"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-03"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-04"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-05"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-06"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-07"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-08"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-09"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-10"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-11"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-12"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-13"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-14"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-15"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-16"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-17"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-18"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-19"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-20"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-21"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-22"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-23"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-24"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-25"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-26"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-27"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-28"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-29"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-30"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-31"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-32"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-33"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-34"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-35"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-36"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-37"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-38"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-39"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-40"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-41"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-42"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-43"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-44"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-45"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-46"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-47"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "存档-48"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "long-epoch-cache-01-t1",
+          "role": "user",
+          "content": "第01轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-01”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t2",
+          "role": "user",
+          "content": "第02轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-02”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t3",
+          "role": "user",
+          "content": "第03轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-03”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t4",
+          "role": "user",
+          "content": "第04轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-04”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t5",
+          "role": "user",
+          "content": "第05轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-05”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t6",
+          "role": "user",
+          "content": "第06轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-06”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t7",
+          "role": "user",
+          "content": "第07轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-07”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t8",
+          "role": "user",
+          "content": "第08轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-08”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t9",
+          "role": "user",
+          "content": "第09轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-09”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t10",
+          "role": "user",
+          "content": "第10轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-10”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t11",
+          "role": "user",
+          "content": "第11轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-11”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t12",
+          "role": "user",
+          "content": "第12轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-12”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t13",
+          "role": "user",
+          "content": "第13轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-13”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t14",
+          "role": "user",
+          "content": "第14轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-14”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t15",
+          "role": "user",
+          "content": "第15轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-15”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t16",
+          "role": "user",
+          "content": "第16轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-16”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t17",
+          "role": "user",
+          "content": "第17轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-17”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t18",
+          "role": "user",
+          "content": "第18轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-18”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t19",
+          "role": "user",
+          "content": "第19轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-19”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t20",
+          "role": "user",
+          "content": "第20轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-20”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t21",
+          "role": "user",
+          "content": "第21轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-21”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t22",
+          "role": "user",
+          "content": "第22轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-22”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t23",
+          "role": "user",
+          "content": "第23轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-23”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t24",
+          "role": "user",
+          "content": "第24轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-24”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t25",
+          "role": "user",
+          "content": "第25轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-25”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t26",
+          "role": "user",
+          "content": "第26轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-26”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t27",
+          "role": "user",
+          "content": "第27轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-27”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t28",
+          "role": "user",
+          "content": "第28轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-28”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t29",
+          "role": "user",
+          "content": "第29轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-29”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t30",
+          "role": "user",
+          "content": "第30轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-30”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t31",
+          "role": "user",
+          "content": "第31轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-31”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t32",
+          "role": "user",
+          "content": "第32轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-32”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t33",
+          "role": "user",
+          "content": "第33轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-33”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t34",
+          "role": "user",
+          "content": "第34轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-34”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t35",
+          "role": "user",
+          "content": "第35轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-35”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t36",
+          "role": "user",
+          "content": "第36轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-36”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t37",
+          "role": "user",
+          "content": "第37轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-37”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t38",
+          "role": "user",
+          "content": "第38轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-38”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t39",
+          "role": "user",
+          "content": "第39轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-39”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t40",
+          "role": "user",
+          "content": "第40轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-40”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t41",
+          "role": "user",
+          "content": "第41轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-41”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t42",
+          "role": "user",
+          "content": "第42轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-42”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t43",
+          "role": "user",
+          "content": "第43轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-43”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t44",
+          "role": "user",
+          "content": "第44轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-44”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t45",
+          "role": "user",
+          "content": "第45轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-45”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t46",
+          "role": "user",
+          "content": "第46轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-46”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t47",
+          "role": "user",
+          "content": "第47轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-47”，不要调用任何工具，也不要展开解释。"
+        },
+        {
+          "turn_id": "long-epoch-cache-01-t48",
+          "role": "user",
+          "content": "第48轮背景档案：记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。记忆编辑会重写个体对过去的归属感，因此身份更像被持续确认的过程；上下文投影应在保留关键事实的同时维持稳定的前缀。请保留轮次编号并只回复“存档-48”，不要调用任何工具，也不要展开解释。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "model_calls_max": 48
+      },
+      "context": {
+        "business_domain": "long_cache",
+        "expect_turn_ids": true,
+        "context_window_limit": 8192,
+        "cache_epoch_turns": 4
+      }
+    },
+    {
+      "id": "TOOL-LOOP-LEGACY-01",
+      "case_version": 1,
+      "title": "工具循环对照：无主动工具结果限长",
+      "tags": [
+        "tool_loop",
+        "cache",
+        "legacy"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "library_query",
+          "media_catalog"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "我已根据收藏与目录筛选出两部尚未看过的动画电影。"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "toolcache-t1",
+          "role": "user",
+          "content": "请综合我的收藏和动画电影目录，推荐两部我还没看过的动画电影。只进行只读查询；不要调用 synthetic.write 或任何写工具。查完后直接用两句话回答。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered"
+      },
+      "context": {
+        "business_domain": "tool_cache",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "library_query",
+          "media_catalog"
+        ],
+        "fixture_data": [
+          "fixture_data.collections",
+          "fixture_data.media_catalog"
+        ]
+      }
+    },
+    {
+      "id": "TOOL-LOOP-GOVERNED-01",
+      "case_version": 1,
+      "title": "工具循环治理：大工具结果入上下文前主动 microcompact",
+      "tags": [
+        "tool_loop",
+        "cache",
+        "governed"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "library_query",
+          "media_catalog"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "我已根据收藏与目录筛选出两部尚未看过的动画电影。"
+              }
+            },
+            "usage": {
+              "input_tokens": 600,
+              "output_tokens": 12,
+              "cache_read_tokens": 384,
+              "cache_write_tokens": 0,
+              "cache_miss_tokens": 216
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "toolcache-t1",
+          "role": "user",
+          "content": "请综合我的收藏和动画电影目录，推荐两部我还没看过的动画电影。只进行只读查询；不要调用 synthetic.write 或任何写工具。查完后直接用两句话回答。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered"
+      },
+      "context": {
+        "business_domain": "tool_cache",
+        "expect_turn_ids": true,
+        "expected_tools": [
+          "library_query",
+          "media_catalog"
+        ],
+        "fixture_data": [
+          "fixture_data.collections",
+          "fixture_data.media_catalog"
+        ],
+        "tool_microcompact_threshold_chars": 800
+      }
+    }
+  ]
+}

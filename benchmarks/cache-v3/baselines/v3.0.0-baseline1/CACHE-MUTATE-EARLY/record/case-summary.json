@@ -1,0 +1,79 @@
+{
+  "case_id": "CACHE-MUTATE-EARLY",
+  "duration_ms": 77,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：MUTATE-EARLY。早期改写会破坏公共前缀。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:ab782bf40cd087ed1441f8ef9dfe4d0e3d0e43fba1d4d76fe4d1029446ef5ef3",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1113158,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 256,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 77,
+    "effects_applied": 0,
+    "event_count": 4,
+    "failed_tool_calls": 0,
+    "input_tokens": 920,
+    "model_calls": 1,
+    "output_tokens": 40,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 1,
+    "successful_tool_calls": 0,
+    "tool_calls": 0,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-932d6d94a11245caa603dd4ac78d3db5",
+      "run_id": "run-ee9a999881544692a836c368b86a0ae8"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-ee9a999881544692a836c368b86a0ae8"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-182a72f82b174056ba6a3b633022f2f0",
+  "tool_results": [],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

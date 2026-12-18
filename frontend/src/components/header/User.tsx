@@ -1,43 +1,23 @@
 import { Avatar, Button, Flexbox, Popover, Tag, toast } from '@lobehub/ui';
 import { createStaticStyles } from 'antd-style';
 import {
-  BarChart2,
   ChevronDown,
-  CreditCard,
+  Cpu,
   Download,
   LogOut,
   LogIn,
-  MessageSquare,
-  Settings,
-  Sparkles,
   Film,
   Book,
-  Music,
   Gamepad2,
   Users,
-  RefreshCw,
-
 } from 'lucide-react';
-import type { FC } from 'react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import LoginModal from '../Modal/LoginModal';
 import ImportModal from '../Modal/ImportModal';
-import ApiKeyModal from '../Modal/ApiKeyModal';
 import { dashboardService, type DashboardStats } from '@/services/dashboard';
-import { collectionService } from '@/services/collections';
-import { fetchChatHistory } from '@/lib/fetcher';
-import useChatStore from '@/stores/useChatStore';
-import { v4 as uuidv4 } from 'uuid';
-
-// 定义用户信息类型
-interface UserInfo {
-  id: number;
-  username: string;
-  avatar_url: string | null;
-  bangumi_id: number | null;
-  sign: string | null;
-  created_at: string;
-}
+import { useAuthStore } from '@/stores/useAuthStore';
+import { getIdentityPresentation, type IdentityState } from './identityPresentation';
 
 const MenuItem = ({ icon: Icon, children, onClick, loading = false }: { children: string; icon: React.ElementType; onClick?: () => void; loading?: boolean }) => (
   <Button
@@ -94,140 +74,72 @@ const styles = createStaticStyles(({ css }) => ({
   `,
 }));
 
-const User: React.FC = () => {
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
+  const router = useRouter();
+  const status = useAuthStore((state) => state.status);
+  const userInfo = useAuthStore((state) => state.user);
+  const identityEpoch = useAuthStore((state) => state.identityEpoch);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [statsLoading, setStatsLoading] = useState<boolean>(false);
-  const [syncLoading, setSyncLoading] = useState<boolean>(false);
+  const [stats, setStats] = useState<{ epoch: number; data: DashboardStats } | null>(
+    null,
+  );
   const [popoverOpen, setPopoverOpen] = useState(false);
 
-  // 从后端API获取用户信息
-  const fetchUserInfo = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      
-      // 从localStorage获取token
-      const token = localStorage.getItem('token');
-      if (!token) {
-        throw new Error('No authentication token found');
-      }
-
-      // 调用后端API获取用户信息
-      const response = await fetch('http://localhost:8000/api/v1/users/me', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch user info: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      setUserInfo(data);
-      
-      // 用户信息获取成功后，获取统计数据
-      fetchStats();
-    } catch (err) {
-      console.error('Error fetching user info:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch user info');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 获取统计数据
-  const fetchStats = async () => {
-    try {
-      setStatsLoading(true);
-      const data = await dashboardService.getStats();
-      setStats(data);
-    } catch (err) {
-      console.error('Error fetching stats:', err);
-    } finally {
-      setStatsLoading(false);
-    }
-  };
-
-  // 组件挂载时获取用户信息
+  // 应用身份由 Auth Store 统一管理，这里只负责展示。
   useEffect(() => {
-    fetchUserInfo();
+    void useAuthStore.getState().ensureLoaded();
   }, []);
 
-  // 登录成功后的处理函数
+  // 统计数据按身份世代归档：身份一旦变化，旧数据自然不再展示。
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    let cancelled = false;
+    dashboardService
+      .getStats()
+      .then((data) => {
+        if (!cancelled) setStats({ epoch: identityEpoch, data });
+      })
+      .catch((err: unknown) => {
+        console.error('Error fetching stats:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [identityEpoch, status]);
+
+  // 登录成功：Auth Store 会更新身份、递增 identityEpoch 并通知其他模块。
   const handleLoginSuccess = () => {
-    fetchUserInfo();
-    const { sessions, activeSessionId } = useChatStore.getState();
-    if (sessions.length === 0) return;
-    sessions.forEach(async (s) => {
-      if (s.id === activeSessionId) {
-        const msgs = await fetchChatHistory(s.id);
-        if (msgs.length > 0) {
-          msgs.forEach((m: any) => {
-            useChatStore.getState().sendMessage(s.id, {
-              id: uuidv4(),
-              role: m.role,
-              content: m.content,
-              createdAt: new Date(),
-            });
-          });
-        }
-      }
-    });
+    void useAuthStore.getState().refreshAfterSignIn();
   };
 
-  // 退出登录函数
   const handleLogout = () => {
-    // 清除localStorage中的token
-    localStorage.removeItem('token');
-    // 重置用户信息状态
-    setUserInfo(null);
-    setError('No authentication token found');
+    void useAuthStore
+      .getState()
+      .logout()
+      .catch(() => {
+        toast.error({ title: '退出失败', description: '请检查连接后重试。' });
+      });
   };
 
-  // 同步收藏函数
-  const handleSyncCollections = async () => {
-    setSyncLoading(true);
-    
-    try {
-      // 使用 toast.promise 实现持久化的 Toast 提示
-      const response = await toast.promise(
-        collectionService.syncBgm(),
-        {
-          loading: '正在同步收藏数据...',
-          success: (response) => `同步成功！共同步了 ${response.sync_count} 条收藏记录`,
-          error: (error) => `同步失败：${error instanceof Error ? error.message : '未知错误'}`
-        }
-      );
-      
-      // 重新获取统计数据，更新UI
-      fetchStats();
-    } catch (error) {
-      console.error('Error syncing collections:', error);
-    } finally {
-      setSyncLoading(false);
-    }
-  };
-
-  // 使用从API获取的头像URL或默认值
-  const avatarUrl = userInfo?.avatar_url || 'https://cdn.jsdelivr.net/gh/Innei/static@master/avatar.png';
-  
-  // 检查是否为尚未登录的状态（没有token或token无效）
-  const isNotLoggedIn = error === 'No authentication token found' || error?.includes('Unauthorized');
-  
-  // 使用从API获取的用户名或根据状态显示不同内容
-  const username = userInfo?.username || (isNotLoggedIn ? '尚未登录' : '拾一');
-  
-  // 使用从API获取的签名或根据状态显示不同内容
-  const userSign = userInfo?.sign || (isNotLoggedIn ? '尚未同步' : '本地用户');
+  const identityState: IdentityState =
+    status === 'authenticated'
+      ? 'authenticated'
+      : status === 'unauthenticated' || status === 'expired'
+        ? 'unauthenticated'
+        : status === 'error'
+          ? 'error'
+          : 'loading';
+  const avatarUrl = 'https://cdn.jsdelivr.net/gh/Innei/static@master/avatar.png';
+  const visibleStats = stats?.epoch === identityEpoch ? stats.data : null;
+  const identity = getIdentityPresentation(identityState);
+  const username = userInfo?.display_name || (
+    identityState === 'unauthenticated' ? '尚未登录' :
+      identityState === 'loading' ? '加载中...' : '身份状态未知'
+  );
+  const userSign = identityState === 'authenticated'
+    ? '本地账户'
+    : identityState === 'unauthenticated' ? '请登录本机账户' : '暂不可确认登录状态';
 
   return (
     <Flexbox align="center" justify="flex-start" style={{ padding: 0 }}>
@@ -252,7 +164,7 @@ const User: React.FC = () => {
               />
               <Flexbox flex={1} gap={4} style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 17, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {loading ? '加载中...' : isNotLoggedIn ? username : error ? '错误' : username}
+                  {username}
                 </div>
                 <div style={{
                     color: 'var(--lobe-color-text-3)',
@@ -261,49 +173,41 @@ const User: React.FC = () => {
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
                   }}>
-                  {loading ? '加载中...' : isNotLoggedIn ? userSign : error ? '无法加载用户信息' : userSign}
+                  {userSign}
                 </div>
               </Flexbox>
-              <Tag color={isNotLoggedIn ? "gray" : "green"} style={{ fontWeight: 600 }}>
-                {isNotLoggedIn ? (
-                  <>
-                    未同步
-                  </>
-                ) : (
-                  <>
-                    已登录
-                  </>
-                )}
+              <Tag color={identity.badge === 'authenticated' ? 'green' : 'gray'} style={{ fontWeight: 600 }}>
+                {identity.label}
               </Tag>
             </Flexbox>
 
             {/* Stats Row with icons */}
-            <Flexbox gap={10} horizontal>
+            {identityState === 'authenticated' ? <Flexbox gap={10} horizontal>
               <StatItem
                 color="var(--lobe-color-success)"
                 icon={Film}
                 label="动画"
-                value={stats?.anime || 0}
+                value={visibleStats?.anime || 0}
               />
               <StatItem
                 color="var(--lobe-color-warning)"
                 icon={Book}
                 label="书籍"
-                value={stats?.books || 0}
+                value={visibleStats?.books || 0}
               />
               <StatItem
                 color="var(--lobe-color-error)"
                 icon={Gamepad2}
                 label="游戏"
-                value={stats?.games || 0}
+                value={visibleStats?.games || 0}
               />
               <StatItem
                 color="var(--lobe-color-info)"
                 icon={Users}
                 label="三次元"
-                value={stats?.real || 0}
+                value={visibleStats?.real || 0}
               />
-            </Flexbox>
+            </Flexbox> : null}
 
             {/* Divider */}
             <div
@@ -316,15 +220,14 @@ const User: React.FC = () => {
 
             {/* Menu Items */}
             <Flexbox gap={2}>
-              <MenuItem icon={CreditCard} onClick={() => {
-                setIsApiKeyModalOpen(true);
+              <MenuItem icon={Cpu} onClick={() => {
                 setPopoverOpen(false);
-              }}>API管理</MenuItem>
-              <MenuItem icon={RefreshCw} onClick={handleSyncCollections} loading={syncLoading}>同步收藏</MenuItem>
+                router.push('/console/models');
+              }}>模型管理</MenuItem>
               <MenuItem icon={Download} onClick={() => {
                 setIsImportModalOpen(true);
                 setPopoverOpen(false);
-              }}>导入数据</MenuItem>
+              }}>添加媒体</MenuItem>
             </Flexbox>
 
             {/* Divider */}
@@ -337,7 +240,7 @@ const User: React.FC = () => {
             />
 
             {/* Login/Logout Button */}
-            {isNotLoggedIn ? (
+            {identity.showLogin ? (
               <Button
                 block
                 icon={<LogIn size={16} />}
@@ -354,7 +257,7 @@ const User: React.FC = () => {
               >
                 登录
               </Button>
-            ) : (
+            ) : identity.showLogout ? (
               <Button
                 block
                 icon={<LogOut size={16} />}
@@ -368,6 +271,10 @@ const User: React.FC = () => {
               >
                 退出登录
               </Button>
+            ) : (
+              <Button block disabled>
+                {identity.label}
+              </Button>
             )}
           </Flexbox>
         }
@@ -377,15 +284,16 @@ const User: React.FC = () => {
         onOpenChange={setPopoverOpen}
       >
         <button
+          aria-label={`${username} · 账户与设置`}
           style={{
             background: 'var(--lobe-color-fill-secondary)',
             border: '1px solid var(--lobe-color-border)',
-            borderRadius: 14,
+            borderRadius: dense ? 10 : 14,
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
-            padding: '10px 16px',
+            gap: dense ? 4 : 12,
+            padding: dense ? '3px 6px' : '10px 16px',
             transition: 'all 0.2s',
             whiteSpace: 'nowrap',
             outline: 'none',
@@ -394,38 +302,37 @@ const User: React.FC = () => {
         >
           <Avatar
             avatar={avatarUrl}
-            size={42}
-            style={{ borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}
+            size={dense ? 26 : 42}
+            style={{
+              borderRadius: dense ? 7 : 12,
+              boxShadow: dense ? 'none' : '0 2px 8px rgba(0,0,0,0.1)',
+            }}
           />
           <Flexbox align="center" gap={6} horizontal style={{ minWidth: 0 }}>
-            <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
-              {loading ? '加载中...' : isNotLoggedIn ? username : error ? '错误' : username}
-            </span>
+            {dense ? null : (
+              <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                {username}
+              </span>
+            )}
             <ChevronDown
-              size={16}
+              size={dense ? 14 : 16}
               style={{ color: 'var(--lobe-color-text-3)', transition: 'transform 0.2s' }}
             />
           </Flexbox>
         </button>
       </Popover>
-      
+
       {/* Login Modal */}
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
         onLoginSuccess={handleLoginSuccess}
       />
-      
+
       {/* Import Modal */}
       <ImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
-      />
-      
-      {/* API Key Modal */}
-      <ApiKeyModal
-        open={isApiKeyModalOpen}
-        onClose={() => setIsApiKeyModalOpen(false)}
       />
     </Flexbox>
   );

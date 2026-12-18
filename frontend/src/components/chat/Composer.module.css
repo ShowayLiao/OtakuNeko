@@ -1,0 +1,834 @@
+.composer {
+  container-type: inline-size;
+  container-name: chat-composer;
+  width: 100%;
+  max-width: calc(var(--chat-reading-width, 800px) + 24px);
+  margin: 0 auto;
+  padding: 0 12px max(12px, env(safe-area-inset-bottom));
+  z-index: 10;
+}
+
+@media (min-width: 640px) {
+  .composer {
+    max-width: calc(var(--chat-reading-width, 800px) + 32px);
+    padding-inline: 16px;
+  }
+}
+
+/*
+ * The slot swaps panels (approval card -> summary) or disappears entirely.
+ * ComposerTopSlot sets the measured pixel height inline so the collapse/expand
+ * animates instead of snapping the composer by a few hundred pixels.
+ */
+.topSlot {
+  height: 0;
+  margin-bottom: 0;
+  overflow: hidden;
+  transition:
+    height 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    margin-bottom 220ms ease;
+}
+
+.topSlot[data-open="true"] {
+  margin-bottom: 8px;
+}
+
+.topSlotContent > * {
+  animation: composer-slot-enter 180ms ease-out;
+}
+
+@keyframes composer-slot-enter {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary, #595959);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Desktop: composer never takes more than ~45% of the viewport; the
+     reference/input region scrolls while the toolbar stays pinned. */
+  max-height: 45dvh;
+  min-height: 96px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 22px;
+  background: var(--ant-color-bg-container, #fff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.card:focus-within {
+  /* 聚焦只轻微加深中性边框：主色留给发送/停止按钮 */
+  border-color: var(--ant-color-text-quaternary, #bfbfbf);
+}
+
+/* Legacy non-agent configuration row (page still renders it without agentMode). */
+.config {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding-bottom: 2px;
+}
+
+.modelSlot,
+.roleSlot {
+  min-width: 0;
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 4px 4px;
+}
+
+.inputRegion {
+  display: flex;
+  min-width: 0;
+}
+
+.textarea {
+  width: 100%;
+  padding: 6px 4px !important;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.toolbarRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-top: 2px;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ant-color-text-secondary, #595959);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.iconButton:hover,
+.iconButtonActive {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+  color: var(--ant-color-text, #1f1f1f);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: 2px;
+}
+
+/* ---- Paid web retrieval toggle (Run-scoped intent in the composer) ---- */
+
+.webRetrieval {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.toolToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ant-color-text-secondary, #595959);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.toolToggle:hover:not(:disabled) {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+  color: var(--ant-color-text, #1f1f1f);
+}
+
+.toolToggleActive {
+  background: var(--ant-color-primary-bg, #e6f4ff);
+  color: var(--ant-color-primary-text, #1677ff);
+}
+
+.toolToggleActive:hover:not(:disabled) {
+  background: var(--ant-color-primary-bg-hover, #bae0ff);
+  color: var(--ant-color-primary-text, #1677ff);
+}
+
+.toolToggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.toolToggle:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: 2px;
+}
+
+.webRetrievalRunState {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  white-space: nowrap;
+}
+
+.addMenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 208px;
+  padding: 4px;
+}
+
+.addMenuItem {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ant-color-text, #1f1f1f);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.addMenuItem:disabled {
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.addMenuItem:not(:disabled):hover {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+}
+
+.addMenuLabel {
+  min-width: 0;
+}
+
+.addMenuHint {
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  white-space: nowrap;
+}
+
+.more {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 999px;
+}
+
+.moreTools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary, #595959);
+}
+
+.send {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0 !important;
+  border-radius: 50%;
+  line-height: 0 !important;
+  transition:
+    background-color 140ms ease,
+    transform 140ms ease;
+}
+
+.send :global(.ant-btn-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  line-height: 0;
+}
+
+.send:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+/* Arrow ⇄ stop crossfade inside the same 36px button node. The click handler
+   switches on Run state immediately; the animation never gates the request. */
+.sendIconSwap {
+  position: relative;
+  display: flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.sendIcon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.sendIconHidden {
+  opacity: 0;
+  transform: scale(0.55);
+}
+
+/* ---- Structured message references (composer + history share these) ---- */
+
+.scrollRegion {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.referenceDetail {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+}
+
+.referenceDetailCollapse {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  cursor: pointer;
+}
+
+.referenceDetailCollapse:hover {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.06));
+  color: var(--ant-color-text, #1f1f1f);
+}
+
+.referenceDetailCollapse:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: 1px;
+}
+
+.referencePreviewRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 20px;
+}
+
+.referencePreviewText {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.referenceDetailTitle {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ant-color-text, #1f1f1f);
+  overflow-wrap: anywhere;
+}
+
+.referenceDetailLabel {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.referenceSourceRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding-right: 20px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.referenceSourceIcon {
+  flex-shrink: 0;
+}
+
+.referenceSourceLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.referenceDetailQuote {
+  margin: 0;
+  padding: 2px 0 2px 8px;
+  border-left: 2px solid var(--ant-color-primary-border, #91caff);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ant-color-text-secondary, #595959);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.referenceDetailQuoteClamped {
+  max-height: 84px;
+  overflow: hidden;
+}
+
+.referenceDetailQuoteExpanded {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.referenceQuoteToggle {
+  align-self: flex-start;
+  margin-top: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ant-color-primary, #1677ff);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.referenceQuoteToggle:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: 2px;
+}
+
+.referenceDetailUnavailable {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.referenceDetailComment {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ant-color-text, #1f1f1f);
+}
+
+.referenceCommentIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.referenceCommentText {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.referenceViewSource {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ant-color-primary, #1677ff);
+  font-size: 11.5px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.referenceViewSource:disabled {
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  cursor: not-allowed;
+}
+
+.referenceViewSource:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: 2px;
+}
+
+/* 评论输入框：外层承担唯一一层边框/圆角/聚焦状态，内部 textarea 不再画边框。 */
+.annotationField {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 8px;
+  background: var(--ant-color-bg-container, #fff);
+  transition: border-color 120ms ease;
+}
+
+.annotationField:hover {
+  border-color: var(--ant-color-text-quaternary, #bfbfbf);
+}
+
+.annotationField:focus-within {
+  border-color: var(--ant-color-primary-border, #91caff);
+}
+
+.annotationFieldIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.annotationFieldTextarea {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 22px;
+  max-height: 120px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  resize: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ant-color-text, #1f1f1f);
+  overflow-y: auto;
+}
+
+.annotationFieldTextarea::placeholder {
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.annotationFieldTextarea:focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+/* 评论编辑器右侧的完成按钮：点按与 Enter 等效，收起引用详情。 */
+.annotationDone {
+  flex-shrink: 0;
+  align-self: center;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ant-color-primary, #1677ff);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.annotationDone:hover {
+  background: var(--ant-color-primary-bg, rgba(22, 119, 255, 0.08));
+}
+
+.annotationDone:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: 1px;
+}
+
+/* 引用缩略图：作品优先使用真实封面，缺失或失败时降级为类型图标。 */
+.referenceThumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.06));
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.referenceThumbChip {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.referenceThumbDetail {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+}
+
+.referenceThumbImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.referenceList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.referenceChip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 32px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 9px;
+  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+  overflow: hidden;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+/* Composer-only entrance for a reference the user just added. The caller owns
+   the id set, so restored drafts, history chips and session switches never
+   animate. Fill-mode keeps the final state without a second render. */
+.referenceChipEnter {
+  animation: reference-chip-in 140ms ease-out both;
+}
+
+@keyframes reference-chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.referenceChip:hover {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.06));
+}
+
+.referenceChip[data-reference-expanded="true"] {
+  border-color: var(--ant-color-primary-border, #91caff);
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.06));
+}
+
+.referenceChip[data-reference-available="false"] {
+  border-style: dashed;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+/*
+ * Keyboard focus: draw the ring inside the chip so it can never be clipped by
+ * the scroll container at the row edges, and only for keyboard users — a mouse
+ * click already communicates state through the expanded accent border.
+ */
+.referenceChip:has(:focus-visible) {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: -1px;
+}
+
+.referenceChipMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 3px 0 5px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.referenceChip[data-reference-expanded="true"] .referenceChipMain {
+  font-weight: 500;
+}
+
+.referenceChipMain:hover {
+  color: var(--ant-color-text, #1f1f1f);
+}
+
+.referenceChipMain:focus-visible,
+.referenceRemove:focus-visible {
+  outline: none;
+}
+
+.referenceRemove:focus-visible {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.06));
+  color: var(--ant-color-text, #1f1f1f);
+  opacity: 1;
+}
+
+.referenceChipTitle {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.referenceChipBadge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+}
+
+.referenceRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-right: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+.referenceRemove:hover {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.06));
+  color: var(--ant-color-text, #1f1f1f);
+  opacity: 1;
+}
+
+.directConnection {
+  display: none;
+}
+
+@container chat-composer (max-width: 480px) {
+  .card {
+    padding-inline: 10px;
+    max-height: 42dvh;
+  }
+
+  .toolbarRow {
+    gap: 4px;
+  }
+
+  .controls {
+    gap: 2px;
+  }
+
+  .directConnection {
+    display: none;
+  }
+
+  /* Collapse secondary tools on narrow containers; approval state, model and
+     send/stop stay visible. */
+  .secondaryTool {
+    display: none;
+  }
+
+  .referenceChipTitle {
+    max-width: 140px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .iconButton,
+  .send,
+  .topSlot {
+    transition: none;
+  }
+
+  .topSlotContent > * {
+    animation: none;
+  }
+
+  .referenceChipEnter {
+    animation: none;
+  }
+
+  .sendIcon {
+    transition: none;
+  }
+}

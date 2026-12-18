@@ -1,0 +1,81 @@
+{
+  "source_contract": "docs/compatibility/service-contracts.md",
+  "captured_from": "otakuneko_backend.http_api.create_app via TestClient",
+  "reference_test": "backend/tests/backend/integration/test_http_media.py",
+  "synthetic_data": true,
+  "database": "temporary isolated SQLite",
+  "capture_scope": "JSON response bodies only; cookies and headers omitted",
+  "responses": {
+    "me": {
+      "display_name": "F0 Fixture",
+      "status": "active",
+      "tenant_id": "2b4c3ee3-2f33-40a1-84db-2d17f400ec35",
+      "user_id": "84686a33-3494-4227-b86b-e9b7e7f3d386"
+    },
+    "library_items": {
+      "items": [
+        {
+          "created_at": "2026-11-16T13:58:29.284271+00:00",
+          "custom_title": null,
+          "entity_kind": "series",
+          "library_item_id": "9a396556-e289-468f-b3e8-1480b445032d",
+          "media_id": "12cb815f-2dc9-4565-9b59-ba611545d62f",
+          "media_title": "Fixture Series",
+          "media_title_source": "local",
+          "media_type": "anime",
+          "notes": null,
+          "owner_id": "84686a33-3494-4227-b86b-e9b7e7f3d386",
+          "rating": null,
+          "revision": 1,
+          "source": "local",
+          "status": "planned",
+          "tags": [
+            "fixture"
+          ],
+          "tenant_id": "2b4c3ee3-2f33-40a1-84db-2d17f400ec35",
+          "updated_at": "2026-11-16T13:58:29.284271+00:00"
+        }
+      ],
+      "next_cursor": null
+    },
+    "progress": {
+      "kind": "episodic",
+      "last_source": "local",
+      "media_id": "12cb815f-2dc9-4565-9b59-ba611545d62f",
+      "owner_id": "84686a33-3494-4227-b86b-e9b7e7f3d386",
+      "payload": {
+        "total_units": 12,
+        "watched_count": 2
+      },
+      "progress_id": "7ede03d5-318f-42d9-b3b4-8d66cc2c92a2",
+      "revision": 1,
+      "tenant_id": "2b4c3ee3-2f33-40a1-84db-2d17f400ec35",
+      "unit_kind": "episode",
+      "updated_at": "2026-11-16T13:58:29.295243+00:00"
+    },
+    "settings": {
+      "revisions": {
+        "default_media_type": null,
+        "language": null,
+        "privacy": null,
+        "provider_preferences": null,
+        "theme": null,
+        "timezone": null,
+        "week_start": null
+      },
+      "settings": {
+        "default_media_type": "anime",
+        "language": "zh-CN",
+        "privacy": {
+          "activity": false,
+          "analytics": false,
+          "memory": false
+        },
+        "provider_preferences": {},
+        "theme": "system",
+        "timezone": "Asia/Shanghai",
+        "week_start": 1
+      }
+    }
+  }
+}

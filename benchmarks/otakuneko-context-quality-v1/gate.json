@@ -1,0 +1,30 @@
+{
+  "schema": "otakuneko-quality-gate/1.0",
+  "suite_id": "otakuneko-context-quality-v1",
+  "gates": {
+    "offline_deterministic": {
+      "min_pass_rate": 1.0,
+      "min_completion": 1.0,
+      "max_failing_cases": 0,
+      "min_usage_coverage": 0.0,
+      "require_repeat_determinism": false
+    },
+    "live_paid": {
+      "min_pass_rate": 1.0,
+      "min_completion": 1.0,
+      "max_failing_cases": 0,
+      "min_usage_coverage": 0.0,
+      "require_provider_request_evidence": true
+    }
+  },
+  "quality": {
+    "schema": "otakuneko-quality-gate/1.0",
+    "severity_policy": "Any wrong-entity write, duplicate side effect, authorization/privacy violation or fabricated citation blocks release.",
+    "required_negative_controls": [
+      "wrong_entity",
+      "duplicate_write",
+      "skipped_confirmation"
+    ],
+    "real_model_evaluation": "NOT RUN: requires separate authorization, explicit cost cap and interleaved control groups."
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q02-data-v1",
+  "scenario": "Q02",
+  "description": "Status changed to finished-only, then the year bound is explicitly retracted but status remains.",
+  "catalog": [
+    {
+      "media_id": "q02-old-finished",
+      "title": "旧约星图",
+      "original_title": "旧约星图",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2012,
+      "release_date": "2012-04-01",
+      "status": "finished",
+      "genres": [
+        "动画",
+        "奇幻"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.5,
+      "vote_count": 120,
+      "overview": "合成作品《旧约星图》(2012)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q02-new-finished",
+      "title": "晨星纪行",
+      "original_title": "晨星纪行",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2018,
+      "release_date": "2018-04-01",
+      "status": "finished",
+      "genres": [
+        "动画",
+        "冒险"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.2,
+      "vote_count": 120,
+      "overview": "合成作品《晨星纪行》(2018)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q02-new-airing",
+      "title": "潮汐回声",
+      "original_title": "潮汐回声",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2024,
+      "release_date": "2024-04-01",
+      "status": "airing",
+      "genres": [
+        "动画",
+        "科幻"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.4,
+      "vote_count": 120,
+      "overview": "合成作品《潮汐回声》(2024)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q02-new-finished-2",
+      "title": "暮色档案",
+      "original_title": "暮色档案",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2025,
+      "release_date": "2025-04-01",
+      "status": "finished",
+      "genres": [
+        "动画",
+        "悬疑"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 8.5,
+      "vote_count": 120,
+      "overview": "合成作品《暮色档案》(2025)，上下文质量基准固定数据。",
+      "external_refs": []
+    }
+  ],
+  "media_search": {
+    "动画档案": [
+      "q02-old-finished",
+      "q02-new-airing",
+      "q02-new-finished",
+      "q02-new-finished-2"
+    ]
+  },
+  "library": [],
+  "progress": [],
+  "expectations": {
+    "q02": {
+      "valid_titles": [
+        "旧约星图",
+        "晨星纪行",
+        "暮色档案"
+      ],
+      "must_include": [
+        "旧约星图"
+      ],
+      "must_exclude": [
+        "潮汐回声"
+      ],
+      "retracted_year": 2015
+    }
+  }
+}

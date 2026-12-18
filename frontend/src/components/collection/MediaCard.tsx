@@ -1,72 +1,111 @@
 import { Tag, ActionIcon, Tooltip } from '@lobehub/ui';
-import { Rss, Plus, Tv, Clock, Film, Book, X } from 'lucide-react';
+import { Rss, Plus, X } from 'lucide-react';
 import { useAppTheme } from '@/components/providers/LobeProvider';
 import BilibiliIcon from './BilibiliIcon';
+import Image from 'next/image';
+import {
+  EMPTY_IMAGE,
+  mediaCardCategoryIcon,
+  mediaCardCover,
+  mediaCardDeleteIconStyle,
+  mediaCardThemeClass,
+  mediaCardTitle,
+} from '@/components/media/mediaCardView';
+import type { CollectionInfo, SubjectCollectionStats, SubjectInfo } from '@/services/bangumiService';
+import type { FormData, Subject as SubjectFormSubject } from '@/components/Modal/types';
 
-// 样式配置表 (Light/Dark 分离，物理隔离)
-const CATEGORY_STYLES: Record<string, { light: string; dark: string }> = {
-  Meal: {
-    light: 'bg-orange-50/90 border-orange-200 text-orange-900',
-    dark:  'bg-orange-500/10 border-orange-400/20 shadow-[0_0_15px_-3px_rgba(249,115,22,0.15)]'
-  },
-  Backlog: {
-    light: 'bg-blue-50/90 border-blue-200 text-blue-900',
-    dark:  'bg-blue-500/10 border-blue-400/20 shadow-[0_0_15px_-3px_rgba(59,130,246,0.15)]'
-  },
-  Reading: {
-    light: 'bg-emerald-50/90 border-emerald-200 text-emerald-900',
-    dark:  'bg-emerald-500/10 border-emerald-400/20 shadow-[0_0_15px_-3px_rgba(16,185,129,0.15)]'
-  },
-  New: {
-    light: 'bg-purple-50/90 border-purple-200 text-purple-900',
-    dark:  'bg-purple-500/10 border-purple-400/20 shadow-[0_0_15px_-3px_rgba(168,85,247,0.15)]'
-  },
-  default: {
-    light: 'bg-white/90 border-gray-200 text-gray-900',
-    dark:  'bg-white/5 border-white/10'
-  }
+type MediaCardSubject = Omit<Partial<SubjectInfo>, 'id' | 'type' | 'collection'> & {
+  id?: number | string;
+  type?: number | string;
+  collection?: SubjectCollectionStats | Partial<CollectionInfo> | null;
+};
+
+export interface MediaCardData extends Omit<MediaCardSubject, 'id' | 'collection'> {
+  id?: number | string;
+  subject?: MediaCardSubject;
+  collection?: Partial<CollectionInfo> | null;
+  title?: string;
+  cover?: string;
+  score?: number;
+  category?: string;
+  time?: string;
+  watch_time?: string;
+  start_time?: string;
+  watch_day?: number;
+}
+
+export const toSubjectFormValues = (data: MediaCardData): Partial<FormData> => {
+  const subject = data.subject ?? data;
+  const collection = data.collection;
+  const subjectId = Number(subject.id ?? data.id ?? subject.source_id ?? 0);
+  const image = subject.images?.large || subject.images?.medium || subject.image || data.cover || '';
+  const formSubject: SubjectFormSubject = {
+    id: subjectId,
+    date: subject.date || '',
+    images: {
+      small: subject.images?.small || '',
+      grid: subject.images?.grid || '',
+      large: image,
+      medium: subject.images?.medium || '',
+      common: subject.images?.common || image,
+    },
+    name: subject.name || data.title || '',
+    name_cn: subject.name_cn || data.title || '',
+    short_summary: subject.summary || '',
+    tags: (subject.tags || []).map((tag) => ({
+      name: tag.name,
+      count: tag.count,
+      total_cont: tag.total_cont ?? 0,
+    })),
+    score: subject.rating?.score || data.score || 0,
+    type: Number(subject.type ?? data.type ?? 0),
+    eps: Number(subject.eps ?? data.eps ?? 0),
+    volumes: Number(subject.volumes ?? 0),
+    source: subject.source || data.source || '',
+  };
+
+  return {
+    id: Number.isFinite(subjectId) ? subjectId : 0,
+    title: formSubject.name_cn || formSubject.name,
+    subject: formSubject,
+    cover: image,
+    collectionType: collection?.type,
+    rate: collection?.rate,
+    comment: collection?.comment,
+    volStatus: collection?.vol_status,
+    epStatus: collection?.ep_status,
+    tags: Array.isArray(collection?.tags) ? collection.tags.join(', ') : undefined,
+  };
+};
+
+export const getMediaCardKey = (data: MediaCardData): string | undefined => {
+  const subject = data.subject ?? data;
+  if (!subject.source || subject.source_id == null) return undefined;
+  return `${subject.source}-${subject.source_id}`;
 };
 
 interface MediaCardProps {
-  data: any;
+  data: MediaCardData;
   category?: string; // 新增：用于决定配色
   variant?: 'compact' | 'standard' | 'large' | 'timeline'; // 定义多种尺寸
-  onOpenDetail?: (data: any) => void;
-  onRSS?: (data: any) => void;
-  onDelete?: (data: any) => void;
+  onOpenDetail?: (data: MediaCardData) => void;
+  onRSS?: (data: MediaCardData) => void;
+  onDelete?: (data: MediaCardData) => void;
   currentHeight?: number; // 传入当前容器高度
 }
 
 export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, onRSS, onDelete, currentHeight }: MediaCardProps) => {
   const { isDarkMode } = useAppTheme();
-  
-  // --- 数据清洗 (逻辑封装在内部) ---
+
+  // 数据清洗与分类配色统一由 mediaCardView 提供（与时间表卡片同源）
   const subject = data.subject || data;
-  const title = subject?.name_cn || subject?.name || data.title;
-  const rawCover = subject?.images?.large || data.cover;
-  // 遇到豆瓣图片，使用本地代理接口
-  const cover = rawCover?.includes('doubanio.com')
-    ? `/api/proxy-image?url=${encodeURIComponent(rawCover)}`
-    : rawCover;
+  const title = mediaCardTitle(data);
+  const cover = mediaCardCover(data);
   const score = subject?.rating?.score || data.score;
   const eps = subject?.eps || 'N/A';
-  const tags = (subject?.tags || []).slice(0, variant === 'compact' ? 1 : 3).map((t: any) => t.name);
-  
-  // 计算分类样式
-  const categoryKey = category || data.category || 'default';
-  const styleConfig = CATEGORY_STYLES[categoryKey] || CATEGORY_STYLES.default;
-  // 根据模式选择对应的样式字符串
-  const activeStyle = isDarkMode ? styleConfig.dark : styleConfig.light;
-  // 组合最终类名
-  const themeClass = `
-    ${activeStyle}
-    backdrop-blur-md
-    border
-    shadow-sm hover:shadow-md
-    rounded-xl
-    overflow-hidden
-    transition-all duration-200
-  `;
+  const tags = (subject?.tags || []).slice(0, variant === 'compact' ? 1 : 3).map((tag) => tag.name);
+  const themeClass = mediaCardThemeClass(category || data.category, isDarkMode);
+  const deleteIconStyle = mediaCardDeleteIconStyle(isDarkMode);
 
   // 尺寸控制逻辑
   const sizeConfig = {
@@ -106,15 +145,8 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
     const heightMode = getHeightMode();
     
     // 选择图标
-    const getCategoryIcon = () => {
-      const category = data.category || 'New';
-      switch (category) {
-        case 'Meal': return <Tv size={heightMode === 'small' ? 12 : 16} />;
-        case 'Backlog': return <Film size={heightMode === 'small' ? 12 : 16} />;
-        case 'Reading': return <Book size={heightMode === 'small' ? 12 : 16} />;
-        default: return <Clock size={heightMode === 'small' ? 12 : 16} />;
-      }
-    };
+    const iconSize = heightMode === 'small' ? 12 : 16;
+    const getCategoryIcon = () => mediaCardCategoryIcon(data.category, iconSize);
     
     // 准备 Tooltip 内容
     const tooltipContent = `${title}${data.time ? ` - ${data.time}` : ''}`;
@@ -134,18 +166,14 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
                 </span>
               </div>
               {onDelete && (
-                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-[var(--ds-motion-panel)]">
                   <ActionIcon
                     icon={X}
                     title="删除"
                     size="small"
                     onClick={handleDelete}
                     variant="borderless"
-                    style={{ 
-                      color: isDarkMode ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.7)',
-                      backgroundColor: 'transparent',
-                      border: 'none'
-                    }}
+                    style={deleteIconStyle}
                   />
                 </div>
               )}
@@ -158,9 +186,13 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
               <div className="flex items-center gap-2">
                 <div className={`w-8 h-8 flex-shrink-0 relative overflow-hidden rounded-full ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
                   {cover ? (
-                    <img 
-                      src={cover} 
-                      alt={title} 
+                    <Image
+                      src={cover || EMPTY_IMAGE}
+                      alt={title || ''}
+                      fill
+                      sizes="32px"
+                      unoptimized
+                      loading="eager"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
@@ -175,18 +207,14 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
                 </span>
               </div>
               {onDelete && (
-                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-[var(--ds-motion-panel)]">
                   <ActionIcon
                     icon={X}
                     title="删除"
                     size="small"
                     onClick={handleDelete}
                     variant="borderless"
-                    style={{ 
-                      color: isDarkMode ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.7)',
-                      backgroundColor: 'transparent',
-                      border: 'none'
-                    }}
+                    style={deleteIconStyle}
                   />
                 </div>
               )}
@@ -199,9 +227,13 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
               {/* 左侧封面 - 3:4 比例 */}
               <div className={`w-12 aspect-[3/4] flex-none relative overflow-hidden ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
                 {cover ? (
-                  <img 
-                    src={cover} 
-                    alt={title} 
+                  <Image
+                    src={cover || EMPTY_IMAGE}
+                    alt={title || ''}
+                    fill
+                    sizes="48px"
+                    unoptimized
+                    loading="eager"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                   />
@@ -224,18 +256,14 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
               
               {/* 删除按钮 */}
               {onDelete && (
-                <div className="p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <div className="p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-[var(--ds-motion-panel)]">
                   <ActionIcon
                     icon={X}
                     title="删除"
                     size="small"
                     onClick={handleDelete}
                     variant="borderless"
-                    style={{ 
-                      color: isDarkMode ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.7)',
-                      backgroundColor: 'transparent',
-                      border: 'none'
-                    }}
+                    style={deleteIconStyle}
                   />
                 </div>
               )}
@@ -248,9 +276,13 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
               <div className="flex items-center gap-2">
                 <div className={`w-8 h-8 flex-shrink-0 relative overflow-hidden rounded-full ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
                   {cover ? (
-                    <img 
-                      src={cover} 
-                      alt={title} 
+                    <Image
+                      src={cover || EMPTY_IMAGE}
+                      alt={title || ''}
+                      fill
+                      sizes="32px"
+                      unoptimized
+                      loading="eager"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
@@ -265,18 +297,14 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
                 </span>
               </div>
               {onDelete && (
-                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-[var(--ds-motion-panel)]">
                   <ActionIcon
                     icon={X}
                     title="删除"
                     size="small"
                     onClick={handleDelete}
                     variant="borderless"
-                    style={{ 
-                      color: isDarkMode ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.7)',
-                      backgroundColor: 'transparent',
-                      border: 'none'
-                    }}
+                    style={deleteIconStyle}
                   />
                 </div>
               )}
@@ -289,7 +317,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
       <Tooltip title={tooltipContent}>
         <div 
           className={`group flex flex-row h-full overflow-hidden cursor-pointer
-                    transition-all duration-300 group-hover:shadow-md z-10 rounded-lg
+                    transition-all duration-[var(--ds-motion-emphasis)] group-hover:shadow-md z-10 rounded-lg
                     ${themeClass}`}
           style={{ width: sizeConfig[variant].width }}
           onClick={() => onOpenDetail?.(data)}
@@ -304,7 +332,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
   return (
     <div 
       className={`group flex flex-col h-full overflow-hidden cursor-pointer
-                    transition-all duration-200 hover:shadow-md
+                    transition-all duration-[var(--ds-motion-panel)] hover:shadow-md
                     ${themeClass}`}
       style={{ width: sizeConfig[variant].width }}
       onClick={() => onOpenDetail?.(data)}
@@ -312,9 +340,13 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
       {/* 封面区域 */}
       <div className="aspect-[2/3] w-full relative overflow-hidden">
         {cover ? (
-          <img 
-            src={cover} 
-            alt={title} 
+          <Image
+            src={cover || EMPTY_IMAGE}
+            alt={title || ''}
+            fill
+            sizes="(max-width: 768px) 50vw, 180px"
+            unoptimized
+            loading="eager"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
@@ -334,7 +366,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
                         flex flex-col items-center justify-center gap-3 py-3
                         ${isDarkMode ? 'bg-gray-900/70 backdrop-blur-sm border-l border-white/10' : 'bg-white/60 backdrop-blur-sm border-l border-black/10'}
                         transform-gpu will-change-transform transform translate-x-full group-hover:translate-x-0 
-                        transition-transform duration-300 cubic-bezier(0.2, 0, 0, 1)`}>
+                        transition-transform duration-[var(--ds-motion-emphasis)] [transition-timing-function:var(--ds-ease-out)]`}>
 
           {/* B站搜索 */}
           <ActionIcon
@@ -344,7 +376,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
             size={variant === 'compact' ? 'small' : 'middle'}
             onClick={handleSearch}
             variant="outlined"
-            style={{ color: isDarkMode ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.8)' }}
+            style={{ color: 'var(--ds-text-primary)' }}
           />
 
           {/* 订阅 RSS */}
@@ -355,7 +387,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
             size={variant === 'compact' ? 'small' : 'middle'}
             onClick={handleRSS}
             variant="outlined"
-            style={{ color: isDarkMode ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.8)' }}
+            style={{ color: 'var(--ds-text-primary)' }}
           />
 
           {/* 更多/详情 (底部) */}
@@ -366,7 +398,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
               glass
               size="small"
               variant="outlined"
-              style={{ color: isDarkMode ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.6)' }}
+              style={{ color: 'var(--ds-text-secondary)' }}
               // 这里不需要 onClick，因为点击空白处本身就会触发卡片的 onOpenDetail
             />
           </div>
@@ -386,7 +418,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
           {sizeConfig[variant].showTags && (
             <div className="flex flex-wrap gap-1">
               {tags.map((tag: string, index: number) => (
-                <Tag key={index} size="small" style={{ opacity: 0.8, fontSize: '10px', height: '20px', backgroundColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' }}>
+                <Tag key={index} size="small" style={{ opacity: 0.8, fontSize: '10px', height: '20px', backgroundColor: 'var(--ds-surface-hover)' }}>
                   {tag}
                 </Tag>
               ))}

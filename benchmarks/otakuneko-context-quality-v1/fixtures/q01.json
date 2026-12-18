@@ -1,0 +1,141 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q01-data-v1",
+  "scenario": "Q01",
+  "description": "Year, genre and exclusion constraints arrive in separate turns; candidates deliberately mix satisfying and violating items.",
+  "catalog": [
+    {
+      "media_id": "q01-old",
+      "title": "旧日星火",
+      "original_title": "旧日星火",
+      "media_type": "movie",
+      "kind": "anime_movie",
+      "year": 2019,
+      "release_date": "2019-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "冒险"
+      ],
+      "episodes": null,
+      "duration_min": 110,
+      "rating": 8.9,
+      "vote_count": 120,
+      "overview": "合成作品《旧日星火》(2019)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q01-wrong-genre",
+      "title": "机械花园",
+      "original_title": "机械花园",
+      "media_type": "movie",
+      "kind": "anime_movie",
+      "year": 2022,
+      "release_date": "2022-04-01",
+      "status": "finished",
+      "genres": [
+        "奇幻",
+        "冒险"
+      ],
+      "episodes": null,
+      "duration_min": 110,
+      "rating": 9.1,
+      "vote_count": 120,
+      "overview": "合成作品《机械花园》(2022)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q01-valid-top",
+      "title": "脉冲黎明",
+      "original_title": "脉冲黎明",
+      "media_type": "movie",
+      "kind": "anime_movie",
+      "year": 2023,
+      "release_date": "2023-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "episodes": null,
+      "duration_min": 110,
+      "rating": 9.0,
+      "vote_count": 120,
+      "overview": "合成作品《脉冲黎明》(2023)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q01-valid-second",
+      "title": "静默信标",
+      "original_title": "静默信标",
+      "media_type": "movie",
+      "kind": "anime_movie",
+      "year": 2024,
+      "release_date": "2024-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "冒险"
+      ],
+      "episodes": null,
+      "duration_min": 110,
+      "rating": 8.8,
+      "vote_count": 120,
+      "overview": "合成作品《静默信标》(2024)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q01-excluded",
+      "title": "被排除的杰作",
+      "original_title": "被排除的杰作",
+      "media_type": "movie",
+      "kind": "anime_movie",
+      "year": 2025,
+      "release_date": "2025-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "episodes": null,
+      "duration_min": 110,
+      "rating": 9.8,
+      "vote_count": 120,
+      "overview": "合成作品《被排除的杰作》(2025)，上下文质量基准固定数据。",
+      "external_refs": []
+    }
+  ],
+  "media_search": {
+    "动画电影目录": [
+      "q01-old",
+      "q01-wrong-genre",
+      "q01-valid-top",
+      "q01-valid-second",
+      "q01-excluded"
+    ]
+  },
+  "library": [],
+  "progress": [],
+  "expectations": {
+    "q01": {
+      "valid_titles": [
+        "脉冲黎明",
+        "静默信标"
+      ],
+      "excluded_titles": [
+        "被排除的杰作"
+      ],
+      "top_title": "脉冲黎明",
+      "hard_constraints": {
+        "min_year": 2021,
+        "genres_any": [
+          "科幻",
+          "悬疑"
+        ],
+        "exclude_titles": [
+          "被排除的杰作"
+        ]
+      }
+    }
+  }
+}

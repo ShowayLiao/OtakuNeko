@@ -1,0 +1,32 @@
+{
+  "schema": "cache-benchmark-gate/1.0",
+  "suite_id": "cache-long-v1",
+  "gates": {
+    "offline_deterministic": {
+      "min_pass_rate": 1.0,
+      "min_completion": 1.0,
+      "max_failing_cases": 0,
+      "min_usage_coverage": 1.0
+    },
+    "live_paid": {
+      "min_pass_rate": 1.0,
+      "min_completion": 1.0,
+      "max_failing_cases": 0,
+      "min_usage_coverage": 0.5
+    }
+  },
+  "min_pass_rate": 1.0,
+  "min_completion": 1.0,
+  "max_failing_cases": 0,
+  "min_usage_coverage": 0.0,
+  "live": {
+    "max_cases": 7,
+    "max_total_tokens": 3000000,
+    "max_output_tokens": 128,
+    "warmup": 1,
+    "request_interval_ms": 100
+  },
+  "trajectory": {
+    "require_identical": false
+  }
+}

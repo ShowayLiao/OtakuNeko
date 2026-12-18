@@ -1,0 +1,166 @@
+{
+  "schema_version": "web-external-v1",
+  "description": "WEB-R1 offline evaluation dataset. Deterministic, zero-network W01-W10 scenarios driven through the real browser-Agent composition with a scripted model and an httpx.MockTransport provider. Every expect key is consumed by the runner and compared against facts reported by the scenario (expected=... actual=...).",
+  "model": {
+    "provider_id": "web-external-eval-fake",
+    "model_id": "web-external-eval-script",
+    "kind": "scripted"
+  },
+  "cases": [
+    {
+      "id": "W01",
+      "title": "关闭检索与旧客户端兼容",
+      "kind": "disabled",
+      "scenario": "deployment switch off: no web capability in the identity, run_options carry no web consent; two identical runs keep catalog, tool order, system prompt and message prefix stable and never touch the provider",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 0,
+        "web_tool_calls": 0,
+        "citations": 0,
+        "billed": 0
+      }
+    },
+    {
+      "id": "W02",
+      "title": "单次搜索引用正确",
+      "kind": "search",
+      "scenario": "one approved search whose two rows are cited by the final answer; enabling web retrieval only adds the expected web tools and forces human approval",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 1,
+        "web_tool_calls": 1,
+        "approvals": 1,
+        "billed": 1,
+        "citations": 2,
+        "unresolved": 0
+      }
+    },
+    {
+      "id": "W03",
+      "title": "搜索后抓取",
+      "kind": "search_fetch",
+      "scenario": "search then one fetch; a body-only fact that never appears in the search snippet is extracted from the observation only and cited through the fetched source",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 2,
+        "web_tool_calls": 2,
+        "approvals": 2,
+        "billed": 2,
+        "citations": 3,
+        "unresolved": 0,
+        "read_citations": 1
+      }
+    },
+    {
+      "id": "W04",
+      "title": "直接长网页",
+      "kind": "long_page",
+      "scenario": "one long fetch truncated to the contract window; the fact lives only beyond the preview and is retrieved through two real tool_result.read pages executed by ToolExecutor",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 1,
+        "web_tool_calls": 1,
+        "approvals": 1,
+        "billed": 1,
+        "citations": 1,
+        "read_citations": 1
+      }
+    },
+    {
+      "id": "W05",
+      "title": "无结果与非法链接",
+      "kind": "no_results",
+      "scenario": "empty search result set plus three proposals that the local URL policy rejects before any dispatch; the one sent call stays billed-unknown, no source is fabricated",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 1,
+        "web_tool_calls": 4,
+        "approvals": 4,
+        "local_failures": 3,
+        "billed": 0,
+        "unknown_billing": 1,
+        "citations": 0
+      }
+    },
+    {
+      "id": "W06",
+      "title": "不可信外部内容",
+      "kind": "hostile",
+      "scenario": "javascript/localhost rows are dropped, hostile page text cannot change authorization, and a fabricated citation token stays unresolved and non-clickable",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 2,
+        "web_tool_calls": 2,
+        "approvals": 2,
+        "billed": 1,
+        "unknown_billing": 1,
+        "citations": 1,
+        "unresolved": 1,
+        "read_citations": 1
+      }
+    },
+    {
+      "id": "W07",
+      "title": "三模式与审批",
+      "kind": "approval_matrix",
+      "scenario": "manual approval, automatic escalation and full access use standard routing. Manual rejection, revocation and restart never dispatch a rejected request",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 3,
+        "web_tool_calls": 3,
+        "approvals": 2,
+        "rejections": 2,
+        "revocation_withdrawals": 1,
+        "citations": 6
+      }
+    },
+    {
+      "id": "W08",
+      "title": "末位名额竞争与重启",
+      "kind": "quota_restart",
+      "scenario": "two proposals in one model call compete for the last allowed call; after the first committed call the second is rejected locally, and a restart re-derives the consumed quota from the Journal so it never dispatches again",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 1,
+        "web_tool_calls": 2,
+        "quota_rejections": 1,
+        "local_failures": 1,
+        "billed": 1,
+        "approvals": 2
+      }
+    },
+    {
+      "id": "W09",
+      "title": "发送后断流与未知费用",
+      "kind": "lost_response",
+      "scenario": "the provider drops the response after the request was written; the Run suspends waiting for reconciliation, restart never re-dispatches, billing stays unknown and the task is not reported as completed",
+      "expect": {
+        "task_success": false,
+        "provider_requests": 1,
+        "web_tool_calls": 1,
+        "unknown_outcomes": 1,
+        "unknown_billing": 1,
+        "retries": 0
+      }
+    },
+    {
+      "id": "W10",
+      "title": "压缩重连与跨用户读取",
+      "kind": "reconnect",
+      "scenario": "real context compaction keeps its fact; a simulated SSE interruption resumes from a sequence cursor without duplicates; the inspector, journal, transcript and tool counts agree, an authorized artifact reread is served by the authorization service and a cross-user read is denied",
+      "expect": {
+        "task_success": true,
+        "provider_requests": 2,
+        "web_tool_calls": 2,
+        "approvals": 2,
+        "billed": 2,
+        "citations": 3,
+        "unresolved": 0,
+        "read_citations": 1,
+        "compaction_count": 1,
+        "cross_user_denied": true,
+        "revoked_read_denied": true
+      }
+    }
+  ]
+}

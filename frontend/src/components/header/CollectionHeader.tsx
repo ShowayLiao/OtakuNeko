@@ -1,191 +1,259 @@
-"use client";
+'use client';
 
-import {Header} from './Header';
-import { useAppTheme } from '@/components/providers/LobeProvider';
-import { Segmented, ActionIcon, Icon } from '@lobehub/ui';
-import SearchBar from './SearchBar';
-import { Bookmark, Film, Book, Gamepad2, Users, Filter, LayoutGrid } from 'lucide-react';
-import { useState } from 'react';
-import { Dropdown } from 'antd';
-import type { MenuProps } from 'antd';
+import { Segmented, Icon } from '@lobehub/ui';
+import { Button, Dropdown, Popover, theme, type MenuProps } from 'antd';
+import {
+  ArrowUpDown,
+  Book,
+  Bookmark,
+  CheckSquare,
+  ChevronDown,
+  Film,
+  Gamepad2,
+  LayoutGrid,
+  Plus,
+  SlidersHorizontal,
+  Users,
+} from 'lucide-react';
+import { useMemo } from 'react';
 
-interface CollectionHeaderProps {
+import { Header } from '@/components/header/Header';
+import SearchBar from '@/components/header/SearchBar';
+import type { MediaDensity, MediaViewMode } from '@/components/media/MediaPosterGrid';
+import type { LibraryStatus } from '@/services/v2/types';
+
+export interface CollectionHeaderProps {
   onSearch?: (value: string) => void;
-  onViewModeChange?: (mode: 'grid' | 'list') => void;
-  
-  // 🔥 核心：接收父组件传来的当前筛选值
+
   filterValue: string;
-  // 🔥 核心：通知父组件改变筛选值
   onFilterChange: (value: string) => void;
-  
-  // 状态筛选相关
+
   statusValue?: string;
   onStatusChange?: (value: string) => void;
-  
-  // 排序相关
+
+  sortValue?: string;
   onSortChange?: (value: string) => void;
+
+  density?: MediaDensity;
+  onDensityChange?: (value: MediaDensity) => void;
+  viewMode?: MediaViewMode;
+  onViewModeChange?: (value: MediaViewMode) => void;
+
+  totalCount?: number;
+  onAddWork?: () => void;
+
+  selectionMode?: boolean;
+  onToggleSelectionMode?: () => void;
 }
 
-export default function CollectionHeader({ 
-  onSearch, 
-  onViewModeChange, 
-  filterValue, 
+/** Type filter values are the ones the collections page already understands. */
+const TYPE_OPTIONS = [
+  { value: 'all', label: '全部', icon: <Icon icon={LayoutGrid} /> },
+  { value: 'anime', label: '动画', icon: <Icon icon={Film} /> },
+  { value: 'books', label: '书籍', icon: <Icon icon={Book} /> },
+  { value: 'games', label: '游戏', icon: <Icon icon={Gamepad2} /> },
+  { value: 'real', label: '三次元', icon: <Icon icon={Users} /> },
+];
+
+const STATUS_FILTERS: Array<{ value: string; status: LibraryStatus | null; label: string }> = [
+  { value: 'all', status: null, label: '全部' },
+  { value: 'watching', status: 'in_progress', label: '在看' },
+  { value: 'planned', status: 'planned', label: '想看' },
+  { value: 'on_hold', status: 'on_hold', label: '搁置' },
+  { value: 'completed', status: 'completed', label: '已看' },
+  { value: 'dropped', status: 'dropped', label: '放弃' },
+];
+
+const SORT_OPTIONS = [
+  { value: 'updated_at', label: '最近更新' },
+  { value: 'created_at', label: '收藏时间' },
+  { value: 'rating', label: '我的评分' },
+];
+
+const DENSITY_OPTIONS: Array<{ value: MediaDensity; label: string }> = [
+  { value: 'compact', label: '紧凑' },
+  { value: 'standard', label: '标准' },
+  { value: 'large', label: '大海报' },
+];
+
+/**
+ * Collections header. Built on the shared `<Header>` so the page keeps the same
+ * left/center/right rhythm as the rest of the app; only the controls inside the
+ * center slot are collection specific.
+ */
+export default function CollectionHeader({
+  onSearch,
+  filterValue,
   onFilterChange,
   statusValue = 'all',
   onStatusChange,
-  onSortChange
+  sortValue = 'updated_at',
+  onSortChange,
+  density = 'standard',
+  onDensityChange,
+  viewMode = 'poster',
+  onViewModeChange,
+  totalCount,
+  onAddWork,
+  selectionMode = false,
+  onToggleSelectionMode,
 }: CollectionHeaderProps) {
-  const { primaryColor } = useAppTheme();
-  // 搜索框使用SearchBar组件内部的状态管理和防抖功能
+  const { token } = theme.useToken();
 
-  // 排序选项配置
-  const sortOptions = [
-    { value: 'updated_at', label: '更新时间' },
-    { value: 'rate', label: '用户评分' },
-    { value: 'score', label: '网站得分' },
-    { value: 'date', label: '日期' },
-  ];
+  const statusSegmented = useMemo(
+    () => STATUS_FILTERS.map((option) => ({ value: option.value, label: option.label })),
+    [],
+  );
 
-  // 排序菜单配置
-  const items: MenuProps['items'] = sortOptions.map((option) => ({
+  const statusMenu: MenuProps['items'] = STATUS_FILTERS.map((option) => ({
     key: option.value,
     label: option.label,
-    onClick: () => {
-      onSortChange?.(option.value);
-    },
   }));
 
-  // 菜单项点击处理函数
-  const handleMenuClick: MenuProps['onClick'] = (e) => {
-    onSortChange?.(e.key);
-  };
+  const sortLabel = SORT_OPTIONS.find((option) => option.value === sortValue)?.label ?? '最近更新';
+  const sortMenu: MenuProps['items'] = SORT_OPTIONS.map((option) => ({
+    key: option.value,
+    label: option.label,
+  }));
+
+  const viewPanel = (
+    <div className="ch-view-panel">
+      <div className="ch-view-panel__label">浏览模式</div>
+      <Segmented
+        block
+        size="small"
+        value={viewMode}
+        onChange={(value) => onViewModeChange?.(value as MediaViewMode)}
+        options={[
+          { value: 'poster', label: '海报' },
+          { value: 'list', label: '列表' },
+        ]}
+      />
+      <div className="ch-view-panel__label">海报密度</div>
+      <Segmented
+        block
+        size="small"
+        value={density}
+        onChange={(value) => onDensityChange?.(value as MediaDensity)}
+        options={DENSITY_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+      />
+      <div className="ch-view-panel__hint">
+        {DENSITY_OPTIONS.find((option) => option.value === density)?.label} ·{' '}
+        {viewMode === 'poster' ? '海报墙' : '列表'}
+      </div>
+      {onToggleSelectionMode ? (
+        <Button
+          size="small"
+          block
+          icon={<CheckSquare size={14} />}
+          onClick={() => {
+            onToggleSelectionMode();
+          }}
+        >
+          {selectionMode ? '退出批量选择' : '批量选择'}
+        </Button>
+      ) : null}
+    </div>
+  );
 
   return (
     <div className="w-full">
       <Header
         leftArea={
-          <div className="flex items-center gap-3">
-            <Bookmark size={20} style={{ color: primaryColor }} />
-            <span className="text-xl font-bold font-sans tracking-tight" style={{ color: primaryColor }}>
-              我的收藏
-            </span>
+          <div
+            className="ch-title"
+            title={totalCount === undefined ? '我的收藏' : `我的收藏 · 共 ${totalCount} 部作品`}
+          >
+            <Bookmark size={20} style={{ color: token.colorPrimary }} />
+            <span style={{ color: token.colorPrimary }}>我的收藏</span>
           </div>
         }
         centerArea={
-          <div style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              
-              {/* --- 筛选器核心组件 --- */}
-              <Segmented
-                // 🔥 1. 绑定父组件传下来的值 (受控)
-                value={filterValue} 
-                
-                // 🔥 2. 类型断言修复报错
-                onChange={(value) => {
-                  onFilterChange?.(value as string); 
-                }}
-                
-                options={[
-                  {
-                    icon: <Icon icon={LayoutGrid} />,
-                    label: '全部',
-                    value: 'all',
-                  },
-                  {
-                    icon: <Icon icon={Film} />,
-                    label: '动画',
-                    value: 'anime',
-                  },
-                  {
-                    icon: <Icon icon={Book} />,
-                    label: '书籍',
-                    value: 'books', // 注意：这里传出去的是 'books'，page.tsx 里记得映射到 'manga'
-                  },
-                  {
-                    icon: <Icon icon={Gamepad2} />,
-                    label: '游戏',
-                    value: 'games',
-                  },
-                  {
-                    icon: <Icon icon={Users} />,
-                    label: '三次元',
-                    value: 'real',
-                  },
-                ]}
-              />
-              
-              
-            </div>
-            
-            {/* --- 状态筛选组件 --- */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="ch-center">
+            <Segmented
+              value={filterValue}
+              onChange={(value) => onFilterChange(value as string)}
+              options={TYPE_OPTIONS}
+            />
+
+            <div className="ch-status">
               <Segmented
                 value={statusValue}
-                onChange={(value) => {
-                  onStatusChange?.(value as string);
-                }}
-                options={[
-                  {
-                    label: '全部',
-                    value: 'all',
-                  },
-                  {
-                    label: '在看',
-                    value: 'watching',
-                  },
-                  {
-                    label: '想看',
-                    value: 'planned',
-                  },
-                  {
-                    label: '搁置',
-                    value: 'on_hold',
-                  },
-                  {
-                    label: '已看',
-                    value: 'completed',
-                  },
-                ]}
+                onChange={(value) => onStatusChange?.(value as string)}
+                options={statusSegmented}
               />
-              <Dropdown 
-                menu={{ 
-                  items, 
-                  onClick: handleMenuClick,
-                  title: "排序方式"
-                }} 
-                trigger={['click']}
-              >
-                <button 
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--lobe-color-border)',
-                    background: 'var(--lobe-color-bg-container)',
-                    color: 'var(--lobe-color-text-primary)',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s'
-                  }}
-                  title="排序方式"
-                >
-                  <Filter size={18} />
-                </button>
-              </Dropdown>
             </div>
-            
-            <div style={{ marginLeft: 'auto' }}>
-              <SearchBar 
-                placeholder="搜索 ACG 作品..." 
-                enableShortKey 
+
+            {onStatusChange ? (
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: statusMenu,
+                  selectable: true,
+                  selectedKeys: [statusValue],
+                  onClick: ({ key }) => onStatusChange(key),
+                }}
+              >
+                <Button className="ch-status-compact" size="small" icon={<ChevronDown size={14} />}>
+                  {STATUS_FILTERS.find((option) => option.value === statusValue)?.label ?? '全部'}
+                </Button>
+              </Dropdown>
+            ) : null}
+
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: sortMenu,
+                selectable: true,
+                selectedKeys: [sortValue],
+                onClick: ({ key }) => onSortChange?.(key),
+              }}
+            >
+              <button
+                type="button"
+                className="ch-icon-button"
+                title={`排序方式：${sortLabel}`}
+                aria-label={`排序方式：${sortLabel}`}
+              >
+                <ArrowUpDown aria-hidden size={18} />
+              </button>
+            </Dropdown>
+
+            <Popover trigger="click" placement="bottomRight" content={viewPanel} arrow={false}>
+              <button type="button" className="ch-icon-button" title="视图设置" aria-label="视图设置">
+                <SlidersHorizontal aria-hidden size={18} />
+              </button>
+            </Popover>
+
+            {onToggleSelectionMode ? (
+              <button
+                type="button"
+                className="ch-icon-button"
+                onClick={onToggleSelectionMode}
+                title={selectionMode ? '退出批量选择' : '批量选择'}
+                aria-label={selectionMode ? '退出批量选择' : '批量选择'}
+                aria-pressed={selectionMode}
+              >
+                <CheckSquare aria-hidden size={18} />
+              </button>
+            ) : null}
+
+            <div className="ch-spacer" />
+
+            {onAddWork ? (
+              <Button className="ch-add" icon={<Plus size={16} />} onClick={onAddWork}>
+                <span className="ch-add__label">添加作品</span>
+              </Button>
+            ) : null}
+
+            <div className="ch-search">
+              <SearchBar
+                onSearch={(value) => onSearch?.(value)}
+                debounceDelay={400}
+                placeholder="搜索我的收藏…"
                 shortKey="k"
-                onSearch={onSearch}
-                debounceDelay={500}
-                // 建议加上 allowClear 方便用户一键清除
-                allowClear 
-                style={{ width: 240 }}
+                allowClear
+                style={{ width: '100%' }}
               />
             </div>
           </div>

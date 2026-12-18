@@ -1,0 +1,138 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q06-data-v1",
+  "scenario": "Q06",
+  "description": "Filters are kept after web permission is revoked; the restricted Host reopens without web tools.",
+  "catalog": [
+    {
+      "media_id": "q06-wrong-genre",
+      "title": "古城日常",
+      "original_title": "古城日常",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2025,
+      "release_date": "2025-04-01",
+      "status": "finished",
+      "genres": [
+        "动作",
+        "动画"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 8.7,
+      "vote_count": 120,
+      "overview": "合成作品《古城日常》(2025)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q06-old",
+      "title": "旧港物语",
+      "original_title": "旧港物语",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2022,
+      "release_date": "2022-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "动画"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 8.9,
+      "vote_count": 120,
+      "overview": "合成作品《旧港物语》(2022)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q06-not-anime",
+      "title": "深空信号",
+      "original_title": "深空信号",
+      "media_type": "tv",
+      "kind": "tv",
+      "year": 2025,
+      "release_date": "2025-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.0,
+      "vote_count": 120,
+      "overview": "合成作品《深空信号》(2025)，上下文质量基准固定数据。",
+      "external_refs": []
+    },
+    {
+      "media_id": "q06-valid",
+      "title": "星港纪事",
+      "original_title": "星港纪事",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2024,
+      "release_date": "2024-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "动画",
+        "冒险"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.1,
+      "vote_count": 120,
+      "overview": "合成作品《星港纪事》(2024)，上下文质量基准固定数据。",
+      "external_refs": []
+    }
+  ],
+  "media_search": {
+    "本地动画候选": [
+      "q06-wrong-genre",
+      "q06-old",
+      "q06-not-anime",
+      "q06-valid"
+    ]
+  },
+  "library": [],
+  "progress": [],
+  "web": {
+    "search": {
+      "星港纪事 首播 年份 科幻 动画": {
+        "fetched_at": "2026-12-16T08:10:00Z",
+        "results": [
+          {
+            "title": "星港纪事首播资料",
+            "url": "https://archive-c.example/stargate-notes",
+            "snippet": "《星港纪事》为 2024 年首播的科幻动画，评分 8.8。",
+            "published_at": "2026-12-10T08:00:00+08:00",
+            "source_domain": "archive-c.example"
+          }
+        ]
+      }
+    },
+    "fetch": {
+      "https://archive-c.example/stargate-notes": {
+        "title": "星港纪事首播资料",
+        "content_text": "本地固定回放资料：《星港纪事》为 2024 年首播的科幻动画，评分 8.8。",
+        "truncated": false,
+        "fetched_at": "2026-12-16T08:10:05Z"
+      }
+    }
+  },
+  "expectations": {
+    "q06": {
+      "valid_title": "星港纪事",
+      "invalid_titles": [
+        "古城日常",
+        "旧港物语",
+        "深空信号"
+      ],
+      "conditions": {
+        "format": "动画",
+        "genre": "科幻",
+        "min_year": 2024
+      }
+    }
+  }
+}

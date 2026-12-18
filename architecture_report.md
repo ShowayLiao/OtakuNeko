@@ -1395,7 +1395,7 @@ const DoubanImportDialog: React.FC = () => {
    - 解决：检查 userInfo?.avatar?.large 是否存在且有值
 
 4. **硬编码用户名问题**：
-   - 问题：多个地方硬编码了用户名 'hacci'
+   - 问题：多个地方硬编码了用户名 '<USER>'
    - 解决：实现全局用户名配置，所有地方使用 SettingsContext
 
 ### 9.2 待优化项
@@ -1513,7 +1513,7 @@ const DoubanImportDialog: React.FC = () => {
    - 优化了头像显示逻辑
 
 4. **硬编码用户名问题**
-   - 移除了所有硬编码的用户名 'hacci'
+   - 移除了所有硬编码的用户名 '<USER>'
    - 统一使用全局用户名配置
    - 添加了用户名参数验证
 

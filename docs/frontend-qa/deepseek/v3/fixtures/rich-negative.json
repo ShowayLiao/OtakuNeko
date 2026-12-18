@@ -1,0 +1,100 @@
+{
+  "description": "Rich Content v2 非法样例。解析/校验必须 ok=false（块级降级），不得导致解析器崩溃或吞掉相邻正文。",
+  "cases": [
+    {
+      "name": "unknown_type",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"VideoPlayer\",\"src\":\"https://example.com/a.mp4\"}}",
+      "expect": {"ok": false, "error": "unknown_type"}
+    },
+    {
+      "name": "wrong_spec_version",
+      "line": ":::otaku-ui-v2 {\"specVersion\":3,\"root\":{\"type\":\"Text\",\"text\":\"x\"}}",
+      "expect": {"ok": false, "error": "version_invalid"}
+    },
+    {
+      "name": "invalid_json",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{",
+      "expect": {"ok": false, "error": "json_invalid"}
+    },
+    {
+      "name": "http_image_blocked",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Image\",\"url\":\"http://evil.example.com/x.jpg\",\"alt\":\"x\"}}",
+      "expect": {"ok": false, "error": "url_blocked"}
+    },
+    {
+      "name": "extra_field_rejected",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Heading\",\"text\":\"标题\",\"html\":\"<b>not allowed</b>\"}}",
+      "expect": {"ok": false, "error": "field_unknown"}
+    },
+    {
+      "name": "media_missing_title",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaCollection\",\"items\":[{\"provider\":\"tmdb\",\"provider_id\":\"603\",\"media_type\":\"movie\",\"source_name\":\"TMDB\"}]}}",
+      "expect": {"ok": false, "error": "field_required"}
+    },
+    {
+      "name": "media_blank_source_name_rejected",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaCollection\",\"items\":[{\"provider\":\"tmdb\",\"provider_id\":\"603\",\"media_type\":\"movie\",\"title\":\"黑客帝国\",\"source_name\":\"   \"}]}}",
+      "expect": {"ok": false, "error": "field_invalid"}
+    },
+    {
+      "name": "truncated_media_json_not_repaired",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaCollection\",\"items\":[{\"provider\":\"tmdb\",\"provider_id\":\"603\",\"media_type\":\"movie\",\"title\":\"黑客帝国\",\"source_name\":\"TMDB",
+      "expect": {"ok": false, "error": "json_invalid"}
+    },
+    {
+      "name": "incomplete_root_with_trailing_char_not_repaired",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Text\",\"text\":\"x\"} trailing",
+      "expect": {"ok": false, "error": "json_invalid"}
+    },
+    {
+      "name": "extra_field_with_trailing_char_still_rejected",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Text\",\"text\":\"x\",\"html\":\"<b>x</b>\"}}}",
+      "expect": {"ok": false, "error": "field_unknown"}
+    },
+    {
+      "name": "media_bad_rating_scale",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaCollection\",\"items\":[{\"provider\":\"tmdb\",\"provider_id\":\"603\",\"media_type\":\"movie\",\"title\":\"黑客帝国\",\"source_name\":\"TMDB\",\"rating\":{\"value\":87,\"scale\":100,\"source\":\"TMDB\"}}]}}",
+      "expect": {"ok": false, "error": "field_invalid"}
+    },
+    {
+      "name": "datatable_shorthand_row_width_mismatch",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"DataTable\",\"columns\":[\"列一\",\"列二\"],\"rows\":[[\"只有一个值\"]]}}",
+      "expect": {"ok": false, "error": "field_invalid"}
+    },
+    {
+      "name": "person_profile_invalid_fact_type",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"PersonProfile\",\"name\":\"示例人物\",\"facts\":[42]}}",
+      "expect": {"ok": false, "error": "field_invalid"}
+    },
+    {
+      "name": "ambiguous_option_value_source",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"first\",\"multiple\":false,\"options\":[{\"value\":\"same\",\"label\":\"A\"}]},{\"type\":\"ChoiceGroup\",\"id\":\"second\",\"multiple\":false,\"options\":[{\"value\":\"same\",\"label\":\"B\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"same\"]}]}}",
+      "expect": {"ok": false, "error": "source_invalid"}
+    },
+    {
+      "name": "depth_exceeded",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Stack\",\"children\":[{\"type\":\"Text\",\"text\":\"deep\"}]}]}]}]}]}]}]}}",
+      "expect": {"ok": false, "error": "depth_exceeded"}
+    },
+    {
+      "name": "bad_button_action",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Button\",\"label\":\"提交\",\"action\":\"submitAnswer\",\"sources\":[\"genre\"]}}",
+      "expect": {"ok": false, "error": "field_invalid"}
+    },
+    {
+      "name": "dangling_source",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"multiple\":false,\"options\":[{\"value\":\"a\",\"label\":\"A\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"missing\"]}]}}",
+      "expect": {"ok": false, "error": "source_invalid"}
+    },
+    {
+      "name": "multiple_default_invalid",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"multiple\":false,\"options\":[{\"value\":\"a\",\"label\":\"A\"},{\"value\":\"b\",\"label\":\"B\"}],\"defaultValue\":[\"a\",\"b\"]}}",
+      "expect": {"ok": false, "error": "field_invalid"}
+    },
+    {
+      "name": "script_url_blocked",
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Image\",\"url\":\"javascript:alert(1)\",\"alt\":\"x\"}}",
+      "expect": {"ok": false, "error": "url_blocked"}
+    }
+  ]
+}

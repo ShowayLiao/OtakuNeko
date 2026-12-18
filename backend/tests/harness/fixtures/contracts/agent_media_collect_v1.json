@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "contract": "agent-media-collect-v1",
+  "capability_id": "otakuneko.library_collect",
+  "capability_version": "1.0.0",
+  "tool_name": "library_collect",
+  "action_id": "write",
+  "permission_requirement": "library.collect",
+  "approval_policy_ref": "library-collect-v1",
+  "effect_class": "write",
+  "risk_class": "medium",
+  "timeout_seconds": 60.0,
+  "retry_class": "no_retry",
+  "idempotency_requirement": "required",
+  "concurrency_class": "serial",
+  "reconciliation_mode": "query",
+  "input_bounds_bytes": 65536,
+  "input": {
+    "provider": "bangumi",
+    "entity_type": "subject",
+    "external_id": "622288",
+    "status": "planned",
+    "request_key": "collect-fixture-1"
+  },
+  "output": {
+    "media_id": "media-fixture-1",
+    "library_item_id": "library-item-fixture-1",
+    "reused_media": false,
+    "materialization": "created",
+    "completeness": "complete",
+    "library_item": {
+      "media_id": "media-fixture-1",
+      "status": "planned",
+      "rating": null,
+      "notes": null,
+      "tags": [],
+      "revision": 1
+    }
+  },
+  "error_codes": {
+    "invalid_external_ref": "invalid_arguments",
+    "invalid_request": "invalid_arguments",
+    "invalid_library_item": "invalid_arguments",
+    "invalid_arguments": "invalid_arguments",
+    "unknown_provider": "invalid_arguments",
+    "unsupported": "invalid_arguments",
+    "storage_policy_blocked": "invalid_arguments",
+    "not_found": "not_found",
+    "source_disabled": "upstream_unavailable",
+    "provider_unavailable": "upstream_unavailable",
+    "provider_capability_unavailable": "upstream_unavailable",
+    "media_materialization_failed": "upstream_unavailable",
+    "request_key_reused": "conflict",
+    "request_in_progress": "conflict",
+    "duplicate_library_item": "conflict",
+    "permission_denied": "permission_denied",
+    "authentication_required": "authentication_required"
+  }
+}

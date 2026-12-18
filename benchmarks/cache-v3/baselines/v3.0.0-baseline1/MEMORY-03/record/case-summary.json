@@ -1,0 +1,152 @@
+{
+  "case_id": "MEMORY-03",
+  "duration_ms": 140,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：MEMORY-03-2。推荐时应避开套路化异世界、降智冲突和注水集数。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "讨厌"
+      },
+      "arguments_digest": "sha256:2fb1a1778d19b7ea420dd75a8ee5d9f684de6d6ace85125727b5d6a546b1bc9b",
+      "attempt": 1,
+      "capability_id": "memory_search",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:e18cf996587cd131d4aa5cda291073d03482196657bfc048f7756066a6ba56f9",
+      "invocation_id": "inv-95ab9aa72d2f1b881e25e3f0052d05e304f58dcc15ad7778bd522a564764ff48",
+      "run_id": "run-45940844feba4d9f900901ecefe8963c",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:2af8a30b4c894b0aff9ebf5030d9d3d96425945964fadac609e3adb380738951",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1666892,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 2460,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 140,
+    "effects_applied": 0,
+    "event_count": 12,
+    "failed_tool_calls": 0,
+    "input_tokens": 3140,
+    "model_calls": 3,
+    "output_tokens": 120,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 4,
+    "successful_tool_calls": 1,
+    "tool_calls": 1,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-2b665474a1514167985dd7a4e1990b72",
+      "run_id": "run-45940844feba4d9f900901ecefe8963c"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-d0501941132b42299bc4bec21f82a502",
+      "run_id": "run-45940844feba4d9f900901ecefe8963c"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "assistant",
+          "source_kind": "session_history",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-035c6ae6628546ae9af647537607c6fe",
+      "run_id": "run-b3329c55d8e44a03b8c12a3fa7d5b56d"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-45940844feba4d9f900901ecefe8963c",
+    "run-b3329c55d8e44a03b8c12a3fa7d5b56d"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-a77486bf735e4b99b1b110b6bef31544",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-95ab9aa72d2f1b881e25e3f0052d05e304f58dcc15ad7778bd522a564764ff48",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

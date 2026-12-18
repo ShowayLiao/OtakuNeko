@@ -1,0 +1,47 @@
+{
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Warning: [antd: Image] `rootClassName` is deprecated. Please use `classNames.root` instead.",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED"
+  ],
+  "pageErrors": [],
+  "failedRequests": [
+    "GET https://127.0.0.1:3100/api/v2/agent/events/snapshot :: net::ERR_ABORTED",
+    "GET https://127.0.0.1:3100/api/v2/agent/web-retrieval/config :: net::ERR_ABORTED",
+    "GET https://127.0.0.1:3100/api/v2/agent/sessions?limit=50 :: net::ERR_ABORTED",
+    "GET https://127.0.0.1:3100/api/v2/features :: net::ERR_FAILED",
+    "GET https://127.0.0.1:3100/api/v2/agent/web-retrieval/config :: net::ERR_FAILED",
+    "GET https://127.0.0.1:3100/api/v2/agent/events/snapshot :: net::ERR_FAILED",
+    "GET https://127.0.0.1:3100/api/v2/features :: net::ERR_FAILED",
+    "GET https://127.0.0.1:3100/api/v2/agent/events/snapshot :: net::ERR_FAILED",
+    "POST https://127.0.0.1:3100/api/v2/agent/models/capabilities :: net::ERR_ABORTED",
+    "GET https://127.0.0.1:3100/api/v2/features :: net::ERR_FAILED",
+    "GET https://127.0.0.1:3100/api/v2/features :: net::ERR_FAILED",
+    "GET https://127.0.0.1:3100/api/v2/agent/events/snapshot :: net::ERR_FAILED",
+    "GET https://127.0.0.1:3100/api/v2/agent/events/snapshot :: net::ERR_FAILED"
+  ],
+  "unexpectedApiRequests": [
+    "GET /api/v2/agent/web-retrieval/config",
+    "GET /api/v2/agent/events/snapshot",
+    "GET /api/v2/features",
+    "GET /api/v2/agent/web-retrieval/config",
+    "GET /api/v2/agent/events/snapshot",
+    "GET /api/v2/features",
+    "GET /api/v2/agent/events/snapshot",
+    "GET /api/v2/features",
+    "GET /api/v2/features",
+    "GET /api/v2/agent/events/snapshot",
+    "GET /api/v2/agent/events/snapshot"
+  ]
+}

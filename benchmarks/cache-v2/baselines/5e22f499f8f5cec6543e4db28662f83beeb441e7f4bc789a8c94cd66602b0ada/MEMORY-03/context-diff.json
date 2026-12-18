@@ -1,0 +1,174 @@
+{
+  "schema_version": "context-diff/1.0",
+  "diffs": [
+    {
+      "entries": [
+        {
+          "component_id": "instruction:instruction:base:sha256:1f4876cf8c27396c#1",
+          "status": "unchanged",
+          "previous_index": 0,
+          "current_index": 0,
+          "previous_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "current_sha256": "651a56f5b51438a233c2549a0efb305007c56e4e2c664e3227af03372f08f7c9",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:user#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 1,
+          "previous_sha256": null,
+          "current_sha256": "d19d98649f15c6ce578b517da25d3492f43524a6482b52ca3a58ff7feed3b6e6",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "session_history:run-<id>:assistant#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 2,
+          "previous_sha256": null,
+          "current_sha256": "0ab33fae3d6d3791456bca3e93e777faa289b6a40c4f8fa7cdd17de9312a4846",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-MEMORY-03-turn-1#1",
+          "status": "added",
+          "previous_index": null,
+          "current_index": 3,
+          "previous_sha256": null,
+          "current_sha256": "a72c74adb3a9c6d0a13525b374845c831793448e17a09cde6866e9e9fe99f6ac",
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:anime:search",
+          "status": "moved",
+          "previous_index": 8,
+          "current_index": 4,
+          "previous_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "current_sha256": "0b023b3a46f32fa53cb802c5c425d0c4b47e3327006826848a7c3e003eb6176c",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:memory_search:search",
+          "status": "moved",
+          "previous_index": 9,
+          "current_index": 5,
+          "previous_sha256": "ef5243d40ef1fa2fa55b772032afe67cadcbc4dd3f880a21281224cc83632955",
+          "current_sha256": "ef5243d40ef1fa2fa55b772032afe67cadcbc4dd3f880a21281224cc83632955",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "tool_definition:synthetic:write",
+          "status": "moved",
+          "previous_index": 10,
+          "current_index": 6,
+          "previous_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "current_sha256": "811ccf327292d427f310f8978f74e1d91540e986a209361dcebea791ecf70fcf",
+          "moved": true,
+          "modified": false
+        },
+        {
+          "component_id": "user_input:input:bench-MEMORY-03-turn-0#1",
+          "status": "removed",
+          "previous_index": 1,
+          "current_index": null,
+          "previous_sha256": "d19d98649f15c6ce578b517da25d3492f43524a6482b52ca3a58ff7feed3b6e6",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "model_output:model-9d4a936788874d5f9cf110c7baddf3c9#1",
+          "status": "removed",
+          "previous_index": 2,
+          "current_index": null,
+          "previous_sha256": "40dd58ba54c81454a05bc11f5068935c930f1260b6e14a0fde30a28f47724e0b",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_result:inv-<id>#1",
+          "status": "removed",
+          "previous_index": 3,
+          "current_index": null,
+          "previous_sha256": "3525b5c02862d0e8d2fb7fd4b2fa13ca11be0c22fff019de87d3b2c55a86b30d",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_result:inv-<id>#2",
+          "status": "removed",
+          "previous_index": 4,
+          "current_index": null,
+          "previous_sha256": "dc120f78374f7c74bdf2e65cffc52758e7ffb8b2282e7e584cfe8c205aec7be2",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "model_output:model-f2d2cde2227e45c9856c6e57cf51af99#1",
+          "status": "removed",
+          "previous_index": 5,
+          "current_index": null,
+          "previous_sha256": "eb2b75debcb7691182e40661c61c861b3a1b19867be3641841dbb90d9c11f088",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_result:inv-<id>#3",
+          "status": "removed",
+          "previous_index": 6,
+          "current_index": null,
+          "previous_sha256": "22194541cb7a56b4c1e936d2e5c8e33277b36eafe88bf171472861e893d35465",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        },
+        {
+          "component_id": "tool_result:inv-<id>#4",
+          "status": "removed",
+          "previous_index": 7,
+          "current_index": null,
+          "previous_sha256": "f3ddd0bc40f6b2fd0041752238a4bf9925f8fae77428ef627c1b5f2146a81928",
+          "current_sha256": null,
+          "moved": false,
+          "modified": false
+        }
+      ],
+      "counts": {
+        "added": 3,
+        "removed": 7,
+        "modified": 0,
+        "moved": 3,
+        "unchanged": 1
+      },
+      "identical": false,
+      "first_divergence_index": 1,
+      "stable_prefix_length": 1,
+      "previous_digest": "f56722b222630a93f8d610230b055823fafe16d528637c383b50301876e7c41c",
+      "current_digest": "53457aad92dc135a6418d4d757ec13b62d370b09afee8fed80fa2a39c52e3cd7",
+      "previous": {
+        "turn_index": 0,
+        "call_index": 2,
+        "request_sha256": "25dfdc9807471c4f9cd27d169cdc839d06b119226a58cd0565cd0b7415433c4e"
+      },
+      "current": {
+        "turn_index": 1,
+        "call_index": 0,
+        "request_sha256": "23ca40fcc460b6736a9521dcb996f9c864a34ea69992b59236c27920fd9e7c4d"
+      },
+      "from_turn": 0,
+      "to_turn": 1,
+      "summary": "first divergence at component index 1 (stable prefix 1); added=3 removed=7 modified=0 moved=3 unchanged=1"
+    }
+  ]
+}

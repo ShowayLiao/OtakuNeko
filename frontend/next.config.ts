@@ -6,9 +6,13 @@ const nextConfig: NextConfig = {
   // 这会让 Next.js 构建时自动分析依赖，只打包必要文件，大幅减小 Docker 体积
   // ---------------------------------------------------------
   output: "standalone",
+  // Give Playwright an isolated dev build so it can run beside a developer's
+  // existing Next.js server without sharing the .next/dev lock.
+  distDir: process.env.PLAYWRIGHT_TEST === "1" ? ".next-playwright" : ".next",
 
   /* config options here */
   reactCompiler: true,
+  devIndicators: process.env.PLAYWRIGHT_TEST === "1" ? false : undefined,
   
   images: {
     remotePatterns: [
@@ -27,23 +31,10 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // ---------------------------------------------------------
-  // 2. 优化修改：API 地址动态化
-  // 本地开发时默认连 localhost:8000
-  // Docker 部署时，可以通过环境变量 API_PROXY_URL=http://backend:8000 来指定内部地址
-  // ---------------------------------------------------------
-  async rewrites() {
-    const apiUrl = process.env.API_PROXY_URL || 'http://localhost:8000';
-    
-    console.log(`[Next.js Rewrite] Proxying /api to: ${apiUrl}`);
-    
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${apiUrl}/api/:path*`,
-      },
-    ];
-  },
+  // `/api/v2/*` is proxied by `src/app/api/[...path]/route.ts` (and
+  // `server.mjs`) instead of a rewrite: a rewrite changes the upstream Host,
+  // which breaks the backend's exact Host/Origin CSRF check, and it cannot
+  // distinguish a local browser from a remote one for setup/session routes.
 };
 
 export default nextConfig;

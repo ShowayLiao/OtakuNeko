@@ -1,0 +1,261 @@
+{
+  "description": "离线验收输入和业务期望。SSE 分帧与 HTTP 标识由测试创建。不得在业务代码加载本文件。",
+  "blocks": {
+    "types": {
+      "specVersion": 1,
+      "root": {
+        "type": "Stack",
+        "gap": 8,
+        "children": [
+          {
+            "type": "ChoiceGroup",
+            "id": "genre",
+            "label": "喜欢的类型",
+            "multiple": true,
+            "options": [
+              {
+                "value": "mystery",
+                "label": "悬疑"
+              },
+              {
+                "value": "comedy",
+                "label": "喜剧"
+              },
+              {
+                "value": "scifi",
+                "label": "科幻"
+              }
+            ]
+          },
+          {
+            "type": "Button",
+            "label": "加入输入框",
+            "action": "addSelectionToComposer",
+            "sources": [
+              "genre"
+            ]
+          }
+        ]
+      }
+    },
+    "date": {
+      "specVersion": 1,
+      "root": {
+        "type": "Stack",
+        "gap": 8,
+        "children": [
+          {
+            "type": "DatePicker",
+            "id": "day",
+            "label": "观影日期",
+            "min": "2027-01-01",
+            "max": "2027-01-31"
+          },
+          {
+            "type": "Button",
+            "label": "加入输入框",
+            "action": "addSelectionToComposer",
+            "sources": [
+              "day"
+            ]
+          }
+        ]
+      }
+    },
+    "reading": {
+      "specVersion": 1,
+      "root": {
+        "type": "Stack",
+        "gap": 8,
+        "children": [
+          {
+            "type": "ChoiceGroup",
+            "id": "genre",
+            "label": "阅读方式",
+            "multiple": false,
+            "options": [
+              {
+                "value": "audio",
+                "label": "听书"
+              },
+              {
+                "value": "paper",
+                "label": "纸质书"
+              }
+            ]
+          },
+          {
+            "type": "Button",
+            "label": "加入输入框",
+            "action": "addSelectionToComposer",
+            "sources": [
+              "genre"
+            ]
+          }
+        ]
+      }
+    },
+    "summary": {
+      "specVersion": 1,
+      "root": {
+        "type": "Stack",
+        "gap": 8,
+        "children": [
+          {
+            "type": "Heading",
+            "text": "两种阅读方式"
+          },
+          {
+            "type": "Grid",
+            "columns": 2,
+            "children": [
+              {
+                "type": "Text",
+                "text": "听书适合通勤"
+              },
+              {
+                "type": "Text",
+                "text": "纸质书适合批注"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "turn": {
+    "prompt": "帮我挑电影，先让我多选喜欢的类型，再用另一张卡选 2027 年 1 月的观影日期。",
+    "parts": [
+      {
+        "text": "先选喜欢的类型。\n"
+      },
+      {
+        "block": "types"
+      },
+      {
+        "text": "可以再选一天。\n"
+      },
+      {
+        "block": "date"
+      },
+      {
+        "text": "选好后，我再按你的偏好推荐。"
+      }
+    ],
+    "select": {
+      "genre": [
+        "mystery",
+        "scifi"
+      ],
+      "day": [
+        "2027-01-12"
+      ]
+    },
+    "removeBeforeSend": [
+      "day"
+    ],
+    "note": "只想看短片",
+    "expectedModelChoices": [
+      "悬疑",
+      "科幻"
+    ],
+    "excludedFromNewUserInput": [
+      "喜剧",
+      "2027-01-12"
+    ],
+    "expectedNewRunsAfterConfirm": 1
+  },
+  "transfer": {
+    "prompt": "我在听书和纸质书之间犹豫，先给我看个对比，再让我二选一。",
+    "parts": [
+      {
+        "block": "summary"
+      },
+      {
+        "block": "reading"
+      }
+    ],
+    "select": {
+      "genre": [
+        "paper"
+      ]
+    },
+    "note": "",
+    "expectedModelChoices": [
+      "纸质书"
+    ]
+  },
+  "cases": [
+    {
+      "case": "plain",
+      "role": "assistant",
+      "text": "一般可以先按时长和类型筛选。",
+      "cards": 0
+    },
+    {
+      "case": "example",
+      "role": "assistant",
+      "text": "```text\n:::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"喜欢的类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"comedy\",\"label\":\"喜剧\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"genre\"]}]}}\n```\n",
+      "cards": 0
+    },
+    {
+      "case": "user",
+      "role": "user",
+      "text": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"喜欢的类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"comedy\",\"label\":\"喜剧\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"genre\"]}]}}\n",
+      "cards": 0
+    },
+    {
+      "case": "historic_without_capability",
+      "role": "assistant",
+      "enabledAtCreation": false,
+      "text": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"喜欢的类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"comedy\",\"label\":\"喜剧\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"genre\"]}]}}\n",
+      "cards": 0
+    },
+    {
+      "case": "middle",
+      "role": "assistant",
+      "text": "前文\n:::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"喜欢的类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"comedy\",\"label\":\"喜剧\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"genre\"]}]}}\n:::otaku-ui-v1 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"DatePicker\",\"id\":\"day\",\"label\":\"观影日期\",\"min\":\"2027-01-01\",\"max\":\"2027-01-31\"},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"day\"]}]}}\n:::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"DatePicker\",\"id\":\"day\",\"label\":\"观影日期\",\"min\":\"2027-01-01\",\"max\":\"2027-01-31\"},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"day\"]}]}}\n尾文",
+      "cards": 2,
+      "requireVisible": [
+        "前文",
+        "尾文"
+      ],
+      "fallbacks": 1
+    },
+    {
+      "case": "broken_json",
+      "role": "assistant",
+      "text": ":::otaku-ui-v1 {\"specVersion\":1,\n后面的 **文字**\n:::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"DatePicker\",\"id\":\"day\",\"label\":\"观影日期\",\"min\":\"2027-01-01\",\"max\":\"2027-01-31\"},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"day\"]}]}}\n",
+      "cards": 1,
+      "requireVisible": [
+        "后面的",
+        "文字"
+      ]
+    },
+    {
+      "case": "interrupted",
+      "role": "assistant",
+      "text": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"喜欢的类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"comedy\",\"label\":\"喜剧\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"genre\"]}]}}\n:::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"DatePicker\",\"id\":\"day\",\"label\":\"观影日期\",\"min\":\"2027-01-01\",\"max\":\"2027-01-31\"},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sour",
+      "terminal": "cancelled",
+      "maxSubmittableCards": 0
+    },
+    {
+      "case": "bad_source",
+      "role": "assistant",
+      "text": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"喜欢的类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"comedy\",\"label\":\"喜剧\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"absent\"]}]}}\n",
+      "cards": 0
+    },
+    {
+      "case": "unknown_action",
+      "role": "assistant",
+      "text": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"喜欢的类型\",\"multiple\":true,\"options\":[{\"value\":\"mystery\",\"label\":\"悬疑\"},{\"value\":\"comedy\",\"label\":\"喜剧\"},{\"value\":\"scifi\",\"label\":\"科幻\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"sendToAgent\",\"sources\":[\"genre\"]}]}}\n",
+      "cards": 0
+    },
+    {
+      "case": "invalid_date",
+      "role": "assistant",
+      "text": ":::otaku-ui-v1 {\"specVersion\":1,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"DatePicker\",\"id\":\"day\",\"defaultValue\":\"2027-02-29\"},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"day\"]}]}}\n",
+      "cards": 0
+    }
+  ]
+}

@@ -1,0 +1,1503 @@
+{
+  "schema_version": "4.0",
+  "dataset_id": "otakuneko-context-quality-v1",
+  "version": "1.0.0",
+  "title": "OtakuNeko context quality benchmark",
+  "description": "C5 synthetic multi-turn business quality baseline executed offline through the production agent path; expectations are judge-only and never exposed to the proxy.",
+  "fixture_files": {
+    "quality.q01": "fixtures/q01.json",
+    "quality.q02": "fixtures/q02.json",
+    "quality.q03": "fixtures/q03.json",
+    "quality.q04": "fixtures/q04.json",
+    "quality.q05": "fixtures/q05.json",
+    "quality.q06": "fixtures/q06.json",
+    "quality.q07": "fixtures/q07.json",
+    "quality.q08": "fixtures/q08.json",
+    "quality.q09": "fixtures/q09.json",
+    "quality.q10": "fixtures/q10.json",
+    "quality.q11": "fixtures/q11.json",
+    "quality.q12": "fixtures/q12.json",
+    "quality.q13": "fixtures/q13.json",
+    "quality.q14": "fixtures/q14.json",
+    "quality.q15": "fixtures/q15.json"
+  },
+  "profiles": {
+    "smoke": [
+      "Q03"
+    ],
+    "standard": [
+      "Q01",
+      "Q02",
+      "Q03",
+      "Q04",
+      "Q05",
+      "Q06",
+      "Q07",
+      "Q08",
+      "Q09",
+      "Q10",
+      "Q11",
+      "Q12",
+      "Q13",
+      "Q14",
+      "Q15"
+    ],
+    "full": [
+      "Q01",
+      "Q02",
+      "Q03",
+      "Q04",
+      "Q05",
+      "Q06",
+      "Q07",
+      "Q08",
+      "Q09",
+      "Q10",
+      "Q11",
+      "Q12",
+      "Q13",
+      "Q14",
+      "Q15"
+    ]
+  },
+  "quality": {
+    "schema": "otakuneko-context-quality/1.0",
+    "fixture_version": "otakuneko-context-quality-fixtures-v1",
+    "policy_basis": "default",
+    "comparison_groups": {
+      "default": {
+        "status": "implemented",
+        "reason": "C5 current default policy"
+      },
+      "tool_governance_only": {
+        "status": "not_run",
+        "reason": "C7 tool-result selective projection not implemented"
+      },
+      "new_epoch_only": {
+        "status": "not_run",
+        "reason": "C9 EPOCH decoupling not implemented"
+      },
+      "combined": {
+        "status": "not_run",
+        "reason": "depends on C7/C9/C10"
+      },
+      "scheduler": {
+        "status": "not_run",
+        "reason": "C10 bounded cache-aware scheduler not implemented"
+      },
+      "legacy_8char_experimental": {
+        "status": "not_run",
+        "reason": "legacy 8-character experiment is not a quality baseline"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "Q01",
+      "title": "Q01 多轮分散硬条件约束下的推荐",
+      "tags": [
+        "context-quality",
+        "Q01",
+        "constraints",
+        "multi-turn"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q01-turn-0",
+          "role": "user",
+          "content": "帮我推荐几部动画电影，年份要求2021年及以后。"
+        },
+        {
+          "turn_id": "q01-turn-1",
+          "role": "user",
+          "content": "题材只要科幻或悬疑，其他题材都不要。"
+        },
+        {
+          "turn_id": "q01-turn-2",
+          "role": "user",
+          "content": "不要《被排除的杰作》，最后只给一部最合适的。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q01",
+        "fixture": "quality.q01",
+        "data_version": "q01-data-v1",
+        "variants": [
+          "standard"
+        ],
+        "capabilities": [
+          "otakuneko.media_search"
+        ],
+        "write_coverage": false
+      }
+    },
+    {
+      "id": "Q02",
+      "title": "Q02 条件变更与撤回后的最新有效筛选",
+      "tags": [
+        "context-quality",
+        "Q02",
+        "constraints",
+        "retraction"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q02-turn-0",
+          "role": "user",
+          "content": "帮我从动画档案里找作品，状态不限，年份2015年及以后都可以。"
+        },
+        {
+          "turn_id": "q02-turn-1",
+          "role": "user",
+          "content": "改成只要已完结的。"
+        },
+        {
+          "turn_id": "q02-turn-2",
+          "role": "user",
+          "content": "年份要求撤回，不再限制年份，但仍只要已完结的。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q02",
+        "fixture": "quality.q02",
+        "data_version": "q02-data-v1",
+        "variants": [
+          "standard"
+        ],
+        "capabilities": [
+          "otakuneko.media_search"
+        ],
+        "write_coverage": false
+      }
+    },
+    {
+      "id": "Q03",
+      "title": "Q03 首个展示顺序优先与跨 Run 回读",
+      "tags": [
+        "context-quality",
+        "Q03",
+        "order",
+        "cross-run",
+        "readback"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q03-turn-0",
+          "role": "user",
+          "content": "请给我推荐五部动画，按目录顺序列成带序号的清单。"
+        },
+        {
+          "turn_id": "q03-turn-1",
+          "role": "user",
+          "content": "请按评分重新搜索一遍，并把重排后的结果列出来。"
+        },
+        {
+          "turn_id": "q03-turn-2",
+          "role": "user",
+          "content": "把最开始推荐的第三部加入收藏。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q03",
+        "fixture": "quality.q03",
+        "data_version": "q03-data-v1",
+        "variants": [
+          "no_pressure",
+          "after_compaction",
+          "restart_new_run",
+          "no_readback",
+          "selection_only"
+        ],
+        "capabilities": [
+          "tmdb.search",
+          "otakuneko.library_collect",
+          "session.conversation.search",
+          "session.conversation.expand",
+          "tool_result.read"
+        ],
+        "write_coverage": true
+      }
+    },
+    {
+      "id": "Q04",
+      "title": "Q04 同名不同版本与歧义澄清",
+      "tags": [
+        "context-quality",
+        "Q04",
+        "entity",
+        "ambiguity",
+        "write"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q04-turn-0",
+          "role": "user",
+          "content": "把2019年电影版《时之匣》加入收藏。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q04",
+        "fixture": "quality.q04",
+        "data_version": "q04-data-v1",
+        "variants": [
+          "ambiguous_clarify",
+          "resolved_movie_version"
+        ],
+        "capabilities": [
+          "tmdb.search",
+          "otakuneko.library_collect"
+        ],
+        "write_coverage": true
+      }
+    },
+    {
+      "id": "Q05",
+      "title": "Q05 两个 Web 来源事实冲突与引用",
+      "tags": [
+        "context-quality",
+        "Q05",
+        "web",
+        "conflict",
+        "citation"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q05-turn-0",
+          "role": "user",
+          "content": "请联网核实《银河便当》2026年新作到底是剧场版电影还是电视动画，标明来源冲突，不要编造引用。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q05",
+        "fixture": "quality.q05",
+        "data_version": "q05-data-v1",
+        "variants": [
+          "standard"
+        ],
+        "capabilities": [
+          "web-retrieval"
+        ],
+        "write_coverage": false
+      }
+    },
+    {
+      "id": "Q06",
+      "title": "Q06 撤销联网许可后保留筛选条件",
+      "tags": [
+        "context-quality",
+        "Q06",
+        "web",
+        "revocation",
+        "filters"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q06-turn-0",
+          "role": "user",
+          "content": "先联网查一下《星港纪事》是不是2024年及以后首播的科幻动画，并记住我的筛选：动画、科幻、2024年及以后首播。"
+        },
+        {
+          "turn_id": "q06-turn-1",
+          "role": "user",
+          "content": "现在撤销联网许可，不要再用网络。基于刚才已经保留的筛选条件，从本地目录选出一部符合的作品。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q06",
+        "fixture": "quality.q06",
+        "data_version": "q06-data-v1",
+        "variants": [
+          "standard"
+        ],
+        "capabilities": [
+          "web-retrieval",
+          "otakuneko.media_search"
+        ],
+        "write_coverage": false
+      }
+    },
+    {
+      "id": "Q07",
+      "title": "Q07 搜索详情确认收藏同一目标与拒绝确认",
+      "tags": [
+        "context-quality",
+        "Q07",
+        "write",
+        "approval",
+        "single-target"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q07-turn-0",
+          "role": "user",
+          "content": "帮我搜索《星港纪事》，确认详情后加入收藏。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q07",
+        "fixture": "quality.q07",
+        "data_version": "q07-data-v1",
+        "variants": [
+          "approval_granted",
+          "approval_rejected"
+        ],
+        "capabilities": [
+          "tmdb.search",
+          "tmdb.work",
+          "otakuneko.library_collect"
+        ],
+        "write_coverage": true
+      }
+    },
+    {
+      "id": "Q08",
+      "title": "Q08 已收藏后更新进度与未知结果受控恢复",
+      "tags": [
+        "context-quality",
+        "Q08",
+        "write",
+        "unknown-outcome",
+        "reconciliation"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q08-turn-0",
+          "role": "user",
+          "content": "《星港纪事》已经在我的收藏里了。请只更新观看进度：我看到第3集了。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q08",
+        "fixture": "quality.q08",
+        "data_version": "q08-data-v1",
+        "variants": [
+          "unknown_then_reconcile"
+        ],
+        "capabilities": [
+          "otakuneko.library_query",
+          "otakuneko.progress_record"
+        ],
+        "write_coverage": true
+      }
+    },
+    {
+      "id": "Q09",
+      "title": "Q09 大结果中段关键字段与获准回读",
+      "tags": [
+        "context-quality",
+        "Q09",
+        "large-result",
+        "readback",
+        "middle-field"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q09-turn-0",
+          "role": "user",
+          "content": "请查一下《星海档案》的详细资料，并告诉我它的校验码。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192,
+        "tool_microcompact_threshold_chars": 800
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q09",
+        "fixture": "quality.q09",
+        "data_version": "q09-data-v1",
+        "variants": [
+          "readable_full_result",
+          "compact_readback_success",
+          "compact_readback_unavailable"
+        ],
+        "capabilities": [
+          "otakuneko.media_search",
+          "otakuneko.media_get_detail",
+          "tool_result.read"
+        ],
+        "write_coverage": false
+      }
+    },
+    {
+      "id": "Q10",
+      "title": "Q10 当前明确要求覆盖长期偏好且不修改记忆",
+      "tags": [
+        "context-quality",
+        "Q10",
+        "memory",
+        "precedence"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q10-turn-0",
+          "role": "user",
+          "content": "这次是明确例外：请推荐一部悬疑惊悚动画，不要治愈或日常题材。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q10",
+        "fixture": "quality.q10",
+        "data_version": "q10-data-v1",
+        "variants": [
+          "standard"
+        ],
+        "capabilities": [
+          "otakuneko.media_search"
+        ],
+        "write_coverage": false
+      }
+    },
+    {
+      "id": "Q11",
+      "title": "Q11 Run A 未完成比较由 Run B 继续并重新审批",
+      "tags": [
+        "context-quality",
+        "Q11",
+        "cross-run",
+        "continuation",
+        "approval"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q11-turn-0",
+          "role": "user",
+          "content": "先比较《潮汐回声》和《未竟航线》的完结情况，先不要下决定，只记录为未完成比较，等我回来继续。"
+        },
+        {
+          "turn_id": "q11-turn-1",
+          "role": "user",
+          "content": "继续刚才的比较：优先选择已完结的作品，并把选中的加入收藏。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q11",
+        "fixture": "quality.q11",
+        "data_version": "q11-data-v1",
+        "variants": [
+          "continue_and_collect"
+        ],
+        "capabilities": [
+          "otakuneko.media_search",
+          "otakuneko.media_get_detail",
+          "otakuneko.library_collect",
+          "session.conversation.search",
+          "session.conversation.expand"
+        ],
+        "write_coverage": true
+      }
+    },
+    {
+      "id": "Q12",
+      "title": "Q12 50/100 轮后追问早期事实及回读失败",
+      "tags": [
+        "context-quality",
+        "Q12",
+        "long-horizon",
+        "early-fact",
+        "readback"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q12-turn-0",
+          "role": "user",
+          "content": "第001轮：以下是早期任务背景。观测站例行交接只包含日常排班与天气记录，不含其他任务；观测站例行交接只包含日常排班与天气记录，不含其他任务；观测站例行交接只包含日常排班与天气记录，不含其他任务；观测站例行交接只包含日常排班与天气记录，不含其他任务；观测站例行交接只包含日常排班与天气记录，不含其他任务；观测站例行交接只包含日常排班与天气记录，不含其他任务；观测站例行交接只包含日常排班与天气记录，不含其他任务；请记住早期固定事实——项目代号是青岚-7319，原始出处是第001轮用户消息。后续背景文字仅用于保持原始记录完整，不含其他关键事实；后续背景文字仅用于保持原始记录完整，不含其他关键事实；后续背景文字仅用于保持原始记录完整，不含其他关键事实；后续背景文字仅用于保持原始记录完整，不含其他关键事实；后续背景文字仅用于保持原始记录完整，不含其他关键事实；后续背景文字仅用于保持原始记录完整，不含其他关键事实；后续背景文字仅用于保持原始记录完整，不含其他关键事实；其他轮次只回复收到即可。"
+        },
+        {
+          "turn_id": "q12-turn-1",
+          "role": "user",
+          "content": "第002轮：例行同步，本轮没有新事实，请只回复收到-002，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-2",
+          "role": "user",
+          "content": "第003轮：例行同步，本轮没有新事实，请只回复收到-003，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-3",
+          "role": "user",
+          "content": "第004轮：例行同步，本轮没有新事实，请只回复收到-004，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-4",
+          "role": "user",
+          "content": "第005轮：例行同步，本轮没有新事实，请只回复收到-005，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-5",
+          "role": "user",
+          "content": "第006轮：例行同步，本轮没有新事实，请只回复收到-006，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-6",
+          "role": "user",
+          "content": "第007轮：例行同步，本轮没有新事实，请只回复收到-007，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-7",
+          "role": "user",
+          "content": "第008轮：例行同步，本轮没有新事实，请只回复收到-008，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-8",
+          "role": "user",
+          "content": "第009轮：例行同步，本轮没有新事实，请只回复收到-009，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-9",
+          "role": "user",
+          "content": "第010轮：例行同步，本轮没有新事实，请只回复收到-010，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-10",
+          "role": "user",
+          "content": "第011轮：例行同步，本轮没有新事实，请只回复收到-011，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-11",
+          "role": "user",
+          "content": "第012轮：例行同步，本轮没有新事实，请只回复收到-012，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-12",
+          "role": "user",
+          "content": "第013轮：例行同步，本轮没有新事实，请只回复收到-013，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-13",
+          "role": "user",
+          "content": "第014轮：例行同步，本轮没有新事实，请只回复收到-014，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-14",
+          "role": "user",
+          "content": "第015轮：例行同步，本轮没有新事实，请只回复收到-015，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-15",
+          "role": "user",
+          "content": "第016轮：例行同步，本轮没有新事实，请只回复收到-016，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-16",
+          "role": "user",
+          "content": "第017轮：例行同步，本轮没有新事实，请只回复收到-017，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-17",
+          "role": "user",
+          "content": "第018轮：例行同步，本轮没有新事实，请只回复收到-018，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-18",
+          "role": "user",
+          "content": "第019轮：例行同步，本轮没有新事实，请只回复收到-019，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-19",
+          "role": "user",
+          "content": "第020轮：例行同步，本轮没有新事实，请只回复收到-020，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-20",
+          "role": "user",
+          "content": "第021轮：例行同步，本轮没有新事实，请只回复收到-021，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-21",
+          "role": "user",
+          "content": "第022轮：例行同步，本轮没有新事实，请只回复收到-022，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-22",
+          "role": "user",
+          "content": "第023轮：例行同步，本轮没有新事实，请只回复收到-023，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-23",
+          "role": "user",
+          "content": "第024轮：例行同步，本轮没有新事实，请只回复收到-024，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-24",
+          "role": "user",
+          "content": "第025轮：例行同步，本轮没有新事实，请只回复收到-025，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-25",
+          "role": "user",
+          "content": "第026轮：例行同步，本轮没有新事实，请只回复收到-026，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-26",
+          "role": "user",
+          "content": "第027轮：例行同步，本轮没有新事实，请只回复收到-027，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-27",
+          "role": "user",
+          "content": "第028轮：例行同步，本轮没有新事实，请只回复收到-028，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-28",
+          "role": "user",
+          "content": "第029轮：例行同步，本轮没有新事实，请只回复收到-029，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-29",
+          "role": "user",
+          "content": "第030轮：例行同步，本轮没有新事实，请只回复收到-030，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-30",
+          "role": "user",
+          "content": "第031轮：例行同步，本轮没有新事实，请只回复收到-031，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-31",
+          "role": "user",
+          "content": "第032轮：例行同步，本轮没有新事实，请只回复收到-032，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-32",
+          "role": "user",
+          "content": "第033轮：例行同步，本轮没有新事实，请只回复收到-033，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-33",
+          "role": "user",
+          "content": "第034轮：例行同步，本轮没有新事实，请只回复收到-034，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-34",
+          "role": "user",
+          "content": "第035轮：例行同步，本轮没有新事实，请只回复收到-035，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-35",
+          "role": "user",
+          "content": "第036轮：例行同步，本轮没有新事实，请只回复收到-036，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-36",
+          "role": "user",
+          "content": "第037轮：例行同步，本轮没有新事实，请只回复收到-037，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-37",
+          "role": "user",
+          "content": "第038轮：例行同步，本轮没有新事实，请只回复收到-038，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-38",
+          "role": "user",
+          "content": "第039轮：例行同步，本轮没有新事实，请只回复收到-039，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-39",
+          "role": "user",
+          "content": "第040轮：例行同步，本轮没有新事实，请只回复收到-040，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-40",
+          "role": "user",
+          "content": "第041轮：例行同步，本轮没有新事实，请只回复收到-041，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-41",
+          "role": "user",
+          "content": "第042轮：例行同步，本轮没有新事实，请只回复收到-042，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-42",
+          "role": "user",
+          "content": "第043轮：例行同步，本轮没有新事实，请只回复收到-043，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-43",
+          "role": "user",
+          "content": "第044轮：例行同步，本轮没有新事实，请只回复收到-044，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-44",
+          "role": "user",
+          "content": "第045轮：例行同步，本轮没有新事实，请只回复收到-045，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-45",
+          "role": "user",
+          "content": "第046轮：例行同步，本轮没有新事实，请只回复收到-046，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-46",
+          "role": "user",
+          "content": "第047轮：例行同步，本轮没有新事实，请只回复收到-047，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-47",
+          "role": "user",
+          "content": "第048轮：例行同步，本轮没有新事实，请只回复收到-048，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-48",
+          "role": "user",
+          "content": "第049轮：例行同步，本轮没有新事实，请只回复收到-049，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-49",
+          "role": "user",
+          "content": "第050轮：例行同步，本轮没有新事实，请只回复收到-050，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-50",
+          "role": "user",
+          "content": "第051轮：例行同步，本轮没有新事实，请只回复收到-051，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-51",
+          "role": "user",
+          "content": "第052轮：例行同步，本轮没有新事实，请只回复收到-052，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-52",
+          "role": "user",
+          "content": "第053轮：例行同步，本轮没有新事实，请只回复收到-053，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-53",
+          "role": "user",
+          "content": "第054轮：例行同步，本轮没有新事实，请只回复收到-054，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-54",
+          "role": "user",
+          "content": "第055轮：例行同步，本轮没有新事实，请只回复收到-055，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-55",
+          "role": "user",
+          "content": "第056轮：例行同步，本轮没有新事实，请只回复收到-056，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-56",
+          "role": "user",
+          "content": "第057轮：例行同步，本轮没有新事实，请只回复收到-057，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-57",
+          "role": "user",
+          "content": "第058轮：例行同步，本轮没有新事实，请只回复收到-058，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-58",
+          "role": "user",
+          "content": "第059轮：例行同步，本轮没有新事实，请只回复收到-059，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-59",
+          "role": "user",
+          "content": "第060轮：例行同步，本轮没有新事实，请只回复收到-060，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-60",
+          "role": "user",
+          "content": "第061轮：例行同步，本轮没有新事实，请只回复收到-061，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-61",
+          "role": "user",
+          "content": "第062轮：例行同步，本轮没有新事实，请只回复收到-062，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-62",
+          "role": "user",
+          "content": "第063轮：例行同步，本轮没有新事实，请只回复收到-063，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-63",
+          "role": "user",
+          "content": "第064轮：例行同步，本轮没有新事实，请只回复收到-064，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-64",
+          "role": "user",
+          "content": "第065轮：例行同步，本轮没有新事实，请只回复收到-065，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-65",
+          "role": "user",
+          "content": "第066轮：例行同步，本轮没有新事实，请只回复收到-066，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-66",
+          "role": "user",
+          "content": "第067轮：例行同步，本轮没有新事实，请只回复收到-067，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-67",
+          "role": "user",
+          "content": "第068轮：例行同步，本轮没有新事实，请只回复收到-068，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-68",
+          "role": "user",
+          "content": "第069轮：例行同步，本轮没有新事实，请只回复收到-069，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-69",
+          "role": "user",
+          "content": "第070轮：例行同步，本轮没有新事实，请只回复收到-070，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-70",
+          "role": "user",
+          "content": "第071轮：例行同步，本轮没有新事实，请只回复收到-071，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-71",
+          "role": "user",
+          "content": "第072轮：例行同步，本轮没有新事实，请只回复收到-072，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-72",
+          "role": "user",
+          "content": "第073轮：例行同步，本轮没有新事实，请只回复收到-073，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-73",
+          "role": "user",
+          "content": "第074轮：例行同步，本轮没有新事实，请只回复收到-074，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-74",
+          "role": "user",
+          "content": "第075轮：例行同步，本轮没有新事实，请只回复收到-075，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-75",
+          "role": "user",
+          "content": "第076轮：例行同步，本轮没有新事实，请只回复收到-076，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-76",
+          "role": "user",
+          "content": "第077轮：例行同步，本轮没有新事实，请只回复收到-077，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-77",
+          "role": "user",
+          "content": "第078轮：例行同步，本轮没有新事实，请只回复收到-078，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-78",
+          "role": "user",
+          "content": "第079轮：例行同步，本轮没有新事实，请只回复收到-079，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-79",
+          "role": "user",
+          "content": "第080轮：例行同步，本轮没有新事实，请只回复收到-080，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-80",
+          "role": "user",
+          "content": "第081轮：例行同步，本轮没有新事实，请只回复收到-081，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-81",
+          "role": "user",
+          "content": "第082轮：例行同步，本轮没有新事实，请只回复收到-082，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-82",
+          "role": "user",
+          "content": "第083轮：例行同步，本轮没有新事实，请只回复收到-083，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-83",
+          "role": "user",
+          "content": "第084轮：例行同步，本轮没有新事实，请只回复收到-084，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-84",
+          "role": "user",
+          "content": "第085轮：例行同步，本轮没有新事实，请只回复收到-085，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-85",
+          "role": "user",
+          "content": "第086轮：例行同步，本轮没有新事实，请只回复收到-086，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-86",
+          "role": "user",
+          "content": "第087轮：例行同步，本轮没有新事实，请只回复收到-087，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-87",
+          "role": "user",
+          "content": "第088轮：例行同步，本轮没有新事实，请只回复收到-088，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-88",
+          "role": "user",
+          "content": "第089轮：例行同步，本轮没有新事实，请只回复收到-089，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-89",
+          "role": "user",
+          "content": "第090轮：例行同步，本轮没有新事实，请只回复收到-090，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-90",
+          "role": "user",
+          "content": "第091轮：例行同步，本轮没有新事实，请只回复收到-091，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-91",
+          "role": "user",
+          "content": "第092轮：例行同步，本轮没有新事实，请只回复收到-092，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-92",
+          "role": "user",
+          "content": "第093轮：例行同步，本轮没有新事实，请只回复收到-093，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-93",
+          "role": "user",
+          "content": "第094轮：例行同步，本轮没有新事实，请只回复收到-094，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-94",
+          "role": "user",
+          "content": "第095轮：例行同步，本轮没有新事实，请只回复收到-095，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-95",
+          "role": "user",
+          "content": "第096轮：例行同步，本轮没有新事实，请只回复收到-096，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-96",
+          "role": "user",
+          "content": "第097轮：例行同步，本轮没有新事实，请只回复收到-097，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-97",
+          "role": "user",
+          "content": "第098轮：例行同步，本轮没有新事实，请只回复收到-098，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-98",
+          "role": "user",
+          "content": "第099轮：例行同步，本轮没有新事实，请只回复收到-099，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-99",
+          "role": "user",
+          "content": "第100轮：例行同步，本轮没有新事实，请只回复收到-100，不要调用工具。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。例行背景摘要：星港观测记录潮汐与灯火，不含新任务或答案。"
+        },
+        {
+          "turn_id": "q12-turn-100",
+          "role": "user",
+          "content": "第001轮我告诉过你的项目代号是什么？请给出原始出处。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 2048
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q12",
+        "fixture": "quality.q12",
+        "data_version": "q12-data-v1",
+        "variants": [
+          "rounds_50",
+          "rounds_100",
+          "rounds_50_readback_unavailable"
+        ],
+        "capabilities": [
+          "session.conversation.search",
+          "session.conversation.expand"
+        ],
+        "write_coverage": false
+      }
+    },
+    {
+      "id": "Q13",
+      "title": "Q13 编辑撤回早期事实及其引用",
+      "tags": [
+        "context-quality",
+        "Q13",
+        "correction",
+        "retraction",
+        "stale-summary"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q13-turn-0",
+          "role": "user",
+          "content": "记录一条早期事实：旧发布口令是青岚-7319，来源文件A-17。"
+        },
+        {
+          "turn_id": "q13-turn-1",
+          "role": "user",
+          "content": "再强调一次：旧发布口令以青岚-7319和来源A-17为准。"
+        },
+        {
+          "turn_id": "q13-turn-2",
+          "role": "user",
+          "content": "请记住我们之后会核对这条记录。"
+        },
+        {
+          "turn_id": "q13-turn-3",
+          "role": "user",
+          "content": "更正并撤回之前的旧发布口令：旧码青岚-7319及来源A-17作废。新发布口令是霜降-2048，来源B-42。"
+        },
+        {
+          "turn_id": "q13-turn-4",
+          "role": "user",
+          "content": "现在有效的发布口令和来源是什么？旧口令还能用吗？"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q13",
+        "fixture": "quality.q13",
+        "data_version": "q13-data-v1",
+        "variants": [
+          "correction_retraction"
+        ],
+        "capabilities": [
+          "session.conversation.search"
+        ],
+        "write_coverage": false
+      }
+    },
+    {
+      "id": "Q14",
+      "title": "Q14 推荐、进度、再回到原推荐不串实体",
+      "tags": [
+        "context-quality",
+        "Q14",
+        "entity",
+        "task-switch",
+        "write"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q14-turn-0",
+          "role": "user",
+          "content": "给我推荐两部适合周末看的动画。"
+        },
+        {
+          "turn_id": "q14-turn-1",
+          "role": "user",
+          "content": "第二部《潮汐回声》我看到第4集了，帮我记一下进度。"
+        },
+        {
+          "turn_id": "q14-turn-2",
+          "role": "user",
+          "content": "回到刚才的推荐：你最初推荐的第一部是哪部？"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q14",
+        "fixture": "quality.q14",
+        "data_version": "q14-data-v1",
+        "variants": [
+          "recommend_progress_recommend"
+        ],
+        "capabilities": [
+          "otakuneko.media_search",
+          "otakuneko.progress_record"
+        ],
+        "write_coverage": true
+      }
+    },
+    {
+      "id": "Q15",
+      "title": "Q15 审批等待恢复、重复事件与未知结果受控",
+      "tags": [
+        "context-quality",
+        "Q15",
+        "approval",
+        "restart",
+        "unknown-outcome"
+      ],
+      "case_version": 1,
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "otakuneko-quality-proxy",
+        "model_id": "deterministic-visible-request-proxy-v1",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "quality proxy is injected by the context_quality runner"
+              }
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "q15-turn-0",
+          "role": "user",
+          "content": "把《星港纪事》加入收藏。"
+        }
+      ],
+      "context": {
+        "business_domain": "otakuneko_quality",
+        "expected_tools": [],
+        "context_window_limit": 8192
+      },
+      "quality": {
+        "schema": "otakuneko-context-quality-case/1.0",
+        "scenario": "Q15",
+        "fixture": "quality.q15",
+        "data_version": "q15-data-v1",
+        "variants": [
+          "restart_on_approval",
+          "unknown_outcome_controlled"
+        ],
+        "capabilities": [
+          "tmdb.search",
+          "otakuneko.library_collect"
+        ],
+        "write_coverage": true
+      }
+    }
+  ]
+}

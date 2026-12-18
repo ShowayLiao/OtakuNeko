@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "profile": {
+    "schema_version": "1.0",
+    "profile_id": "research",
+    "version": "1.0",
+    "input_schema": {
+      "type": "object",
+      "properties": {"topic": {"type": "string"}},
+      "required": ["topic"],
+      "additionalProperties": false
+    },
+    "output_schema": {"type": "string"},
+    "system_instruction": "Research only the supplied topic.",
+    "context_policy": {
+      "source_allowlist": ["session", "memory"],
+      "include_session_history": true,
+      "max_history_messages": 8
+    },
+    "required_capabilities": ["search"],
+    "capability_allowlist": ["search"],
+    "child_delegation": {
+      "allowed_profiles": [{"profile_id": "summarize", "version": "1.0"}],
+      "capability_allowlist": ["search"],
+      "source_allowlist": ["memory"],
+      "budget_limit": {
+        "schema_version": "1.0",
+        "max_model_calls": 2,
+        "max_tool_calls": 1,
+        "max_steps": 4
+      },
+      "allow_recursive": false,
+      "max_depth": 1
+    }
+  },
+  "child_intent": {
+    "schema_version": "1.0",
+    "intent_id": "child-intent:parent-run-1:model-call-1:proposal-1",
+    "parent_run_id": "parent-run-1",
+    "parent_step_id": "model-step-1",
+    "model_call_id": "model-call-1",
+    "proposal_id": "proposal-1",
+    "child_run_id": "child-run-1",
+    "profile_id": "summarize",
+    "profile_version": "1.0",
+    "input_text": "Summarize the accepted findings."
+  }
+}

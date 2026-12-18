@@ -1,0 +1,36 @@
+{
+  "schema": "cache-benchmark-gate/1.0",
+  "suite_id": "cache-v2",
+  "gates": {
+    "offline_deterministic": {
+      "min_pass_rate": 1.0,
+      "min_completion": 1.0,
+      "max_failing_cases": 0,
+      "min_usage_coverage": 1.0,
+      "require_repeat_determinism": true
+    },
+    "live_paid": {
+      "min_pass_rate": 1.0,
+      "min_completion": 1.0,
+      "max_failing_cases": 0,
+      "min_usage_coverage": 1.0,
+      "require_provider_request_evidence": true
+    },
+    "baseline_compare": {
+      "incompatible_metrics": true,
+      "max_cache_hit_drop": 0.05,
+      "max_input_token_growth": 0.25
+    }
+  },
+  "min_pass_rate": 1.0,
+  "min_completion": 1.0,
+  "max_failing_cases": 0,
+  "min_usage_coverage": 0.0,
+  "live": {
+    "max_cases": 23,
+    "max_total_tokens": 400000,
+    "max_output_tokens": 128,
+    "warmup": 1,
+    "request_interval_ms": 100
+  }
+}

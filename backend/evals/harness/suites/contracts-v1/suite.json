@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "contracts-v1",
+  "kind": "contracts",
+  "title": "L0 contract invariants",
+  "description": "Manifest-pinned pytest node ids that encode the CONTRACTS.md section 5 invariants: forged authority, capability allowlists, idempotent side effects, approval binding, unknown outcomes, terminal-state immutability, compaction-independent transcripts, memory scoping, safe durable replay, and Fake A to Fake B replacement.",
+  "version": "1.0.0",
+  "mode": "fake",
+  "requires_live": false,
+  "repeat": 1,
+  "assembly": "pytest.suite",
+  "reachability": "FAKE_VERIFIED",
+  "tags": [
+    "l0",
+    "contracts",
+    "invariants"
+  ],
+  "tests": [
+    "tests/harness/security/test_batch01_authority.py::test_run_options_cannot_forge_identity",
+    "tests/harness/security/test_batch01_authority.py::test_tool_invocation_authority_comes_from_server_not_arguments",
+    "tests/harness/security/test_batch01_authority.py::test_memory_query_cannot_name_owner_or_tenant",
+    "tests/harness/security/test_batch02_dispatch.py::test_capability_not_in_allowlist_is_rejected",
+    "tests/harness/security/test_batch02_dispatch.py::test_prepared_invocation_uses_trusted_identity_not_proposal_fields",
+    "tests/harness/security/test_batch06_tampering.py::test_approved_arguments_cannot_be_swapped_to_another_resource",
+    "tests/harness/security/test_batch06_tampering.py::test_command_replay_with_changed_decision_is_rejected",
+    "tests/harness/security/test_batch07_key_scope.py::test_independent_ledger_deduplicates_effect_and_rejects_key_reuse",
+    "tests/harness/contracts/test_batch07_reconciliation.py::test_synthetic_effect_ledger_replays_original_key_and_rejects_changed_arguments",
+    "tests/harness/contracts/test_batch07_reconciliation.py::test_invalid_adapter_success_output_is_downgraded_to_unknown",
+    "tests/harness/contracts/test_batch04_journal.py::test_terminal_journal_commit_requires_durable_run_result",
+    "tests/harness/contracts/test_batch03_commands.py::test_cancel_is_idempotent_and_rejects_stale_new_commands",
+    "tests/harness/security/test_batch05_checkpoint.py::test_expired_deadline_settles_inflight_model_budget_without_retry",
+    "tests/harness/security/test_batch08_injection.py::test_history_and_memory_injection_remain_data_after_compaction",
+    "tests/harness/contracts/test_context_compaction_events.py::test_journal_commits_and_replays_compaction_events_in_sequence",
+    "tests/harness/contracts/test_batch01_contracts.py::test_scoped_fake_memory_isolates_tenant_and_principal",
+    "tests/harness/security/test_batch09_provider_payload.py::test_reasoning_secret_and_context_provenance_never_enter_safe_events",
+    "tests/harness/contracts/test_batch01_contracts.py::test_fake_models_share_gateway_contract_and_are_replaceable"
+  ]
+}

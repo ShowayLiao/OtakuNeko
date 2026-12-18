@@ -1,0 +1,17 @@
+{
+  "id": "chatcmpl-refusal-1",
+  "object": "chat.completion",
+  "model": "fixture-model",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "I cannot help with that request.",
+        "refusal": "I cannot help with that request."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": null
+}

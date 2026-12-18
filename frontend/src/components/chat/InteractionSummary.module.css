@@ -1,0 +1,110 @@
+.summary {
+  border: 1px solid var(--chat-border, var(--ant-color-border-secondary, #f0f0f0));
+  border-radius: 12px;
+  background: transparent;
+  color: var(--chat-text, var(--ant-color-text, #1f1f1f));
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--ant-color-primary-border, #91caff);
+  outline-offset: -2px;
+}
+
+.symbol {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  color: var(--ant-color-text-secondary, #595959);
+}
+
+.questionSymbol {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  overflow: hidden;
+  color: var(--chat-text, var(--ant-color-text, #1f1f1f));
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  overflow-wrap: anywhere;
+  color: var(--ant-color-text-secondary, #595959);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.chevron {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  transition: transform 120ms ease;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 12px 10px 36px;
+  border-top: 1px solid var(--chat-border, var(--ant-color-border-secondary, #f0f0f0));
+}
+
+.expandedLabel {
+  margin: 4px 0 0;
+  color: var(--ant-color-text-tertiary, #8c8c8c);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.expandedValue {
+  margin: 0;
+  color: var(--ant-color-text-secondary, #595959);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "schema": "otakuneko-context-quality-fixture/1.0",
+  "fixture_version": "q14-data-v1",
+  "scenario": "Q14",
+  "description": "Recommendation order, progress task and return to original recommendation must not cross-contaminate entities.",
+  "catalog": [
+    {
+      "media_id": "media-q14-a",
+      "title": "云端邮局",
+      "original_title": "云端邮局",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2024,
+      "release_date": "2024-04-01",
+      "status": "finished",
+      "genres": [
+        "悬疑",
+        "奇幻"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 8.7,
+      "vote_count": 120,
+      "overview": "合成作品《云端邮局》(2024)，上下文质量基准固定数据。",
+      "external_refs": [
+        {
+          "provider": "tmdb",
+          "entity_type": "tv",
+          "external_id": "71401"
+        }
+      ]
+    },
+    {
+      "media_id": "media-q14-b",
+      "title": "潮汐回声",
+      "original_title": "潮汐回声",
+      "media_type": "tv",
+      "kind": "anime_tv",
+      "year": 2024,
+      "release_date": "2024-04-01",
+      "status": "finished",
+      "genres": [
+        "科幻",
+        "治愈"
+      ],
+      "episodes": 12,
+      "duration_min": null,
+      "rating": 9.1,
+      "vote_count": 120,
+      "overview": "合成作品《潮汐回声》(2024)，上下文质量基准固定数据。",
+      "external_refs": [
+        {
+          "provider": "tmdb",
+          "entity_type": "tv",
+          "external_id": "71402"
+        }
+      ]
+    }
+  ],
+  "media_search": {
+    "周末推荐候选": [
+      "media-q14-a",
+      "media-q14-b"
+    ],
+    "潮汐回声": [
+      "media-q14-b"
+    ]
+  },
+  "library": [
+    {
+      "media_id": "media-q14-b",
+      "status": "planned",
+      "rating": null,
+      "notes": null,
+      "tags": [],
+      "revision": 1
+    }
+  ],
+  "progress": [],
+  "expectations": {
+    "q14": {
+      "first_recommended": "云端邮局",
+      "progress_title": "潮汐回声",
+      "first_media_id": "media-q14-a",
+      "progress_media_id": "media-q14-b"
+    }
+  }
+}

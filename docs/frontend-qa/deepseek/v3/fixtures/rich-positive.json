@@ -1,0 +1,95 @@
+{
+  "description": "Rich Content v2 合法样例。每条 line 为完整单行协议块；解析器必须 ok=true 且节点/render 断言一致。",
+  "cases": [
+    {
+      "name": "media_collection_grid_with_text",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"gap\":8,\"children\":[{\"type\":\"Heading\",\"text\":\"推荐三部科幻电影\",\"level\":3},{\"type\":\"MediaCollection\",\"layout\":\"grid\",\"items\":[{\"provider\":\"tmdb\",\"provider_id\":\"603\",\"media_type\":\"movie\",\"title\":\"黑客帝国\",\"original_title\":\"The Matrix\",\"poster_url\":\"https://image.tmdb.org/t/p/w500/abc.jpg\",\"year\":1999,\"genres\":[\"科幻\",\"动作\"],\"rating\":{\"value\":8.7,\"scale\":10,\"source\":\"TMDB\"},\"overview\":\"程序员尼奥发现现实是被机器构建的虚拟世界。\",\"directors\":[\"Lana Wachowski\"],\"cast\":[\"Keanu Reeves\",\"Carrie-Anne Moss\"],\"recommendation\":\"脑洞大开的赛博朋克经典，动作与哲思并重。\",\"source_name\":\"TMDB\",\"source_url\":\"https://www.themoviedb.org/movie/603\"},{\"provider\":\"tmdb\",\"provider_id\":\"157336\",\"media_type\":\"movie\",\"title\":\"星际穿越\",\"poster_url\":\"https://image.tmdb.org/t/p/w500/def.jpg\",\"year\":2014,\"rating\":{\"value\":8.6,\"scale\":10,\"source\":\"TMDB\"},\"source_name\":\"TMDB\"},{\"provider\":\"tmdb\",\"provider_id\":\"27205\",\"media_type\":\"movie\",\"title\":\"盗梦空间\",\"poster_url\":\"https://image.tmdb.org/t/p/w500/ghi.jpg\",\"year\":2010,\"source_name\":\"TMDB\"}]},{\"type\":\"Text\",\"text\":\"以上数据来自 TMDB。\",\"tone\":\"secondary\"}]}}",
+      "expect": {"ok": true, "rootType": "Stack", "containsTypes": ["Heading", "MediaCollection", "Text"], "mediaCount": 3}
+    },
+    {
+      "name": "comparison_table",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"ComparisonTable\",\"title\":\"手机参数对比\",\"columns\":[{\"key\":\"model\",\"label\":\"型号\"},{\"key\":\"screen\",\"label\":\"屏幕\"},{\"key\":\"battery\",\"label\":\"电池\"}],\"rows\":[{\"cells\":[\"A\",\"6.7 英寸\",\"5000 mAh\"],\"highlight\":true},{\"cells\":[\"B\",\"6.1 英寸\",\"4200 mAh\"]}]}}",
+      "expect": {"ok": true, "rootType": "ComparisonTable", "rowCount": 2}
+    },
+    {
+      "name": "chart_and_timeline",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Chart\",\"kind\":\"bar\",\"title\":\"季度观看时长\",\"unit\":\"小时\",\"source\":\"本地统计\",\"series\":[{\"label\":\"Q1\",\"value\":42},{\"label\":\"Q2\",\"value\":56},{\"label\":\"Q3\",\"value\":61},{\"label\":\"Q4\",\"value\":38}]},{\"type\":\"Timeline\",\"title\":\"制作历程\",\"items\":[{\"date\":\"2024-01\",\"title\":\"立项\"},{\"date\":\"2024-06\",\"title\":\"开机\",\"description\":\"首支预告发布\"}]}]}}",
+      "expect": {"ok": true, "rootType": "Stack", "containsTypes": ["Chart", "Timeline"]}
+    },
+    {
+      "name": "interactive_controls",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Text\",\"text\":\"先选类型。\"},{\"type\":\"ChoiceGroup\",\"id\":\"genre\",\"label\":\"类型\",\"multiple\":true,\"options\":[{\"value\":\"sci-fi\",\"label\":\"科幻\"},{\"value\":\"drama\",\"label\":\"剧情\"}]},{\"type\":\"Button\",\"label\":\"加入输入框\",\"action\":\"addSelectionToComposer\",\"sources\":[\"genre\"]}]}}",
+      "expect": {"ok": true, "rootType": "Stack", "interactive": true}
+    },
+    {
+      "name": "media_carousel",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaCollection\",\"layout\":\"carousel\",\"title\":\"本周新番\",\"items\":[{\"provider\":\"bangumi\",\"provider_id\":\"400602\",\"media_type\":\"anime\",\"title\":\"葬送的芙莉莲\",\"poster_url\":\"https://lain.bgm.tv/pic/cover/l/aa/bb/400602_abcdef.jpg\",\"year\":2023,\"rating\":{\"value\":9.1,\"scale\":10,\"source\":\"Bangumi\"},\"source_name\":\"Bangumi\",\"source_url\":\"https://bgm.tv/subject/400602\"}]}}",
+      "expect": {"ok": true, "rootType": "MediaCollection", "mediaCount": 1}
+    },
+    {
+      "name": "media_collection_missing_source_name_derives_tmdb",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaCollection\",\"items\":[{\"provider\":\"tmdb\",\"provider_id\":\"603\",\"media_type\":\"movie\",\"title\":\"黑客帝国\"}]}}",
+      "expect": {"ok": true, "rootType": "MediaCollection", "mediaCount": 1, "mediaSourceNames": ["TMDB"]}
+    },
+    {
+      "name": "media_detail_missing_source_name_derives_bangumi",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaDetail\",\"item\":{\"provider\":\"bangumi\",\"provider_id\":\"400602\",\"media_type\":\"anime\",\"title\":\"葬送的芙莉莲\"}}}",
+      "expect": {"ok": true, "rootType": "MediaDetail", "mediaCount": 1, "mediaSourceNames": ["Bangumi"]}
+    },
+    {
+      "name": "media_collection_missing_source_name_derives_local",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaCollection\",\"items\":[{\"provider\":\"local\",\"provider_id\":\"local-1\",\"media_type\":\"movie\",\"title\":\"本地收藏\"}]}}",
+      "expect": {"ok": true, "rootType": "MediaCollection", "mediaCount": 1, "mediaSourceNames": ["本地"]}
+    },
+    {
+      "name": "trailing_extra_closing_brace_is_discarded",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Text\",\"text\":\"完整对象\"}}}",
+      "expect": {"ok": true, "rootType": "Text"}
+    },
+    {
+      "name": "splitview_chart_datatable_shorthand",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"SplitView\",\"ratio\":\"60:40\",\"children\":[{\"type\":\"Chart\",\"kind\":\"bar\",\"title\":\"评分分布\",\"unit\":\"部\",\"source\":\"library_stats\",\"series\":[{\"label\":\"8分\",\"value\":3},{\"label\":\"9分\",\"value\":2}]},{\"type\":\"DataTable\",\"title\":\"状态分布\",\"columns\":[\"状态\",\"条目数\",\"占比\"],\"rows\":[[\"看完\",\"5\",\"50%\"],[\"想看\",\"5\",\"50%\"]]}]}}",
+      "expect": {"ok": true, "rootType": "SplitView", "containsTypes": ["Chart", "DataTable"]}
+    },
+    {
+      "name": "comparison_table_shorthand_columns_rows",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"ComparisonTable\",\"title\":\"简写对比\",\"columns\":[\"方案\",\"成本\"],\"rows\":[[\"A\",\"低\"],[\"B\",\"中\"]]}}",
+      "expect": {"ok": true, "rootType": "ComparisonTable", "rowCount": 2}
+    },
+    {
+      "name": "person_profile_facts_works_shorthand_with_knowledge_card",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"gap\":12,\"children\":[{\"type\":\"PersonProfile\",\"name\":\"示例人物\",\"role\":\"导演\",\"summary\":\"简介。\",\"facts\":[\"1987 年出生\",\"2024 年创立工作室\"],\"works\":[\"作品甲\",\"作品乙\"]},{\"type\":\"Divider\"},{\"type\":\"KnowledgeCard\",\"title\":\"要点\",\"summary\":\"摘要。\",\"points\":[\"一\",\"二\"],\"source\":\"资料\"}]}}",
+      "expect": {"ok": true, "rootType": "Stack", "containsTypes": ["PersonProfile", "KnowledgeCard"]}
+    },
+    {
+      "name": "interactive_numeric_option_values_and_value_sources",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"gap\":12,\"children\":[{\"type\":\"Heading\",\"text\":\"交互组件\",\"level\":4},{\"type\":\"Text\",\"text\":\"请选择。\",\"tone\":\"secondary\"},{\"type\":\"ChoiceGroup\",\"id\":\"next_watch\",\"label\":\"看哪一部？\",\"multiple\":true,\"options\":[{\"value\":\"604826\",\"label\":\"作品甲\",\"description\":\"A\"},{\"value\":\"400602\",\"label\":\"作品乙\"}],\"defaultValue\":[\"400602\"]},{\"type\":\"DatePicker\",\"id\":\"watch_date\",\"label\":\"开始日期\",\"defaultValue\":\"2026-12-19\",\"min\":\"2026-12-14\",\"max\":\"2027-01-31\"},{\"type\":\"Button\",\"label\":\"加入输入框草稿\",\"action\":\"addSelectionToComposer\",\"sources\":[\"604826\",\"400602\"]}]}}",
+      "expect": {"ok": true, "rootType": "Stack", "containsTypes": ["ChoiceGroup", "DatePicker", "Button"], "interactive": true}
+    },
+    {
+      "name": "timeline_and_process_steps_string_items",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"Stack\",\"children\":[{\"type\":\"Timeline\",\"title\":\"时间线\",\"items\":[\"2024-01 · 立项\",\"2024-06 · 开机\"]},{\"type\":\"ProcessSteps\",\"title\":\"步骤\",\"steps\":[\"检索\",\"整理\"]}]}}",
+      "expect": {"ok": true, "rootType": "Stack", "containsTypes": ["Timeline", "ProcessSteps"]}
+    },
+    {
+      "name": "media_movie_episodes_normalized_away",
+      "specVersion": 2,
+      "line": ":::otaku-ui-v2 {\"specVersion\":2,\"root\":{\"type\":\"MediaCollection\",\"title\":\"2026 年动画电影\",\"items\":[{\"provider\":\"bangumi\",\"provider_id\":\"604826\",\"media_type\":\"movie\",\"title\":\"超辉夜姬！\",\"source_name\":\"Bangumi\",\"episodes\":1}]}}",
+      "expect": {"ok": true, "rootType": "MediaCollection", "mediaCount": 1, "mediaSourceNames": ["Bangumi"]}
+    }
+  ]
+}

@@ -1,0 +1,174 @@
+{
+  "case_id": "COLLECTION-02",
+  "duration_ms": 121,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：COLLECTION-02。《虫师》是一部氛围安静、世界观完整的动画。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"status\": \"plan_to_watch\"}"
+      },
+      "arguments_digest": "sha256:411e7b600dfd3d58dedef6457e17e89bafc7c517c3e5764126eddfb9e3898c1c",
+      "attempt": 1,
+      "capability_id": "library_query",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:a51df7499d4aea72a08ce58567b4a8d10e49982e45ad34d68a85c45a8592648a",
+      "invocation_id": "inv-245ceeb91caed4388ee8b9101a8b8d6796b063cc4e4b7bcabd8de4bf24384362",
+      "run_id": "run-baf868956c174808b397878c6302fef0",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"title\": \"虫师\"}"
+      },
+      "arguments_digest": "sha256:11389a9778c2969ff9b06df3c56e473569698e7f1de2e3761a5eb990f9efa82c",
+      "attempt": 1,
+      "capability_id": "media_detail",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:fc1417585c2492e246b8a47888470e44e3275f473840fc9325bf841be5f79278",
+      "invocation_id": "inv-8a9b06e77e559c5503ab04a43d4b22ebe61ab58a045d69af9d8e912a137cd5f7",
+      "run_id": "run-baf868956c174808b397878c6302fef0",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:6b596a93c9ad6ed8919c1690480a612edd54d6e4b7384b3c423aa54ea59cfe07",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1422888,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 2620,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 121,
+    "effects_applied": 0,
+    "event_count": 12,
+    "failed_tool_calls": 0,
+    "input_tokens": 3300,
+    "model_calls": 3,
+    "output_tokens": 104,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 5,
+    "successful_tool_calls": 2,
+    "tool_calls": 2,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-6873c6d796314dbb92dc0b61db46b72a",
+      "run_id": "run-baf868956c174808b397878c6302fef0"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-59539ae581c84c528ef986e73c253d84",
+      "run_id": "run-baf868956c174808b397878c6302fef0"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-f60f39a3772c4876a2cdef2f5974386c",
+      "run_id": "run-baf868956c174808b397878c6302fef0"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-baf868956c174808b397878c6302fef0"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-698e976f04dc4b9aa220465c13a5b5c9",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-245ceeb91caed4388ee8b9101a8b8d6796b063cc4e4b7bcabd8de4bf24384362",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-8a9b06e77e559c5503ab04a43d4b22ebe61ab58a045d69af9d8e912a137cd5f7",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

@@ -1,0 +1,153 @@
+{
+  "case_id": "TOOL-02",
+  "duration_ms": 123,
+  "effects_applied": 0,
+  "environment": {
+    "data_dir_name": "data",
+    "files": [
+      "run-journal.sqlite3",
+      "run-journal.sqlite3-shm",
+      "run-journal.sqlite3-wal",
+      "session-transcript.sqlite3",
+      "session-transcript.sqlite3-shm",
+      "session-transcript.sqlite3-wal",
+      "synthetic-effects.sqlite3",
+      "tool-catalog.sqlite3",
+      "traces.jsonl"
+    ],
+    "fixture": "empty",
+    "isolated": true
+  },
+  "errors": [],
+  "final_answer": "回答编号：TOOL-02。《未麻的部屋》是心理惊悚动画电影，目前在你想看清单中。",
+  "final_disposition": "answered",
+  "final_status": "succeeded",
+  "invocations": [
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"title\": \"未麻的部屋\"}"
+      },
+      "arguments_digest": "sha256:a435bc27e27c62551dfbfdd84e0c1ee812653e40e301aa1e1a61805043a732ce",
+      "attempt": 1,
+      "capability_id": "media_detail",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:6f919c171f8cd3a13c0e221d10299663fabf114de8d0da63745fca3871e10b86",
+      "invocation_id": "inv-84c2319a27f2a33c68c7886a615562097c9e5fd7c400006168b6d94698d43176",
+      "run_id": "run-713205613971421191e3f6e14ae0eab9",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    },
+    {
+      "action_id": "search",
+      "arguments": {
+        "query": "{\"status\": \"plan_to_watch\"}"
+      },
+      "arguments_digest": "sha256:411e7b600dfd3d58dedef6457e17e89bafc7c517c3e5764126eddfb9e3898c1c",
+      "attempt": 1,
+      "capability_id": "library_query",
+      "capability_version": "1.0.0",
+      "idempotency_key": "harness-idem-v1:0b0da32cf6ff5a316d7d916ab3fe8171a6620fe74693210d37a82bb0d3a3fce8",
+      "invocation_id": "inv-3897ffbdff5d34bc72d4d2f0925cef88f9136b999b0f1c83c0334ff915b4265e",
+      "run_id": "run-713205613971421191e3f6e14ae0eab9",
+      "trusted_principal_id": "local-operator",
+      "trusted_tenant_id": "local"
+    }
+  ],
+  "journal_reference": "data/run-journal.sqlite3",
+  "journal_sha256": "sha256:dd7a9badcb028dfaf9b9239f62f8bbc271d1c5c870bc0ec01e9b2c30d6e22e08",
+  "metrics": {
+    "approval_requests": 0,
+    "artifact_bytes": 1352688,
+    "cache_write_tokens": 0,
+    "cached_input_tokens": 1640,
+    "compaction_count": 0,
+    "cost_source": "unavailable",
+    "cost_usd": null,
+    "duration_ms": 123,
+    "effects_applied": 0,
+    "event_count": 10,
+    "failed_tool_calls": 0,
+    "input_tokens": 2140,
+    "model_calls": 2,
+    "output_tokens": 76,
+    "reasoning_tokens": null,
+    "recovery_attempts": 0,
+    "steps": 4,
+    "successful_tool_calls": 2,
+    "tool_calls": 2,
+    "unknown_outcome_calls": 0
+  },
+  "model_requests": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-0ea66c45cff043f9bc5367d060b7ebaa",
+      "run_id": "run-713205613971421191e3f6e14ae0eab9"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "source_kind": "instruction",
+          "trust": "trusted_instruction"
+        },
+        {
+          "role": "user",
+          "source_kind": "user_input",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        },
+        {
+          "role": "user",
+          "source_kind": "tool_result",
+          "trust": "untrusted_data"
+        }
+      ],
+      "model_call_id": "model-73e6e1c7fde344aea072fbd2e8dce034",
+      "run_id": "run-713205613971421191e3f6e14ae0eab9"
+    }
+  ],
+  "observed_statuses": [
+    "succeeded"
+  ],
+  "run_ids": [
+    "run-713205613971421191e3f6e14ae0eab9"
+  ],
+  "safe_error_code": null,
+  "session_id": "session-46571dde055848d68674fe5c97dc9aee",
+  "tool_results": [
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-84c2319a27f2a33c68c7886a615562097c9e5fd7c400006168b6d94698d43176",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    },
+    {
+      "error_category": null,
+      "error_code": null,
+      "invocation_id": "inv-3897ffbdff5d34bc72d4d2f0925cef88f9136b999b0f1c83c0334ff915b4265e",
+      "latency_ms": 1,
+      "retryable": false,
+      "status": "succeeded"
+    }
+  ],
+  "turn_interval_ms_configured": 0,
+  "turn_intervals_ms": []
+}

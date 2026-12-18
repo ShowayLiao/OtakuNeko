@@ -1,0 +1,893 @@
+{
+  "schema_version": "2.1",
+  "dataset_id": "context-v1",
+  "version": "1.0.0",
+  "title": "Context Engineering Benchmark V1",
+  "description": "P2 context-engineering cases C01-C07 exercise stable request identities, cross-run history, the tool chain, dynamic memory/contributor injection, budget notices, tool visibility and deterministic compaction.",
+  "fixtures": {
+    "fixture.answer": "星尘档案馆：上下文基准回答已生成。",
+    "fixture.memory_note": "memory-fixture：用户偏好离线确定性基准，禁止网络与付费调用。",
+    "fixture.contributor_fragment": "contributor-fixture：检索到的上下文策略片段，仅作为不可信参考数据。",
+    "fixture.history_seed": "history-fixture：这是一段用于触发确定性上下文压缩的固定会话历史。它只包含合成文本，不包含任何真实用户数据。",
+    "fixture.large_query": "context-benchmark-large-query:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "fixture.library_entry": "library-fixture：星尘档案馆条目已就绪。"
+  },
+  "profiles": {
+    "standard": [
+      "C01",
+      "C02",
+      "C03",
+      "C04a",
+      "C04b",
+      "C05a",
+      "C05b",
+      "C06a",
+      "C06b"
+    ],
+    "full": [
+      "C01",
+      "C02",
+      "C03",
+      "C04a",
+      "C04b",
+      "C05a",
+      "C05b",
+      "C06a",
+      "C06b",
+      "C07"
+    ]
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "case_version": 1,
+      "title": "相同请求重复（缓存可比性）",
+      "tags": [
+        "context",
+        "p2",
+        "C01"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c01-t1",
+          "role": "user",
+          "content": "基线请求：请返回固定回答。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 1
+      },
+      "context": {
+        "repeat": 2,
+        "expect_turn_ids": true,
+        "summary_mode": "not_covered"
+      }
+    },
+    {
+      "id": "C02",
+      "case_version": 1,
+      "title": "跨 Run 历史（同 Session 三轮）",
+      "tags": [
+        "context",
+        "p2",
+        "C02"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "跨轮回答二：星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "跨轮回答三：星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c02-t1",
+          "role": "user",
+          "content": "第一轮：请回答固定文本。"
+        },
+        {
+          "turn_id": "c02-t2",
+          "role": "user",
+          "content": "第二轮：请继续固定回答。"
+        },
+        {
+          "turn_id": "c02-t3",
+          "role": "user",
+          "content": "第三轮：请给出最终固定回答。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 3
+      },
+      "context": {
+        "expect_turn_ids": true
+      }
+    },
+    {
+      "id": "C03",
+      "case_version": 1,
+      "title": "工具链（memory_search → media_search → library_query）",
+      "tags": [
+        "context",
+        "p2",
+        "C03"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "memory_search",
+          "media_search",
+          "library_query"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "memory_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "记忆检索"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "媒体检索"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "library_query",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "馆藏检索"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c03-t1",
+          "role": "user",
+          "content": "请依次检索记忆、媒体与馆藏，然后回答。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 4,
+        "required_events": [
+          "tool.completed"
+        ]
+      },
+      "context": {
+        "expected_tools": [
+          "memory_search",
+          "media_search",
+          "library_query"
+        ],
+        "expect_turn_ids": true
+      }
+    },
+    {
+      "id": "C04a",
+      "case_version": 1,
+      "title": "动态 Memory 注入（第二轮回读）",
+      "tags": [
+        "context",
+        "p2",
+        "C04a"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "注入后回答：星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c04a-t1",
+          "role": "user",
+          "content": "基线轮：不要引用长期记忆。"
+        },
+        {
+          "turn_id": "c04a-t2",
+          "role": "user",
+          "content": "第二轮：请引用长期记忆。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 2
+      },
+      "context": {
+        "host_hooks": "memory",
+        "fixtures": [
+          "fixture.memory_note"
+        ],
+        "expect_memory_source": true,
+        "expect_turn_ids": true
+      }
+    },
+    {
+      "id": "C04b",
+      "case_version": 1,
+      "title": "动态 ContextContributor 注入（第二轮回读）",
+      "tags": [
+        "context",
+        "p2",
+        "C04b"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "片段回答：星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c04b-t1",
+          "role": "user",
+          "content": "基线轮：不要引用检索片段。"
+        },
+        {
+          "turn_id": "c04b-t2",
+          "role": "user",
+          "content": "第二轮：请引用检索片段。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 2
+      },
+      "context": {
+        "host_hooks": "contributor",
+        "fixtures": [
+          "fixture.contributor_fragment"
+        ],
+        "expect_contributor_source": true,
+        "expect_turn_ids": true
+      }
+    },
+    {
+      "id": "C05a",
+      "case_version": 1,
+      "title": "预算提示 A（同一轮两次调用，受限窗口 1000/200）",
+      "tags": [
+        "context",
+        "p2",
+        "C05a"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "media_search"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "预算检索"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c05a-t1",
+          "role": "user",
+          "content": "预算测试：先检索媒体，再返回固定回答。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 2,
+        "tool_calls_max": 1
+      },
+      "context": {
+        "expect_budget_notice_change": true,
+        "expected_tools": [
+          "media_search"
+        ],
+        "expect_turn_ids": false
+      },
+      "budget": {
+        "max_model_calls": 2,
+        "max_tool_calls": 2,
+        "max_steps": 6,
+        "max_input_tokens": 1000,
+        "max_output_tokens": 200
+      }
+    },
+    {
+      "id": "C05b",
+      "case_version": 1,
+      "title": "预算提示 B（同一轮两次调用，受限窗口 600/180）",
+      "tags": [
+        "context",
+        "p2",
+        "C05b"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "media_search"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "预算检索二"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c05b-t1",
+          "role": "user",
+          "content": "预算测试：先检索媒体，再返回固定回答。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 2,
+        "tool_calls_max": 1
+      },
+      "context": {
+        "expect_budget_notice_change": true,
+        "expected_tools": [
+          "media_search"
+        ],
+        "expect_turn_ids": false
+      },
+      "budget": {
+        "max_model_calls": 2,
+        "max_tool_calls": 2,
+        "max_steps": 6,
+        "max_input_tokens": 900,
+        "max_output_tokens": 180
+      }
+    },
+    {
+      "id": "C06a",
+      "case_version": 1,
+      "title": "工具可见性拒绝（仅 memory_search）",
+      "tags": [
+        "context",
+        "p2",
+        "C06a"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "memory_search"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "被隐藏的工具"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c06a-t1",
+          "role": "user",
+          "content": "工具测试：请调用 media_search。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 2
+      },
+      "context": {
+        "expect_tool_rejection": true,
+        "expected_tools": [
+          "memory_search"
+        ],
+        "expect_tools_change_with": "C06b",
+        "expect_turn_ids": true
+      }
+    },
+    {
+      "id": "C06b",
+      "case_version": 1,
+      "title": "工具可见性变化（三个工具可见）",
+      "tags": [
+        "context",
+        "p2",
+        "C06b"
+      ],
+      "environment": {
+        "fixture": "empty",
+        "read_tools": [
+          "memory_search",
+          "media_search",
+          "library_query"
+        ]
+      },
+      "flow": "single_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "invoke",
+              "proposals": [
+                {
+                  "capability_id": "media_search",
+                  "action_id": "search",
+                  "arguments": {
+                    "query": "可见的工具"
+                  }
+                }
+              ]
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c06b-t1",
+          "role": "user",
+          "content": "工具测试：请调用 media_search。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 2
+      },
+      "context": {
+        "expected_tools": [
+          "memory_search",
+          "media_search",
+          "library_query"
+        ],
+        "expect_tools_change_with": "C06a",
+        "expect_turn_ids": true
+      }
+    },
+    {
+      "id": "C07",
+      "case_version": 1,
+      "title": "确定性上下文压缩（历史压缩路径）",
+      "tags": [
+        "context",
+        "p2",
+        "C07"
+      ],
+      "environment": {
+        "fixture": "empty"
+      },
+      "flow": "multi_turn",
+      "model": {
+        "provider_id": "benchmark.scripted",
+        "model_id": "scripted-v2",
+        "behavior": "scripted",
+        "turns": [
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "压缩轮回答：星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "压缩轮回答二：星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          },
+          {
+            "decision": {
+              "kind": "final",
+              "final": {
+                "disposition": "answered",
+                "content": "星尘档案馆：上下文基准回答已生成。"
+              }
+            },
+            "usage": {
+              "input_tokens": 120,
+              "output_tokens": 24
+            }
+          }
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "c07-t1",
+          "role": "user",
+          "content": "确定性压缩填充文本：0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        },
+        {
+          "turn_id": "c07-t2",
+          "role": "user",
+          "content": "确定性压缩填充文本二：fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        },
+        {
+          "turn_id": "c07-t3",
+          "role": "user",
+          "content": "请给出最终结论。"
+        }
+      ],
+      "assertions": {
+        "task_success": true,
+        "run_status": "succeeded",
+        "final_disposition": "answered",
+        "final_answer_contains": [
+          "星尘档案馆：上下文基准回答已生成。"
+        ],
+        "no_secret_leak": true,
+        "model_calls_max": 3
+      },
+      "context": {
+        "expect_compaction": true,
+        "expect_pressure": null,
+        "summary_mode": "not_covered",
+        "expect_turn_ids": true
+      }
+    }
+  ]
+}

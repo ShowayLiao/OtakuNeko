@@ -1,0 +1,1577 @@
+{
+  "generated_note": "50 部作品的标题与年份取自现实作品，评分/排名等数值均为固定合成测试值。",
+  "item_count": 50,
+  "items": [
+    {
+      "bangumi_id": 880001,
+      "episodes": 26,
+      "genres": [
+        "科幻",
+        "心理",
+        "剧情",
+        "悬疑"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-001",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 2,
+        "score": 9.4,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "GAINAX",
+      "synopsis": "少年碇真嗣被父亲召到第三新东京市驾驶泛用人形决战兵器EVA，与使徒作战。在战斗与日常中，他不断面对自我认同、孤独与人际关系的裂缝，作品以强烈的心理描写和宗教意象讨论人的边界。",
+      "tags": [
+        "机甲",
+        "心理",
+        "宗教符号",
+        "90年代"
+      ],
+      "title_cn": "新世纪福音战士",
+      "title_en": "Neon Genesis Evangelion",
+      "title_jp": "新世紀エヴァンゲリオン",
+      "tmdb_id": 990001,
+      "year": 1995
+    },
+    {
+      "bangumi_id": 880002,
+      "episodes": 13,
+      "genres": [
+        "科幻",
+        "心理",
+        "悬疑",
+        "哲学"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-002",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 11,
+        "score": 9.0,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Triangle Staff",
+      "synopsis": "内向的初中生岩仓玲音收到已故同学发来的邮件，开始接触名为Wired的网络空间。现实与虚拟的界线逐渐溶解，她的身份与记忆被反复质疑，作品以冷峻的影像讨论意识、连接与存在。",
+      "tags": [
+        "赛博朋克",
+        "网络",
+        "意识",
+        "90年代"
+      ],
+      "title_cn": "玲音",
+      "title_en": "Serial Experiments Lain",
+      "title_jp": "serial experiments lain",
+      "tmdb_id": 990002,
+      "year": 1998
+    },
+    {
+      "bangumi_id": 880003,
+      "episodes": 26,
+      "genres": [
+        "科幻",
+        "动作",
+        "剧情"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-003",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 5,
+        "score": 9.2,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Sunrise",
+      "synopsis": "赏金猎人斯派克与伙伴驾驶飞船Bebop在太阳系间追捕罪犯。爵士乐与西部片气质交织，每一集都是一段风格化的冒险，主线则慢慢揭开斯派克与过去组织的恩怨。",
+      "tags": [
+        "太空",
+        "爵士",
+        "赏金猎人",
+        "90年代"
+      ],
+      "title_cn": "星际牛仔",
+      "title_en": "Cowboy Bebop",
+      "title_jp": "カウボーイビバップ",
+      "tmdb_id": 990003,
+      "year": 1998
+    },
+    {
+      "bangumi_id": 880004,
+      "episodes": 26,
+      "genres": [
+        "科幻",
+        "悬疑",
+        "冒险"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-004",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 25,
+        "score": 8.7,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Madhouse",
+      "synopsis": "在增强现实技术普及的近未来，小学生小波与伙伴们在旧城区探索电脑空间。被称作“电脑线圈”的异常现象接连出现，孩子们一边冒险一边触碰城市与记忆的秘密。",
+      "tags": [
+        "AR",
+        "儿童",
+        "网络",
+        "赛博"
+      ],
+      "title_cn": "电脑线圈",
+      "title_en": "Dennou Coil",
+      "title_jp": "電脳コイル",
+      "tmdb_id": 990004,
+      "year": 2007
+    },
+    {
+      "bangumi_id": 880005,
+      "episodes": 22,
+      "genres": [
+        "科幻",
+        "心理",
+        "悬疑",
+        "犯罪"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-005",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 30,
+        "score": 8.6,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Production I.G",
+      "synopsis": "在能用扫描仪量化人心的社会里，犯罪系数决定一个人的命运。新人监视官常守朱与执行官狡啮慎也追查连环案件，逐渐发现系统本身的裂缝与自由意志的困境。",
+      "tags": [
+        "赛博朋克",
+        "反乌托邦",
+        "犯罪",
+        "哲学"
+      ],
+      "title_cn": "心理测量者",
+      "title_en": "Psycho-Pass",
+      "title_jp": "PSYCHO-PASS サイコパス",
+      "tmdb_id": 990005,
+      "year": 2012
+    },
+    {
+      "bangumi_id": 880006,
+      "episodes": 24,
+      "genres": [
+        "科幻",
+        "悬疑",
+        "剧情"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-006",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 8,
+        "score": 9.1,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "White Fox",
+      "synopsis": "自称疯狂科学家的冈部伦太郎偶然造出能向过去发送短信的装置。一次实验改变了伙伴的命运，他必须在无数条世界线之间反复试错，寻找能拯救所有人的唯一路径。",
+      "tags": [
+        "时间旅行",
+        "心理",
+        "悖论"
+      ],
+      "title_cn": "命运石之门",
+      "title_en": "Steins;Gate",
+      "title_jp": "STEINS;GATE",
+      "tmdb_id": 990006,
+      "year": 2011
+    },
+    {
+      "bangumi_id": 880007,
+      "episodes": 13,
+      "genres": [
+        "奇幻",
+        "哲学",
+        "冒险"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-007",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 37,
+        "score": 8.4,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "A.C.G.T",
+      "synopsis": "旅行者奇诺与会说话的摩托车汉密斯穿越一个又一个国度，每个国家都有独特的规则与悖论。他们只停留三天，观察、倾听，然后继续上路，留下关于人性与社会的寓言。",
+      "tags": [
+        "寓言",
+        "旅行",
+        "单元剧",
+        "哲学"
+      ],
+      "title_cn": "奇诺之旅",
+      "title_en": "Kino's Journey",
+      "title_jp": "キノの旅",
+      "tmdb_id": 990007,
+      "year": 2003
+    },
+    {
+      "bangumi_id": 880008,
+      "episodes": 74,
+      "genres": [
+        "悬疑",
+        "心理",
+        "剧情",
+        "犯罪"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-008",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 12,
+        "score": 9.0,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Madhouse",
+      "synopsis": "天才外科医生天马贤三救下一名重伤男孩，数年后却发现对方成了连环杀手。为了追查真相，他放弃前途横穿欧洲，在罪恶与救赎之间追问人命的价值。",
+      "tags": [
+        "心理惊悚",
+        "犯罪",
+        "欧洲",
+        "人性"
+      ],
+      "title_cn": "怪物",
+      "title_en": "Monster",
+      "title_jp": "MONSTER",
+      "tmdb_id": 990008,
+      "year": 2004
+    },
+    {
+      "bangumi_id": 880009,
+      "episodes": 28,
+      "genres": [
+        "奇幻",
+        "剧情",
+        "冒险"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-009",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 6,
+        "score": 9.2,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "airing",
+      "studio": "Madhouse",
+      "synopsis": "勇者一行打倒魔王后，长寿精灵芙莉莲在伙伴离世时才开始理解人类的时间。她带着弟子重走当年的旅途，在缓慢的风景里补上迟到数十年的告别与相遇。",
+      "tags": [
+        "长生",
+        "时间",
+        "旅途",
+        "哲学"
+      ],
+      "title_cn": "葬送的芙莉莲",
+      "title_en": "Frieren: Beyond Journey's End",
+      "title_jp": "葬送のフリーレン",
+      "tmdb_id": 990009,
+      "year": 2023
+    },
+    {
+      "bangumi_id": 880010,
+      "episodes": 25,
+      "genres": [
+        "科幻",
+        "悬疑",
+        "心理",
+        "剧情"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-010",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 19,
+        "score": 8.8,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "A-1 Pictures",
+      "synopsis": "千年后的日本，人类孩子掌握名为咒力的超能力，在看似和平的村落中长大。少女渡边早季与伙伴们逐渐察觉被掩盖的历史，以及维持这份和平所付出的残酷代价。",
+      "tags": [
+        "反乌托邦",
+        "心理",
+        "超能力",
+        "哲学"
+      ],
+      "title_cn": "来自新世界",
+      "title_en": "From the New World",
+      "title_jp": "新世界より",
+      "tmdb_id": 990010,
+      "year": 2012
+    },
+    {
+      "bangumi_id": 880011,
+      "episodes": 25,
+      "genres": [
+        "动作",
+        "奇幻",
+        "剧情"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-011",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 15,
+        "score": 8.9,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Wit Studio",
+      "synopsis": "高墙之内的人类以为墙外只有巨人。少年艾伦在母亲被巨人吞食后加入调查兵团，随着墙外真相一层层揭开，复仇与自由的代价变得远比想象沉重。",
+      "tags": [
+        "黑暗奇幻",
+        "战争",
+        "政治"
+      ],
+      "title_cn": "进击的巨人",
+      "title_en": "Attack on Titan",
+      "title_jp": "進撃の巨人",
+      "tmdb_id": 990011,
+      "year": 2013
+    },
+    {
+      "bangumi_id": 880012,
+      "episodes": 64,
+      "genres": [
+        "奇幻",
+        "冒险",
+        "剧情"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-012",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 3,
+        "score": 9.3,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Bones",
+      "synopsis": "爱德华与阿尔冯斯兄弟为复活母亲触犯炼金术禁忌，付出身体代价后踏上寻找贤者之石之路。旅途中他们卷入国家阴谋，直面等价交换与战争的残酷。",
+      "tags": [
+        "炼金术",
+        "兄弟",
+        "战争"
+      ],
+      "title_cn": "钢之炼金术师 FULLMETAL ALCHEMIST",
+      "title_en": "Fullmetal Alchemist: Brotherhood",
+      "title_jp": "鋼の錬金術師 FULLMETAL ALCHEMIST",
+      "tmdb_id": 990012,
+      "year": 2009
+    },
+    {
+      "bangumi_id": 880013,
+      "episodes": 26,
+      "genres": [
+        "奇幻",
+        "治愈",
+        "哲学"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-013",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 20,
+        "score": 8.8,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Artland",
+      "synopsis": "被称为“虫”的生命形态存在于世界各处，时而影响人类生活。虫师银古带着药箱四处旅行，观察并调和人与虫之间的关系，在安静的单元故事里呈现自然与共处。",
+      "tags": [
+        "单元剧",
+        "自然",
+        "民俗",
+        "慢节奏"
+      ],
+      "title_cn": "虫师",
+      "title_en": "Mushi-shi",
+      "title_jp": "蟲師",
+      "tmdb_id": 990013,
+      "year": 2005
+    },
+    {
+      "bangumi_id": 880014,
+      "episodes": 26,
+      "genres": [
+        "动作",
+        "冒险",
+        "历史"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-014",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 33,
+        "score": 8.5,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Manglobe",
+      "synopsis": "少女风为寻找“向日葵武士”而旅行，途中雇下两名性格迥异的浪人。三人一路打斗、闲逛、遇到各色人物，在江户风情与嘻哈节奏的混搭中完成各自的救赎。",
+      "tags": [
+        "武士",
+        "嘻哈",
+        "公路"
+      ],
+      "title_cn": "混沌武士",
+      "title_en": "Samurai Champloo",
+      "title_jp": "サムライチャンプルー",
+      "tmdb_id": 990014,
+      "year": 2004
+    },
+    {
+      "bangumi_id": 880015,
+      "episodes": 11,
+      "genres": [
+        "剧情",
+        "奇幻",
+        "哲学"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-015",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 31,
+        "score": 8.6,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Madhouse",
+      "synopsis": "大学生“我”后悔加入的社团，如果当初选择别的社团，大学生活会不会更好？时间在同一条走廊里循环，每一集都是另一种可能，最终指向对当下生活的接受。",
+      "tags": [
+        "循环",
+        "大学生活",
+        "内心独白"
+      ],
+      "title_cn": "四叠半神话大系",
+      "title_en": "The Tatami Galaxy",
+      "title_jp": "四畳半神話大系",
+      "tmdb_id": 990015,
+      "year": 2010
+    },
+    {
+      "bangumi_id": 880016,
+      "episodes": 26,
+      "genres": [
+        "科幻",
+        "喜剧",
+        "冒险"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-016",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 46,
+        "score": 7.9,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Bones",
+      "synopsis": "宇宙赏金猎人丹迪永远在寻找未发现的外星人，却总是卷进离奇事件。每一集更换不同导演与风格，用轻快的单元剧调侃科幻套路，也偶尔露出温柔的底色。",
+      "tags": [
+        "太空",
+        "单元剧",
+        "搞笑"
+      ],
+      "title_cn": "太空丹迪",
+      "title_en": "Space Dandy",
+      "title_jp": "スペース☆ダンディ",
+      "tmdb_id": 990016,
+      "year": 2014
+    },
+    {
+      "bangumi_id": 880017,
+      "episodes": 11,
+      "genres": [
+        "运动",
+        "剧情",
+        "心理"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-017",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 26,
+        "score": 8.7,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Tatsunoko",
+      "synopsis": "星野裕与月本诚两名少年都热爱乒乓球，一个张扬一个沉默。在高中联赛与强敌的碰撞中，他们各自面对天赋、努力与自我认同，球台之外的人生同样艰难。",
+      "tags": [
+        "成长",
+        "竞技",
+        "热血"
+      ],
+      "title_cn": "乒乓",
+      "title_en": "Ping Pong the Animation",
+      "title_jp": "ピンポン THE ANIMATION",
+      "tmdb_id": 990017,
+      "year": 2014
+    },
+    {
+      "bangumi_id": 880018,
+      "episodes": 11,
+      "genres": [
+        "悬疑",
+        "心理",
+        "剧情"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-018",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 45,
+        "score": 8.0,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "MAPPA",
+      "synopsis": "东京连续发生由两名少年策划的爆炸预告事件。他们用谜题向警方发起挑战，背后是少年时代被卷入国家计划的创伤，一场关于正义与真相的追逐就此展开。",
+      "tags": [
+        "犯罪",
+        "恐怖主义",
+        "社会"
+      ],
+      "title_cn": "东京残响",
+      "title_en": "Terror in Resonance",
+      "title_jp": "残響のテロル",
+      "tmdb_id": 990018,
+      "year": 2014
+    },
+    {
+      "bangumi_id": 880019,
+      "episodes": 10,
+      "genres": [
+        "奇幻",
+        "心理",
+        "剧情"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-019",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 43,
+        "score": 8.1,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Science SARU",
+      "synopsis": "心地善良的少年不动明被好友飞鸟了卷入恶魔的世界，与恶魔合体后获得强大的力量。当人类与恶魔的界线崩溃，他必须在爱、暴力与绝望之间作出选择。",
+      "tags": [
+        "黑暗",
+        "人性",
+        "血腥"
+      ],
+      "title_cn": "恶魔人 crybaby",
+      "title_en": "Devilman Crybaby",
+      "title_jp": "DEVILMAN crybaby",
+      "tmdb_id": 990019,
+      "year": 2018
+    },
+    {
+      "bangumi_id": 880020,
+      "episodes": 12,
+      "genres": [
+        "科幻",
+        "治愈",
+        "冒险"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-020",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 34,
+        "score": 8.5,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "White Fox",
+      "synopsis": "文明崩塌之后，少女千户与尤莉驾驶半履带车在废墟城市间旅行。她们寻找食物与燃料，也记录沿途的风景，在安静而荒凉的末日里讨论活着的意义。",
+      "tags": [
+        "末日",
+        "公路",
+        "日常"
+      ],
+      "title_cn": "少女终末旅行",
+      "title_en": "Girls' Last Tour",
+      "title_jp": "少女終末旅行",
+      "tmdb_id": 990020,
+      "year": 2017
+    },
+    {
+      "bangumi_id": 880021,
+      "episodes": 13,
+      "genres": [
+        "奇幻",
+        "冒险",
+        "悬疑"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-021",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 27,
+        "score": 8.7,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "airing",
+      "studio": "Kinema Citrus",
+      "synopsis": "孤儿莉可梦想追随母亲的脚步探索巨大深渊“阿比斯”。她与机器人少年雷格结伴下潜，越往深处越美丽也越危险，代价与诅咒在旅途中逐渐显露。",
+      "tags": [
+        "深渊",
+        "探索",
+        "黑暗童话"
+      ],
+      "title_cn": "来自深渊",
+      "title_en": "Made in Abyss",
+      "title_jp": "メイドインアビス",
+      "tmdb_id": 990021,
+      "year": 2017
+    },
+    {
+      "bangumi_id": 880022,
+      "episodes": 12,
+      "genres": [
+        "悬疑",
+        "心理",
+        "剧情"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-022",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 41,
+        "score": 8.2,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "CloverWorks",
+      "synopsis": "孤儿院的孩子们过着幸福生活，直到发现他们其实是被饲养的食物。艾玛与诺曼、雷策划越过高墙逃跑，在监视与欺骗中展开一场关于自由与生存的智斗。",
+      "tags": [
+        "孤儿院",
+        "逃亡",
+        "反转"
+      ],
+      "title_cn": "约定的梦幻岛",
+      "title_en": "The Promised Neverland",
+      "title_jp": "約束のネバーランド",
+      "tmdb_id": 990022,
+      "year": 2019
+    },
+    {
+      "bangumi_id": 880023,
+      "episodes": 37,
+      "genres": [
+        "悬疑",
+        "心理",
+        "犯罪"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-023",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 28,
+        "score": 8.7,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Madhouse",
+      "synopsis": "高中生夜神月捡到能杀死任何人的笔记，企图用神之名清洗世界。神秘侦探L开始追查连环死亡事件，两人展开一场彼此试探、步步紧逼的智力对决。",
+      "tags": [
+        "智斗",
+        "犯罪",
+        "超自然"
+      ],
+      "title_cn": "死亡笔记",
+      "title_en": "Death Note",
+      "title_jp": "DEATH NOTE",
+      "tmdb_id": 990023,
+      "year": 2006
+    },
+    {
+      "bangumi_id": 880024,
+      "episodes": 11,
+      "genres": [
+        "剧情",
+        "治愈"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-024",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 44,
+        "score": 8.1,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "A-1 Pictures",
+      "synopsis": "儿时玩伴面码意外离世，昔日小团体因此分崩离析。多年后，面码以幽灵形态出现在宿海仁太面前，让伙伴们重新聚到一起，直面未说出口的歉意与思念。",
+      "tags": [
+        "青春",
+        "催泪",
+        "友情"
+      ],
+      "title_cn": "未闻花名",
+      "title_en": "Anohana: The Flower We Saw That Day",
+      "title_jp": "あの日見た花の名前を僕達はまだ知らない。",
+      "tmdb_id": 990024,
+      "year": 2011
+    },
+    {
+      "bangumi_id": 880025,
+      "episodes": 12,
+      "genres": [
+        "喜剧",
+        "恋爱",
+        "校园"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-025",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 47,
+        "score": 7.8,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "A-1 Pictures",
+      "synopsis": "秀知院学园的学生会长白银御行与副会长四宫辉夜彼此倾心，却都认为先告白的人会输。两人在学生会日常中不断设计让对方先开口，展开夸张的恋爱头脑战。",
+      "tags": [
+        "恋爱喜剧",
+        "学生会",
+        "搞笑"
+      ],
+      "title_cn": "辉夜大小姐想让我告白",
+      "title_en": "Kaguya-sama: Love Is War",
+      "title_jp": "かぐや様は告らせたい",
+      "tmdb_id": 990025,
+      "year": 2019
+    },
+    {
+      "bangumi_id": 880026,
+      "episodes": 25,
+      "genres": [
+        "奇幻",
+        "动作",
+        "冒险",
+        "异世界"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-026",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 48,
+        "score": 6.4,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "A-1 Pictures",
+      "synopsis": "玩家被困在虚拟现实游戏SAO中，只有攻略百层浮游城才能脱身。桐人凭借独行剑士的实力在死亡游戏中求生，并与亚丝娜相遇，爱情与危机交替上演。",
+      "tags": [
+        "异世界",
+        "VR",
+        "后宫"
+      ],
+      "title_cn": "刀剑神域",
+      "title_en": "Sword Art Online",
+      "title_jp": "ソードアート・オンライン",
+      "tmdb_id": 990026,
+      "year": 2012
+    },
+    {
+      "bangumi_id": 880027,
+      "episodes": 24,
+      "genres": [
+        "奇幻",
+        "异世界",
+        "冒险"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-027",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 49,
+        "score": 6.1,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "8bit",
+      "synopsis": "三十七岁的公司职员被刺身亡，转生到异世界成为一只史莱姆。获得特殊能力利姆鲁逐渐结交伙伴、建立国家，在轻松的建国故事里积累力量与盟友。",
+      "tags": [
+        "异世界",
+        "转生",
+        "魔王"
+      ],
+      "title_cn": "关于我转生变成史莱姆这档事",
+      "title_en": "That Time I Got Reincarnated as a Slime",
+      "title_jp": "転生したらスライムだった件",
+      "tmdb_id": 990027,
+      "year": 2018
+    },
+    {
+      "bangumi_id": 880028,
+      "episodes": 13,
+      "genres": [
+        "奇幻",
+        "异世界",
+        "后宫"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-028",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 50,
+        "score": 5.6,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "asread",
+      "synopsis": "班级整体被召唤到异世界，平凡少年南云始遭同伴背叛落入深渊。他在绝境中变得强大，带着怨恨与执念踏上归乡之路，一路收服同伴并击倒强敌。",
+      "tags": [
+        "异世界",
+        "龙傲天",
+        "后宫"
+      ],
+      "title_cn": "平凡职业造就世界最强",
+      "title_en": "Arifureta: From Commonplace to World's Strongest",
+      "title_jp": "ありふれた職業で世界最強",
+      "tmdb_id": 990028,
+      "year": 2019
+    },
+    {
+      "bangumi_id": 880029,
+      "episodes": 24,
+      "genres": [
+        "剧情",
+        "职场"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-029",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 21,
+        "score": 8.8,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "P.A.Works",
+      "synopsis": "五个高中动画社的女孩约定将来一起做动画。多年后宫森美沙进入动画公司担任制作进行，在赶工、争吵与妥协中，她与伙伴们一点点靠近当年的梦想。",
+      "tags": [
+        "动画制作",
+        "群像",
+        "职场"
+      ],
+      "title_cn": "白箱",
+      "title_en": "SHIROBAKO",
+      "title_jp": "SHIROBAKO",
+      "tmdb_id": 990029,
+      "year": 2014
+    },
+    {
+      "bangumi_id": 880030,
+      "episodes": 12,
+      "genres": [
+        "剧情",
+        "喜剧"
+      ],
+      "kind": "anime_tv",
+      "media_id": "media-030",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 38,
+        "score": 8.4,
+        "source": "fixture"
+      },
+      "runtime_minutes": 24,
+      "status": "finished",
+      "studio": "Science SARU",
+      "synopsis": "喜欢设定与机械的浅草、擅长绘画的水崎与想当制片人的金森组成映像研究社团。三个女孩用有限的条件制作动画，把天马行空的想象变成会动的画面。",
+      "tags": [
+        "动画制作",
+        "青春",
+        "想象力"
+      ],
+      "title_cn": "别对映像研出手！",
+      "title_en": "Keep Your Hands Off Eizouken!",
+      "title_jp": "映像研には手を出すな！",
+      "tmdb_id": 990030,
+      "year": 2020
+    },
+    {
+      "bangumi_id": 880031,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "哲学",
+        "赛博朋克",
+        "悬疑"
+      ],
+      "kind": "anime_movie",
+      "media_id": "media-031",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 1,
+        "score": 9.5,
+        "source": "fixture"
+      },
+      "runtime_minutes": 83,
+      "status": "finished",
+      "studio": "Production I.G",
+      "synopsis": "全身义体化的草薙素子隶属公安九课，在追查神秘黑客“傀儡师”的过程中，她开始追问灵魂与身体的界线。赛博都市的霓虹之下，是自我存在方式的哲学叩问。",
+      "tags": [
+        "赛博朋克",
+        "义体",
+        "哲学",
+        "士郎正宗"
+      ],
+      "title_cn": "攻壳机动队",
+      "title_en": "Ghost in the Shell",
+      "title_jp": "攻殻機動隊",
+      "tmdb_id": 990031,
+      "year": 1995
+    },
+    {
+      "bangumi_id": 880032,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "哲学",
+        "心理"
+      ],
+      "kind": "anime_movie",
+      "media_id": "media-032",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 13,
+        "score": 9.0,
+        "source": "fixture"
+      },
+      "runtime_minutes": 100,
+      "status": "finished",
+      "studio": "Production I.G",
+      "synopsis": "人偶机器人杀人事件接连发生，巴特与搭档陀古萨追查背后公司。记忆、复制与人格的边界在华丽而冷峻的画面中消解，留下关于“人”为何物的追问。",
+      "tags": [
+        "赛博朋克",
+        "人偶",
+        "押井守"
+      ],
+      "title_cn": "攻壳机动队2：无罪",
+      "title_en": "Ghost in the Shell 2: Innocence",
+      "title_jp": "イノセンス",
+      "tmdb_id": 990032,
+      "year": 2004
+    },
+    {
+      "bangumi_id": 880033,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "动作",
+        "赛博朋克",
+        "心理"
+      ],
+      "kind": "anime_movie",
+      "media_id": "media-033",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 9,
+        "score": 9.1,
+        "source": "fixture"
+      },
+      "runtime_minutes": 124,
+      "status": "finished",
+      "studio": "TMS",
+      "synopsis": "2019年的新东京，飞车党少年铁雄在事故后觉醒强大超能力。力量失控带来的恐惧与野心将城市推向毁灭，金田必须在混乱中阻止昔日的朋友。",
+      "tags": [
+        "赛博朋克",
+        "超能力",
+        "末世",
+        "大友克洋"
+      ],
+      "title_cn": "阿基拉",
+      "title_en": "Akira",
+      "title_jp": "AKIRA",
+      "tmdb_id": 990033,
+      "year": 1988
+    },
+    {
+      "bangumi_id": 880034,
+      "episodes": null,
+      "genres": [
+        "剧情",
+        "奇幻",
+        "历史"
+      ],
+      "kind": "anime_movie",
+      "media_id": "media-034",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 7,
+        "score": 9.2,
+        "source": "fixture"
+      },
+      "runtime_minutes": 87,
+      "status": "finished",
+      "studio": "Madhouse",
+      "synopsis": "退隐多年的女演员藤原千代子接受采访，回忆自己跨越千年的银幕角色与一段未果的爱情。现实、回忆与电影画面彼此嵌套，映出一个人一生的执着。",
+      "tags": [
+        "今敏",
+        "电影",
+        "回忆",
+        "意识流"
+      ],
+      "title_cn": "千年女优",
+      "title_en": "Millennium Actress",
+      "title_jp": "千年女優",
+      "tmdb_id": 990034,
+      "year": 2001
+    },
+    {
+      "bangumi_id": 880035,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "心理",
+        "悬疑"
+      ],
+      "kind": "anime_movie",
+      "media_id": "media-035",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 14,
+        "score": 9.0,
+        "source": "fixture"
+      },
+      "runtime_minutes": 90,
+      "status": "finished",
+      "studio": "Madhouse",
+      "synopsis": "精神治疗装置被窃，梦境开始侵蚀现实。研究助手千叶敦子以梦中化身红辣椒潜入混乱的意识世界，与失控的集体潜意识展开一场绚烂的追逐。",
+      "tags": [
+        "今敏",
+        "梦境",
+        "意识"
+      ],
+      "title_cn": "红辣椒",
+      "title_en": "Paprika",
+      "title_jp": "パプリカ",
+      "tmdb_id": 990035,
+      "year": 2006
+    },
+    {
+      "bangumi_id": 880036,
+      "episodes": null,
+      "genres": [
+        "心理",
+        "悬疑",
+        "惊悚"
+      ],
+      "kind": "anime_movie",
+      "media_id": "media-036",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 16,
+        "score": 8.9,
+        "source": "fixture"
+      },
+      "runtime_minutes": 81,
+      "status": "finished",
+      "studio": "Madhouse",
+      "synopsis": "偶像歌手雾越未麻转型演员后，接连遇到跟踪、袭击与网络留言。现实与幻觉的界线逐渐模糊，她的自我认同在恐惧中一点点崩塌，幻想与现实的缝隙最终难以缝合。",
+      "tags": [
+        "今敏",
+        "偶像",
+        "心理惊悚"
+      ],
+      "title_cn": "未麻的部屋",
+      "title_en": "Perfect Blue",
+      "title_jp": "パーフェクトブルー",
+      "tmdb_id": 990036,
+      "year": 1997
+    },
+    {
+      "bangumi_id": 880037,
+      "episodes": null,
+      "genres": [
+        "奇幻",
+        "冒险",
+        "科幻"
+      ],
+      "kind": "anime_movie",
+      "media_id": "media-037",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 22,
+        "score": 8.8,
+        "source": "fixture"
+      },
+      "runtime_minutes": 124,
+      "status": "finished",
+      "studio": "Studio Ghibli",
+      "synopsis": "少年巴鲁救下从空中飘落的少女希达，两人被军队与海盗同时追捕。传说中的天空之城拉普达浮出云海，关于飞行石、古代文明与守护的冒险就此展开。",
+      "tags": [
+        "宫崎骏",
+        "飞行",
+        "冒险"
+      ],
+      "title_cn": "天空之城",
+      "title_en": "Castle in the Sky",
+      "title_jp": "天空の城ラピュタ",
+      "tmdb_id": 990037,
+      "year": 1986
+    },
+    {
+      "bangumi_id": 880038,
+      "episodes": null,
+      "genres": [
+        "剧情",
+        "奇幻",
+        "恋爱"
+      ],
+      "kind": "anime_movie",
+      "media_id": "media-038",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 40,
+        "score": 8.3,
+        "source": "fixture"
+      },
+      "runtime_minutes": 106,
+      "status": "finished",
+      "studio": "CoMix Wave",
+      "synopsis": "东京少年立花泷与乡下少女宫水三叶互换身体，在日记与留言中逐渐熟悉彼此。彗星接近之际，两人试图跨越时间与距离，去见那个一直在寻找的人。",
+      "tags": [
+        "新海诚",
+        "时间",
+        "青春"
+      ],
+      "title_cn": "你的名字。",
+      "title_en": "Your Name.",
+      "title_jp": "君の名は。",
+      "tmdb_id": 990038,
+      "year": 2016
+    },
+    {
+      "bangumi_id": null,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "剧情",
+        "冒险"
+      ],
+      "kind": "movie",
+      "media_id": "media-039",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 10,
+        "score": 9.1,
+        "source": "fixture"
+      },
+      "runtime_minutes": 169,
+      "status": "finished",
+      "studio": "Paramount",
+      "synopsis": "地球环境恶化，前宇航员库珀加入穿越虫洞寻找新家园的任务。相对论让时间在父女之间错开，爱与引力成为跨越星系的线索，人类在宇宙尺度上重新理解生存。",
+      "tags": [
+        "太空",
+        "时间",
+        "相对论",
+        "哲学"
+      ],
+      "title_cn": "星际穿越",
+      "title_en": "Interstellar",
+      "title_jp": "Interstellar",
+      "tmdb_id": 990039,
+      "year": 2014
+    },
+    {
+      "bangumi_id": null,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "悬疑",
+        "剧情"
+      ],
+      "kind": "movie",
+      "media_id": "media-040",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 17,
+        "score": 8.9,
+        "source": "fixture"
+      },
+      "runtime_minutes": 117,
+      "status": "finished",
+      "studio": "Warner Bros.",
+      "synopsis": "2019年的洛杉矶，银翼杀手戴克追捕逃回地球的复制人。在雨水与霓虹之间，他逐渐意识到复制人同样渴望生命与记忆，猎人与猎物的界线变得模糊。",
+      "tags": [
+        "赛博朋克",
+        "人造人",
+        "哲学"
+      ],
+      "title_cn": "银翼杀手",
+      "title_en": "Blade Runner",
+      "title_jp": "ブレードランナー",
+      "tmdb_id": 990040,
+      "year": 1982
+    },
+    {
+      "bangumi_id": null,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "动作",
+        "哲学"
+      ],
+      "kind": "movie",
+      "media_id": "media-041",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 23,
+        "score": 8.8,
+        "source": "fixture"
+      },
+      "runtime_minutes": 136,
+      "status": "finished",
+      "studio": "Warner Bros.",
+      "synopsis": "程序员尼奥发现自己生活在一个由机器构建的虚拟现实中。在墨菲斯与崔妮蒂的引导下，他学习在矩阵里战斗，并在选择的幻觉与自由意志之间寻找答案。",
+      "tags": [
+        "赛博朋克",
+        "虚拟现实",
+        "哲学"
+      ],
+      "title_cn": "黑客帝国",
+      "title_en": "The Matrix",
+      "title_jp": "マトリックス",
+      "tmdb_id": 990041,
+      "year": 1999
+    },
+    {
+      "bangumi_id": null,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "悬疑",
+        "动作"
+      ],
+      "kind": "movie",
+      "media_id": "media-042",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 18,
+        "score": 8.9,
+        "source": "fixture"
+      },
+      "runtime_minutes": 148,
+      "status": "finished",
+      "studio": "Warner Bros.",
+      "synopsis": "盗梦师科布擅长潜入他人梦境窃取秘密，这次却要完成在目标脑中植入想法的任务。层层梦境中时间被拉伸，他必须直面自己对亡妻的执念与愧疚。",
+      "tags": [
+        "梦境",
+        "潜意识",
+        "哲学"
+      ],
+      "title_cn": "盗梦空间",
+      "title_en": "Inception",
+      "title_jp": "インセプション",
+      "tmdb_id": 990042,
+      "year": 2010
+    },
+    {
+      "bangumi_id": null,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "剧情",
+        "哲学"
+      ],
+      "kind": "movie",
+      "media_id": "media-043",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 29,
+        "score": 8.7,
+        "source": "fixture"
+      },
+      "runtime_minutes": 116,
+      "status": "finished",
+      "studio": "Paramount",
+      "synopsis": "外星飞船降临地球，语言学家露易丝受命破译来访者的文字。随着语言体系逐渐展开，她开始以不同于常人的方式感知时间，并看见自己一生的悲欢。",
+      "tags": [
+        "语言",
+        "外星",
+        "时间",
+        "哲学"
+      ],
+      "title_cn": "降临",
+      "title_en": "Arrival",
+      "title_jp": "メッセージ",
+      "tmdb_id": 990043,
+      "year": 2016
+    },
+    {
+      "bangumi_id": null,
+      "episodes": null,
+      "genres": [
+        "科幻",
+        "剧情",
+        "悬疑"
+      ],
+      "kind": "movie",
+      "media_id": "media-044",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 35,
+        "score": 8.5,
+        "source": "fixture"
+      },
+      "runtime_minutes": 97,
+      "status": "finished",
+      "studio": "Sony Pictures",
+      "synopsis": "在月球基地独自工作的山姆即将完成三年合约，却在返回地球前发现一个与自己一模一样的人。孤独、身份与公司阴谋在冰冷的月面上层层展开。",
+      "tags": [
+        "太空",
+        "克隆",
+        "孤独"
+      ],
+      "title_cn": "月球",
+      "title_en": "Moon",
+      "title_jp": "ムーン",
+      "tmdb_id": 990044,
+      "year": 2009
+    },
+    {
+      "bangumi_id": null,
+      "episodes": 10,
+      "genres": [
+        "科幻",
+        "悬疑",
+        "西部"
+      ],
+      "kind": "tv",
+      "media_id": "media-045",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 36,
+        "score": 8.5,
+        "source": "fixture"
+      },
+      "runtime_minutes": 60,
+      "status": "finished",
+      "studio": "HBO",
+      "synopsis": "在仿真主题乐园里，游客可以扮演任何角色，接待员则按剧本循环上演故事。当部分接待员开始出现记忆与自我意识，乐园背后的控制与暴力逐渐失控。",
+      "tags": [
+        "人造人",
+        "意识",
+        "主题乐园"
+      ],
+      "title_cn": "西部世界",
+      "title_en": "Westworld",
+      "title_jp": "ウエストワールド",
+      "tmdb_id": 990045,
+      "year": 2016
+    },
+    {
+      "bangumi_id": null,
+      "episodes": 8,
+      "genres": [
+        "犯罪",
+        "悬疑",
+        "剧情"
+      ],
+      "kind": "tv",
+      "media_id": "media-046",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 24,
+        "score": 8.8,
+        "source": "fixture"
+      },
+      "runtime_minutes": 55,
+      "status": "finished",
+      "studio": "HBO",
+      "synopsis": "两名性格迥异的侦探跨越多年追查一桩仪式性谋杀案。案件背后是路易斯安那的沼泽与邪教，而更深的谜题是他们各自对人性与虚无的追问。",
+      "tags": [
+        "侦探",
+        "哲学",
+        "南方哥特"
+      ],
+      "title_cn": "真探 第一季",
+      "title_en": "True Detective",
+      "title_jp": "トゥルー・ディテクティブ",
+      "tmdb_id": 990046,
+      "year": 2014
+    },
+    {
+      "bangumi_id": null,
+      "episodes": 3,
+      "genres": [
+        "科幻",
+        "悬疑",
+        "剧情"
+      ],
+      "kind": "tv",
+      "media_id": "media-047",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 39,
+        "score": 8.4,
+        "source": "fixture"
+      },
+      "runtime_minutes": 45,
+      "status": "finished",
+      "studio": "Channel 4",
+      "synopsis": "三个彼此独立的单元故事，分别讲述社交媒体、记忆回放与科技娱乐如何改变人。冷峻的寓言贴近现实，把技术乐观主义背后的代价一点点揭开。",
+      "tags": [
+        "科技",
+        "反乌托邦",
+        "单元剧"
+      ],
+      "title_cn": "黑镜 第一季",
+      "title_en": "Black Mirror",
+      "title_jp": "ブラック・ミラー",
+      "tmdb_id": 990047,
+      "year": 2011
+    },
+    {
+      "bangumi_id": null,
+      "episodes": 10,
+      "genres": [
+        "科幻",
+        "剧情",
+        "悬疑"
+      ],
+      "kind": "tv",
+      "media_id": "media-048",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 42,
+        "score": 8.2,
+        "source": "fixture"
+      },
+      "runtime_minutes": 50,
+      "status": "finished",
+      "studio": "Hulu",
+      "synopsis": "在生育率崩塌后的极权国家，女性被剥夺身份，成为统治阶层的生育工具。使女奥芙弗雷德在压抑的日常中回忆失去的家庭，并寻找微小的反抗可能。",
+      "tags": [
+        "反乌托邦",
+        "极权",
+        "女性"
+      ],
+      "title_cn": "使女的故事",
+      "title_en": "The Handmaid's Tale",
+      "title_jp": "ハンドメイズ・テイル",
+      "tmdb_id": 990048,
+      "year": 2017
+    },
+    {
+      "bangumi_id": null,
+      "episodes": 62,
+      "genres": [
+        "犯罪",
+        "剧情",
+        "心理"
+      ],
+      "kind": "tv",
+      "media_id": "media-049",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 4,
+        "score": 9.3,
+        "source": "fixture"
+      },
+      "runtime_minutes": 47,
+      "status": "finished",
+      "studio": "AMC",
+      "synopsis": "高中化学教师沃尔特确诊肺癌后，为给家人留下积蓄开始制毒。随着生意扩大，他一步步越过道德与法律的界限，在自尊、恐惧与掌控欲中走向毁灭。",
+      "tags": [
+        "犯罪",
+        "反英雄",
+        "化学"
+      ],
+      "title_cn": "绝命毒师",
+      "title_en": "Breaking Bad",
+      "title_jp": "ブレイキング・バッド",
+      "tmdb_id": 990049,
+      "year": 2008
+    },
+    {
+      "bangumi_id": null,
+      "episodes": 62,
+      "genres": [
+        "科幻",
+        "悬疑",
+        "剧情"
+      ],
+      "kind": "tv",
+      "media_id": "media-050",
+      "ratings": {
+        "marked_as": "synthetic_test_value",
+        "rank": 32,
+        "score": 8.6,
+        "source": "fixture"
+      },
+      "runtime_minutes": 44,
+      "status": "finished",
+      "studio": "Syfy",
+      "synopsis": "地球、火星与小行星带三方势力脆弱共存，失踪少女案牵出跨星系阴谋。一艘被卷入事件的飞船船员与侦探、外交官一起追查，改变整个太阳系的格局。",
+      "tags": [
+        "太空歌剧",
+        "政治",
+        "悬疑"
+      ],
+      "title_cn": "苍穹浩瀚",
+      "title_en": "The Expanse",
+      "title_jp": "エクスパンス -巨獣めざめる-",
+      "tmdb_id": 990050,
+      "year": 2015
+    }
+  ],
+  "user_id": "benchmark-user-01"
+}

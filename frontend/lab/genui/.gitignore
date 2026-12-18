@@ -1,0 +1,5 @@
+# Lab-local artifacts. The root frontend/.gitignore only ignores the root
+# .next, so the isolated lab build directory is ignored here.
+.next/
+next-env.d.ts
+*.tsbuildinfo

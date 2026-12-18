@@ -1,0 +1,172 @@
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from typing import Any
+
+from otakuneko_services.contracts import (
+    ServiceError,
+    ServiceRequestContext,
+    request_digest,
+    result_json,
+)
+
+
+def require_scope(context: ServiceRequestContext, scope: str) -> None:
+    if scope not in context.scopes:
+        raise ServiceError("permission_denied")
+
+
+def check_context_access(
+    repositories: Any,
+    context: ServiceRequestContext,
+    *,
+    tenant_id: str,
+    owner_id: str,
+    scope: str,
+) -> None:
+    if context.tenant_id != tenant_id:
+        raise ServiceError("not_found")
+    require_scope(context, scope)
+    if context.principal_kind == "user":
+        if context.session_ref:
+            session = repositories.get_auth_session(context.session_ref)
+            if (
+                session is None
+                or session["user_id"] != context.principal_id
+                or session["tenant_id"] != context.tenant_id
+                or session["revoked_at"] is not None
+                or session["user_status"] != "active"
+            ):
+                raise ServiceError("authentication_required")
+            expires = session["expires_at"]
+            if isinstance(expires, str):
+                expires = datetime.fromisoformat(expires.replace("Z", "+00:00"))
+            if expires.astimezone(UTC) <= datetime.now(UTC):
+                raise ServiceError("authentication_required")
+        elif context.auth_method in {"mcp_oauth2", "internal_harness"}:
+            # Both auth paths are server-verified non-session identities: the MCP
+            # server re-reads the local account status instead of trusting a session.
+            user = repositories.get_user(context.tenant_id, context.principal_id)
+            if user is None or user["status"] != "active":
+                raise ServiceError("authentication_required")
+        else:
+            raise ServiceError("authentication_required")
+        if (
+            context.authorization_subject_ref == context.principal_id
+            and context.delegation_ref is None
+        ):
+            if owner_id != context.principal_id:
+                raise ServiceError("not_found")
+            return
+    elif context.principal_kind != "system" or context.session_ref is not None:
+        raise ServiceError("permission_denied")
+    if not context.authorization_subject_ref or not context.delegation_ref:
+        raise ServiceError("permission_denied")
+    grant = repositories.get_delegation(context.delegation_ref)
+    if (
+        grant is None
+        or grant["tenant_id"] != tenant_id
+        or grant["owner_id"] != owner_id
+        or grant["delegate_principal_id"] != context.principal_id
+        or grant["revoked_at"] is not None
+        or grant["expired"]
+        or scope not in grant["scopes"]
+        or context.authorization_subject_ref != owner_id
+    ):
+        raise ServiceError("permission_denied")
+
+
+def _stable_idempotency_arguments(arguments: Any, internal_scope: str | None) -> Any:
+    """Return the arguments that identify one logical write.
+
+    Internal Harness tools derive ``expected_revision`` from a fresh read before
+    every call, so a retried call would otherwise look like a different request
+    and lose the idempotent replay. The revision is an internal read-modify-write
+    detail, not part of the caller's logical request, so it is excluded from the
+    digest for trusted internal writes only.
+    """
+
+    if internal_scope is None or not isinstance(arguments, dict):
+        return arguments
+    return {key: value for key, value in arguments.items() if key != "expected_revision"}
+
+
+def begin_idempotent_write(
+    repositories: Any,
+    context: ServiceRequestContext,
+    *,
+    action: str,
+    request_key: str,
+    arguments: Any,
+    internal_scope: str | None = None,
+) -> dict[str, Any] | None:
+    if not isinstance(request_key, str) or not 1 <= len(request_key) <= 128:
+        raise ServiceError("invalid_request_key")
+    if (
+        context.principal_kind == "user"
+        and not context.session_ref
+        and (
+            context.auth_method != "internal_harness"
+            or internal_scope is None
+            or internal_scope not in context.scopes
+        )
+    ):
+        raise ServiceError("authentication_required")
+    if context.principal_kind == "system" and not context.delegation_ref:
+        raise ServiceError("permission_denied")
+    digest = request_digest(_stable_idempotency_arguments(arguments, internal_scope))
+    claimed = repositories.claim_idempotency(
+        context.tenant_id,
+        context.principal_id,
+        context.authorization_subject_ref,
+        context.delegation_ref,
+        action,
+        request_key,
+        digest,
+    )
+    if claimed:
+        return None
+    prior = repositories.get_idempotency(
+        context.tenant_id,
+        context.principal_id,
+        context.authorization_subject_ref,
+        context.delegation_ref,
+        action,
+        request_key,
+    )
+    if prior is None:
+        raise ServiceError("request_in_progress")
+    if prior["request_digest"] != digest:
+        raise ServiceError("request_key_reused")
+    if prior["status"] != "completed" or prior["result_json"] is None:
+        raise ServiceError("request_in_progress")
+    raw_result = prior["result_json"]
+    result = json.loads(raw_result) if isinstance(raw_result, str) else raw_result
+    if not isinstance(result, dict):
+        raise ServiceError("invalid_idempotency_result")
+    return result
+
+
+def finish_idempotent_write(
+    repositories: Any,
+    context: ServiceRequestContext,
+    *,
+    action: str,
+    request_key: str,
+    arguments: Any,
+    result: Any,
+    internal_scope: str | None = None,
+) -> None:
+    updated = repositories.complete_idempotency(
+        context.tenant_id,
+        context.principal_id,
+        context.authorization_subject_ref,
+        context.delegation_ref,
+        action,
+        request_key,
+        request_digest(_stable_idempotency_arguments(arguments, internal_scope)),
+        result_json(result),
+    )
+    if updated != 1:
+        raise RuntimeError("idempotency reservation was not completed")

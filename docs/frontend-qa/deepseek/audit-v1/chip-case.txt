@@ -1,0 +1,18 @@
+// Insert this case inside describe("ChatInput", ...) in the existing ChatInput.test.tsx.
+// Run only in an isolated copy or during a fix. The acceptance point is the restored class.
+it("failed-send restore should not replay the chip entrance", async () => {
+ const onSend=vi.fn();
+ const props=createProps({onSend});
+ const view=render(<ChatInput {...props} />);
+ fireEvent.click(screen.getByRole("button",{name:"添加搜索结果"}));
+ const first=screen.getByTestId("reference-chip-list").children[0];
+ console.log('new',first.className);
+ expect(first.className).toContain("referenceChipEnter");
+ fireEvent.animationEnd(first);
+ fireEvent.click(screen.getByRole("button",{name:"Send"}));
+ expect(onSend).toHaveBeenCalledOnce(); expect(screen.getByTestId("reference-chip-list").children).toHaveLength(0);
+ view.rerender(<ChatInput {...props} restoreDraft={{token:"failure",text:"",references:onSend.mock.calls[0][1]}}/>);
+ const after=(await screen.findByTestId("reference-chip-list")).children[0];
+ console.log('restored',after.className);
+ expect(after.className).not.toContain("referenceChipEnter");
+})

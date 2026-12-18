@@ -1,0 +1,57 @@
+[
+  {
+    "name": "chip count = 2 collapsed",
+    "pass": true,
+    "detail": "count=2"
+  },
+  {
+    "name": "comment Enter inserts newline, does not send",
+    "pass": true,
+    "detail": "value=\"这段很重要\\n第二行评论\\n\""
+  },
+  {
+    "name": "click expanded chip again collapses detail",
+    "pass": true,
+    "detail": "detail count 0"
+  },
+  {
+    "name": "switching chip keeps media annotation",
+    "pass": true,
+    "detail": "\"这段很重要\\n第二行评论\\n\""
+  },
+  {
+    "name": "open another chip switches detail",
+    "pass": true,
+    "detail": "quote detail shown"
+  },
+  {
+    "name": "history detail is read-only (no textarea)",
+    "pass": true,
+    "detail": "no comment textarea"
+  },
+  {
+    "name": "history detail shows read-only comment",
+    "pass": true,
+    "detail": "NO comment paragraph (baseline bug)"
+  },
+  {
+    "name": "no horizontal overflow at 390px",
+    "pass": true,
+    "detail": "{\"viewport\":390,\"scroll\":390}"
+  },
+  {
+    "name": "toolbar visible at 390px",
+    "pass": true,
+    "detail": "box={\"x\":23,\"y\":785,\"width\":344,\"height\":38}"
+  },
+  {
+    "name": "delete removes chip without expanding detail",
+    "pass": true,
+    "detail": "one chip left, no detail"
+  },
+  {
+    "name": "collapsed references + annotation reach Run POST",
+    "pass": false,
+    "detail": "\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\nCall Log:\n- Timeout 15000ms exceeded while waiting on the predicate"
+  }
+]

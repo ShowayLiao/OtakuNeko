@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./design-tokens.css";
 import { LobeProvider } from "@/components/providers/LobeProvider";
 import { APPLayout } from "./APPLayout";
 

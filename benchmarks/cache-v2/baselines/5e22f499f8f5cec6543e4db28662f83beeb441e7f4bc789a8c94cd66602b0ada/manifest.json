@@ -1,0 +1,388 @@
+{
+  "baseline_id": "5e22f499f8f5cec6543e4db28662f83beeb441e7f4bc789a8c94cd66602b0ada",
+  "case_count": 23,
+  "comparison": {
+    "benchmark_version": "2.0.0",
+    "budget": {
+      "max_cases": 23,
+      "max_cost_usd": null,
+      "max_total_duration_seconds": null,
+      "max_total_tokens": 400000,
+      "per_case_max_steps": null
+    },
+    "cache_config": {
+      "prompt_cache_key_scope": "run",
+      "prompt_cache_key_supported": false,
+      "provider_cache_observable": true
+    },
+    "dataset": {
+      "case_count": 23,
+      "dataset_id": "cache-v2",
+      "fixture_catalog_version": "fixture-v1",
+      "fixture_sha256": {
+        "fixture.answer": "e360356977484100dd6fcef696f595f2f0af9c23c0a186c981ad24cd48bec3ad",
+        "fixture_data.collections": "51eda37c1d8a4d9736e176b1cd251350a6d063a1ba23e8afa3732da96e6d9850",
+        "fixture_data.media_catalog": "b353686d7d6c08bf9286233f9bb42759114d775e0feef2889359520596f352e5",
+        "fixture_data.memories": "67bf6f3df1ddcdd105c61fbc79c4b6f2149d5f86b3d2cdb640fbc5d93e1a17df",
+        "fixture_data.preferences": "141862b5a64bc9dac80b53e476bf4b6eaaa916f6f84c89dbae799f1ed08c6b89",
+        "fixture_data.reviews": "e7ba653429f0f5741b44df2fcce1c2e6e2864d5eee33f1362b1b952f2b57d7b0",
+        "fixture_data.source_bangumi": "f89510ef58936fdf89085b98162d00be3037cca0f9ced3812e569d9605712fb6",
+        "fixture_data.source_tmdb": "d840912bcddf8c270ddae741a63c68534af03e5e00435785e0834871996e92b0",
+        "fixture_data.user": "9fd50f35202f15422f97f1ec4b3fa7befb0171f363345da8481f10999f9a5376"
+      },
+      "path": "../benchmarks/cache-v2/dataset.json",
+      "schema_version": "2.1",
+      "sha256": "63c53c8f7b9c563c30a5aaddf6f22df2d6f065ba3e55a7b71d9c9160b2169c3e",
+      "version": "1.0.0-business"
+    },
+    "execution_mode": "live",
+    "harness": {
+      "assembly": "host.control_api",
+      "compaction_policy": "deterministic-context-builder-v1",
+      "context_engine": "harness_core.context.builder",
+      "context_limit_tokens": 4096,
+      "context_limit_tokens_source": "host default; per-case context.context_window_limit overrides it",
+      "journal": "sqlite",
+      "model_id": "deepseek-chat",
+      "model_profile": "external",
+      "profile": "full",
+      "provider_id": "deepseek",
+      "provider_source": "observed_calls",
+      "reserved_output_tokens": 256,
+      "runtime": "harness_core.runtime"
+    },
+    "mode": "live",
+    "profile": "full",
+    "request_params": {
+      "max_output_tokens": null,
+      "request_interval_ms": 0,
+      "response_format": null,
+      "seed": 0,
+      "stages": {
+        "measurement": "always",
+        "warmup": "executed per case cache config or --warmup",
+        "warmup_calls": 50
+      },
+      "streaming": false,
+      "warmup": 1
+    },
+    "sampling": {
+      "repeat": 1,
+      "request_interval_ms": 0,
+      "seed": 0,
+      "warmup": 1
+    },
+    "suite_id": "cache-v2"
+  },
+  "generated_at": "2026-12-10T13:42:37+00:00",
+  "labels": {},
+  "result_files": [
+    {
+      "bytes": 14017,
+      "path": "CACHE-APPEND/calls.jsonl",
+      "sha256": "093fd5d475509c5e6d15932f6c6e28a511c1093693c1b8bf8ed724e1c3ed316b"
+    },
+    {
+      "bytes": 8566,
+      "path": "CACHE-APPEND/context-diff.json",
+      "sha256": "9c0deaf4a63385b12cfc3d38922a0291842606383259f2db715dd34fe0bf86a7"
+    },
+    {
+      "bytes": 8671,
+      "path": "CACHE-CROSS-SESSION/calls.jsonl",
+      "sha256": "f2ad61b769db1ada65224cc3ed4f6e5f88d5357623771aef7eb3d83afdcc9646"
+    },
+    {
+      "bytes": 3894,
+      "path": "CACHE-CROSS-SESSION/context-diff.json",
+      "sha256": "311ca2e4cd3cec92943bb64a82cc8a77a7f005177919ee7c6e8281d26c16162c"
+    },
+    {
+      "bytes": 3896,
+      "path": "CACHE-IDENTICAL/calls.jsonl",
+      "sha256": "c1b4e4407d1f844206ec2e51e1647a5131355af9b245c0ec45eeefef96e135cf"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-IDENTICAL/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 3906,
+      "path": "CACHE-MUTATE-EARLY/calls.jsonl",
+      "sha256": "b6956d19e3b23584c11f70b10e8fc7ba21ee2f3b58b90fb394965fa950e6d11e"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-EARLY/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 3903,
+      "path": "CACHE-MUTATE-TAIL/calls.jsonl",
+      "sha256": "60e93fa65a29374a5f59b46bd54e4148b9e3a3c3194c04600eb5682e65aa63ab"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-TAIL/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 14456,
+      "path": "CACHE-MUTATE-USER/calls.jsonl",
+      "sha256": "2bda91d61c36b92b731adfba288e609553ea861da122392dc5e479e052a2f4a3"
+    },
+    {
+      "bytes": 62,
+      "path": "CACHE-MUTATE-USER/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 33026,
+      "path": "CHAT-01/calls.jsonl",
+      "sha256": "c20f4ba4eb061d5213793a1ea2ee5e32bea48ab2dee15ec0a2e936564d6a32dd"
+    },
+    {
+      "bytes": 16380,
+      "path": "CHAT-01/context-diff.json",
+      "sha256": "b49929aa0f33e1ce2c3056894278c77265ffa4d62404b133ad667c1bc368261f"
+    },
+    {
+      "bytes": 30520,
+      "path": "CHAT-02/calls.jsonl",
+      "sha256": "355a2ee8ae9f2c4747ebcc866cec5cd0a4d2a450590768fd317ef0a241ee4832"
+    },
+    {
+      "bytes": 15970,
+      "path": "CHAT-02/context-diff.json",
+      "sha256": "878e05433f59fc22905e8a7e4608f3cae7c862ed8706f780fed7c65f590ebe13"
+    },
+    {
+      "bytes": 26694,
+      "path": "CHAT-03/calls.jsonl",
+      "sha256": "36ec733cfa9f8c168c0b403103833340537412346acb5f3129098b14d65ccd9e"
+    },
+    {
+      "bytes": 20513,
+      "path": "CHAT-03/context-diff.json",
+      "sha256": "d68f8a5ad89047e34151faeda34dea2f35d0a92205b3d15d3e8e2ced94d1a440"
+    },
+    {
+      "bytes": 15877,
+      "path": "COLLECTION-01/calls.jsonl",
+      "sha256": "68c869c49232c8c4231161f9545e8f74ef9a256b1e14a8e7cb115d7aece786c4"
+    },
+    {
+      "bytes": 62,
+      "path": "COLLECTION-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 16678,
+      "path": "COLLECTION-02/calls.jsonl",
+      "sha256": "e33a852b21bf6eeb9449c8755f244ed64f6b39cdc89d488d53b6aaca7b261242"
+    },
+    {
+      "bytes": 62,
+      "path": "COLLECTION-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 144708,
+      "path": "LONG-01/calls.jsonl",
+      "sha256": "7da6e59703e370aa8c7b927f79b4a9117839208a6cb48e371ed3d3030caa0e01"
+    },
+    {
+      "bytes": 114223,
+      "path": "LONG-01/context-diff.json",
+      "sha256": "682ff11da952e43cb6a489177c1e7afb66c85539f3d2c917f1585b5c52e8afd2"
+    },
+    {
+      "bytes": 117426,
+      "path": "LONG-02/calls.jsonl",
+      "sha256": "5c1fef1223e88ff9f83b91f47f8d61995df7239a9623be0049e7173ec08f675c"
+    },
+    {
+      "bytes": 99067,
+      "path": "LONG-02/context-diff.json",
+      "sha256": "f4ea90e5421165dbac247e80d03dab5da24125ae82ec00a014c41c9377c44097"
+    },
+    {
+      "bytes": 23202,
+      "path": "MEDIA-01/calls.jsonl",
+      "sha256": "2347aa8b5570aadaa93895395a6084e613f3683c5f544bcfcaca42d086ec13e5"
+    },
+    {
+      "bytes": 62,
+      "path": "MEDIA-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 10538,
+      "path": "MEDIA-02/calls.jsonl",
+      "sha256": "82c162fbb9fb54cc7227ea7e7fac089b211ed39efd1adf11950eac7c34113ab5"
+    },
+    {
+      "bytes": 62,
+      "path": "MEDIA-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 9493,
+      "path": "MEMORY-01/calls.jsonl",
+      "sha256": "7f1c87cc48c1104799bb7a9ec0a0df401b441b5b9db354f44508041a518264aa"
+    },
+    {
+      "bytes": 62,
+      "path": "MEMORY-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 16155,
+      "path": "MEMORY-02/calls.jsonl",
+      "sha256": "016f6ba9ff57c4d1c22b7f7ffdf459346e59953e300ae0ea7a97758f1c05cbc7"
+    },
+    {
+      "bytes": 62,
+      "path": "MEMORY-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 20835,
+      "path": "MEMORY-03/calls.jsonl",
+      "sha256": "0426d52ccd84d893a8efd39bdabc0eeec873a6268317871ac6a61d3364930101"
+    },
+    {
+      "bytes": 6548,
+      "path": "MEMORY-03/context-diff.json",
+      "sha256": "c606671f427d651261d7e07cd67c41f793dc9a1ea725c5c1a9c0b25430ea225e"
+    },
+    {
+      "bytes": 24337,
+      "path": "REC-01/calls.jsonl",
+      "sha256": "db708738fb02b927a479cc55ed4b7f6148ede333505f6f3dbc4cf1e2a60f5fb1"
+    },
+    {
+      "bytes": 62,
+      "path": "REC-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 16610,
+      "path": "REC-02/calls.jsonl",
+      "sha256": "4ecbdc88011ec5918add7455b5f9bd86c60ab56710680d7046b30eb94387865a"
+    },
+    {
+      "bytes": 62,
+      "path": "REC-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 17385,
+      "path": "TOOL-01/calls.jsonl",
+      "sha256": "a960b6b73bf687d20cb650fcd91ba76cb0b238af320cde34a88daab9df29d894"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-01/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 24162,
+      "path": "TOOL-02/calls.jsonl",
+      "sha256": "366da2741d83549a457aa4401b96ab73ce9c27bc39d52b2fd19bb47e21fc2943"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-02/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 35538,
+      "path": "TOOL-03/calls.jsonl",
+      "sha256": "62db5c9603b6d0f6d5d5893fc7c9c608a1ccd87814e9a7421e2cbbb69223921a"
+    },
+    {
+      "bytes": 62,
+      "path": "TOOL-03/context-diff.json",
+      "sha256": "dbc59d789bff0774ef05f10f2b5b76aa4ad4e51298d167897e3fd74d167604c1"
+    },
+    {
+      "bytes": 1510297,
+      "path": "context-report.json",
+      "sha256": "3c5a0987a0a5cf89b7c379bc10151d956614abb0c7dce871ab46328b37d8ac93"
+    },
+    {
+      "bytes": 2689,
+      "path": "context-report.md",
+      "sha256": "dea590c41d8e296b0ab2f80ef5f5bf8c1f1b40eb32c45259193c76ef7fd74086"
+    }
+  ],
+  "sample_state": {
+    "attempts": 121,
+    "case_count": 23,
+    "complete": true,
+    "error_cases": 0,
+    "executed_cases": 23,
+    "failed_cases": 0,
+    "not_run_cases": 0,
+    "passed_cases": 23,
+    "warmup_calls_excluded": true
+  },
+  "schema_version": "context-baseline/1.0",
+  "source": {
+    "dirty_paths": [
+      "backend/benchmark/context_runner.py",
+      "backend/benchmark/context_scenario.py",
+      "backend/benchmark/datasets.py",
+      "backend/evals/harness/datasets/context-v2.json",
+      "backend/scripts/batches.json",
+      "backend/src/harness_adapters/model/chat_completions.py",
+      "backend/src/harness_core/context/builder.py",
+      "backend/src/harness_core/context/index.py",
+      "backend/src/harness_core/context/trace.py",
+      "backend/src/harness_core/contracts/__init__.py",
+      "backend/src/harness_core/contracts/context.py",
+      "backend/src/harness_core/contracts/context_index.py",
+      "backend/src/harness_core/contracts/context_trace.py",
+      "backend/src/harness_core/lifecycle/kernel.py",
+      "backend/src/harness_core/lifecycle/registry.py",
+      "backend/src/harness_core/ports/__init__.py",
+      "backend/src/harness_core/ports/context_observer.py",
+      "backend/src/harness_core/runtime/engine.py",
+      "backend/src/harness_host/composition.py",
+      "backend/tests/harness/acceptance/test_core_v2_reasoning_context.py",
+      "backend/tests/harness/acceptance/test_core_v3_compaction_recovery.py",
+      "backend/tests/harness/acceptance/test_core_v3_compaction_runtime.py",
+      "backend/tests/harness/batch02_support.py",
+      "backend/tests/harness/benchmark/test_context_benchmark.py",
+      "backend/tests/harness/benchmark/test_context_v2_benchmark.py",
+      "backend/tests/harness/contracts/test_batch08_snapshot.py",
+      "backend/tests/harness/contracts/test_batch09_model_adapter.py",
+      "backend/tests/harness/contracts/test_context_management_v1.py",
+      "backend/tests/harness/contracts/test_context_manifest_baseline.py",
+      "backend/tests/harness/contracts/test_core_v2_context_provenance.py",
+      "backend/tests/harness/contracts/test_core_v2_run_budget_notice.py",
+      "backend/tests/harness/fixtures/contracts/vertical_slice.json",
+      "backend/tests/harness/integration/test_ask_user.py",
+      "backend/tests/harness/integration/test_child_run_recovery.py",
+      "backend/tests/harness/integration/test_context_baseline.py",
+      "backend/tests/harness/integration/test_context_observation_runtime.py",
+      "backend/tests/harness/integration/test_core_v2_context_observation.py",
+      "backend/tests/harness/integration/test_core_v2_observation_restart.py",
+      "backend/tests/harness/integration/test_hcr010_memory_provenance.py",
+      "backend/tests/harness/lifecycle/test_context_contributor.py",
+      "backend/tests/harness/lifecycle/test_context_observation.py",
+      "backend/tests/harness/security/test_batch08_injection.py",
+      "backend/tests/harness/security/test_context_compaction_privacy.py",
+      "backend/tests/harness/security/test_context_compaction_retrieval.py",
+      "backend/tests/harness/security/test_context_revocation.py",
+      "backend/tests/harness/security/test_p5_context_contribution.py",
+      "backend/tests/harness/support.py"
+    ],
+    "git_branch": "refactor/unified-tool-registration",
+    "git_commit": "bde3333618d14c3e7185208fc6a38da454cd1b73",
+    "source_digest": "aa7d90efc55b28459cd48d0d65874da16c61871cb6d29e42910028388822ccca",
+    "worktree_dirty": true
+  }
+}

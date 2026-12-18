@@ -1,0 +1,66 @@
+{
+  "contract_version": "2.0",
+  "implementation_status": "implemented_batch202",
+  "journal_schema": 5,
+  "phase_storage_table": "session_admissions_v2",
+  "legacy_admission_without_run": "refuse_replay_until_owner_failure_or_manual_reconciliation",
+  "deduplication_key": [
+    "tenant_id",
+    "principal_id",
+    "session_id",
+    "client_request_id"
+  ],
+  "request_fingerprint_binds": [
+    "normalized_run_request",
+    "execution_actor_subject_and_delegation"
+  ],
+  "same_key_same_fingerprint": "return_existing_admission_and_run",
+  "same_key_different_fingerprint": "request_content_conflict",
+  "other_active_request": "session_busy",
+  "client_supplies_authoritative_run_id": false,
+  "journal_schema": 5,
+  "phase_storage_table": "session_admissions_v2",
+  "legacy_admission_without_run": "refuse_replay_until_owner_failure_or_manual_reconciliation",
+  "admission_record": {
+    "schema_version": "2.0",
+    "tenant_id": "tenant-demo",
+    "principal_id": "principal-demo",
+    "session_id": "session-demo",
+    "client_request_id": "request-001",
+    "request_digest": "sha256:synthetic-request-fingerprint",
+    "candidate_run_id": "run-server-generated-001",
+    "run_id": "run-server-generated-001",
+    "owner_ref": "session-owner-ref-001",
+    "history_snapshot": {
+      "version": 18,
+      "entry_refs": [
+        "entry-016",
+        "entry-017"
+      ],
+      "includes_current_user_entry": false
+    },
+    "user_entry_id": "run-server-generated-001:user",
+    "phase": "user_recorded"
+  },
+  "phase_rules": {
+    "reserved": "slot_reserved_without_raw_input; do_not_reconstruct_from_digest; same_key_retry_may_append_or_owner_may_fail_safely",
+    "user_recorded": "stable_user_entry_committed; if_run_missing_reauthorize_and_create_using_same_run_id",
+    "run_created": "run_exists_under_reserved_id; retain_slot_until_terminal",
+    "admission_failed": "persist_reason_and_release_slot_without_deleting_user_entry"
+  },
+  "history_rule": "freeze_authorized_prior_entry_refs_and_order_before_current_user_entry; version_is_append_only_transcript_entry_count",
+  "cross_store_transaction": false,
+  "exactly_once_claimed": false,
+  "final_answer_repair": {
+    "journal_final_answer_first": true,
+    "transcript_entry_id": "run_id:assistant",
+    "append_is_idempotent": true,
+    "mismatch_action": "stable_entry_conflict_without_overwrite",
+    "failure_cancel_or_unknown_emits_success_answer": false,
+    "repair_triggers": [
+      "session_read",
+      "request_start",
+      "startup_or_periodic_scan"
+    ]
+  }
+}
