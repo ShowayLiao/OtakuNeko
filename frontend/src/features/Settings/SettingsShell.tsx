@@ -132,7 +132,13 @@ export function SettingsShell({ children }: { children: ReactNode }) {
   const authStatus = useAuthStore((state) => state.status);
 
   const requiredFeature = requiredFeatureForPath(pathname);
-  const featureAccess = requiredFeature ? getFeatureAccess(requiredFeature) : null;
+  // Derive from the reactive snapshot instead of calling the store method:
+  // its stable identity lets the compiler cache the initial null while the
+  // feature snapshot is still loading, so a delayed snapshot would redirect a
+  // protected route to the fallback settings page.
+  const featureAccess = requiredFeature
+    ? (snapshot?.byId.get(requiredFeature)?.access ?? null)
+    : null;
   const navigationGroups = visibleSettingsGroups(settingsGroups, getFeatureAccess);
 
   // Feature Guard：能力/身份确认前不挂载页面；确认不可发现或无权访问时安全回退。
