@@ -3414,11 +3414,20 @@ describe("ChatPage identity lifecycle", () => {
     vi.mocked(agentClient.watchRun).mockReturnValue(new Promise(() => {}));
 
     render(<ChatPage />);
-    await waitFor(() =>
+    await waitFor(() => {
+      const initial = JSON.parse(
+        screen.getByTestId("composer-web-retrieval").textContent ?? "{}",
+      ) as { available: boolean; checked: boolean };
+      expect(initial).toMatchObject({ available: true, checked: false });
       expect(
         screen.getByTestId("composer-send").getAttribute("data-ready"),
-      ).toBe("true"),
-    );
+      ).toBe("true");
+    });
+    // Let the initial session hydration effects settle before toggling; the
+    // activeSessionId effect clears the one-off choice during session restore.
+    await act(async () => {
+      await Promise.resolve();
+    });
     fireEvent.click(screen.getByTestId("composer-web-retrieval-toggle"));
     await waitFor(() => {
       const toggled = JSON.parse(
