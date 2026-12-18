@@ -1,0 +1,58 @@
+name: 功能诉求
+description: 提出新的产品能力、体验改进或行为调整（大型重构请先与协调者确认）
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请阅读 `CONTRIBUTING.md` 与 `AGENTS.md`。请描述问题与可验收的结果；不要粘贴密钥、Token、真实环境文件、真实用户数据或未脱敏日志。目标版本为 `v2.0.0-beta.1`（Windows 优先并兼顾 Compose），对外发布须 Owner 单独授权（每次对外发布单次确认）；CI 自动构建并保存无秘密候选产物不属于对外发布。可审查的无密钥模板（`.env.example`/`.env.local.example`）与真实环境文件需区分。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题或机会
+      description: 当前遇到什么限制/痛点，为什么值得解决
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案与验收标准
+      description: 期望行为、输入输出、可观察的验收条件
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与非目标
+      description: 预计涉及的模块/页面，以及明确不做的事
+  - type: input
+    id: target_version
+    attributes:
+      label: 目标版本
+      description: 默认 v2.0.0-beta.1；其他请说明
+      placeholder: v2.0.0-beta.1
+  - type: dropdown
+    id: risk
+    attributes:
+      label: 初步风险判断
+      description: 高风险含认证/权限/信任边界/迁移/Runtime/公共契约/CI 权限；破坏性动作、削弱门禁、修改 Agent 权限、修改发布入口也按高风险；不确定时按高风险处理
+      options:
+        - 普通任务（文档、模板、测试、局部 UI/缺陷，不改变 Agent 权限/门禁/发布入口；无需审批，验收后自动合并）
+        - 高风险（认证/权限/信任边界/迁移/Runtime/公共契约；破坏性动作、削弱门禁、修改 Agent 权限、修改发布入口等）
+        - 不确定（按高风险处理）
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: 验证设想
+      description: 计划如何验证（离线/静态检查、实际端到端 CI/命令、Windows/Compose 冒烟等；说明静态检查不等同端到端）
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我未粘贴密钥、Token、Cookie、密码、私钥、真实环境文件内容或真实用户数据，日志与截图均已脱敏；示例仅使用无密钥占位模板（.env.example/.env.local.example）。
+          required: true
+        - label: 我理解高风险（含破坏性动作、削弱门禁、修改 Agent 权限、修改发布入口）合并须 Owner 明确确认，对外发布须 Owner 单独授权（单次确认），且禁止新规则自授权。
+          required: true

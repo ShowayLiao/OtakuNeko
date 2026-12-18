@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 贡献指南与工程流程
+    url: https://github.com/ShowayLiao/OtakuNeko/blob/main/CONTRIBUTING.md
+    about: 提交 Issue 前请先阅读 CONTRIBUTING.md、AGENTS.md 与 .agents/skills/ 中的流程约束。
+  - name: 安全与敏感信息
+    url: https://github.com/ShowayLiao/OtakuNeko/blob/main/AGENTS.md
+    about: 请勿在 Issue 中粘贴密钥、Token、Cookie、真实用户数据或未脱敏日志。

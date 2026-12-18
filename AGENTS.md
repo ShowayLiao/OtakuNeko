@@ -1,19 +1,14 @@
-# Harness Core — Codex 仓库指令
+# OtakuNeko 仓库代理指令
 
-## 项目与规范
+本文件是所有编程代理的仓库级入口。架构与安全语义以 `ARCHITECTURE.md`、`CONTRACTS.md`、`docs/adr/ADR-0001.md` 与 `docs/migration/MIGRATION.md` 为准；完成状态与真实验证证据以 `docs/reports/` 为准。旧 OtakuNeko 代码、旧工作树与 PR #8（`feature-harness`）仅供行为参考，不是新架构权威；不得复制旧 `harness/` 或用旧分支覆盖当前主线。
 
-本仓库从零建立独立、通用、可测试的 Agent Harness Core。旧 OtakuNeko 代码仅供实现和行为测试参考，不是新架构的权威；不得复制旧 `harness/` 目录作为新 Core。
+## 按需技能（`.agents/skills/`）
 
-普通维护、只读分析、文档整理和局部 UI 调整按影响范围查阅规范。涉及协议、信任边界、持久化或架构决策时核对相关 Contract、架构条款和 ADR。
-
-首次进入 Harness 核心开发或开始新的正式 Batch 时，实际核对并阅读以下四份文件及适用计划：
-
-1. `ARCHITECTURE.md`：模块所有权、依赖、信任边界、安全不变量。
-2. `CONTRACTS.md`：Execution / Context / Memory 协议及数据契约。
-3. `docs/adr/ADR-0001.md`：已接受的架构决策。
-4. `docs/migration/MIGRATION.md`：迁移入口。当前 Batch01–16 以 `docs/superpowers/plans/2026-10-28-harness-rebuild-batch01-16.md` 为准；原 B00–B18 已归档。
-
-上述开发与 Batch 开始前先确认四份文件存在且可读，批次报告列出适用的规范及路径。缺失、冲突、协议不完整或旧代码与新基线矛盾时，说明冲突并提出最小修订及理由；重要语义变更先提出 Contract/ADR 修订方案。
+- 每个任务先按 `$engineering-workflow` 做风险分类；仅在获得明确实施授权且属于授权批次/范围时，才可建工作树/分支、提交、推送、开 Draft PR 并决定合并权限；只读任务不得建树/分支或写入。
+- 选择与执行检查用 `$verification`；版本、候选包、升级与回滚用 `$release`（目标 `v2.0.0-beta.1`）。
+- 修改 `frontend/` 遵循 `frontend/AGENTS.md`；高风险前端改动叠加 `$frontend-qa`。
+- 委派边界用 `$model-router-luna`（不得递归委派，协调者保留验收责任）。
+- TickTick 项目/周复盘仅在明确授权时用 `$ticktick-project-system`。
 
 ## 架构与安全硬约束
 
@@ -23,45 +18,50 @@
 - ToolInvocation 必经 Registry、参数校验、Policy、必要的 Approval 和统一 Executor；外部业务服务仍检查资源权限。
 - 副作用操作使用稳定 invocation/idempotency 语义；结果未知时不得盲目重试。
 - 每次模型调用由 Context Engine 构造含来源、信任标签和预算的 `ContextSnapshot`。
-- Core 仅通过 `MemoryReader` Port 读取长期记忆；Extraction、Consolidation、SQL/搜索属于外部 Memory Service。首版 Query-first，无向量库依赖。
+- Core 仅通过 `MemoryReader` Port 读取长期记忆；Extraction、Consolidation、SQL/搜索属于外部 Memory Service；首版 Query-first，无向量库依赖。
 - 默认 SSE/Event/Trace/log/Eval 不输出原始 reasoning、密钥或敏感 provider payload。
 - 不把 InMemory 状态称为跨进程恢复，不声称未经证明的 exactly-once。
 
-## Batch 执行与验收
+首次进入核心开发或开始正式批次前，核对 `ARCHITECTURE.md`、`CONTRACTS.md`、`docs/adr/ADR-0001.md`、`docs/migration/MIGRATION.md` 及适用计划存在且可读；协议、信任边界、持久化或架构语义变更先提出 Contract/ADR 修订方案。
 
-1. 读取四份基线及本 Batch 计划，确定验收标准，给出简短计划。先实现 Contract/Port 与实际消费者，再引入 Adapter；不造无使用者的抽象。
-2. 先用 Scripted Fake Model、Fake Memory、Fake Tool 完成可重复离线测试；不调用收费模型、生产数据库、真实用户数据或网络写接口。
-3. 每个 Batch 执行功能、合同、安全测试及架构依赖审查，记录实际命令、退出码和 PASS/FAIL/NOT RUN。只以 `docs/reports/` 判断完成状态，不凭计划或历史环境故障断言结果。
-4. 仅执行用户指定 Batch。报告修改文件、验收结果、已知风险和下一批次建议；未经明确要求不自动进入下一 Batch、不提交 commit 或破坏性清理。若原仓库不可读，明确说未参考其源码；B00–B02 无须访问旧仓库。
-5. Batch11–13 还须先读 `docs/migration/backend-work-package-rules.md` 中的 ADR、业务边界、数据及门禁补充。Batch14 直接迁移前端到新 API，不建立长期旧 API 适配器。
+## 工作模式与授权边界
 
-## Python 验证：仅用 backend/ 的 uv 环境
+授权边界：只读任务仅读取、不写文件、不改变状态；实施授权限定批次与范围，不得越权扩大；破坏性动作执行前另批单独授权；旧工作树仅读已提交引用，未提交内容须单独只读许可；旧数据默认禁读；禁止新规则自授权。
 
-所有 Python 验证在 `backend/` 中执行；先 `uv sync --locked`，再用 `uv run --locked python ...` 运行门禁、pytest、Ruff、mypy 和构建。分别记录同步与离线验证结果。开始时打印 `sys.executable` 并确认其位于 `backend/.venv`；不得以全局 Python、Conda base 或独立的 pytest/Ruff/mypy 命令判定结果。显式确认当前目录，不能只依赖工具的 `workdir` 参数。
+## 风险分级与授权
 
-```powershell
-uv sync --locked
-uv run --locked python -c "import sys; print(sys.executable)"
-uv run --locked python scripts/check.py --batch Batch05  # 替换为本次 Batch
-```
+- **普通任务**（文档、模板、测试、局部 UI/缺陷、不跨契约且不改变 Agent 权限/门禁/发布入口的小改动）：可自主开发、提交、推送并开 Draft PR，无需审批；验收标准满足且必需检查通过后可自动合并。
+- **高风险任务**（认证/授权/信任边界/委派、密钥与凭据、持久化/迁移/数据模型、Runtime 状态与并发/恢复/幂等/审批、公共 API/Contract/ADR、删除或不可逆操作、依赖/工具链/CI 权限变更、**破坏性动作**、**削弱或绕过门禁/测试**、**修改 Agent 权限/指令/委派边界与授权规则本身**、**修改发布入口（release/publish/tag/部署脚本或 workflow）**）：可开发并准备 Draft PR 与证据，但**合并前必须取得 Owner 明确确认**。
+- **对外发布（正式发布）**（tag、GitHub Release、向外部上传/发布候选包或镜像、部署、改远端仓库设置、真实数据/模型/Web 调用）：必须由 Owner **单独授权**（每次对外发布单次确认），不随常规合并自动发生；目标版本 `v2.0.0-beta.1`，Windows 优先并保持 Compose（`compose.local.yml`）可用。
+- **自动候选产物**：CI 或本地按授权自动构建并保存不含秘密/真实数据的候选产物（工作流 artifacts、wheel、报告、构建输出）不属于对外发布，可按任务范围自动执行；产物不得包含秘密或真实数据。
+- **禁止新规则自授权**：修改 AGENTS/CLAUDE/Skills 或流程中的 Agent 权限、授权规则、合并/发布入口的变更本身属于高风险，必须由 Owner 最终确认；新规则不得追溯或即刻授权其自身变更自动合并，也不得由代理自行判定生效。
+- 不确定时按最高风险处理；范围、验收或已确认语义不清时暂停并向协调者/Owner 回报。
 
-定向验证同样使用 `uv run --locked python -m pytest ...`、`uv run --locked python -m ruff check ...`、`uv run --locked python -m mypy src`。统一门禁在 `backend/.artifacts` 逐次创建并清理 pytest 临时目录，保留此机制。只有实际退出码和完整输出支持时才能记 PASS；环境阻塞时如实记 FAIL/NOT RUN。
+## 批次执行与验收（恢复原要求）
 
-若受限沙盒出现 Ruff `3221225794`/`0xC0000142`、`_ctypes` DLL 初始化或 uv 缓存权限错误，按工具流程授权非沙盒重跑原命令并记录方式；不要直接判定依赖缺失或重建 venv。
+- 每批执行功能、契约（合同）、安全测试及架构依赖审查，记录实际命令、退出码与 PASS/FAIL/NOT RUN，只以 `docs/reports/` 判断完成状态，不凭计划或历史环境故障断言结果。
+- 仅执行指定批次，不自动进入下一 Batch；未经任务明确授权不提交 commit 或执行破坏性清理。报告修改文件、验收结果、已知风险与下一批次建议；若原仓库不可读，明确说未参考其源码；B00–B02 无须访问旧仓库。
+- Batch11–13 先读 `docs/migration/backend-work-package-rules.md` 中的 ADR、业务边界、数据及门禁补充；Batch14 直接迁移前端到新 API，不建立长期旧 API 适配器。
 
-## 旧实现参考与工作区安全
+## 验证与数据保护
 
-需要参考旧源码时，先用 `git worktree list --porcelain` 确认真实路径和分支；优先用 `git show <reference>:<path>`、`git grep` 读取已提交内容。未提交内容仅在获得只读权限后读取；无法确认目录时不猜测。旧工作目录只读，禁止修改、删除、格式化或执行改变其 Git 状态的命令；只在当前 Reconstruction Worktree 改代码。
+- Python 验证仅在 `backend/` 的 uv 环境执行：`uv sync --locked`，再 `uv run --locked python ...`；先确认 `sys.executable` 位于 `backend/.venv`，不得用全局 Python、Conda 或独立 pytest/Ruff/mypy 判定结果。
+- 统一门禁：`uv run --locked python scripts/check.py --batch <批次>`；业务门禁：`uv run --locked python scripts/check_backend.py --work-package <包> --require-postgres`（涉及业务/PostgreSQL 时）。前端在 `frontend/` 用 `pnpm` 跑 lint、typecheck、test、build；离线 E2E 与治理检查见 `$verification`。
+- 以真实命令、退出码和输出记录 PASS/FAIL/NOT RUN；环境阻塞如实记录，不造 PASS。默认离线与合成数据；未经授权不调用收费模型、真实 Provider/Web、生产库或真实用户数据。
+- **静态检查与端到端区分**：`tests/harness/governance` 等对模板、Skills 与自然语言场景的检查属于静态一致性检查，只证明文本/结构一致，不等于实际端到端流程；静态规则/表格校验不构成对自然语言语义的完全证明；端到端证据来自实际运行的命令输出、CI 运行与授权范围内的流程记录；未运行项记 `NOT RUN`。
+- 保留 `backend/.artifacts/` 按次创建/清理临时目录的机制；**区分可审查的无密钥模板**（`.env.example`、`.env.local.example`，只含占位值、随仓库评审）**与真实环境文件**（本地实际使用的 `.env`/`.env.local` 等配置，仅本机存在，不读取、不复制、不提交）。不提交 `.artifacts/`、密钥/Token/Cookie/私钥、数据库、真实数据、生成物或大文件。
 
-已知旧 worktree/数据库继续视为测试数据：不读取、不导入、不修改、不删除。真实旧数据仅在项目 Owner 单独指定、核实来源并授权后，按一次性只读 importer 规则处理；详见 `docs/migration/backend-work-package-rules.md`。
+## 独立复核与合并有效性
 
-实现新 Harness 模块时，先读新规范和 Contract，再分析旧算法、安全约束与测试行为，按新架构重写并执行 Contract Tests 和 Architecture Compliance Review。冲突时以新架构为准。
+- 独立复核记录必须绑定 `base_sha` 与 `head_sha` 的**完整 40 位 SHA**、复核角色、范围、时间与证据；不得只写短 SHA、“最新提交”或模糊引用。
+- **换头失效**：被复核分支的 HEAD 发生任何变化（追加提交、重写提交、rebase、合并他人分支等）后，既有复核与验证结论失效，必须重新复核并重跑受影响检查，不能沿用旧结论。
+- **主线前移**重验：`origin/main` 前移后，必须核对新基线、同步/整合变更并重跑相关必需检查与复核；不得用旧基线证据直接合并。
+- **未配置不得空集通过**：必需检查、必需审查或保护规则未配置/无法读取时，不得把空集合视为满足条件（不得空集通过）；必须记录 `NOT CONFIGURED` / `NOT VERIFIED` 并阻塞合并或请 Owner 配置。
+- 合并前核对：验收标准、必需检查结果、全部阻塞审查、对应风险 Owner 确认/发布授权，以及 `base_sha`/`head_sha` 仍与独立复核记录一致。
 
-## 按需规则与执行方式
+## 旧实现参考、工作区与执行原则
 
-- TickTick 项目创建、同步、分析或周复盘：使用 `$ticktick-project-system` 及其按需引用文档；周复盘遵循其中的 Weekly Review 模板。不要将 TickTick 项目规则用于普通代码任务。
-- 修改 `frontend/` 时遵循 `frontend/AGENTS.md`；普通 UI 工作按其中的轻量流程执行，认证、权限、隐私、数据和 API 契约仍按全局风险要求验证。
-- 默认以 YAGNI、KISS、最小改动和风险分级验证推进。不要为无证据的理论风险加入 fallback、重复校验、未来抽象或无关重构；不得削弱认证、授权、安全边界或数据完整性。
-- 多阶段任务先简短规划，再连续实施；各阶段只做必要的轻量检查，最后统一 Review、集中修复真实阻塞问题并定向回归。不自动进入反复完整 Review 循环。
-- 低风险改动做必要检查；一般业务逻辑做相关测试或类型检查；Runtime、权限、迁移、持久化、并发与恢复等高风险改动在关键节点定向验证，最终完成相关测试与 Review。不要仅为省 Token 忽略数据丢失、权限绕过或不可逆副作用。
-- Review 聚焦目标、逻辑、契约、安全、数据一致性和明显复杂度；区分阻塞问题与风格或理论建议。复用已读上下文和已通过且未受影响的检查，避免重复报告。目标明确时自主推进，最终简报变更、验证、真实风险。
+- 先 `git worktree list --porcelain` 与 `git status --short` 确认角色/分支；只在自己的任务工作树写入，**禁止切换、重置、清理或删除其他已有工作树**（含主工作树、既有重构工作树与其他并行任务工作树）。
+- 旧工作树仅读已提交引用（优先 `git show <ref>:<path>` / `git grep <ref>`）；未提交内容须单独只读许可后才能读取；旧工作树、旧数据库与历史快照只读，不导入、不修改、不删除。旧数据默认禁读；真实旧数据仅经 Owner 指定、核实来源并授权后按 `docs/migration/backend-work-package-rules.md` 的一次性只读 importer 规则处理。
+- YAGNI、KISS、最小改动，不做无关重构；不为无证据的理论风险加 fallback 或抽象；不得削弱认证、授权、安全边界或数据完整性。
+- 多阶段任务先简短规划再连续实施，最后统一 Review、只修真实阻塞问题并定向回归；提交按逻辑原子拆分，提交前检查敏感信息；报告写明修改文件、验证证据、已知风险与 NOT RUN 项。
