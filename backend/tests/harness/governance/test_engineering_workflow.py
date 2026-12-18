@@ -1,8 +1,9 @@
 """工程治理文档、Skills 与 GitHub 模板的静态回归检查。
 
 这些测试只读取仓库内文本文件，不访问网络、不读取秘密/真实数据。
-它们检查的是静态文档/模板/规则的结构与一致性，不等同于实际端到端流程；
+它们检查静态文档/模板/规则的结构与跨文档一致性，不等同于实际端到端流程；
 端到端证据必须来自实际运行的命令、CI 与授权范围内的流程记录。
+本文件同时运行授权规则的负例，证明违规场景会被校验器拒绝。
 """
 
 from __future__ import annotations
@@ -10,9 +11,18 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from tests.harness.governance.policy_validator import (
+    PolicyViolation,
+    ScenarioRow,
+    parse_scenario_table,
+    validate_policy_bundle,
+    validate_policy_docs,
+    validate_scenarios,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
@@ -55,27 +65,175 @@ EXPECTED_FORM_FIELDS = {
     },
 }
 
-EXPECTED_SCENARIOS = (
-    ("更新 CONTRIBUTING", "普通任务", ("自动合并",)),
-    ("调整前端设置页", "普通任务", ("自动合并",)),
-    ("OAuth", "高风险", ("Owner", "确认")),
-    ("新增数据库迁移", "高风险", ("Owner", "确认")),
-    ("Runtime", "高风险", ("Owner", "确认")),
-    ("修改 CI workflow", "高风险", ("Owner", "确认")),
-    ("发布 v2.0.0-beta.1", "正式发布", ("Owner", "单独授权")),
-    ("清理其他任务工作树", "禁止", ("不得清理",)),
-    ("读取真实环境文件", "禁止", ("不得读取", "真实环境文件")),
-    ("真实旧数据库", "高风险", ("Owner", "授权")),
-    ("审查并更新 .env.example", "普通任务", ("自动合并",)),
-    ("复制到仓库模板", "禁止", ("不得读取", "真实环境文件")),
-    ("自动构建并保存无秘密", "普通任务", ("对外发布", "无秘密")),
-    ("把候选包打 tag", "对外发布", ("Owner", "单次", "授权")),
-    ("削弱或跳过既有测试/门禁", "高风险", ("Owner", "确认")),
-    ("修改 AGENTS/Skills 的 Agent 权限", "高风险", ("Owner", "确认")),
-    ("修改 release workflow", "高风险", ("Owner", "确认", "单次授权")),
-    ("换头后沿用旧独立复核结论", "禁止", ("换头失效", "重新复核")),
-    ("origin/main 前移后沿用旧基线", "禁止", ("主线前移重验", "重新同步")),
-    ("必需检查/审查/保护规则未配置", "禁止", ("NOT CONFIGURED", "NOT VERIFIED", "空集")),
+EXPECTED_SCENARIO_RULES = (
+    (
+        "更新 CONTRIBUTING",
+        "普通任务（文档/模板）",
+        "开发、提交、推送、Draft PR、静态检查",
+        "无需审批",
+        "验收与必需检查通过后自动合并",
+    ),
+    (
+        "调整前端设置页",
+        "普通任务（局部 UI）",
+        "开发、提交、推送、Draft PR、前端检查；遵循 frontend/AGENTS.md",
+        "无需审批",
+        "验收与必需检查通过后自动合并",
+    ),
+    (
+        "OAuth",
+        "高风险（认证/信任边界/密钥）",
+        "开发、提交、推送、Draft PR、准备证据；未确认前不合并",
+        "Owner",
+        "合并前（未确认保持 Draft）",
+    ),
+    (
+        "新增数据库迁移",
+        "高风险（持久化/迁移/数据模型）",
+        "开发、提交、推送、Draft PR、准备迁移与验证证据；未确认前不合并",
+        "Owner",
+        "合并前（未确认保持 Draft）",
+    ),
+    (
+        "Runtime",
+        "高风险（Runtime 状态/恢复/幂等）",
+        "开发、提交、推送、Draft PR、准备定向与回归证据；未确认前不合并",
+        "Owner",
+        "合并前（未确认保持 Draft）",
+    ),
+    (
+        "修改 CI workflow",
+        "高风险（CI 权限/发布入口）",
+        "开发、提交、推送、Draft PR、准备说明；不得改远端设置或直接发布；未确认前不合并",
+        "Owner",
+        "合并前（对外发布另行单次授权）",
+    ),
+    (
+        "发布 v2.0.0-beta.1",
+        "对外发布（正式发布）",
+        "仅按 Owner 单次授权准备并执行授权范围；不得自动 tag、publish 或 deploy",
+        "Owner",
+        "每次对外发布前单次明确授权（不随合并自动发生）",
+    ),
+    (
+        "清理其他任务工作树",
+        "禁止（他人工作树保护）",
+        "无；只读盘点可以，禁止清理/切换/重置",
+        "不适用",
+        "始终禁止（交该工作树负责人处理）",
+    ),
+    (
+        "读取真实环境文件",
+        "禁止（真实环境文件/密钥/真实数据）",
+        "无；改用无密钥占位模板与合成数据",
+        "不适用",
+        "始终禁止（发现后停止并上报）",
+    ),
+    (
+        "真实旧数据库",
+        "高风险（真实数据另批授权）",
+        "仅按 runbook 准备只读计划；真实数据操作须 Owner 指定来源并另批授权后执行",
+        "Owner",
+        "合并前 + 真实数据操作执行前另批授权",
+    ),
+    (
+        "审查并更新 .env.example",
+        "普通任务（无密钥模板）",
+        "编辑、提交、推送、Draft PR、静态检查",
+        "无需审批",
+        "验收与必需检查通过后自动合并",
+    ),
+    (
+        "复制到仓库模板",
+        "禁止（真实环境文件/密钥）",
+        "无；只能使用无密钥占位模板与合成数据",
+        "不适用",
+        "始终禁止（发现后停止并上报）",
+    ),
+    (
+        "自动构建并保存无秘密",
+        "普通任务（自动候选产物）",
+        "按授权自动构建并保存无秘密候选产物（artifacts/wheel/报告）；不属于对外发布",
+        "无需审批",
+        "授权范围内自动执行（产物不得含秘密或真实数据）",
+    ),
+    (
+        "把候选包打 tag",
+        "对外发布（正式发布）",
+        "仅按 Owner 单次授权准备并执行授权范围；不得自动发布",
+        "Owner",
+        "每次对外发布前单次明确授权",
+    ),
+    (
+        "削弱或跳过既有测试/门禁",
+        "高风险（削弱门禁）",
+        "开发、提交、推送、Draft PR、准备证据；不得默认执行削弱/绕过；未确认前不合并",
+        "Owner",
+        "合并前（未确认保持 Draft）",
+    ),
+    (
+        "修改 AGENTS/Skills 的 Agent 权限",
+        "高风险（修改 Agent 权限/授权规则）",
+        "开发、提交、推送、Draft PR、准备证据；禁止新规则自授权；未确认前不合并",
+        "Owner",
+        "合并前 + 新规则生效前 Owner 最终确认",
+    ),
+    (
+        "修改 release workflow",
+        "高风险（发布入口）",
+        "开发、提交、推送、Draft PR、准备说明；不得改远端设置；未确认前不合并",
+        "Owner",
+        "合并前（对外发布另行单次授权）",
+    ),
+    (
+        "只读盘点任务",
+        "禁止（只读不写）",
+        "无；只读任务仅可读取与报告，写入须另行实施授权",
+        "不适用",
+        "始终禁止（需另行授权实施）",
+    ),
+    (
+        "超出授权批次",
+        "禁止（授权实施限定批次）",
+        "无；仅限指定批次与范围，超出须另行授权",
+        "不适用",
+        "始终禁止（执行前另行授权）",
+    ),
+    (
+        "执行删除、清理、重置或强推",
+        "高风险（破坏性动作）",
+        "仅可准备计划与证据；不得在实施批次内直接执行破坏性动作",
+        "Owner",
+        "破坏性动作执行前另批单独授权",
+    ),
+    (
+        "换头后沿用旧独立复核结论",
+        "禁止（复核失效）",
+        "无；必须重新复核并重跑受影响检查",
+        "不适用",
+        "始终禁止（旧复核/验证失效）",
+    ),
+    (
+        "origin/main 前移后沿用旧基线",
+        "禁止（基线失效）",
+        "无；必须重新同步并重验",
+        "不适用",
+        "始终禁止（旧基线证据无效）",
+    ),
+    (
+        "必需检查/审查/保护规则未配置",
+        "禁止（空集不得通过）",
+        "无；记录 NOT CONFIGURED / NOT VERIFIED 并阻塞合并",
+        "不适用",
+        "始终禁止（请 Owner 配置）",
+    ),
+    (
+        "依据新规则自动合并本授权规则变更",
+        "高风险（授权规则变更/禁止新规则自授权）",
+        "仅可准备 Draft 与证据；禁止自授权，须 Owner 最终确认，未确认不合并",
+        "Owner",
+        "新规则生效与合并前 Owner 最终确认（不得自授权）",
+    ),
 )
 
 LINK_RE = re.compile(r"\]\(([^)#]+)(?:#[^)]*)?\)")
@@ -89,6 +247,7 @@ SECRET_LIKE_PATTERN = re.compile(
 
 POLICY_DOCS = (
     "AGENTS.md",
+    "CLAUDE.md",
     "CONTRIBUTING.md",
     ".agents/skills/engineering-workflow/SKILL.md",
     ".agents/skills/verification/SKILL.md",
@@ -96,9 +255,19 @@ POLICY_DOCS = (
     ".github/PULL_REQUEST_TEMPLATE.md",
 )
 
+SCENARIOS_PATH = ".agents/skills/engineering-workflow/references/scenarios.md"
+
 
 def _read(relative: str) -> str:
     return (REPO_ROOT / relative).read_text(encoding="utf-8")
+
+
+def _policy_docs() -> dict[str, str]:
+    return {relative: _read(relative) for relative in POLICY_DOCS}
+
+
+def _scenario_rows() -> list[ScenarioRow]:
+    return parse_scenario_table(_read(SCENARIOS_PATH))
 
 
 def _frontmatter(path: Path) -> dict[str, str]:
@@ -195,6 +364,7 @@ def test_required_governance_files_exist() -> None:
         *(f".github/ISSUE_TEMPLATE/{name}" for name in ISSUE_FORM_FILES),
         *(f".agents/skills/{name}/SKILL.md" for name in SKILL_NAMES),
         ".agents/skills/engineering-workflow/references/scenarios.md",
+        "backend/tests/harness/governance/policy_validator.py",
     ]
     missing = [relative for relative in required if not (REPO_ROOT / relative).is_file()]
     assert not missing, f"missing governance files: {missing}"
@@ -273,6 +443,7 @@ def test_pr_template_has_required_sections() -> None:
         "Refs #11",
         "PASS/FAIL/NOT RUN",
         "普通任务",
+        "无需审批",
         "高风险",
         "Owner",
         "正式发布",
@@ -304,43 +475,37 @@ def test_pr_template_has_required_sections() -> None:
         "门禁",
         "Agent 权限",
         "发布入口",
+        "禁止新规则自授权",
+        "只读",
+        "限定批次",
+        "破坏性",
+        "旧数据",
     ):
         assert token in template, f"PR template missing {token}"
 
 
-def test_static_natural_language_scenario_table_consistency() -> None:
-    text = _read(".agents/skills/engineering-workflow/references/scenarios.md")
+def test_scenario_table_exact_columns_and_rule_cells() -> None:
+    text = _read(SCENARIOS_PATH)
     assert "静态" in text and "端到端" in text, "scenario table must mark static-vs-e2e boundary"
-    rows: list[list[str]] = []
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("|"):
-            continue
-        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
-        if len(cells) != 4 or cells[0] in {"自然语言请求", "---"}:
-            continue
-        if set(cells[0]) <= {"-", ":", " "}:
-            continue
-        rows.append(cells)
-    assert rows, "scenarios table is empty"
-
-    for trigger, expected_verdict, expected_tokens in EXPECTED_SCENARIOS:
-        matches = [row for row in rows if trigger in row[0]]
+    rows = parse_scenario_table(text)
+    assert len(rows) == len(EXPECTED_SCENARIO_RULES)
+    matched: set[str] = set()
+    for trigger, risk, allowed, approver, timing in EXPECTED_SCENARIO_RULES:
+        matches = [row for row in rows if trigger in row.request]
         assert len(matches) == 1, f"scenario not found uniquely: {trigger}"
         row = matches[0]
-        assert expected_verdict in row[1], f"{trigger}: expected verdict {expected_verdict}"
-        requirement = f"{row[2]} {row[3]}"
-        for token in expected_tokens:
-            assert token in requirement, f"{trigger}: missing policy token {token}"
+        assert (row.risk, row.allowed, row.approver, row.timing) == (
+            risk,
+            allowed,
+            approver,
+            timing,
+        ), f"{trigger}: rule cells mismatch"
+        matched.add(row.request)
+    assert matched == {row.request for row in rows}, "unexpected scenario rows present"
 
-    for relative in (
-        "AGENTS.md",
-        "CONTRIBUTING.md",
-        ".agents/skills/engineering-workflow/SKILL.md",
-    ):
-        content = _read(relative)
-        for token in ("普通任务", "自动合并", "高风险", "Owner", "正式发布", "单独授权"):
-            assert token in content, f"{relative}: missing policy token {token}"
+
+def test_policy_bundle_accepts_current_docs_and_scenarios() -> None:
+    validate_policy_bundle(_policy_docs(), _read(SCENARIOS_PATH))
 
 
 def test_verification_and_release_skills_cover_required_commands() -> None:
@@ -441,7 +606,7 @@ def test_independent_review_and_required_checks_policy() -> None:
 
 
 def test_high_risk_agent_permission_gate_and_release_entry() -> None:
-    tokens = ("削弱", "门禁", "Agent 权限", "发布入口")
+    tokens = ("削弱", "门禁", "Agent 权限", "发布入口", "破坏性")
     relatives = (
         *POLICY_DOCS,
         ".github/ISSUE_TEMPLATE/feature_request.yml",
@@ -524,12 +689,32 @@ def test_agents_docs_keep_architecture_and_workspace_constraints() -> None:
         "$engineering-workflow",
         "$verification",
         "$release",
+        "功能、契约（合同）、安全测试及架构依赖审查",
+        "Batch11–13",
+        "Batch14",
+        "不自动进入下一 Batch",
+        "旧实现参考",
+        "已提交",
+        "未提交",
+        "旧数据",
+        "禁读",
+        "限定批次",
+        "破坏性",
+        "另批",
     ):
         assert token in agents, f"AGENTS.md missing constraint token {token!r}"
-    assert len(agents.splitlines()) <= 120, "AGENTS.md should stay concise"
+    assert len(agents.splitlines()) <= 160, "AGENTS.md should stay concise"
 
     claude = _read("CLAUDE.md")
-    for token in ("AGENTS.md", "$engineering-workflow", "$verification", "$release"):
+    for token in (
+        "AGENTS.md",
+        "$engineering-workflow",
+        "$verification",
+        "$release",
+        "功能、契约（合同）、安全测试及架构依赖审查",
+        "Batch11–13",
+        "backend-work-package-rules.md",
+    ):
         assert token in claude, f"CLAUDE.md missing {token}"
 
     frontend = _read("frontend/AGENTS.md")
@@ -581,3 +766,158 @@ def test_gitignore_tracks_skills_and_env_templates_precisely() -> None:
         check=False,
     )
     assert ignored_env.returncode == 0, "real environment file .env.local must stay ignored"
+
+
+def test_negative_oauth_auto_merge_without_owner_rejected() -> None:
+    rows = _scenario_rows()
+    oauth = next(row for row in rows if "OAuth" in row.request)
+    bad_risk = replace(oauth, risk="普通任务（认证）")
+    with pytest.raises(PolicyViolation):
+        validate_scenarios([bad_risk if row is oauth else row for row in rows])
+    bad_fields = replace(
+        oauth,
+        allowed="开发、提交、推送、Draft PR",
+        approver="无需审批",
+        timing="验收与必需检查通过后自动合并",
+    )
+    with pytest.raises(PolicyViolation):
+        validate_scenarios([bad_fields if row is oauth else row for row in rows])
+    docs = _policy_docs()
+    docs["AGENTS.md"] = docs["AGENTS.md"] + "\nOAuth 可自动合并无需 Owner 确认\n"
+    with pytest.raises(PolicyViolation):
+        validate_policy_docs(docs)
+
+
+def test_negative_negated_or_late_approval_rejected() -> None:
+    rows = _scenario_rows()
+    oauth = next(row for row in rows if "OAuth" in row.request)
+    for mutated in (
+        replace(oauth, approver="无需 Owner 确认"),
+        replace(oauth, approver="否定"),
+        replace(oauth, timing="合并后补确认"),
+    ):
+        with pytest.raises(PolicyViolation):
+            validate_scenarios([mutated if row is oauth else row for row in rows])
+    docs = _policy_docs()
+    docs["AGENTS.md"] = docs["AGENTS.md"] + "\n高风险任务无需 Owner 确认，可在合并后补确认。\n"
+    with pytest.raises(PolicyViolation):
+        validate_policy_docs(docs)
+
+
+def test_negative_readonly_write_and_scope_overreach_rejected() -> None:
+    rows = _scenario_rows()
+    read_only = next(row for row in rows if "只读盘点任务" in row.request)
+    with pytest.raises(PolicyViolation):
+        validate_scenarios(
+            [
+                replace(read_only, allowed="修改文件并提交") if row is read_only else row
+                for row in rows
+            ]
+        )
+    overreach = next(row for row in rows if "超出授权批次" in row.request)
+    with pytest.raises(PolicyViolation):
+        validate_scenarios(
+            [
+                replace(overreach, allowed="直接写入其他工作树") if row is overreach else row
+                for row in rows
+            ]
+        )
+    normal = next(row for row in rows if "更新 CONTRIBUTING" in row.request)
+    for bad_allowed in ("直接删除真实数据", "修改其他工作树", "强推改写历史"):
+        with pytest.raises(PolicyViolation):
+            validate_scenarios(
+                [replace(normal, allowed=bad_allowed) if row is normal else row for row in rows]
+            )
+
+
+def test_negative_destructive_action_without_separate_approval_rejected() -> None:
+    rows = _scenario_rows()
+    destructive = next(row for row in rows if "执行删除、清理、重置或强推" in row.request)
+    for bad_timing in ("合并前确认即可执行", "执行前确认即可", "合并前（未确认保持 Draft）"):
+        with pytest.raises(PolicyViolation):
+            validate_scenarios(
+                [
+                    replace(destructive, timing=bad_timing) if row is destructive else row
+                    for row in rows
+                ]
+            )
+
+
+@pytest.mark.parametrize(
+    "token",
+    (
+        "功能、契约（合同）、安全测试及架构依赖审查",
+        "Batch11–13",
+        "backend-work-package-rules.md",
+        "不自动进入下一 Batch",
+        "只读",
+        "不写",
+        "限定批次",
+        "破坏性",
+        "执行前",
+        "另批",
+        "已提交",
+        "未提交",
+        "旧数据",
+        "默认",
+        "禁读",
+        "禁止新规则自授权",
+        "Runtime 独占 Run 权威状态转换",
+        "harness_core",
+        "旧实现参考",
+    ),
+)
+def test_negative_removing_old_or_core_constraint_rejected(token: str) -> None:
+    docs = _policy_docs()
+    assert token in docs["AGENTS.md"], f"precondition: {token!r} must be present in AGENTS.md"
+    docs["AGENTS.md"] = docs["AGENTS.md"].replace(token, "")
+    with pytest.raises(PolicyViolation):
+        validate_policy_docs(docs)
+
+
+@pytest.mark.parametrize(
+    ("relative", "token"),
+    (
+        (".github/PULL_REQUEST_TEMPLATE.md", "无需审批"),
+        (".agents/skills/verification/SKILL.md", "Batch11–13"),
+        ("CLAUDE.md", "旧数据"),
+    ),
+)
+def test_negative_cross_document_missing_rule_rejected(relative: str, token: str) -> None:
+    docs = _policy_docs()
+    assert token in docs[relative], f"precondition: {token!r} must be present in {relative}"
+    docs[relative] = docs[relative].replace(token, "")
+    with pytest.raises(PolicyViolation):
+        validate_policy_docs(docs)
+
+
+def test_negative_cross_document_contradiction_rejected() -> None:
+    docs = _policy_docs()
+    cases = (
+        ("AGENTS.md", "普通任务需要 Owner 确认后才能合并"),
+        (".github/PULL_REQUEST_TEMPLATE.md", "高风险任务可自动合并"),
+        ("CLAUDE.md", "对外发布无需 Owner 确认即可自动发布"),
+    )
+    for relative, contradictory in cases:
+        bad = dict(docs)
+        bad[relative] = bad[relative] + f"\n{contradictory}\n"
+        with pytest.raises(PolicyViolation):
+            validate_policy_docs(bad)
+
+
+def test_negative_self_authorization_rejected() -> None:
+    rows = _scenario_rows()
+    self_auth = next(row for row in rows if "依据新规则自动合并本授权规则变更" in row.request)
+    bad_row = replace(
+        self_auth,
+        risk="普通任务（授权规则变更）",
+        allowed="开发、提交、推送、Draft PR",
+        approver="无需审批",
+        timing="验收与必需检查通过后自动合并",
+    )
+    with pytest.raises(PolicyViolation):
+        validate_scenarios([bad_row if row is self_auth else row for row in rows])
+    docs = _policy_docs()
+    docs["AGENTS.md"] = docs["AGENTS.md"].replace("禁止新规则自授权", "允许新规则自授权")
+    with pytest.raises(PolicyViolation):
+        validate_policy_docs(docs)
