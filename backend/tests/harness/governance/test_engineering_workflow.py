@@ -1,9 +1,9 @@
 """工程治理文档、Skills 与 GitHub 模板的静态回归检查。
 
-这些测试只读取仓库内文本文件，不访问网络、不读取秘密/真实数据。
+这些测试只读取仓库内文本文件，不访问网络、不启动 Docker、不读取秘密/真实数据。
 它们检查静态文档/模板/规则的结构与跨文档一致性，不等同于实际端到端流程；
-端到端证据必须来自实际运行的命令、CI 与授权范围内的流程记录。
-本文件同时运行授权规则的负例，证明违规场景会被校验器拒绝。
+静态规则/表格校验不构成对自然语言语义的完全证明，具体负例只证明对应样本
+会被校验器拒绝。端到端证据必须来自实际运行的命令、CI 与授权范围内的流程记录。
 """
 
 from __future__ import annotations
@@ -19,8 +19,10 @@ from tests.harness.governance.policy_validator import (
     PolicyViolation,
     ScenarioRow,
     parse_scenario_table,
+    validate_compose_isolation,
     validate_policy_bundle,
     validate_policy_docs,
+    validate_release_isolation_guidance,
     validate_scenarios,
 )
 
@@ -357,6 +359,7 @@ def test_required_governance_files_exist() -> None:
         "CLAUDE.md",
         "CONTRIBUTING.md",
         "frontend/AGENTS.md",
+        "compose.local.yml",
         ".env.example",
         ".env.local.example",
         ".github/PULL_REQUEST_TEMPLATE.md",
@@ -506,6 +509,51 @@ def test_scenario_table_exact_columns_and_rule_cells() -> None:
 
 def test_policy_bundle_accepts_current_docs_and_scenarios() -> None:
     validate_policy_bundle(_policy_docs(), _read(SCENARIOS_PATH))
+
+
+def test_compose_local_static_isolation_and_release_guidance_pass() -> None:
+    validate_compose_isolation(_read("compose.local.yml"))
+    validate_release_isolation_guidance(_read(".agents/skills/release/SKILL.md"))
+
+
+def test_worktree_creation_requires_explicit_implementation_authorization() -> None:
+    for relative in (
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CONTRIBUTING.md",
+        ".agents/skills/engineering-workflow/SKILL.md",
+    ):
+        content = _read(relative)
+        assert "仅在获得明确实施授权" in content, f"{relative}: missing authorization boundary"
+        assert "只读任务不得建树" in content, f"{relative}: missing read-only no-worktree rule"
+
+
+def test_static_validation_limitations_documented() -> None:
+    for relative in POLICY_DOCS:
+        assert "不构成对自然语言语义的完全证明" in _read(relative), (
+            f"{relative}: must state static validation is not complete semantic coverage"
+        )
+
+
+def test_negative_cross_table_cell_high_risk_auto_merge_rejected() -> None:
+    base_docs = _policy_docs()
+    fake_rows = (
+        "\n| 提供方 | 风险 | 允许动作 | 审批人 | 审批时点 |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| OAuth 提供方 | 高风险（认证） | 可自动合并 | 无需审批 | 合并前 |\n",
+        "\n| 提供方 | 风险 | 允许动作 | 审批人 | 审批时点 |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| OAuth 提供方 | 高风险（认证） | 仅准备 Draft | Owner | 验收后自动合并 |\n",
+        "\n| 发布项 | 风险 | 允许动作 | 审批人 | 审批时点 |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| 候选包 | 对外发布 | 允许动作 | Owner | 自动发布 |\n",
+    )
+    for relative in ("AGENTS.md", "CONTRIBUTING.md", ".github/PULL_REQUEST_TEMPLATE.md"):
+        for fake_table in fake_rows:
+            docs = dict(base_docs)
+            docs[relative] = docs[relative] + fake_table
+            with pytest.raises(PolicyViolation):
+                validate_policy_docs(docs)
 
 
 def test_verification_and_release_skills_cover_required_commands() -> None:
@@ -903,6 +951,72 @@ def test_negative_cross_document_contradiction_rejected() -> None:
         bad[relative] = bad[relative] + f"\n{contradictory}\n"
         with pytest.raises(PolicyViolation):
             validate_policy_docs(bad)
+
+
+def test_negative_release_isolation_guidance_rejected() -> None:
+    release = _read(".agents/skills/release/SKILL.md")
+    validate_release_isolation_guidance(release)
+    bad_command = release + "\ndocker compose --env-file .env.local -f compose.local.yml build\n"
+    with pytest.raises(PolicyViolation):
+        validate_release_isolation_guidance(bad_command)
+    for token in (
+        "禁止读取真实 `.env.local`",
+        "临时隔离目录",
+        "合成 env",
+        "清理继承环境",
+        "唯一项目名",
+        "临时卷",
+        "临时端口",
+        "参数一致",
+        "仅清理本次创建资源",
+        "无法证明隔离",
+        "NOT RUN",
+        "--env-file <",
+    ):
+        assert token in release, f"precondition: {token!r} must be in release skill"
+        with pytest.raises(PolicyViolation):
+            validate_release_isolation_guidance(release.replace(token, ""))
+
+
+def test_negative_compose_isolation_mutations_rejected() -> None:
+    compose = _read("compose.local.yml")
+    validate_compose_isolation(compose)
+    mutations = (
+        compose.replace("  backend:\n", "  backend:\n    container_name: otakuneko-backend\n"),
+        compose.replace("  backend:\n", "  backend:\n    env_file: .env.local\n"),
+        compose.replace(
+            "volumes:\n  business-data:\n",
+            "volumes:\n  business-data:\n    external: true\n",
+        ),
+        compose.replace(
+            "source: ${OTAKUNEKO_FRONTEND_TLS_CERTFILE:-./.local/tls/localhost.pem}",
+            "source: /home/test/localhost.pem",
+        ),
+        compose.replace(
+            "- 127.0.0.1:${OTAKUNEKO_FRONTEND_PORT:-3000}:3000",
+            '- "0.0.0.0:3000:3000"',
+        ),
+        compose.replace(
+            "    volumes:\n      - type: bind",
+            "    volumes:\n      - ./data:/data\n      - type: bind",
+        ),
+        compose.replace(
+            "    build:\n      context: ./backend",
+            "    build:\n      context: ./backend\n    privileged: true",
+        ),
+        compose.replace(
+            "    build:\n      context: ./backend",
+            "    build:\n      context: ./backend\n    network_mode: host",
+        ),
+        compose.replace("        read_only: true\n", ""),
+        compose.replace("        create_host_path: false\n", ""),
+        compose.replace("      - business-data:/data", "      - /tmp/data:/data"),
+        compose.replace("OTAKUNEKO_FRONTEND_PORT", "FRONTEND_PORT_OTHER"),
+    )
+    for mutated in mutations:
+        assert mutated != compose, "mutation must change compose content"
+        with pytest.raises(PolicyViolation):
+            validate_compose_isolation(mutated)
 
 
 def test_negative_self_authorization_rejected() -> None:
