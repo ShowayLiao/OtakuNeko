@@ -90,11 +90,17 @@ _MCP_PERSONAL_TOKEN = "p8-mcp-personal-token"
 _MCP_BUSINESS_TOKEN = "p8-mcp-business-token"
 
 
-def _config(database_path: Path | None = None, *, dsn: str | None = None) -> BackendConfig:
+def _config(
+    database_path: Path | None = None,
+    *,
+    dsn: str | None = None,
+    agent_data_dir: Path | None = None,
+) -> BackendConfig:
     return BackendConfig(
         database_backend="postgresql" if dsn is not None else "sqlite",
         sqlite_path=database_path,
         postgres_dsn=dsn,
+        agent_data_dir=agent_data_dir,
         local_setup_secret=SETUP_SECRET,
         trusted_issuers=frozenset({ISSUER}),
         allow_remote_registration=True,
@@ -840,8 +846,15 @@ print("CLEAN WHEEL RUNTIME PASS")
         )
 
 
-def test_standalone_postgres_service_and_http_smoke(isolated_postgres_dsn: str) -> None:
-    app = create_app(config=_config(dsn=isolated_postgres_dsn))
+def test_standalone_postgres_service_and_http_smoke(
+    isolated_postgres_dsn: str, tmp_path: Path
+) -> None:
+    app = create_app(
+        config=_config(
+            dsn=isolated_postgres_dsn,
+            agent_data_dir=tmp_path / "agent-data",
+        )
+    )
     services = _services(app)
     owner = services.identity.initialize_local_owner(SETUP_SECRET, display_name="Postgres Owner")
     token = services.identity.issue_local_session()
