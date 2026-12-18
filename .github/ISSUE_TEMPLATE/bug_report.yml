@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢报告。提交前请阅读 `CONTRIBUTING.md` 与 `AGENTS.md`；**不要粘贴 API Key、Token、Cookie、密码、私钥、真实账号/用户数据、数据库文件或未脱敏日志**。请尽量使用合成数据与离线复现步骤。
+        感谢报告。提交前请阅读 `CONTRIBUTING.md` 与 `AGENTS.md`；**不要粘贴 API Key、Token、Cookie、密码、私钥、真实环境文件内容、真实账号/用户数据、数据库文件或未脱敏日志**。请尽量使用合成数据与离线复现步骤；如需示例配置，只使用无密钥占位模板（`.env.example`/`.env.local.example`）。
   - type: textarea
     id: summary
     attributes:
@@ -61,13 +61,13 @@ body:
     id: verification
     attributes:
       label: 已尝试的排查与验证
-      description: 命令、退出码、日志位置（只写脱敏结果）
+      description: 命令、退出码、日志位置（只写脱敏结果；注明静态检查或端到端证据）
   - type: checkboxes
     id: safety
     attributes:
       label: 提交前确认
       options:
-        - label: 我未粘贴任何密钥、Token、Cookie、密码、私钥或真实用户数据，日志与截图均已脱敏。
+        - label: 我未粘贴密钥、Token、Cookie、密码、私钥、真实环境文件内容或真实用户数据，日志与截图均已脱敏。
           required: true
-        - label: 我未包含真实数据库文件、生产环境快照或他人工作树的未发布内容。
+        - label: 我未包含真实数据库文件、生产环境快照或他人工作树的未发布内容；示例仅使用无密钥占位模板（如 .env.example/.env.local.example）。
           required: true

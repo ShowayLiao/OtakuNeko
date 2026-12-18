@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        本表单用于工程治理与内部工程改进（如 #11）。开始前请阅读 `AGENTS.md`、`CONTRIBUTING.md` 与 `.agents/skills/engineering-workflow`；不要粘贴密钥、Token、真实用户数据或未脱敏日志。
+        本表单用于工程治理与内部工程改进（如 #11）。开始前请阅读 `AGENTS.md`、`CONTRIBUTING.md` 与 `.agents/skills/engineering-workflow`；不要粘贴密钥、Token、真实环境文件、真实用户数据或未脱敏日志。CI 自动构建并保存无秘密候选产物不属于对外发布；对外发布须 Owner 单独授权（每次对外发布单次确认）。`.env.example`/`.env.local.example` 是可审查的无密钥模板，真实环境文件不得读取或提交。
   - type: input
     id: objective
     attributes:
@@ -18,7 +18,7 @@ body:
     id: definition_of_done
     attributes:
       label: 验收标准
-      description: 可观察、可验证的完成条件
+      description: 可观察、可验证的完成条件（区分静态检查与实际端到端证据）
     validations:
       required: true
   - type: textarea
@@ -30,16 +30,16 @@ body:
     id: non_goals
     attributes:
       label: 非目标
-      description: 明确不在本次范围的事项（如正式发布、架构重构、清理其他工作树）
+      description: 明确不在本次范围的事项（如对外发布、架构重构、清理其他工作树）
   - type: dropdown
     id: risk
     attributes:
       label: 风险分级
-      description: 同时命中多类时按最高风险处理；不确定选最后一项
+      description: 同时命中多类时按最高风险处理；削弱门禁、修改 Agent 权限、修改发布入口按高风险；不确定按高风险处理
       options:
         - 普通任务（验收与必需检查通过后可自动合并）
-        - 高风险（合并前须 Owner 明确确认）
-        - 正式发布 / 远端设置（须 Owner 单独授权）
+        - 高风险（合并前须 Owner 明确确认；含认证/权限/迁移/Runtime/CI/削弱门禁/修改 Agent 权限/修改发布入口等）
+        - 对外发布 / 远端设置（须 Owner 单独授权且每次对外发布单次确认）
         - 不确定（按高风险处理）
     validations:
       required: true
@@ -47,16 +47,18 @@ body:
     id: constraints
     attributes:
       label: 约束与安全要求
-      description: 默认不得读写秘密/真实数据、不得切换或清理其他工作树、不得改 #8
+      description: 默认不得读写秘密/真实数据、不得切换或清理其他工作树、不得改 #8；真实环境文件与无密钥模板需区分
       placeholder: |
-        - 不读取 .env.local、凭据、真实数据库或用户数据
+        - 不读取/提交真实环境文件；可审查无密钥占位模板（.env.example/.env.local.example）
         - 不切换/清理其他工作树
         - 仅在独立任务工作树改动
+        - 不改 #8、不触碰真实数据
+        - CI 自动构建并保存无秘密候选产物可行；对外发布须 Owner 单次授权
   - type: textarea
     id: verification
     attributes:
       label: 计划验证命令
-      description: 参考 $verification；说明需要的环境与 NOT RUN 项
+      description: 参考 $verification；说明静态检查、实际端到端检查、需要的环境与 NOT RUN 项
       placeholder: |
         cd backend
         uv run --locked python -m pytest tests/harness/governance -q
@@ -71,7 +73,7 @@ body:
     attributes:
       label: 提交前确认
       options:
-        - label: 本任务不包含秘密、密钥、真实用户数据或真实数据库。
+        - label: 本任务不包含密钥、真实环境文件内容、真实用户数据或真实数据库；示例仅使用无密钥占位模板（.env.example/.env.local.example）。
           required: true
-        - label: 我理解普通任务可自动合并，高风险合并与正式发布需要 Owner 确认。
+        - label: 我理解普通任务可自动合并；高风险（含削弱门禁、修改 Agent 权限、修改发布入口）合并须 Owner 明确确认；对外发布须 Owner 单独授权（单次确认）。
           required: true
