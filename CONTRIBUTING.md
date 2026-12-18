@@ -15,6 +15,12 @@
 
 当前目标版本为 **`v2.0.0-beta.1`**：Windows 优先，同时兼容 `compose.local.yml`。CI 或本地自动构建并保存不含秘密/真实数据的候选产物（artifacts/wheel/报告）不属于对外发布；**对外发布（正式发布：tag、GitHub Release、向外部上传/发布候选包或镜像、部署、修改远端设置）须 Owner 单独授权且按每次对外发布单次确认**，不随常规合并自动发生。
 
+## 工作模式与授权边界
+
+授权边界：只读任务仅读取、不写文件、不改变状态；实施授权限定批次与范围，不得越权扩大；破坏性动作执行前另批单独授权；旧工作树仅读已提交引用，未提交内容须单独只读许可；旧数据默认禁读；禁止新规则自授权。
+
+批次约束：每批执行功能、契约（合同）、安全测试及架构依赖审查，记录实际命令、退出码与 PASS/FAIL/NOT RUN，只以 docs/reports/ 判断完成状态；仅执行指定批次，不自动进入下一 Batch；Batch11–13 先读 docs/migration/backend-work-package-rules.md 的业务门禁补充。
+
 ## 开发环境
 
 - Windows 优先：仓库根运行 `start_all.bat check` 检查环境，`start_all.bat local` 启动裸机模式，`start_all.bat docker` 使用 `compose.local.yml` 启动 Docker Compose。仓库跟踪的 `.env.example`/`.env.local.example` 是可审查的无密钥占位模板；真实环境文件与 TLS 证书、数据目录由启动器/本机生成并被 Git 忽略，不读取、不复制、不提交其内容。
@@ -89,8 +95,8 @@ uv run --locked python -m pytest tests/harness/governance -q
 
 | 类别 | 典型变更 | 合并 / 发布权限 |
 | --- | --- | --- |
-| **普通任务** | 文档、模板、测试、局部 UI/缺陷、不跨公共契约且不改变 Agent 权限/门禁/发布入口的小改动 | 验收标准满足且必需检查通过后可自动合并 |
-| **高风险任务** | 认证/授权/信任边界/委派；密钥/凭据/加密；持久化/迁移/数据模型；Runtime 状态/并发/恢复/幂等/审批；公共 API/Contract/ADR；删除或不可逆操作；依赖/工具链/CI 权限变更；**削弱或绕过门禁/测试**；**修改 Agent 权限/指令/委派边界**；**修改发布入口（release/publish/tag/部署脚本或 workflow）** | 合并前必须取得 **Owner 明确确认**；未确认前保持 Draft PR 并准备证据 |
+| **普通任务** | 文档、模板、测试、局部 UI/缺陷、不跨公共契约且不改变 Agent 权限/门禁/发布入口的小改动 | 无需审批；验收标准满足且必需检查通过后可自动合并 |
+| **高风险任务** | 认证/授权/信任边界/委派；密钥/凭据/加密；持久化/迁移/数据模型；Runtime 状态/并发/恢复/幂等/审批；公共 API/Contract/ADR；删除或不可逆操作；依赖/工具链/CI 权限变更；破坏性动作；**削弱或绕过门禁/测试**；**修改 Agent 权限/指令/委派边界与授权规则本身**；**修改发布入口（release/publish/tag/部署脚本或 workflow）** | 合并前必须取得 **Owner 明确确认**；未确认前保持 Draft PR 并准备证据；禁止新规则自授权 |
 | **对外发布（正式发布）** | tag、GitHub Release、向外部上传/发布候选包或镜像、部署、修改远端设置、真实数据/模型/Web 调用 | 必须由 **Owner 单独授权**（按每次对外发布单次确认）；CI 自动构建并保存无秘密候选产物不属于对外发布，可按授权自动执行 |
 
 不确定时按最高风险处理并向协调者/Owner 确认。具体自然语言场景见 `.agents/skills/engineering-workflow/references/scenarios.md`。
