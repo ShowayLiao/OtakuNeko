@@ -5,6 +5,12 @@ description: "Use for versioning, candidate packaging, upgrade and rollback chec
 
 # 发布与候选包（按需）
 
+授权边界：只读任务仅读取、不写文件、不改变状态；实施授权限定批次与范围，不得越权扩大；破坏性动作执行前另批单独授权；旧工作树仅读已提交引用，未提交内容须单独只读许可；旧数据默认禁读；禁止新规则自授权。
+
+批次约束：每批执行功能、契约（合同）、安全测试及架构依赖审查，记录实际命令、退出码与 PASS/FAIL/NOT RUN，只以 docs/reports/ 判断完成状态；仅执行指定批次，不自动进入下一 Batch；Batch11–13 先读 docs/migration/backend-work-package-rules.md 的业务门禁补充。
+
+普通任务无需审批，验收标准满足且必需检查通过后可自动合并；高风险任务合并前须 Owner 明确确认；对外发布须 Owner 单独授权（每次对外发布单次确认）。本技能涉及的对外发布不属于普通任务。
+
 ## 授权边界（先读）
 
 - 目标版本：`v2.0.0-beta.1`；**Windows 优先**（`start_all.bat`/PowerShell、本地 SQLite 与 TLS），同时保持 `compose.local.yml`（Compose）可用。
