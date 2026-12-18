@@ -39,7 +39,7 @@ class HarnessBlocker:
 def main(argv):
     install_root = Path(argv[1]).resolve()
     repository_root = Path(argv[2]).resolve()
-    venv_root = Path(sys.executable).resolve().parents[1]
+    venv_root = Path(sys.prefix).resolve()
     entries = []
     for entry in sys.path:
         if not entry:
