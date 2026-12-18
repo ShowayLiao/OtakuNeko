@@ -70,7 +70,7 @@ class BaseRepositorySet:
                     if existing != (migration.name, checksum):
                         raise RuntimeError(f"migration checksum mismatch: {migration.name}")
                     continue
-                sql = raw.decode("utf-8")
+                sql = raw.decode("utf-8-sig")
                 for statement in sql.split(";"):
                     if statement.strip():
                         executor.execute(statement.strip())
