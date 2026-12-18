@@ -1,7 +1,10 @@
-# Harness Core — Claude Code 仓库指令
+# OtakuNeko — Claude Code 仓库指令
 
-工程任务先读取并遵循本仓库 [AGENTS.md](AGENTS.md) 中的架构、权限、验证、数据保护与旧工作树只读要求。首次进入核心开发和每个正式 Batch 按其中的基线与验收协议执行，只处理用户指定的范围。批次进度与实际验收结果以 `docs/reports/` 为准。普通问答、文档整理和只读检查不启动开发批次。
+工程任务遵循仓库 [AGENTS.md](AGENTS.md) 的架构、安全、验证与工作区约束，并按需读取 `.agents/skills/`：
 
-修改前端时遵循 [frontend/AGENTS.md](frontend/AGENTS.md)。使用当前 Claude Code 环境实际提供的工具、技能和权限。未经明确授权不提交、推送、发布或执行破坏性清理。
+- `$engineering-workflow`：风险分级、独立工作树/分支、逻辑原子提交、Draft PR、CI/审查与合并权限。普通任务验收且检查通过后可自动合并；高风险合并须 Owner 明确确认；正式发布须 Owner 单独授权。
+- `$verification`：按变更范围选择门禁并记录 PASS/FAIL/NOT RUN 证据。
+- `$release`：版本、候选包、升级与回滚（目标 `v2.0.0-beta.1`，Windows 优先兼顾 Compose）。
+- 修改前端遵循 [frontend/AGENTS.md](frontend/AGENTS.md)；高风险前端检查使用 `$frontend-qa`；TickTick 操作仅在授权任务中使用 `$ticktick-project-system`。
 
-项目管理说明仅在本地保留。分析和计划默认只读。TickTick、Calendar、Reminders 和 Notes 的写入须在具体授权范围内，归档、移动或关闭意图不清时先提议。删除、破坏性覆盖和不可逆操作需明确确认。
+使用当前环境实际可用的工具、技能和权限。只写自己的任务工作树；禁止切换或清理其他工作树，禁止读取秘密或真实用户数据。未经明确授权不提交、推送、发布、改远端设置或执行破坏性清理。
