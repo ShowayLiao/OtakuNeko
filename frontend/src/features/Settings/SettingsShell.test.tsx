@@ -311,6 +311,43 @@ describe("SettingsShell capability gating", () => {
     expect(screen.queryByText("数据源页面内容")).toBeNull();
   });
 
+  it("does not redirect on a missing feature while identity is still being confirmed", () => {
+    seedFeatureSnapshot([]);
+    useAuthStore.setState({ status: "checking" });
+    pathname = DATA_SOURCES_PATH;
+    render(<SettingsShell>数据源页面内容</SettingsShell>);
+
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("settings-feature-loading")).toBeTruthy();
+    expect(screen.queryByText("数据源页面内容")).toBeNull();
+  });
+
+  it("does not redirect on a forbidden feature before identity confirmation", () => {
+    seedFeatureSnapshot([{ id: "data_sources", access: "forbidden" }]);
+    useAuthStore.setState({ status: "checking" });
+    pathname = DATA_SOURCES_PATH;
+    render(<SettingsShell>数据源页面内容</SettingsShell>);
+
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("settings-feature-loading")).toBeTruthy();
+    expect(screen.queryByText("数据源页面内容")).toBeNull();
+  });
+
+  it("does not redirect on a missing feature while the snapshot is loading or stale", () => {
+    seedFeatureSnapshot([]);
+    useFeatureStore.setState({ status: "loading" });
+    pathname = DATA_SOURCES_PATH;
+    const { unmount } = render(<SettingsShell>数据源页面内容</SettingsShell>);
+    expect(replace).not.toHaveBeenCalled();
+    unmount();
+
+    seedFeatureSnapshot([]);
+    useFeatureStore.getState().markStale();
+    render(<SettingsShell>数据源页面内容</SettingsShell>);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByText("数据源页面内容")).toBeNull();
+  });
+
   it("keeps the trusted snapshot entry during a transient capability error", () => {
     seedFeatureSnapshot(["data_sources"]);
     useFeatureStore.setState({ status: "error", error: "network" });

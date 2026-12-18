@@ -137,8 +137,15 @@ export function SettingsShell({ children }: { children: ReactNode }) {
 
   // Feature Guard：能力/身份确认前不挂载页面；确认不可发现或无权访问时安全回退。
   const isOptionalRoute = requiredFeature !== null;
-  const confirmedAbsent = isOptionalRoute && snapshot !== null && featureAccess === null;
-  const confirmedForbidden = isOptionalRoute && featureAccess === "forbidden";
+  const confirmedSnapshot =
+    authStatus === "authenticated" &&
+    status === "ready" &&
+    snapshot !== null &&
+    !snapshot.stale;
+  const confirmedAbsent =
+    isOptionalRoute && confirmedSnapshot && featureAccess === null;
+  const confirmedForbidden =
+    isOptionalRoute && confirmedSnapshot && featureAccess === "forbidden";
   const shouldLeave = confirmedAbsent || confirmedForbidden;
   const snapshotStale = snapshot?.stale === true;
 
