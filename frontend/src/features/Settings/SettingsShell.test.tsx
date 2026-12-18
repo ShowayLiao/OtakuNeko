@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useEffect, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.fn();
@@ -56,6 +56,32 @@ import {
 const DATA_SOURCES_PATH = "/console/settings/data-sources";
 
 type SeedFeature = string | { id: string; access?: FeatureAccess };
+
+function ProtectedProbe({
+  onMount,
+  onWrite,
+}: {
+  onMount: () => void;
+  onWrite: () => void;
+}) {
+  useEffect(() => {
+    onMount();
+  }, [onMount]);
+  return (
+    <button type="button" onClick={onWrite}>
+      受限写操作
+    </button>
+  );
+}
+
+function expectProtectedProbeBlocked(
+  onMount: ReturnType<typeof vi.fn>,
+  onWrite: ReturnType<typeof vi.fn>,
+) {
+  expect(onMount).not.toHaveBeenCalled();
+  expect(onWrite).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "受限写操作" })).toBeNull();
+}
 
 function seedFeatureSnapshot(features: SeedFeature[]) {
   const entries = features.map((feature) => {
@@ -346,6 +372,116 @@ describe("SettingsShell capability gating", () => {
     render(<SettingsShell>数据源页面内容</SettingsShell>);
     expect(replace).not.toHaveBeenCalled();
     expect(screen.queryByText("数据源页面内容")).toBeNull();
+  });
+
+  it("does not mount restricted content while identity is checking", () => {
+    seedFeatureSnapshot(["data_sources"]);
+    useAuthStore.setState({ status: "checking" });
+    pathname = DATA_SOURCES_PATH;
+    const onMount = vi.fn();
+    const onWrite = vi.fn();
+
+    render(
+      <SettingsShell>
+        <ProtectedProbe onMount={onMount} onWrite={onWrite} />
+      </SettingsShell>,
+    );
+
+    expectProtectedProbeBlocked(onMount, onWrite);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("settings-feature-loading").textContent).toContain(
+      "正在确认身份状态",
+    );
+  });
+
+  it("does not mount restricted content while the trusted snapshot is stale", () => {
+    seedFeatureSnapshot(["data_sources"]);
+    useFeatureStore.getState().markStale();
+    pathname = DATA_SOURCES_PATH;
+    const onMount = vi.fn();
+    const onWrite = vi.fn();
+
+    render(
+      <SettingsShell>
+        <ProtectedProbe onMount={onMount} onWrite={onWrite} />
+      </SettingsShell>,
+    );
+
+    expectProtectedProbeBlocked(onMount, onWrite);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("settings-connection-stale").textContent).toContain(
+      "连接已中断",
+    );
+  });
+
+  it("blocks restricted content while loading a forbidden snapshot and after denial is confirmed", () => {
+    seedFeatureSnapshot([{ id: "data_sources", access: "forbidden" }]);
+    useFeatureStore.setState({ status: "loading" });
+    pathname = DATA_SOURCES_PATH;
+    const onMount = vi.fn();
+    const onWrite = vi.fn();
+
+    render(
+      <SettingsShell>
+        <ProtectedProbe onMount={onMount} onWrite={onWrite} />
+      </SettingsShell>,
+    );
+
+    expectProtectedProbeBlocked(onMount, onWrite);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("settings-feature-loading").textContent).toContain(
+      "正在确认功能可用性",
+    );
+
+    act(() => {
+      useFeatureStore.setState({ status: "ready" });
+    });
+
+    expect(replace).toHaveBeenCalledWith("/console");
+    expectProtectedProbeBlocked(onMount, onWrite);
+  });
+
+  it("keeps restricted content blocked through checking-to-forbidden confirmation", () => {
+    seedFeatureSnapshot([{ id: "data_sources", access: "forbidden" }]);
+    useAuthStore.setState({ status: "checking" });
+    pathname = DATA_SOURCES_PATH;
+    const onMount = vi.fn();
+    const onWrite = vi.fn();
+
+    render(
+      <SettingsShell>
+        <ProtectedProbe onMount={onMount} onWrite={onWrite} />
+      </SettingsShell>,
+    );
+
+    expectProtectedProbeBlocked(onMount, onWrite);
+    expect(replace).not.toHaveBeenCalled();
+
+    act(() => {
+      useAuthStore.setState({ status: "authenticated" });
+    });
+
+    expect(replace).toHaveBeenCalledWith("/console");
+    expectProtectedProbeBlocked(onMount, onWrite);
+  });
+
+  it("keeps a trusted available snapshot mounted while refreshing capabilities", () => {
+    seedFeatureSnapshot(["data_sources"]);
+    useFeatureStore.setState({ status: "loading" });
+    pathname = DATA_SOURCES_PATH;
+    const onMount = vi.fn();
+    const onWrite = vi.fn();
+
+    render(
+      <SettingsShell>
+        <ProtectedProbe onMount={onMount} onWrite={onWrite} />
+      </SettingsShell>,
+    );
+
+    expect(onMount).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "受限写操作" }));
+    expect(onWrite).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the trusted snapshot entry during a transient capability error", () => {
