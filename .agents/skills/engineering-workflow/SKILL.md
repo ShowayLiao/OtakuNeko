@@ -15,8 +15,8 @@ description: "Use for every repository task to classify risk, choose an isolated
 
 1. 阅读 `AGENTS.md`、相关 Contract/ADR 与适用计划；确认任务目的与验收标准。
 2. 运行 `git worktree list --porcelain`、`git status --short` 与 `git rev-parse origin/main`，确认当前工作树归属和基线。只在自己的任务工作树写入；**禁止切换、重置、清理或删除其他已有工作树**。
-3. 从已核实的 `origin/main` 创建独立分支/工作树，例如：
-   `git worktree add <path> -b <area>/<issue>-<slug> origin/main`
+3. 仅在获得明确实施授权且属于授权批次/范围时，才可从已核实的 `origin/main` 创建独立分支/工作树，例如：
+   `git worktree add <path> -b <area>/<issue>-<slug> origin/main`；**只读任务不得建树/分支或写入**。
 4. 不覆盖已有改动；**区分可审查的无密钥模板**（`.env.example`、`.env.local.example`，仅占位值）与**真实环境文件**（本机实际 `.env`/`.env.local` 等配置，不读取、不复制、不提交）；不读取密钥、Cookie、数据库或真实用户数据；需要参考旧代码时优先 `git show <ref>:<path>` / `git grep`。
 
 ## 2. 风险分级与权限
@@ -54,7 +54,7 @@ description: "Use for every repository task to classify risk, choose an isolated
    - **换头失效**：head 发生任何变化（追加/重写提交、rebase、合并他人分支等）后，旧复核与验证结论失效，必须重新复核并重跑受影响检查，不能沿用旧结论。
    - **主线前移**重验：`origin/main` 前移后，必须核对新基线、同步/整合变更并重跑相关必需检查与复核，不得用旧基线证据直接合并。
    - **未配置不得空集通过**：必需检查、必需审查或保护规则未配置/无法读取时，记录 `NOT CONFIGURED` / `NOT VERIFIED` 并阻塞合并或请 Owner 配置，不得把空集合视为满足条件（不得空集通过）。
-   - **静态与端到端区分**：`tests/harness/governance` 与 `references/scenarios.md` 是静态一致性检查，不替代实际端到端流程；端到端证据以真实命令输出、CI 运行与授权流程记录为准。
+   - **静态与端到端区分**：`tests/harness/governance` 与 `references/scenarios.md` 是静态一致性检查，不替代实际端到端流程；静态规则/表格校验不构成对自然语言语义的完全证明；端到端证据以真实命令输出、CI 运行与授权流程记录为准。
 5. 合并前确认：
    - 验收标准满足；
    - 必需检查通过且无未解决阻塞审查；必需项已配置（未配置按上条处理）；

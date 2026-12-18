@@ -4,7 +4,7 @@
 
 ## 按需技能（`.agents/skills/`）
 
-- 每个任务先按 `$engineering-workflow` 做风险分类、建工作树/分支、原子提交、开 Draft PR 并决定合并权限。
+- 每个任务先按 `$engineering-workflow` 做风险分类；仅在获得明确实施授权且属于授权批次/范围时，才可建工作树/分支、提交、推送、开 Draft PR 并决定合并权限；只读任务不得建树/分支或写入。
 - 选择与执行检查用 `$verification`；版本、候选包、升级与回滚用 `$release`（目标 `v2.0.0-beta.1`）。
 - 修改 `frontend/` 遵循 `frontend/AGENTS.md`；高风险前端改动叠加 `$frontend-qa`。
 - 委派边界用 `$model-router-luna`（不得递归委派，协调者保留验收责任）。
@@ -48,7 +48,7 @@
 - Python 验证仅在 `backend/` 的 uv 环境执行：`uv sync --locked`，再 `uv run --locked python ...`；先确认 `sys.executable` 位于 `backend/.venv`，不得用全局 Python、Conda 或独立 pytest/Ruff/mypy 判定结果。
 - 统一门禁：`uv run --locked python scripts/check.py --batch <批次>`；业务门禁：`uv run --locked python scripts/check_backend.py --work-package <包> --require-postgres`（涉及业务/PostgreSQL 时）。前端在 `frontend/` 用 `pnpm` 跑 lint、typecheck、test、build；离线 E2E 与治理检查见 `$verification`。
 - 以真实命令、退出码和输出记录 PASS/FAIL/NOT RUN；环境阻塞如实记录，不造 PASS。默认离线与合成数据；未经授权不调用收费模型、真实 Provider/Web、生产库或真实用户数据。
-- **静态检查与端到端区分**：`tests/harness/governance` 等对模板、Skills 与自然语言场景的检查属于静态一致性检查，只证明文本/结构一致，不等于实际端到端流程；端到端证据来自实际运行的命令输出、CI 运行与授权范围内的流程记录；未运行项记 `NOT RUN`。
+- **静态检查与端到端区分**：`tests/harness/governance` 等对模板、Skills 与自然语言场景的检查属于静态一致性检查，只证明文本/结构一致，不等于实际端到端流程；静态规则/表格校验不构成对自然语言语义的完全证明；端到端证据来自实际运行的命令输出、CI 运行与授权范围内的流程记录；未运行项记 `NOT RUN`。
 - 保留 `backend/.artifacts/` 按次创建/清理临时目录的机制；**区分可审查的无密钥模板**（`.env.example`、`.env.local.example`，只含占位值、随仓库评审）**与真实环境文件**（本地实际使用的 `.env`/`.env.local` 等配置，仅本机存在，不读取、不复制、不提交）。不提交 `.artifacts/`、密钥/Token/Cookie/私钥、数据库、真实数据、生成物或大文件。
 
 ## 独立复核与合并有效性
