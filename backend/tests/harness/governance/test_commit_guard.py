@@ -1047,7 +1047,7 @@ def test_fault_injection_content_read_exit2_and_unchanged(tmp_path: Path) -> Non
     _stage_file(repo, env, "docs/note.md", content)
     blob_sha, object_path = _blob_object(repo, env, "docs/note.md")
     assert object_path.is_file()
-    os.chmod(object_path, stat.S_IWRITE)
+    os.chmod(object_path, stat.S_IREAD | stat.S_IWRITE)
     raw = bytearray(object_path.read_bytes())
     assert len(raw) > 20
     raw[-10] ^= 0xFF
