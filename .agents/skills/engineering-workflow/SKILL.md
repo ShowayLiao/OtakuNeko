@@ -16,7 +16,7 @@ description: "Use for every repository task to classify risk, choose an isolated
 1. 阅读 `AGENTS.md`、相关 Contract/ADR 与适用计划；确认任务目的与验收标准。
 2. 运行 `git worktree list --porcelain`、`git status --short` 与 `git rev-parse origin/main`，确认当前工作树归属和基线。只在自己的任务工作树写入；**禁止切换、重置、清理或删除其他已有工作树**。
 3. 仅在获得明确实施授权且属于授权批次/范围时，才可从已核实的 `origin/main` 创建独立分支/工作树，例如：
-   `git worktree add <path> -b <area>/<issue>-<slug> origin/main`；**只读任务不得建树/分支或写入**。
+   `git worktree add <path> -b <area>/<slug> origin/main`（`<slug>` 可含 Issue 编号；获准**免 Issue** 的轻量任务可用无编号 slug，例如 `docs/typo`，不强制创建无意义 Issue）；**只读任务不得建树/分支或写入**。
 4. 不覆盖已有改动；**区分可审查的无密钥模板**（`.env.example`、`.env.local.example`，仅占位值）与**真实环境文件**（本机实际 `.env`/`.env.local` 等配置，不读取、不复制、不提交）；不读取密钥、Cookie、数据库或真实用户数据；需要参考旧代码时优先 `git show <ref>:<path>` / `git grep`。
 
 ## 2. 风险分级与权限
@@ -47,11 +47,12 @@ description: "Use for every repository task to classify risk, choose an isolated
 
 ### 轻量提交前检查入口（不自动安装钩子）
 
-- 提交前显式运行 `scripts/check_commit.py`（在 `backend/` 使用 uv 环境：`cd backend && uv run --locked python ../scripts/check_commit.py --scope <path> --message "docs(governance): 中文摘要"`；也可用 `--message-file` 手动传入 commit-msg 文件）。入口**不自动安装钩子**，不修改 `.git/hooks` 或 `core.hooksPath`；是否手动接入钩子由贡献者自行决定。
-- 只读暂存区：校验任务分支与基线（禁止 main/detached；分支须为 `<area>/<issue>-<slug>`；基线未落后）；要求**显式暂存**范围（`--scope`，暂存范围外文件拒绝）；**保护已有修改**（不执行 `git add -A`/reset/checkout，不包含未暂存或未跟踪内容，只报告并保持原样）。
+- 提交前显式运行 `scripts/check_commit.py`（在 `backend/` 使用 uv 环境：`cd backend && uv run --locked python ../scripts/check_commit.py --scope <path> --message "docs(governance): 中文摘要"`；`--scope` 必填、可重复，也可用 `--message-file` 手动传入 commit-msg 文件）。入口**不自动安装钩子**，不修改 `.git/hooks` 或 `core.hooksPath`；是否手动接入钩子由贡献者自行决定。
+- 只读暂存区：校验任务分支与基线（禁止 main/detached；分支须为 `<area>/<slug>`，`<slug>` 可含 Issue 编号，获准**免 Issue** 的轻量任务可用无编号 slug，不强制创建无意义 Issue；基线未落后）；要求**显式暂存**范围（必须显式提供 `--scope`，**显式范围不可缺省**放行；`--no-renames` 下**重命名**同时检查源和目标路径，**删除**也按作用域校验）；**保护已有修改**（不执行 `git add -A`/reset/checkout，不包含未暂存或未跟踪内容，只报告并保持原样）。
 - 提交信息校验：Conventional Commits 中文（允许 `revert`；摘要须含中文，非法标题拒绝）。
-- 敏感信息与大文件：只读暂存内容检测，真实环境/凭据/数据库文件与超过默认 1 MiB 的**大文件**会被拒绝；**不输出秘密**（发现仅显示路径、行号与规则名，内容已隐去；被禁止的真实环境文件不读取内容）。
-- 通过或失败时输出**按模块验证**建议与**阶段 SHA 恢复**说明（`base_sha`、`head_sha`、暂存 diff SHA256；仅撤回暂存用 `git restore --staged` 且保留工作区修改，回退已提交阶段优先 `git revert` 且不改写共享历史）。
+- 敏感信息与大文件：路径与大小检查前仅生成不读取内容的**暂存元数据清单**摘要（不读取被拒内容，不使用全量 `--binary` diff），Git 读取失败时**失败时闭锁**；仅在路径和大小检查通过后读取暂存内容，真实环境/凭据/数据库文件与超过默认 1 MiB 的**大文件**会被拒绝；**不输出秘密**（发现仅显示路径、行号与规则名，内容已隐去；被禁止的真实环境文件不读取内容）。
+- 通过或失败时输出**按模块验证**建议与**阶段 SHA 恢复**说明（`base_sha`、`head_sha`、暂存元数据清单 SHA256；仅撤回暂存用 `git restore --staged` 且保留工作区修改，回退已提交阶段优先 `git revert` 且不改写共享历史）。
+- 入口补充约束：基线固定本地 `refs/remotes/origin/main`（离线边界：不查询远端，禁止降级 main、同名 tag 或 HEAD 伪造）；`--scope` 必填且 `*` 不跨目录、递归显式 `**`；`--message`/`--message-file` 必须提供（无消息不得完整 PASS），消息文件仅可信普通文件、拒绝链接及环境文件；路径与大小检查前仅生成不读取内容的元数据清单摘要（失败时闭锁）；拒绝冲突、gitlink、未知状态及有损路径，仅明确 D 可无新 blob；模板同样查赋值（含 SERVICE_API_KEY），仅精确占位值放行。
 
 ## 4. Draft PR、CI、独立复核与审查
 

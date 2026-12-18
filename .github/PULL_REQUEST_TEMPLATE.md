@@ -45,7 +45,8 @@
 
 - [ ] 已阅读 `AGENTS.md`、相关 Contract/ADR 与 `.agents/skills/engineering-workflow`
 - [ ] 提交按逻辑拆分为原子提交，提交信息清晰（Conventional Commits 中文）
-- [ ] 已运行 `scripts/check_commit.py` 轻量提交前检查（不自动安装钩子；显式暂存范围、保护已有修改、敏感信息/大文件检测不输出秘密，并核对按模块验证与阶段 SHA 恢复说明）
+- [ ] 已运行 `scripts/check_commit.py` 轻量提交前检查（不自动安装钩子；**显式暂存**范围必填、`--scope` 显式范围不可缺省；`--no-renames` 下**重命名**检查源和目标、**删除**按作用域校验；路径与大小检查前只生成不读取内容的**暂存元数据清单**摘要，Git 读取失败时**失败时闭锁**；保护已有修改、敏感信息/大文件检测不输出秘密，并核对按模块验证与阶段 SHA 恢复说明；获准**免 Issue** 的轻量任务不强制创建无意义 Issue）
+- [ ] 入口补充约束已核对：基线固定本地 `refs/remotes/origin/main`（离线边界：不查询远端，禁止降级 main、同名 tag 或 HEAD 伪造）；`--scope` 必填且 `*` 不跨目录、递归显式 `**`；`--message`/`--message-file` 必须提供（无消息不得完整 PASS），消息文件仅可信普通文件、拒绝链接及环境文件；路径与大小检查前仅生成不读取内容的元数据清单摘要（失败时闭锁）；拒绝冲突、gitlink、未知状态及有损路径，仅明确 D 可无新 blob；模板同样查赋值（含 SERVICE_API_KEY），仅精确占位值放行
 - [ ] 敏感信息检查：无密钥/Token/Cookie/密码/私钥、无真实环境文件、无真实用户数据或数据库、无生成物/大文件；仅 `.env.example`/`.env.local.example` 等无密钥占位模板可随仓库评审
 - [ ] 模板 / Skills / 自然语言流程变更已运行 `cd backend && uv run --locked python -m pytest tests/harness/governance -q`（并注意其为静态检查，不替代端到端）
 - [ ] 只修改自己的任务工作树；未切换或清理其他工作树，未改动 #8，未触碰真实数据

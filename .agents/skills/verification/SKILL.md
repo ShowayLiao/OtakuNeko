@@ -39,7 +39,8 @@ description: "Use when selecting and running repository checks for a change and 
 - `scripts/check_backend.py` 依次执行 wheel 构建与内容/entry point 校验、wheel 入口导入校验、ruff、格式、mypy、`pytest tests/backend`（含 JUnit 校验）与要求的 PostgreSQL 测试。
 - 远端 CI（`.github/workflows`）：`frontend-quality`（前端 lint/typecheck/test/build、离线 Playwright、Inspector）、`business-offline`（PostgreSQL 16 + `Batch11-B --require-postgres`）、`harness-offline`（`CCO-R1.2` 累计门禁 + C5 context quality）。推送/PR 触发；用 `gh pr checks <pr>` 查看状态。CI 通过不能替代针对本次改动的本地定向证据。
 - `tests/harness/governance` 是**静态**模板/规则回归入口，不替代实际端到端流程。
-- 提交前轻量检查入口：`scripts/check_commit.py`（不自动安装钩子）只读暂存区校验任务分支与基线、显式暂存范围、保护已有修改、Conventional Commits 中文、敏感信息与大文件（不输出秘密；被禁止的真实环境文件不读取内容），并输出按模块验证建议与阶段 SHA 恢复说明；临时仓库正负测试位于 `tests/harness/governance/test_commit_guard.py`。
+- 提交前轻量检查入口：`scripts/check_commit.py`（不自动安装钩子；`--scope` 必填且**显式范围不可缺省**，`--no-renames` 下**重命名**检查源/目标、**删除**按作用域校验；路径与大小检查前只生成不读取内容的**暂存元数据清单**摘要，Git 读取失败时**失败时闭锁**）只读暂存区校验任务分支与基线、显式暂存范围、保护已有修改、Conventional Commits 中文、敏感信息与大文件（不输出秘密；被禁止的真实环境文件不读取内容），并输出按模块验证建议与阶段 SHA 恢复说明；获准**免 Issue** 的轻量任务可用无编号分支（不强制创建无意义 Issue）；临时仓库正负测试位于 `tests/harness/governance/test_commit_guard.py`。
+- 入口补充约束：基线固定本地 `refs/remotes/origin/main`（离线边界：不查询远端，禁止降级 main、同名 tag 或 HEAD 伪造）；`--scope` 必填且 `*` 不跨目录、递归显式 `**`；`--message`/`--message-file` 必须提供（无消息不得完整 PASS），消息文件仅可信普通文件、拒绝链接及环境文件；路径与大小检查前仅生成不读取内容的元数据清单摘要（失败时闭锁）；拒绝冲突、gitlink、未知状态及有损路径，仅明确 D 可无新 blob；模板同样查赋值（含 SERVICE_API_KEY），仅精确占位值放行。
 
 ## 独立复核与必需项绑定
 
