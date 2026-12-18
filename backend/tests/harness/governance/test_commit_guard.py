@@ -451,7 +451,7 @@ def test_rollback_recovery_and_revert(tmp_path: Path) -> None:
 def test_docs_document_commit_entry_and_manual_hook_only() -> None:
     assert CHECKER.is_file()
     help_result = subprocess.run(
-        [sys.executable, str(CHECKER), "--help"],
+        [sys.executable, "-X", "utf8", str(CHECKER), "--help"],
         capture_output=True,
         text=True,
         encoding="utf-8",
