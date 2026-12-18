@@ -1,37 +1,54 @@
 #!/usr/bin/env python3
-"""轻量提交前检查入口（不自动安装 Git 钩子）。
+"""轻量提交前检查入口（不自动安装 Git 钩子，离线边界明确）。
 
-默认只读取当前 Git 暂存区与可选提交信息，不修改工作区、索引或 Git 配置：
-- 任务分支与基线：拒绝 main/master、detached HEAD 和不符合 `<area>/<issue>-<slug>`
-  的分支；要求当前基线（默认 origin/main，缺失时回退 main）是 HEAD 的祖先且未落后；
-- 显式暂存范围：只检查 `git diff --cached` 中显式暂存的文件，可用 `--scope` 限定范围；
-- 保护已有修改：不会 `git add -A`、暂存、重置或清理未暂存/未跟踪改动，只报告其存在；
+默认只读取当前 Git 暂存区与提交信息，不修改工作区、索引或 Git 配置：
+- 任务分支与基线：拒绝 main/master、detached HEAD 和不符合 `<area>/<slug>` 的分支
+  （可含 Issue 编号；获准免 Issue 的轻量任务可用无编号 slug）；基线固定为本地
+  `refs/remotes/origin/main`（或显式全限定 refs/remotes/... / 完整提交 SHA），不静默
+  降级 main、不接受同名 tag/HEAD 伪造；离线检查不查询远端，仅以本地已拉取基线为准；
+- 强制显式暂存范围：必须显式传入至少一个 `--scope`（缺省拒绝）；`*` 不跨目录，
+  递归通配必须显式使用 `**`；目录前缀表示该目录递归范围；
+- 重命名与删除：使用 `--no-renames` 把重命名拆成源删除 + 目标新增，源/目标和删除都
+  逐路径校验作用域；
+- 元数据固定与闭锁：固定 HEAD 与 index 的 `raw -z --no-abbrev --no-renames` 元数据，
+  以路径/模式/OID/状态生成不读取内容的暂存元数据清单 SHA256；按 OID 读取暂存 blob；
+  路径/大小检查通过前不读取暂存内容，禁止全量补丁 diff、外部 diff/textconv 与未暂存
+  内容读取；枚举/大小/内容读取失败均退出 2 并闭锁，不输出 PASS 或敏感 stderr；末尾
+  重核 HEAD、基线与暂存元数据未变化；拒绝冲突、gitlink、未知状态及有损路径，仅明确
+  D 状态可无新 blob；
+- 保护已有修改：不会 `git add -A`、暂存、重置或清理未暂存/未跟踪改动，未暂存/未跟踪
+  仅报告元数据并保持原样；
 - Conventional Commits 中文：`<type>(<scope>)?: 中文摘要`，允许 `revert`，摘要须含中文；
-- 敏感信息与大文件：仅在暂存内容中匹配，不读取被禁止的真实环境/凭据/数据库文件内容，
-  输出只给路径、行号与规则名，不输出匹配到的秘密值；默认超过 1 MiB 视为大文件；
+  必须提供 `--message` 或 `--message-file`（无消息不得完整 PASS）；消息文件仅接受可信
+  普通文件，拒绝链接与环境文件；
+- 敏感信息与大文件：按模块规范大小写不敏感拦截真实环境/凭据/数据库（含 WAL/SHM）路径；
+  模板同样检查赋值（含 `SERVICE_API_KEY` 等），逐行遍历全部匹配，仅精确占位值放行；
+  被禁止/超阈值/删除/范围外内容不读取；发现仅给路径、行号与规则名，不输出秘密值；
 - 输出按模块验证建议与阶段 SHA 恢复说明（不写入对象库）。
 
-退出码：0 通过；1 检查不通过；2 用法或 Git 环境错误。本入口不会自动安装或修改钩子。
+退出码：0 通过；1 检查不通过；2 用法或 Git 环境/读取故障（失败闭锁）。
+本入口不会自动安装或修改钩子。
 """
 
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import hashlib
 import os
 import re
+import stat
 import subprocess
 import sys
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
 EXIT_OK = 0
 EXIT_VIOLATION = 1
 EXIT_ERROR = 2
 
+DEFAULT_BASE_REF = "refs/remotes/origin/main"
 DEFAULT_MAX_FILE_BYTES = 1_048_576
-ALLOWED_TYPES = ("feat", "fix", "docs", "test", "chore", "refactor", "ci", "revert")
 TITLE_RE = re.compile(
     r"^(?P<type>feat|fix|docs|test|chore|refactor|ci|revert)"
     r"(?:\((?P<scope>[a-z0-9][a-z0-9._/-]*)\))?"
@@ -39,10 +56,33 @@ TITLE_RE = re.compile(
 )
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 BRANCH_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$")
+HEX_COMMIT_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+REMOTE_REF_RE = re.compile(r"^refs/remotes/[A-Za-z0-9][A-Za-z0-9._/-]*$")
+OID_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 ALLOWED_ENV_TEMPLATES = {".env.example", ".env.local.example"}
-FORBIDDEN_SUFFIXES = (".sqlite3", ".db", ".db-journal", ".pem", ".key", ".p12", ".pfx")
+FORBIDDEN_SUFFIXES = (
+    ".sqlite",
+    ".sqlite3",
+    ".db",
+    ".db-journal",
+    ".db-wal",
+    ".db-shm",
+    ".sqlite-journal",
+    ".sqlite-wal",
+    ".sqlite-shm",
+    ".sqlite3-journal",
+    ".sqlite3-wal",
+    ".sqlite3-shm",
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+)
 FORBIDDEN_BASENAMES = {"id_rsa", "id_ed25519", ".netrc", "credentials.json", "cookies.txt"}
-SECRET_PATTERNS: tuple[tuple[str, re.Pattern[bytes]], ...] = (
+ALLOWED_RAW_STATUSES = {"A", "M", "D", "T"}
+ALLOWED_MODES = {"100644", "100755", "120000", "000000"}
+GITLINK_MODE = "160000"
+KNOWN_PATTERNS: tuple[tuple[str, re.Pattern[bytes]], ...] = (
     (
         "private-key",
         re.compile(rb"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----"),
@@ -55,25 +95,42 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[bytes]], ...] = (
     ("google-api-key", re.compile(rb"\bAIza[0-9A-Za-z_-]{35}\b")),
 )
 GENERIC_ASSIGNMENT = re.compile(
-    rb"(?i)\b(?:api[_-]?key|secret|token|password|passwd)\b\s*[:=]\s*"
-    rb"['\"]?([A-Za-z0-9/_+=.-]{16,})['\"]?"
+    rb"(?i)(?<![A-Za-z0-9_-])"
+    rb"[A-Za-z0-9_-]*"
+    rb"(?:API[_-]?KEY|SECRET|TOKEN|PASSWORD|PASSWD|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|CLIENT[_-]?SECRET)"
+    rb"[A-Za-z0-9_-]*"
+    rb"\s*[:=]\s*['\"]?([^\s'\"`\\]*)['\"]?"
 )
-PLACEHOLDER_MARKERS = (
-    "example",
-    "placeholder",
-    "your-",
-    "change-me",
-    "changeme",
-    "dummy",
-    "replace",
-    "fake",
-    "test-only",
-    "xxx",
+EXACT_PLACEHOLDERS = frozenset(
+    {
+        "",
+        "your-openai-api-key",
+        "your-api-key",
+        "your-service-api-key",
+        "your-secret",
+        "your-token",
+        "your-password",
+        "your_password",
+        "password",
+        "dev-jwt-secret-change-in-production",
+        "changeme",
+        "change-me",
+        "example",
+        "placeholder",
+        "dummy",
+        "fake",
+    }
+)
+EXACT_PLACEHOLDER_PATTERNS = (
+    re.compile(rb"^<[^<>\s]+>$"),
+    re.compile(rb"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$"),
+    re.compile(rb"^\{[A-Za-z_][A-Za-z0-9_]*\}$"),
+    re.compile(rb"^\{\{[A-Za-z0-9_.-]+\}\}$"),
 )
 
 
 class CheckError(RuntimeError):
-    """Usage or Git environment error (exit 2)."""
+    """Usage or Git environment/read error (exit 2, fail closed)."""
 
 
 @dataclass(frozen=True)
@@ -81,6 +138,16 @@ class SecretFinding:
     path: str
     line: int
     rule: str
+
+
+@dataclass(frozen=True)
+class StagedEntry:
+    path: str
+    status: str
+    old_mode: str
+    new_mode: str
+    old_oid: str
+    new_oid: str
 
 
 @dataclass(frozen=True)
@@ -93,7 +160,7 @@ class Context:
     staged: tuple[str, ...]
     unstaged: tuple[str, ...]
     untracked: tuple[str, ...]
-    staged_digest: str
+    staged_manifest_digest: str
 
 
 def _env() -> dict[str, str]:
@@ -117,17 +184,42 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
 def _git_text(root: Path, *args: str) -> str:
     result = _git(root, *args)
     if result.returncode != 0:
-        detail = result.stderr.decode("utf-8", errors="replace").strip()
-        raise CheckError(f"git {' '.join(args)} 失败：{detail or result.returncode}")
+        # 不转发 git 的原始 stderr，避免故障注入/异常输出携带敏感内容。
+        raise CheckError(
+            f"git {args[0] if args else 'command'} 失败（退出码 {result.returncode}；失败闭锁）"
+        )
     return result.stdout.decode("utf-8", errors="replace").strip()
 
 
-def _git_nul_paths(root: Path, *args: str) -> tuple[str, ...]:
+def _git_raw_fields(root: Path, *args: str) -> tuple[bytes, ...]:
     result = _git(root, *args)
     if result.returncode != 0:
-        return ()
+        raise CheckError(
+            f"git {args[0] if args else 'command'} 失败（退出码 {result.returncode}；失败闭锁）"
+        )
     parts = result.stdout.split(b"\0")
-    return tuple(part.decode("utf-8", errors="replace") for part in parts if part)
+    if parts and parts[-1] == b"":
+        parts = parts[:-1]
+    return tuple(parts)
+
+
+def _decode_git_path(raw: bytes) -> str:
+    try:
+        path = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise CheckError("暂存路径不是有效 UTF-8（有损路径，失败闭锁）") from None
+    if not path:
+        raise CheckError("暂存路径为空（有损路径，失败闭锁）")
+    if any(ord(char) < 32 or ord(char) == 127 for char in path):
+        raise CheckError("暂存路径包含控制字符（有损路径，失败闭锁）")
+    parts = path.split("/")
+    if path.startswith("/") or any(part in {"", ".", ".."} for part in parts):
+        raise CheckError("暂存路径不是规范仓库相对路径（有损路径，失败闭锁）")
+    return path
+
+
+def _git_nul_paths(root: Path, *args: str) -> tuple[str, ...]:
+    return tuple(_decode_git_path(field) for field in _git_raw_fields(root, *args))
 
 
 def _resolve_repo_root() -> Path:
@@ -142,18 +234,117 @@ def _resolve_repo_root() -> Path:
     return Path(result.stdout.decode("utf-8", errors="replace").strip())
 
 
-def _resolve_base_ref(root: Path, requested: str | None) -> str:
-    if requested:
-        _git_text(root, "rev-parse", "--verify", f"{requested}^{{commit}}")
-        return requested
-    for candidate, full in (
-        ("origin/main", "refs/remotes/origin/main"),
-        ("main", "refs/heads/main"),
-    ):
-        check = _git(root, "show-ref", "--verify", "--quiet", full)
-        if check.returncode == 0:
-            return candidate
-    raise CheckError("无法解析基线：需要 origin/main 或 main，或显式传入 --base-ref")
+def _resolve_base_ref(root: Path, requested: str | None) -> tuple[str, str]:
+    if requested is None:
+        ref = DEFAULT_BASE_REF
+    else:
+        ref = requested.strip()
+        if not ref:
+            raise CheckError("--base-ref 不能为空")
+        if (
+            ref in {"HEAD", "@"}
+            or ref.startswith("HEAD")
+            or ref.startswith("-")
+            or any(token in ref for token in ("~", "^", "@{", "..", ":"))
+        ):
+            raise CheckError(
+                "--base-ref 禁止 HEAD/相对修订/含混参数伪造基线（离线边界）；"
+                "请使用固定 refs/remotes/... 或完整提交 SHA"
+            )
+        if HEX_COMMIT_RE.fullmatch(ref):
+            if set(ref) == {"0"}:
+                raise CheckError("--base-ref 不能使用全零 SHA（失败闭锁）")
+            resolved = _git_text(
+                root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"
+            )
+            if resolved != ref:
+                raise CheckError("--base-ref 完整 SHA 无法精确解析为提交（失败闭锁）")
+            return ref, ref
+        if not REMOTE_REF_RE.fullmatch(ref):
+            raise CheckError(
+                "--base-ref 只接受固定 refs/remotes/... 全限定引用或完整提交 SHA；"
+                "拒绝 main/同名 tag/本地分支/短名伪造主线（离线边界）"
+            )
+    check = _git(root, "show-ref", "--verify", "--quiet", ref)
+    if check.returncode != 0:
+        if requested is None:
+            raise CheckError(
+                "缺少固定基线 refs/remotes/origin/main；请先 git fetch origin，或显式 --base-ref "
+                "refs/remotes/... / 完整提交 SHA（禁止静默降级 main、同名 tag 或 HEAD；离线边界）"
+            )
+        raise CheckError(f"固定基线引用 {ref} 不存在（失败闭锁）")
+    sha = _git_text(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+    return ref, sha
+
+
+def _staged_manifest(root: Path, head_sha: str) -> tuple[tuple[StagedEntry, ...], str]:
+    """固定 HEAD 与 index 的 raw -z --no-abbrev --no-renames 元数据；不读取 blob 内容。"""
+
+    result = _git(
+        root,
+        "diff-index",
+        "--cached",
+        "--raw",
+        "-z",
+        "--no-abbrev",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        head_sha,
+    )
+    if result.returncode != 0:
+        raise CheckError("无法枚举固定 HEAD 与暂存区元数据（失败闭锁）")
+    manifest_digest = hashlib.sha256(result.stdout).hexdigest()
+    fields = result.stdout.split(b"\0")
+    if fields and fields[-1] == b"":
+        fields = fields[:-1]
+    if len(fields) % 2 != 0:
+        raise CheckError("暂存元数据清单格式异常（失败闭锁）")
+    entries: list[StagedEntry] = []
+    for index in range(0, len(fields), 2):
+        try:
+            header = fields[index].decode("ascii")
+        except UnicodeDecodeError:
+            raise CheckError("暂存元数据清单头部格式异常（失败闭锁）") from None
+        path = _decode_git_path(fields[index + 1])
+        if not header.startswith(":"):
+            raise CheckError(f"{path}: 暂存元数据清单头部格式异常（失败闭锁）")
+        parts = header[1:].split(" ")
+        if len(parts) != 5:
+            raise CheckError(f"{path}: 暂存元数据清单字段数异常（失败闭锁）")
+        old_mode, new_mode, old_oid, new_oid, status = parts
+        if GITLINK_MODE in {old_mode, new_mode}:
+            raise CheckError(f"{path}: 禁止 gitlink 暂存条目（失败闭锁）")
+        if status == "U":
+            raise CheckError(f"{path}: 暂存区存在未解决冲突 unmerged（失败闭锁）")
+        if status not in ALLOWED_RAW_STATUSES:
+            raise CheckError(f"{path}: 暂存条目包含未知状态 {status!r}（失败闭锁）")
+        if old_mode not in ALLOWED_MODES or new_mode not in ALLOWED_MODES:
+            raise CheckError(f"{path}: 暂存条目包含未知文件模式（失败闭锁）")
+        if not OID_RE.fullmatch(old_oid) or not OID_RE.fullmatch(new_oid):
+            raise CheckError(f"{path}: 暂存 OID 格式异常（失败闭锁）")
+        old_zero = set(old_oid) == {"0"}
+        new_zero = set(new_oid) == {"0"}
+        if status == "A":
+            if not old_zero or new_zero or old_mode != "000000" or new_mode == "000000":
+                raise CheckError(f"{path}: 新增条目元数据不一致（失败闭锁）")
+        elif status == "D":
+            if old_zero or not new_zero or old_mode == "000000" or new_mode != "000000":
+                raise CheckError(f"{path}: 删除条目元数据不一致（失败闭锁）")
+        else:
+            if old_zero or new_zero or old_mode == "000000" or new_mode == "000000":
+                raise CheckError(f"{path}: 修改/类型变更条目元数据不一致（失败闭锁）")
+        entries.append(
+            StagedEntry(
+                path=path,
+                status=status,
+                old_mode=old_mode,
+                new_mode=new_mode,
+                old_oid=old_oid,
+                new_oid=new_oid,
+            )
+        )
+    return tuple(entries), manifest_digest
 
 
 def _normalize_scope(raw: str) -> str:
@@ -162,15 +353,44 @@ def _normalize_scope(raw: str) -> str:
         raise CheckError("--scope 不能为空")
     if value.startswith("/") or re.match(r"^[A-Za-z]:/", value):
         raise CheckError(f"--scope 必须是仓库内相对路径：{raw}")
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise CheckError("--scope 不能包含控制字符")
     normalized = PurePosixPath(value).as_posix().rstrip("/")
     if normalized in {"", "."} or normalized.startswith("../") or "/../" in normalized:
         raise CheckError(f"--scope 不能包含仓库外路径：{raw}")
     return normalized.removeprefix("./")
 
 
+def _match_scope_pattern(path: str, pattern: str) -> bool:
+    path_parts = path.split("/")
+    pattern_parts = pattern.split("/")
+    memo: dict[tuple[int, int], bool] = {}
+
+    def match(path_index: int, pattern_index: int) -> bool:
+        key = (path_index, pattern_index)
+        if key in memo:
+            return memo[key]
+        if pattern_index == len(pattern_parts):
+            result = path_index == len(path_parts)
+        elif pattern_parts[pattern_index] == "**":
+            result = match(path_index, pattern_index + 1) or (
+                path_index < len(path_parts) and match(path_index + 1, pattern_index)
+            )
+        elif path_index < len(path_parts):
+            result = fnmatchcase(path_parts[path_index], pattern_parts[pattern_index]) and match(
+                path_index + 1, pattern_index + 1
+            )
+        else:
+            result = False
+        memo[key] = result
+        return result
+
+    return match(0, 0)
+
+
 def _matches_scope(path: str, scope: str) -> bool:
     if any(char in scope for char in "*?["):
-        return fnmatch.fnmatchcase(path, scope)
+        return _match_scope_pattern(path, scope)
     return path == scope or path.startswith(scope + "/")
 
 
@@ -209,41 +429,70 @@ def _validate_message(text: str, from_file: bool) -> list[str]:
     return problems
 
 
+def _read_message_file(path: Path) -> str:
+    try:
+        info = path.lstat()
+    except OSError:
+        raise CheckError("无法读取提交信息文件（失败闭锁）") from None
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise CheckError("提交信息文件必须是可信普通文件（拒绝链接/目录/特殊文件）")
+    if info.st_nlink != 1:
+        raise CheckError("提交信息文件不得是链接文件（可信普通文件要求）")
+    if _is_environment_name(path.name):
+        raise CheckError("提交信息文件不得是环境文件（失败闭锁）")
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise CheckError("无法读取提交信息文件（失败闭锁）") from None
+
+
+def _is_environment_name(name: str) -> bool:
+    lowered = name.casefold()
+    return lowered == ".env" or lowered.startswith(".env.") or lowered.endswith(".env")
+
+
 def _forbidden_path_reason(path: str) -> str | None:
-    basename = PurePosixPath(path).name
-    if basename in ALLOWED_ENV_TEMPLATES:
+    name = PurePosixPath(path).name
+    lowered = name.casefold()
+    if name in ALLOWED_ENV_TEMPLATES:
         return None
-    if basename == ".env" or basename.startswith(".env.") or basename.endswith(".env"):
+    if _is_environment_name(name):
         return "真实环境文件禁止提交（仅允许无密钥 .env.example/.env.local.example）"
-    if basename in FORBIDDEN_BASENAMES:
+    if lowered in FORBIDDEN_BASENAMES:
         return "凭据/密钥/Cookie 文件名禁止提交"
-    if basename.endswith(FORBIDDEN_SUFFIXES):
-        return "数据库/证书/密钥文件禁止提交"
+    if lowered.endswith(FORBIDDEN_SUFFIXES):
+        return "数据库/证书/密钥文件（含 WAL/SHM）禁止提交"
     return None
 
 
-def _is_placeholder(value: bytes) -> bool:
-    lowered = value.decode("ascii", errors="ignore").lower()
-    return any(marker in lowered for marker in PLACEHOLDER_MARKERS)
+def _is_exact_placeholder(value: bytes) -> bool:
+    if value == b"":
+        return True
+    try:
+        lowered = value.decode("ascii").lower()
+    except UnicodeDecodeError:
+        return False
+    if lowered in EXACT_PLACEHOLDERS:
+        return True
+    return any(pattern.fullmatch(value) for pattern in EXACT_PLACEHOLDER_PATTERNS)
 
 
-def _scan_secret_text(path: str, content: bytes, *, skip_generic: bool) -> list[SecretFinding]:
+def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
     findings: list[SecretFinding] = []
     seen: set[tuple[int, str]] = set()
-    basename = PurePosixPath(path).name
-    allow_generic = not skip_generic and basename not in ALLOWED_ENV_TEMPLATES
     for line_number, line in enumerate(content.splitlines(), start=1):
-        for rule, pattern in SECRET_PATTERNS:
-            if pattern.search(line) and (line_number, rule) not in seen:
-                findings.append(SecretFinding(path, line_number, rule))
-                seen.add((line_number, rule))
-        if allow_generic:
-            match = GENERIC_ASSIGNMENT.search(line)
-            if (
-                match
-                and not _is_placeholder(match.group(1))
-                and (line_number, "assignment-secret") not in seen
-            ):
+        for rule, pattern in KNOWN_PATTERNS:
+            for _match in pattern.finditer(line):
+                if (line_number, rule) not in seen:
+                    findings.append(SecretFinding(path, line_number, rule))
+                    seen.add((line_number, rule))
+        if line.lstrip().startswith(b"#"):
+            continue
+        for match in GENERIC_ASSIGNMENT.finditer(line):
+            value = match.group(1)
+            if _is_exact_placeholder(value):
+                continue
+            if (line_number, "assignment-secret") not in seen:
                 findings.append(SecretFinding(path, line_number, "assignment-secret"))
                 seen.add((line_number, "assignment-secret"))
     return findings
@@ -297,6 +546,31 @@ def _module_suggestions(paths: tuple[str, ...]) -> list[str]:
     return suggestions
 
 
+def _verify_unchanged(
+    root: Path,
+    *,
+    head_sha: str,
+    base_ref: str,
+    base_ref_sha: str,
+    manifest_digest: str,
+) -> None:
+    current_head = _git_text(root, "rev-parse", "--verify", "HEAD")
+    if current_head != head_sha:
+        raise CheckError("检查期间 HEAD 发生变化（失败闭锁）")
+    _, current_digest = _staged_manifest(root, head_sha)
+    if current_digest != manifest_digest:
+        raise CheckError("检查期间暂存区发生变化（失败闭锁）")
+    if not HEX_COMMIT_RE.fullmatch(base_ref):
+        check = _git(root, "show-ref", "--verify", "--quiet", base_ref)
+        if check.returncode != 0:
+            raise CheckError("检查期间基线引用消失（失败闭锁）")
+        current_base = _git_text(
+            root, "rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}"
+        )
+        if current_base != base_ref_sha:
+            raise CheckError("检查期间基线引用发生变化（失败闭锁）")
+
+
 def _collect_context(
     scope_raw: list[str], base_ref_arg: str | None, max_file_bytes: int
 ) -> tuple[Context, list[str], list[SecretFinding], list[str]]:
@@ -310,34 +584,50 @@ def _collect_context(
         violations.append(f"禁止直接在 {branch} 上提交；请在任务分支提交")
     elif not BRANCH_RE.match(branch):
         violations.append(
-            f"分支名 {branch!r} 不符合任务分支格式 <area>/<issue>-<slug>（小写字母/数字/._-）"
+            f"分支名 {branch!r} 不符合任务分支格式 <area>/<slug>（可含 Issue 编号；"
+            "获准免 Issue 的轻量任务可用无编号 slug；小写字母/数字/._-）"
         )
-    base_ref = _resolve_base_ref(root, base_ref_arg)
-    base_ref_sha = _git_text(root, "rev-parse", "--verify", f"{base_ref}^{{commit}}")
+    base_ref, base_ref_sha = _resolve_base_ref(root, base_ref_arg)
     head_sha = _git_text(root, "rev-parse", "--verify", "HEAD")
-    merge_base_result = _git(root, "merge-base", "HEAD", base_ref)
+    merge_base_result = _git(root, "merge-base", head_sha, base_ref_sha)
     if merge_base_result.returncode != 0:
-        raise CheckError(f"无法计算 HEAD 与 {base_ref} 的 merge-base")
+        raise CheckError(f"无法计算固定 HEAD 与基线 {base_ref} 的 merge-base（失败闭锁）")
     base_sha = merge_base_result.stdout.decode("utf-8", errors="replace").strip()
     if base_sha != base_ref_sha:
         violations.append(
             f"任务分支基线落后于 {base_ref}：merge-base={base_sha}，当前基线={base_ref_sha}；"
             "请先同步最新主线并重新验证"
         )
-    staged = _git_nul_paths(root, "diff", "--cached", "--name-only", "-z")
+    unmerged = _git_raw_fields(root, "ls-files", "-u", "-z")
+    if unmerged:
+        raise CheckError("暂存区存在未解决冲突 unmerged（失败闭锁）")
+    entries, staged_manifest_digest = _staged_manifest(root, head_sha)
+    staged = tuple(entry.path for entry in entries)
     if not staged:
         violations.append("暂存区为空：请用显式 git add <paths> 暂存本次范围")
-    unstaged = _git_nul_paths(root, "diff", "--name-only", "-z")
+    unstaged = _git_nul_paths(
+        root,
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        "-z",
+    )
     untracked = _git_nul_paths(root, "ls-files", "--others", "--exclude-standard", "-z")
     scopes = [_normalize_scope(raw) for raw in scope_raw]
-    if scopes:
-        outside = [p for p in staged if not any(_matches_scope(p, scope) for scope in scopes)]
+    in_scope: set[str] = set()
+    if not scopes:
+        violations.append("未显式指定 --scope：显式范围不可缺省，禁止缺省放行全部暂存内容")
+    else:
+        outside: list[str] = []
+        for entry in entries:
+            if any(_matches_scope(entry.path, scope) for scope in scopes):
+                in_scope.add(entry.path)
+            else:
+                outside.append(entry.path)
         if outside:
             violations.append("暂存范围外文件（--scope 拒绝）：" + ", ".join(outside))
-    diff_result = _git(root, "diff", "--cached", "--binary")
-    if diff_result.returncode != 0:
-        raise CheckError("无法读取暂存 diff")
-    staged_digest = hashlib.sha256(diff_result.stdout).hexdigest()
     context = Context(
         root=root,
         branch=branch,
@@ -347,38 +637,52 @@ def _collect_context(
         staged=staged,
         unstaged=unstaged,
         untracked=untracked,
-        staged_digest=staged_digest,
+        staged_manifest_digest=staged_manifest_digest,
     )
-    secret_findings: list[SecretFinding] = []
+    sensitive_findings: list[SecretFinding] = []
     large_files: list[str] = []
-    for path in staged:
-        reason = _forbidden_path_reason(path)
+    for entry in entries:
+        # 范围外条目完全不读取大小/内容；缺省 scope 时全部不读取，只报告缺省错误。
+        if entry.path not in in_scope:
+            continue
+        reason = _forbidden_path_reason(entry.path)
         if reason:
-            violations.append(f"{path}: {reason}")
+            violations.append(f"{entry.path}: {reason}")
             continue
-        size_result = _git(root, "cat-file", "-s", f":{path}")
+        if entry.status == "D":
+            continue  # 仅明确 D 可无新 blob；删除旧内容不读取
+        size_result = _git(root, "cat-file", "-s", entry.new_oid)
         if size_result.returncode != 0:
-            continue  # deleted staged file
-        size = int(size_result.stdout.decode("ascii", errors="replace").strip() or "0")
+            raise CheckError(f"{entry.path}: 无法读取暂存对象大小（失败闭锁）")
+        try:
+            size = int(size_result.stdout.decode("ascii", errors="replace").strip() or "0")
+        except ValueError:
+            raise CheckError(f"{entry.path}: 暂存对象大小元数据异常（失败闭锁）") from None
         if size > max_file_bytes:
-            large_files.append(f"{path}（{size} 字节，超过限制 {max_file_bytes} 字节）")
+            large_files.append(f"{entry.path}（{size} 字节，超过限制 {max_file_bytes} 字节）")
             continue
-        content_result = _git(root, "show", f":{path}")
+        content_result = _git(root, "cat-file", "blob", entry.new_oid)
         if content_result.returncode != 0:
-            continue
-        secret_findings.extend(_scan_secret_text(path, content_result.stdout, skip_generic=False))
-    return context, violations, secret_findings, large_files
+            raise CheckError(f"{entry.path}: 无法读取暂存内容（失败闭锁）")
+        sensitive_findings.extend(_scan_secret_text(entry.path, content_result.stdout))
+    _verify_unchanged(
+        root,
+        head_sha=head_sha,
+        base_ref=base_ref,
+        base_ref_sha=base_ref_sha,
+        manifest_digest=staged_manifest_digest,
+    )
+    return context, violations, sensitive_findings, large_files
 
 
 def _print_report(
     context: Context,
     violations: list[str],
-    secret_findings: list[SecretFinding],
+    sensitive_findings: list[SecretFinding],
     large_files: list[str],
-    message_problems: list[str] | None,
-    message_provided: bool,
+    message_problems: list[str],
 ) -> int:
-    failed = bool(violations or secret_findings or large_files or (message_problems or []))
+    failed = bool(violations or sensitive_findings or large_files or message_problems)
     print("== 轻量提交前检查（staged-only，不自动安装钩子）==")
     print(f"分支：{context.branch}")
     print(f"基线：{context.base_ref} @ {context.base_sha}")
@@ -387,11 +691,11 @@ def _print_report(
     for path in context.staged:
         print(f"  - {path}")
     if context.unstaged:
-        print("未暂存修改（不会包含在提交中，已保持原样）：")
+        print("未暂存修改（仅元数据，不读取内容；不会包含在提交中，已保持原样）：")
         for path in context.unstaged:
             print(f"  - {path}")
     if context.untracked:
-        print("未跟踪文件（不会自动暂存，已保持原样）：")
+        print("未跟踪文件（仅元数据，不读取内容；不会自动暂存，已保持原样）：")
         for path in context.untracked:
             print(f"  - {path}")
     partial = sorted(set(context.staged) & set(context.unstaged))
@@ -400,22 +704,19 @@ def _print_report(
             "注意：以下文件同时存在未暂存修改，未暂存部分不会被包含且保持原样："
             + ", ".join(partial)
         )
-    if message_provided:
-        if message_problems:
-            print("提交信息：FAIL（" + "；".join(message_problems) + "）")
-        else:
-            print("提交信息：PASS（Conventional Commits 中文）")
+    if message_problems:
+        print("提交信息：FAIL（" + "；".join(message_problems) + "）")
     else:
-        print("提交信息：未提供（仅检查暂存内容；提交时请遵循 Conventional Commits 中文）")
+        print("提交信息：PASS（Conventional Commits 中文）")
     if violations:
         print("范围/分支/基线与文件策略：FAIL")
         for item in violations:
             print(f"  - {item}")
     else:
         print("范围/分支/基线与文件策略：PASS")
-    if secret_findings:
+    if sensitive_findings:
         print("敏感信息检测：FAIL（内容已隐去，不输出匹配值）")
-        for finding in secret_findings:
+        for finding in sensitive_findings:
             print(f"  - {finding.path}:{finding.line} 规则={finding.rule}（内容已隐去）")
     else:
         print("敏感信息检测：PASS")
@@ -429,7 +730,20 @@ def _print_report(
     for suggestion in _module_suggestions(context.staged):
         print(f"  - {suggestion}")
     print("阶段 SHA 恢复说明：")
-    print(f"  - 暂存区 diff SHA256：{context.staged_digest}（只读计算，未写入 Git 对象）")
+    print(
+        f"  - 暂存元数据清单 SHA256：{context.staged_manifest_digest}"
+        "（固定 HEAD 与 index 的 raw -z --no-abbrev --no-renames 路径/模式/OID/状态元数据；"
+        "不读取暂存内容，也不写入 Git 对象）"
+    )
+    print(
+        "  - 离线边界：固定校验本地 refs/remotes/origin/main（或显式全限定 ref/完整 SHA）；"
+        "不查询远端，禁止静默回退 main、同名 tag 或 HEAD 伪造。"
+    )
+    print(
+        "  - 路径与大小检查前只生成元数据清单，不对被拒内容做全量二进制补丁 diff；"
+        "拒绝冲突/gitlink/未知状态/有损路径，仅明确 D 可无新 blob；"
+        "枚举/大小/内容读取失败均退出 2 闭锁。"
+    )
     print("  - 本检查只读暂存区与提交信息，不修改 index/工作区，也不安装或修改 Git 钩子。")
     print("  - 仅撤回暂存并保留工作区修改：git restore --staged -- <paths>")
     print("  - 如需回退已提交阶段：优先 git revert <commit_sha>（保留历史，勿强推/改写共享历史）；")
@@ -456,18 +770,25 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         action="append",
         default=[],
         metavar="PATH",
-        help="显式暂存范围（可重复）：文件、目录前缀或 glob；暂存范围外文件会被拒绝",
+        help=(
+            "显式暂存范围（必填，可重复）：文件、目录前缀或单段 glob；缺省拒绝，"
+            "`*` 不跨目录，递归需显式 `**`"
+        ),
     )
     parser.add_argument(
         "--base-ref",
         default=None,
-        help="任务分支基线引用（默认 origin/main，缺失时回退 main）",
+        help=(
+            "可选固定基线：refs/remotes/...（默认 refs/remotes/origin/main，不降级）或完整提交 SHA"
+        ),
     )
-    parser.add_argument("--message", help="待校验的提交信息（Conventional Commits 中文）")
+    parser.add_argument(
+        "--message", help="提交信息（Conventional Commits 中文；无消息不得完整 PASS）"
+    )
     parser.add_argument(
         "--message-file",
         type=Path,
-        help="从文件读取提交信息（如 commit-msg 钩子手动传入；会忽略 # 注释行）",
+        help="从可信普通文件读取提交信息（忽略 # 注释行；拒绝链接及环境文件）",
     )
     parser.add_argument(
         "--max-file-bytes",
@@ -486,27 +807,20 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     try:
-        message_problems: list[str] | None = None
-        message_provided = args.message is not None or args.message_file is not None
+        message_problems: list[str]
         if args.message is not None:
             message_problems = _validate_message(args.message, from_file=False)
         elif args.message_file is not None:
-            try:
-                raw = args.message_file.read_text(encoding="utf-8")
-            except OSError as error:
-                raise CheckError(f"无法读取提交信息文件：{error}") from error
+            raw = _read_message_file(args.message_file)
             message_problems = _validate_message(raw, from_file=True)
-        context, violations, secret_findings, large_files = _collect_context(
+        else:
+            message_problems = [
+                "未提供提交信息：不能完整 PASS（请使用 --message 或 --message-file）"
+            ]
+        context, violations, sensitive_findings, large_files = _collect_context(
             args.scope, args.base_ref, args.max_file_bytes
         )
-        return _print_report(
-            context,
-            violations,
-            secret_findings,
-            large_files,
-            message_problems,
-            message_provided,
-        )
+        return _print_report(context, violations, sensitive_findings, large_files, message_problems)
     except CheckError as error:
         print(f"[ERROR] {error}", file=sys.stderr)
         return EXIT_ERROR

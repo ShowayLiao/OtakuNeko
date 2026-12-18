@@ -7,7 +7,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +18,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CHECKER = REPO_ROOT / "scripts" / "check_commit.py"
-SECRET_VALUE = "ghp_" + "A" * 36
+SYNTHETIC_SAMPLE = "ghp_" + "A" * 36
 GENERIC_VALUE = "-".join(("s3cr3t", "value", "1234567890"))
 PRIVATE_HEADER = "-----BEGIN " + "PRIVATE KEY-----"
 INVALID_TITLES = (
@@ -94,7 +96,10 @@ def _git(
 
 
 def _init_repo(
-    tmp_path: Path, branch: str = "feat/123-commit-guard"
+    tmp_path: Path,
+    branch: str = "feat/123-commit-guard",
+    *,
+    origin_main: bool = True,
 ) -> tuple[Path, str, dict[str, str]]:
     repo = tmp_path / "repo"
     repo.mkdir(parents=True, exist_ok=True)
@@ -103,9 +108,11 @@ def _init_repo(
     (repo / "README.md").write_text("临时测试仓库\n", encoding="utf-8")
     _git(repo, env, "add", "README.md")
     _git(repo, env, "commit", "-m", "chore(init): 初始化临时仓库")
+    base_sha = _git(repo, env, "rev-parse", "HEAD").stdout.strip()
+    if origin_main:
+        _git(repo, env, "update-ref", "refs/remotes/origin/main", base_sha)
     if branch != "main":
         _git(repo, env, "switch", "-c", branch)
-    base_sha = _git(repo, env, "rev-parse", "HEAD").stdout.strip()
     return repo, base_sha, env
 
 
@@ -125,7 +132,16 @@ def _run_checker(repo: Path, env: dict[str, str], *args: str) -> subprocess.Comp
 def _snapshot(repo: Path, env: dict[str, str]) -> tuple[str, str, str, str]:
     status = _git(repo, env, "status", "--porcelain=v1").stdout
     diff_sha = hashlib.sha256(
-        _git(repo, env, "diff", "--cached", "--binary").stdout.encode("utf-8")
+        _git(
+            repo,
+            env,
+            "diff",
+            "--cached",
+            "--raw",
+            "-z",
+            "--no-abbrev",
+            "--no-renames",
+        ).stdout.encode("utf-8")
     ).hexdigest()
     hooks_path = _git(repo, env, "config", "--get", "core.hooksPath", check=False)
     hooks_dir = repo / ".git" / "hooks"
@@ -152,6 +168,64 @@ def _stage_file(repo: Path, env: dict[str, str], relative: str, content: str | b
     return path
 
 
+def _run_checker_traced(
+    repo: Path, env: dict[str, str], trace_path: Path, *args: str
+) -> subprocess.CompletedProcess[str]:
+    trace_path.unlink(missing_ok=True)
+    run_env = dict(env)
+    run_env["GIT_TRACE2_EVENT"] = str(trace_path)
+    return _run_checker(repo, run_env, *args)
+
+
+def _git_calls(trace_path: Path) -> list[tuple[str, ...]]:
+    if not trace_path.exists():
+        return []
+    calls: list[tuple[str, ...]] = []
+    for line in trace_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("event") == "start" and isinstance(event.get("argv"), list):
+            argv = tuple(str(part) for part in event["argv"])
+            if argv:
+                calls.append(argv[1:])
+    return calls
+
+
+def _is_content_read_call(call: tuple[str, ...]) -> bool:
+    if not call:
+        return False
+    if call[0] == "show":
+        return True
+    if call[0] == "cat-file":
+        args = call[1:]
+        if "blob" in args or "-p" in args:
+            return True
+        return not any(flag in args for flag in ("-s", "-e", "-t"))
+    return False
+
+
+def _fs_snapshot(repo: Path) -> tuple[str, dict[str, str], str]:
+    def digest(path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "MISSING"
+
+    index = repo / ".git" / "index"
+    files: dict[str, str] = {}
+    for path in sorted(repo.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(repo).as_posix()
+        if relative.startswith(".git/"):
+            continue
+        files[relative] = digest(path)
+    hooks = repo / ".git" / "hooks"
+    hooks_state = "|".join(
+        f"{path.name}:{digest(path)}" for path in sorted(hooks.iterdir()) if path.is_file()
+    )
+    return digest(index), files, hooks_state
+
+
 def test_positive_staged_scope_message_and_no_hook_install(tmp_path: Path) -> None:
     repo, base_sha, env = _init_repo(tmp_path)
     _stage_file(repo, env, "docs/guide.md", "提交前检查示例。\n")
@@ -167,13 +241,16 @@ def test_positive_staged_scope_message_and_no_hook_install(tmp_path: Path) -> No
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert "分支：feat/123-commit-guard" in output
-    assert f"基线：main @ {base_sha}" in output
+    assert f"基线：refs/remotes/origin/main @ {base_sha}" in output
+    assert "离线边界" in output
+    assert "--no-abbrev" in output
+    assert "--no-renames" in output
     assert "提交信息：PASS" in output
     assert "docs/guide.md" in output
     assert "按模块验证建议" in output
     assert "tests/harness/governance" in output
     assert "阶段 SHA 恢复说明" in output
-    assert "暂存区 diff SHA256：" in output
+    assert "暂存元数据清单 SHA256：" in output
     assert "git restore --staged" in output
     assert "git revert" in output
     assert "结果：PASS" in output
@@ -192,7 +269,7 @@ def test_positive_unrelated_changes_preserved_and_no_real_env_read(tmp_path: Pat
     scratch = repo / "scratch.txt"
     scratch.write_text("untracked\n", encoding="utf-8")
     env_local = repo / ".env.local"
-    env_local.write_text(f"TOKEN={SECRET_VALUE}\n", encoding="utf-8")
+    env_local.write_text(f"TOKEN={SYNTHETIC_SAMPLE}\n", encoding="utf-8")
     message_file = tmp_path / "commit-msg.txt"
     message_file.write_text(
         "# comment line\n\ndocs(governance): 处理暂存文档\n# another comment\nRefs #11\n",
@@ -213,10 +290,10 @@ def test_positive_unrelated_changes_preserved_and_no_real_env_read(tmp_path: Pat
     assert "未暂存修改" in output
     assert "未跟踪文件" in output
     assert "docs/note.md" in output
-    assert SECRET_VALUE not in output
+    assert SYNTHETIC_SAMPLE not in output
     assert app.read_text(encoding="utf-8") == "alpha\nlocal-unstaged-edit\n"
     assert scratch.read_text(encoding="utf-8") == "untracked\n"
-    assert env_local.read_text(encoding="utf-8") == f"TOKEN={SECRET_VALUE}\n"
+    assert env_local.read_text(encoding="utf-8") == f"TOKEN={SYNTHETIC_SAMPLE}\n"
     assert _snapshot(repo, env) == before
 
 
@@ -230,7 +307,16 @@ def test_positive_module_suggestions(tmp_path: Path) -> None:
         "backend/tests/harness/governance/example_test.py",
         "def test_example() -> None:\n    assert True\n",
     )
-    result = _run_checker(repo, env, "--message", "test(governance): 添加示例模块文件")
+    result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "backend",
+        "--scope",
+        "frontend",
+        "--message",
+        "test(governance): 添加示例模块文件",
+    )
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert "scripts/check.py" in output
@@ -244,7 +330,12 @@ def test_positive_env_template_allowed(tmp_path: Path) -> None:
         repo,
         env,
         ".env.example",
-        "OPENAI_API_KEY=your-openai-api-key\n# placeholder only\n",
+        "OPENAI_API_KEY=your-openai-api-key\n"
+        "SERVICE_API_KEY=your-service-api-key\n"
+        "JWT_SECRET_KEY=dev-jwt-secret-change-in-production\n"
+        "POSTGRES_PASSWORD=password\n"
+        "OTAKUNEKO_LOCAL_SETUP_SECRET=\n"
+        "# placeholder only\n",
     )
     result = _run_checker(
         repo,
@@ -274,7 +365,7 @@ def test_negative_invalid_commit_titles_rejected(tmp_path: Path, title: str) -> 
 
 def test_negative_fake_secrets_and_real_env_file_not_printed(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path)
-    _stage_file(repo, env, "config/github.txt", f"TOKEN={SECRET_VALUE}\n")
+    _stage_file(repo, env, "config/github.txt", f"TOKEN={SYNTHETIC_SAMPLE}\n")
     _stage_file(repo, env, "config/private.txt", f"{PRIVATE_HEADER}\nfake-body\n")
     _stage_file(
         repo,
@@ -298,7 +389,7 @@ def test_negative_fake_secrets_and_real_env_file_not_printed(tmp_path: Path) -> 
     assert "config/private.txt:1" in output
     assert "config/generic.txt:1" in output
     assert "内容已隐去" in output
-    assert SECRET_VALUE not in output
+    assert SYNTHETIC_SAMPLE not in output
     assert GENERIC_VALUE not in output
     assert PRIVATE_HEADER not in output
     assert _snapshot(repo, env) == before
@@ -312,7 +403,7 @@ def test_negative_fake_secrets_and_real_env_file_not_printed(tmp_path: Path) -> 
         "config/private.txt",
         "config/generic.txt",
     )
-    _stage_file(repo, env, ".env.local", f"TOKEN={SECRET_VALUE}\n")
+    _stage_file(repo, env, ".env.local", f"TOKEN={SYNTHETIC_SAMPLE}\n")
     before_env = _snapshot(repo, env)
     env_result = _run_checker(
         repo,
@@ -326,7 +417,7 @@ def test_negative_fake_secrets_and_real_env_file_not_printed(tmp_path: Path) -> 
     assert env_result.returncode == 1, env_output
     assert ".env.local" in env_output
     assert "真实环境文件禁止提交" in env_output
-    assert SECRET_VALUE not in env_output
+    assert SYNTHETIC_SAMPLE not in env_output
     assert _snapshot(repo, env) == before_env
 
 
@@ -334,7 +425,7 @@ def test_negative_large_file_rejected(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path)
     _stage_file(repo, env, "assets/large.bin", b"\0" * (1_048_576 + 1))
     before = _snapshot(repo, env)
-    result = _run_checker(repo, env, "--message", "chore(assets): 添加大文件")
+    result = _run_checker(repo, env, "--scope", "assets", "--message", "chore(assets): 添加大文件")
     output = result.stdout + result.stderr
     assert result.returncode == 1, output
     assert "大文件检测：FAIL" in output
@@ -366,12 +457,12 @@ def test_negative_unrelated_staged_outside_scope_rejected(tmp_path: Path) -> Non
 def test_negative_main_and_bad_branch_rejected(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path, branch="main")
     _stage_file(repo, env, "docs/note.md", "主分支暂存\n")
-    main_result = _run_checker(repo, env, "--message", "docs: 主分支示例")
+    main_result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 主分支示例")
     main_output = main_result.stdout + main_result.stderr
     assert main_result.returncode == 1, main_output
     assert "禁止直接在 main" in main_output
     _git(repo, env, "switch", "-c", "badbranch")
-    bad_result = _run_checker(repo, env, "--message", "docs: 非任务分支示例")
+    bad_result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 非任务分支示例")
     bad_output = bad_result.stdout + bad_result.stderr
     assert bad_result.returncode == 1, bad_output
     assert "任务分支格式" in bad_output
@@ -381,7 +472,9 @@ def test_negative_detached_head_and_stale_baseline_rejected(tmp_path: Path) -> N
     repo, _base_sha, env = _init_repo(tmp_path)
     _stage_file(repo, env, "docs/note.md", "暂存文档\n")
     _git(repo, env, "checkout", "--detach")
-    detached_result = _run_checker(repo, env, "--message", "docs: 分离头指针示例")
+    detached_result = _run_checker(
+        repo, env, "--scope", "docs", "--message", "docs: 分离头指针示例"
+    )
     detached_output = detached_result.stdout + detached_result.stderr
     assert detached_result.returncode == 2, detached_output
     assert "detached HEAD" in detached_output
@@ -392,9 +485,11 @@ def test_negative_detached_head_and_stale_baseline_rejected(tmp_path: Path) -> N
     (repo2 / "README.md").write_text("主线前移\n", encoding="utf-8")
     _git(repo2, env2, "add", "README.md")
     _git(repo2, env2, "commit", "-m", "docs: 主线前移示例")
+    advanced_sha = _git(repo2, env2, "rev-parse", "HEAD").stdout.strip()
+    _git(repo2, env2, "update-ref", "refs/remotes/origin/main", advanced_sha)
     _git(repo2, env2, "switch", "feat/123-commit-guard")
     _stage_file(repo2, env2, "docs/note.md", "基于旧基线\n")
-    stale_result = _run_checker(repo2, env2, "--message", "docs: 旧基线示例")
+    stale_result = _run_checker(repo2, env2, "--scope", "docs", "--message", "docs: 旧基线示例")
     stale_output = stale_result.stdout + stale_result.stderr
     assert stale_result.returncode == 1, stale_output
     assert "基线落后" in stale_output
@@ -403,7 +498,7 @@ def test_negative_detached_head_and_stale_baseline_rejected(tmp_path: Path) -> N
 def test_negative_no_staged_changes_rejected(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path)
     before = _snapshot(repo, env)
-    result = _run_checker(repo, env, "--message", "docs: 空暂存区示例")
+    result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 空暂存区示例")
     output = result.stdout + result.stderr
     assert result.returncode == 1, output
     assert "暂存区为空" in output
@@ -448,8 +543,677 @@ def test_rollback_recovery_and_revert(tmp_path: Path) -> None:
     assert "revert(docs): 回退提交检查示例" in subjects
 
 
+def test_negative_missing_scope_rejected(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "docs/note.md", "内容\n")
+    before = _snapshot(repo, env)
+    result = _run_checker(repo, env, "--message", "docs: 缺少显式范围")
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert "未显式指定 --scope" in output
+    assert "显式范围不可缺省" in output
+    assert "结果：FAIL" in output
+    assert _snapshot(repo, env) == before
+
+
+@pytest.mark.parametrize("branch", ("docs/typo", "chore/typo-fix"))
+def test_positive_issue_exempt_lightweight_branch(tmp_path: Path, branch: str) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch=branch)
+    _stage_file(repo, env, "docs/note.md", "轻量修订\n")
+    result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 修订轻量文档错别字")
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert f"分支：{branch}" in output
+    assert "结果：PASS" in output
+
+
+def test_negative_rename_source_and_target_scope_checked(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    (repo / "src").mkdir()
+    (repo / "docs").mkdir()
+    (repo / "src" / "legacy.py").write_text("legacy\n", encoding="utf-8")
+    (repo / "docs" / "keep.md").write_text("keep\n", encoding="utf-8")
+    _git(repo, env, "add", "src/legacy.py", "docs/keep.md")
+    _git(repo, env, "commit", "-m", "docs: 初始化重命名示例")
+    _git(repo, env, "mv", "src/legacy.py", "docs/legacy.md")
+    before = _snapshot(repo, env)
+    result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 移动重命名示例")
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert "暂存范围外文件" in output
+    assert "src/legacy.py" in output
+    assert _snapshot(repo, env) == before
+
+    repo2, _base2, env2 = _init_repo(tmp_path / "reverse")
+    (repo2 / "src").mkdir()
+    (repo2 / "docs").mkdir()
+    (repo2 / "docs" / "legacy.md").write_text("legacy\n", encoding="utf-8")
+    (repo2 / "src" / "keep.py").write_text("keep\n", encoding="utf-8")
+    _git(repo2, env2, "add", "docs/legacy.md", "src/keep.py")
+    _git(repo2, env2, "commit", "-m", "docs: 初始化反向重命名示例")
+    _git(repo2, env2, "mv", "docs/legacy.md", "src/legacy.md")
+    before2 = _snapshot(repo2, env2)
+    result2 = _run_checker(repo2, env2, "--scope", "docs", "--message", "docs: 移出范围示例")
+    output2 = result2.stdout + result2.stderr
+    assert result2.returncode == 1, output2
+    assert "暂存范围外文件" in output2
+    assert "src/legacy.md" in output2
+    assert _snapshot(repo2, env2) == before2
+
+
+def test_positive_rename_and_deletion_within_scope(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "docs/old.md", "旧文档\n")
+    _git(repo, env, "commit", "-m", "docs: 添加旧文档")
+    _stage_file(repo, env, "docs/remove.md", "待删文档\n")
+    _git(repo, env, "commit", "-m", "docs: 添加待删文档")
+    _git(repo, env, "mv", "docs/old.md", "docs/new.md")
+    _git(repo, env, "rm", "docs/remove.md")
+    before = _snapshot(repo, env)
+    result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 重命名并删除文档")
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "docs/old.md" in output
+    assert "docs/new.md" in output
+    assert "docs/remove.md" in output
+    assert "暂存元数据清单 SHA256：" in output
+    assert _snapshot(repo, env) == before
+
+
+def test_negative_deletion_outside_scope_rejected(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "src/old.py", "old\n")
+    _git(repo, env, "commit", "-m", "docs: 添加范围外文件")
+    _git(repo, env, "rm", "src/old.py")
+    before = _snapshot(repo, env)
+    result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 删除范围外文件")
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert "暂存范围外文件" in output
+    assert "src/old.py" in output
+    assert _snapshot(repo, env) == before
+
+
+def test_negative_git_read_failure_fails_closed(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "docs/note.md", f"TOKEN={SYNTHETIC_SAMPLE}\n")
+    blob_line = _git(repo, env, "ls-files", "-s", "--", "docs/note.md").stdout.strip()
+    blob_sha = blob_line.split()[1]
+    object_path = repo / ".git" / "objects" / blob_sha[:2] / blob_sha[2:]
+    assert object_path.is_file()
+    os.chmod(object_path, stat.S_IWRITE)
+    object_path.unlink()
+    before = _fs_snapshot(repo)
+    result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 缺失对象闭锁测试")
+    output = result.stdout + result.stderr
+    assert result.returncode == 2, output
+    assert "失败闭锁" in output
+    assert "结果：PASS" not in output
+    assert SYNTHETIC_SAMPLE not in output
+    assert _fs_snapshot(repo) == before
+
+
+def _assignment(key: str, value: str) -> str:
+    return key + "=" + value + "\n"
+
+
+def _sentinel(prefix: str) -> str:
+    return prefix + "_" + "Z" * 32
+
+
+def _blob_object(repo: Path, env: dict[str, str], relative: str) -> tuple[str, Path]:
+    line = _git(repo, env, "ls-files", "-s", "--", relative).stdout.strip()
+    blob_sha = line.split()[1]
+    return blob_sha, repo / ".git" / "objects" / blob_sha[:2] / blob_sha[2:]
+
+
+def _load_checker_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_commit_under_test", CHECKER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_negative_missing_message_no_full_pass(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "docs/note.md", "内容\n")
+    before = _snapshot(repo, env)
+    result = _run_checker(repo, env, "--scope", "docs")
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert "未提供提交信息" in output
+    assert "结果：PASS" not in output
+    assert "结果：FAIL" in output
+    assert _snapshot(repo, env) == before
+
+
+def test_negative_message_file_rejects_env_directory_and_links(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "docs/note.md", "内容\n")
+    before = _snapshot(repo, env)
+    message = "docs: 合法提交信息\n"
+    env_file = tmp_path / ".env.local"
+    env_file.write_text("SENTINEL_MSG_" + "E" * 24, encoding="utf-8")
+    env_result = _run_checker(repo, env, "--scope", "docs", "--message-file", str(env_file))
+    env_output = env_result.stdout + env_result.stderr
+    assert env_result.returncode == 2, env_output
+    assert "环境文件" in env_output
+    assert "结果：PASS" not in env_output
+    assert "SENTINEL_MSG_" not in env_output
+    assert _snapshot(repo, env) == before
+
+    dir_result = _run_checker(repo, env, "--scope", "docs", "--message-file", str(tmp_path))
+    dir_output = dir_result.stdout + dir_result.stderr
+    assert dir_result.returncode == 2, dir_output
+    assert "可信普通文件" in dir_output
+    assert "结果：PASS" not in dir_output
+    assert _snapshot(repo, env) == before
+
+    target = tmp_path / "msg.txt"
+    target.write_text(message, encoding="utf-8")
+    hardlink = tmp_path / "msg-hardlink.txt"
+    try:
+        os.link(target, hardlink)
+    except OSError:
+        hardlink = None
+    if hardlink is not None:
+        hard_result = _run_checker(repo, env, "--scope", "docs", "--message-file", str(hardlink))
+        hard_output = hard_result.stdout + hard_result.stderr
+        assert hard_result.returncode == 2, hard_output
+        assert "链接文件" in hard_output
+        assert "结果：PASS" not in hard_output
+        assert _snapshot(repo, env) == before
+    symlink = tmp_path / "msg-link.txt"
+    try:
+        os.symlink(target, symlink)
+    except (OSError, NotImplementedError):
+        symlink = None
+    if symlink is not None:
+        link_result = _run_checker(repo, env, "--scope", "docs", "--message-file", str(symlink))
+        link_output = link_result.stdout + link_result.stderr
+        assert link_result.returncode == 2, link_output
+        assert "可信普通文件" in link_output
+        assert "结果：PASS" not in link_output
+        assert _snapshot(repo, env) == before
+    assert hardlink is not None or symlink is not None
+
+
+def test_scope_star_single_segment_and_double_star_recursive(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "docs/top.md", "top\n")
+    _stage_file(repo, env, "docs/sub/deep.md", "deep\n")
+    before = _snapshot(repo, env)
+    star = _run_checker(repo, env, "--scope", "docs/*", "--message", "docs: 单段范围示例")
+    star_output = star.stdout + star.stderr
+    assert star.returncode == 1, star_output
+    assert "暂存范围外文件" in star_output
+    assert "docs/sub/deep.md" in star_output
+    assert _snapshot(repo, env) == before
+
+    recursive = _run_checker(repo, env, "--scope", "docs/**", "--message", "docs: 递归范围示例")
+    assert recursive.returncode == 0, recursive.stdout + recursive.stderr
+    assert "docs/top.md" in recursive.stdout
+    assert "docs/sub/deep.md" in recursive.stdout
+    dirscope = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 目录范围示例")
+    assert dirscope.returncode == 0, dirscope.stdout + dirscope.stderr
+    globstar = _run_checker(repo, env, "--scope", "**/*.md", "--message", "docs: 全局递归通配示例")
+    assert globstar.returncode == 0, globstar.stdout + globstar.stderr
+    assert _snapshot(repo, env) == before
+
+
+def test_negative_fixed_base_ref_no_fallback_or_forgery(tmp_path: Path) -> None:
+    repo_no, _base_no, env_no = _init_repo(tmp_path / "no-origin", origin_main=False)
+    _git(repo_no, env_no, "tag", "main")
+    _git(repo_no, env_no, "tag", "origin/main")
+    _stage_file(repo_no, env_no, "docs/note.md", "内容\n")
+    before_no = _snapshot(repo_no, env_no)
+    fallback = _run_checker(
+        repo_no, env_no, "--scope", "docs", "--message", "docs: 缺少固定基线示例"
+    )
+    fallback_output = fallback.stdout + fallback.stderr
+    assert fallback.returncode == 2, fallback_output
+    assert "refs/remotes/origin/main" in fallback_output
+    assert "离线边界" in fallback_output
+    assert "结果：PASS" not in fallback_output
+    assert _snapshot(repo_no, env_no) == before_no
+
+    repo, base_sha, env = _init_repo(tmp_path / "normal")
+    _stage_file(repo, env, "docs/note.md", "内容\n")
+    before = _snapshot(repo, env)
+    for forged in (
+        "HEAD",
+        "@",
+        "main",
+        "origin/main",
+        "refs/tags/main",
+        "refs/heads/main",
+        base_sha[:-1],
+    ):
+        result = _run_checker(
+            repo,
+            env,
+            "--scope",
+            "docs",
+            "--base-ref",
+            forged,
+            "--message",
+            "docs: 伪造基线示例",
+        )
+        output = result.stdout + result.stderr
+        assert result.returncode == 2, (forged, output)
+        assert "base-ref" in output
+        assert "结果：PASS" not in output
+        assert _snapshot(repo, env) == before
+
+    good_ref = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "docs",
+        "--base-ref",
+        "refs/remotes/origin/main",
+        "--message",
+        "docs: 固定引用基线示例",
+    )
+    assert good_ref.returncode == 0, good_ref.stdout + good_ref.stderr
+    good_sha = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "docs",
+        "--base-ref",
+        base_sha,
+        "--message",
+        "docs: 完整SHA基线示例",
+    )
+    assert good_sha.returncode == 0, good_sha.stdout + good_sha.stderr
+    assert f"基线：{base_sha} @ {base_sha}" in good_sha.stdout
+    assert _snapshot(repo, env) == before
+
+
+@pytest.mark.parametrize(
+    "relative",
+    (".ENV.LOCAL", "FOO.ENV", "DATA.SQLITE3", "DATA.SQLITE3-WAL", "DATA.DB-SHM", "CERT.PEM"),
+)
+def test_negative_case_insensitive_sensitive_paths(tmp_path: Path, relative: str) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, relative, "内容\n")
+    before = _snapshot(repo, env)
+    result = _run_checker(
+        repo, env, "--scope", relative, "--message", "chore(security): 敏感路径大小写示例"
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert relative in output
+    assert "禁止提交" in output
+    assert _snapshot(repo, env) == before
+
+
+def test_negative_template_assignments_full_scan_and_exact_placeholder(
+    tmp_path: Path,
+) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    sentinel_one = _sentinel("SENTINEL")
+    sentinel_two = _sentinel("SECOND")
+    line_three = (
+        _assignment("SERVICE_API_KEY", "your-service-api-key").rstrip("\n")
+        + " "
+        + _assignment("OTHER_TOKEN", sentinel_two).rstrip("\n")
+        + "\n"
+    )
+    content = (
+        _assignment("SERVICE_API_KEY", "your-service-api-key")
+        + _assignment("SERVICE_API_KEY", sentinel_one)
+        + line_three
+        + _assignment("OPENAI_API_KEY", "your-openai-api-key" + sentinel_one)
+    )
+    _stage_file(repo, env, ".env.example", content)
+    before = _snapshot(repo, env)
+    result = _run_checker(
+        repo, env, "--scope", ".env.example", "--message", "docs: 模板赋值精确占位测试"
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    for line_no in (2, 3, 4):
+        assert f".env.example:{line_no}" in output
+    assert ".env.example:1" not in output
+    assert "内容已隐去" in output
+    assert sentinel_one not in output
+    assert sentinel_two not in output
+    assert _snapshot(repo, env) == before
+
+
+def test_trace_out_of_scope_and_sensitive_not_read(tmp_path: Path) -> None:
+    sentinel = _sentinel("OUTSCOPE")
+    repo, _base_sha, env = _init_repo(tmp_path / "scope")
+    _stage_file(repo, env, "config/out.txt", sentinel + "\n")
+    trace = tmp_path / "trace-scope.json"
+    before = _snapshot(repo, env)
+    result = _run_checker_traced(
+        repo,
+        env,
+        trace,
+        "--scope",
+        "docs",
+        "--message",
+        "docs: 范围外内容未读示例",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert sentinel not in output
+    calls = _git_calls(trace)
+    assert calls
+    assert all(not _is_content_read_call(call) for call in calls)
+    assert _snapshot(repo, env) == before
+
+    sentinel_sensitive = _sentinel("SENSITIVE")
+    repo2, _base2, env2 = _init_repo(tmp_path / "sensitive")
+    _stage_file(repo2, env2, ".env.local", sentinel_sensitive + "\n")
+    trace2 = tmp_path / "trace-sensitive.json"
+    before2 = _snapshot(repo2, env2)
+    result2 = _run_checker_traced(
+        repo2,
+        env2,
+        trace2,
+        "--scope",
+        ".env.local",
+        "--message",
+        "fix(security): 敏感路径内容未读示例",
+    )
+    output2 = result2.stdout + result2.stderr
+    assert result2.returncode == 1, output2
+    assert sentinel_sensitive not in output2
+    calls2 = _git_calls(trace2)
+    assert calls2
+    assert all(not _is_content_read_call(call) for call in calls2)
+    assert _snapshot(repo2, env2) == before2
+
+
+def test_trace_oversized_content_not_read(tmp_path: Path) -> None:
+    sentinel = _sentinel("OVERSIZED")
+    repo, _base_sha, env = _init_repo(tmp_path)
+    payload = sentinel.encode() + b"\0" * (1_048_576 + 1)
+    _stage_file(repo, env, "assets/large.bin", payload)
+    trace = tmp_path / "trace-large.json"
+    before = _snapshot(repo, env)
+    result = _run_checker_traced(
+        repo,
+        env,
+        trace,
+        "--scope",
+        "assets/large.bin",
+        "--message",
+        "chore(assets): 超限文件内容未读示例",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert "大文件检测：FAIL" in output
+    assert sentinel not in output
+    calls = _git_calls(trace)
+    assert any(call[:2] == ("cat-file", "-s") for call in calls)
+    assert all(not _is_content_read_call(call) for call in calls)
+    assert _snapshot(repo, env) == before
+
+
+def test_trace_deleted_old_content_not_read(tmp_path: Path) -> None:
+    sentinel = _sentinel("DELETED")
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "docs/old.md", sentinel + "\n")
+    _git(repo, env, "commit", "-m", "docs: 添加待删除文档")
+    _git(repo, env, "rm", "docs/old.md")
+    trace = tmp_path / "trace-deleted.json"
+    before = _snapshot(repo, env)
+    result = _run_checker_traced(
+        repo,
+        env,
+        trace,
+        "--scope",
+        "docs",
+        "--message",
+        "docs: 删除旧内容未读示例",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert sentinel not in output
+    calls = _git_calls(trace)
+    assert calls
+    assert all(not _is_content_read_call(call) for call in calls)
+    assert _snapshot(repo, env) == before
+
+
+def test_trace_fixed_head_metadata_and_end_recheck(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    head_sha = _git(repo, env, "rev-parse", "HEAD").stdout.strip()
+    _stage_file(repo, env, "docs/note.md", "内容\n")
+    trace = tmp_path / "trace-normal.json"
+    result = _run_checker_traced(
+        repo,
+        env,
+        trace,
+        "--scope",
+        "docs",
+        "--message",
+        "docs: 固定元数据与末尾重核示例",
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = _git_calls(trace)
+    diff_index_calls = [call for call in calls if call and call[0] == "diff-index"]
+    assert len(diff_index_calls) >= 2
+    for call in diff_index_calls:
+        assert "--cached" in call
+        assert "--raw" in call
+        assert "-z" in call
+        assert "--no-abbrev" in call
+        assert "--no-renames" in call
+        assert "--no-ext-diff" in call
+        assert "--no-textconv" in call
+        assert head_sha in call
+        assert "HEAD" not in call
+    for call in calls:
+        assert "--binary" not in call
+        assert "--ext-diff" not in call
+        assert "--textconv" not in call
+        if call and call[0] == "diff":
+            assert "--name-only" in call
+            assert "--no-ext-diff" in call
+            assert "--no-textconv" in call
+            assert "--cached" not in call
+
+
+def test_fault_injection_enumeration_exit2_and_unchanged(tmp_path: Path) -> None:
+    sentinel = _sentinel("ENUM")
+    repo, _base_sha, env = _init_repo(tmp_path)
+    _stage_file(repo, env, "docs/note.md", sentinel + "\n")
+    index = repo / ".git" / "index"
+    index.write_bytes(b"corrupt-" + sentinel.encode())
+    before = _fs_snapshot(repo)
+    result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 枚举故障注入示例")
+    output = result.stdout + result.stderr
+    assert result.returncode == 2, output
+    assert "结果：PASS" not in output
+    assert "失败闭锁" in output
+    assert sentinel not in output
+    assert _fs_snapshot(repo) == before
+
+
+def test_fault_injection_content_read_exit2_and_unchanged(tmp_path: Path) -> None:
+    sentinel = _sentinel("CONTENT")
+    repo, _base_sha, env = _init_repo(tmp_path)
+    content = (sentinel + "\n") * 2000
+    _stage_file(repo, env, "docs/note.md", content)
+    blob_sha, object_path = _blob_object(repo, env, "docs/note.md")
+    assert object_path.is_file()
+    os.chmod(object_path, stat.S_IWRITE)
+    raw = bytearray(object_path.read_bytes())
+    assert len(raw) > 20
+    raw[-10] ^= 0xFF
+    object_path.write_bytes(bytes(raw))
+    size_probe = _git(repo, env, "cat-file", "-s", blob_sha, check=False)
+    assert size_probe.returncode == 0
+    content_probe = _git(repo, env, "cat-file", "blob", blob_sha, check=False)
+    assert content_probe.returncode != 0
+    before = _fs_snapshot(repo)
+    result = _run_checker(repo, env, "--scope", "docs", "--message", "docs: 内容读取故障注入示例")
+    output = result.stdout + result.stderr
+    assert result.returncode == 2, output
+    assert "结果：PASS" not in output
+    assert "失败闭锁" in output
+    assert sentinel not in output
+    assert _fs_snapshot(repo) == before
+
+
+def test_negative_conflict_rejected(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    readme = repo / "README.md"
+    readme.write_text("branch\n", encoding="utf-8")
+    _git(repo, env, "add", "README.md")
+    _git(repo, env, "commit", "-m", "docs: 分支冲突示例")
+    _git(repo, env, "switch", "main")
+    readme.write_text("main\n", encoding="utf-8")
+    _git(repo, env, "add", "README.md")
+    _git(repo, env, "commit", "-m", "docs: 主线冲突示例")
+    _git(repo, env, "switch", "feat/123-commit-guard")
+    merge = _git(repo, env, "merge", "main", check=False)
+    assert merge.returncode != 0
+    before = _fs_snapshot(repo)
+    result = _run_checker(repo, env, "--scope", "README.md", "--message", "docs: 冲突拒绝示例")
+    output = result.stdout + result.stderr
+    assert result.returncode == 2, output
+    assert "冲突" in output
+    assert "结果：PASS" not in output
+    assert _fs_snapshot(repo) == before
+
+
+def test_negative_gitlink_rejected(tmp_path: Path) -> None:
+    repo, base_sha, env = _init_repo(tmp_path)
+    _git(
+        repo,
+        env,
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        f"160000,{base_sha},vendor/submodule",
+    )
+    before = _fs_snapshot(repo)
+    result = _run_checker(repo, env, "--scope", "vendor", "--message", "chore: gitlink 拒绝示例")
+    output = result.stdout + result.stderr
+    assert result.returncode == 2, output
+    assert "gitlink" in output
+    assert "结果：PASS" not in output
+    assert _fs_snapshot(repo) == before
+
+
+def test_parser_rejects_lossy_path_and_unknown_status(monkeypatch) -> None:
+    module = _load_checker_module()
+    with pytest.raises(module.CheckError, match="有损路径"):
+        module._decode_git_path(b"\xffbad")
+    with pytest.raises(module.CheckError, match="有损路径"):
+        module._decode_git_path(b"bad\x01name")
+    oid = "a" * 40
+    zero = "0" * 40
+    cases = (
+        (f":100644 100644 {oid} {oid} X\0docs/a.md\0", "未知状态"),
+        (f":100644 100644 {oid} {oid} U\0docs/a.md\0", "冲突"),
+        (f":000000 160000 {zero} {oid} A\0vendor/sub\0", "gitlink"),
+    )
+    for stdout, expected in cases:
+        payload = stdout.encode()
+
+        def fake_git(*_args, _payload=payload, **_kwargs):
+            return subprocess.CompletedProcess(args=[], returncode=0, stdout=_payload, stderr=b"")
+
+        monkeypatch.setattr(module, "_git", fake_git)
+        with pytest.raises(module.CheckError, match=expected):
+            module._staged_manifest(Path("/unused"), oid)
+
+
+def test_end_recheck_detects_index_change(monkeypatch) -> None:
+    module = _load_checker_module()
+    oid = "a" * 40
+    zero = "0" * 40
+    raw = f":000000 100644 {zero} {oid} A\0docs/a.md\0".encode()
+
+    def fake_git(*args, **_kwargs):
+        if len(args) > 1 and args[1] == "rev-parse":
+            return subprocess.CompletedProcess(
+                args=[], returncode=0, stdout=(oid + "\n").encode(), stderr=b""
+            )
+        return subprocess.CompletedProcess(args=[], returncode=0, stdout=raw, stderr=b"")
+
+    monkeypatch.setattr(module, "_git", fake_git)
+    with pytest.raises(module.CheckError, match="暂存区发生变化"):
+        module._verify_unchanged(
+            Path("/unused"),
+            head_sha=oid,
+            base_ref=oid,
+            base_ref_sha=oid,
+            manifest_digest="0" * 64,
+        )
+
+
+def test_external_diff_textconv_and_unstaged_content_not_read(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path)
+    marker = tmp_path / "external-diff-ran.txt"
+    evil = tmp_path / "evil_diff.py"
+    evil.write_text(
+        f"from pathlib import Path\nPath({str(marker)!r}).write_text('ran')\n",
+        encoding="utf-8",
+    )
+    command = f'"{sys.executable}" "{evil}"'
+    _git(repo, env, "config", "diff.external", command)
+    _git(repo, env, "config", "diff.evil.textconv", command)
+    (repo / ".gitattributes").write_text("*.md diff=evil\n", encoding="utf-8")
+    _git(repo, env, "add", ".gitattributes")
+    _git(repo, env, "commit", "-m", "chore: 配置外部diff和textconv示例")
+    tracked_sentinel = _sentinel("UNSTAGED")
+    tracked = repo / "docs" / "tracked.md"
+    tracked.parent.mkdir(parents=True, exist_ok=True)
+    tracked.write_text("base\n", encoding="utf-8")
+    _git(repo, env, "add", "docs/tracked.md")
+    _git(repo, env, "commit", "-m", "docs: 添加未暂存内容示例")
+    _stage_file(repo, env, "docs/note.md", "暂存文档\n")
+    tracked.write_text(tracked_sentinel + "\n", encoding="utf-8")
+    untracked = repo / ".env.local"
+    untracked_sentinel = _sentinel("UNTRACKED")
+    untracked.write_text(untracked_sentinel + "\n", encoding="utf-8")
+    trace = tmp_path / "trace-extdiff.json"
+    before = _snapshot(repo, env)
+    result = _run_checker_traced(
+        repo,
+        env,
+        trace,
+        "--scope",
+        "docs/note.md",
+        "--message",
+        "docs: 禁止外部diff与未暂存读取示例",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert not marker.exists()
+    assert tracked_sentinel not in output
+    assert untracked_sentinel not in output
+    calls = _git_calls(trace)
+    assert calls
+    for call in calls:
+        assert "--binary" not in call
+        assert "--ext-diff" not in call
+        assert "--textconv" not in call
+        if call and call[0] == "diff":
+            assert "--cached" not in call
+            assert "--name-only" in call
+    assert _snapshot(repo, env) == before
+
+
 def test_docs_document_commit_entry_and_manual_hook_only() -> None:
     assert CHECKER.is_file()
+    script = CHECKER.read_text(encoding="utf-8")
+    assert "--binary" not in script
+    assert "暂存元数据清单 SHA256" in script
+    assert "失败闭锁" in script
     help_result = subprocess.run(
         [sys.executable, "-X", "utf8", str(CHECKER), "--help"],
         capture_output=True,
@@ -473,6 +1237,21 @@ def test_docs_document_commit_entry_and_manual_hook_only() -> None:
             "scripts/check_commit.py",
             "Conventional Commits 中文",
             "显式暂存",
+            "显式范围不可缺省",
+            "重命名",
+            "删除",
+            "暂存元数据清单",
+            "失败时闭锁",
+            "免 Issue",
+            "refs/remotes/origin/main",
+            "离线边界",
+            "不跨目录",
+            "递归显式",
+            "可信普通文件",
+            "拒绝链接",
+            "无消息不得完整 PASS",
+            "SERVICE_API_KEY",
+            "精确占位",
             "保护已有修改",
             "不输出秘密",
             "大文件",
