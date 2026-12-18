@@ -13,11 +13,11 @@
   - `$frontend-qa`（高风险前端）、`$model-router-luna`（委派边界）、`$ticktick-project-system`（TickTick，仅在授权写入任务中）。
 - 修改前端同时遵循 [frontend/AGENTS.md](frontend/AGENTS.md)。
 
-当前目标版本为 **`v2.0.0-beta.1`**：Windows 优先，同时兼容 `compose.local.yml`。**正式发布（tag、GitHub Release、发布/上传候选包或镜像、部署、修改远端设置）须 Owner 单独授权**，不随常规合并自动发生。
+当前目标版本为 **`v2.0.0-beta.1`**：Windows 优先，同时兼容 `compose.local.yml`。CI 或本地自动构建并保存不含秘密/真实数据的候选产物（artifacts/wheel/报告）不属于对外发布；**对外发布（正式发布：tag、GitHub Release、向外部上传/发布候选包或镜像、部署、修改远端设置）须 Owner 单独授权且按每次对外发布单次确认**，不随常规合并自动发生。
 
 ## 开发环境
 
-- Windows 优先：仓库根运行 `start_all.bat check` 检查环境，`start_all.bat local` 启动裸机模式，`start_all.bat docker` 使用 `compose.local.yml` 启动 Docker Compose。本地 `.env.local`、TLS 证书与数据目录由启动器流程生成并被 Git 忽略；不要提交或粘贴它们的内容。
+- Windows 优先：仓库根运行 `start_all.bat check` 检查环境，`start_all.bat local` 启动裸机模式，`start_all.bat docker` 使用 `compose.local.yml` 启动 Docker Compose。仓库跟踪的 `.env.example`/`.env.local.example` 是可审查的无密钥占位模板；真实环境文件与 TLS 证书、数据目录由启动器/本机生成并被 Git 忽略，不读取、不复制、不提交其内容。
 - 后端 Python（仅在 `backend/` 的 uv 环境验证）：
 
 ```powershell
@@ -56,7 +56,7 @@ pnpm build
 git worktree add <path> -b <area>/<issue>-<slug> origin/main
 ```
 
-- **禁止切换、重置、清理或删除其他已有工作树**（主工作树、`OtakuNeko-Rebuild`、`.worktrees/*`）。每个任务只在自己的工作树写入。
+- **禁止切换、重置、清理或删除其他已有工作树**（主工作树、既有重构工作树、其他并行任务工作树）。每个任务只在自己的工作树写入。
 - 参考旧代码优先用 `git show <ref>:<path>` / `git grep`；旧工作树、旧数据库与历史快照只读，不读取秘密、不导入、不修改、不删除。
 - 每个 PR 聚焦一个议题，不混入无关重构或顺手清理。
 
@@ -64,15 +64,17 @@ git worktree add <path> -b <area>/<issue>-<slug> origin/main
 
 - 使用逻辑原子提交：每个提交解决一个独立问题，消息格式 `<type>(<scope>): <summary>`（`feat`/`fix`/`docs`/`test`/`chore`/`refactor`/`ci`），正文说明动机、影响范围与验证结果；分阶段任务使用 `Refs #<issue>`。
 - 提交前逐项检查 `git diff --cached`，确保不含：
-  - `.env*`、API Key/Token/密码/私钥/证书私钥、Cookie、凭据文件；
+  - 真实环境文件内容、API Key/Token/密码/私钥/证书私钥、Cookie、凭据文件；
   - 真实用户数据、真实数据库/SQLite、未脱敏日志或截图；
   - `.artifacts/`、`.local/`、构建产物/缓存、大体积二进制或临时文件。
+- 可审查的无密钥模板（`.env.example`、`.env.local.example`）允许提交评审，但只能使用占位值，不含真实密钥。
 - 若误提交秘密：停止扩散并通知 Owner；未经授权不重写共享历史或强推。
 
 ## Issue 与 PR
 
 - 新缺陷、功能诉求或工程任务使用 `.github/ISSUE_TEMPLATE/` 中的 Issue 表单（Bug 报告 / 功能诉求 / 工程任务）；不要在 Issue 中粘贴敏感信息。
 - PR 使用 `.github/PULL_REQUEST_TEMPLATE.md`。默认先开 **Draft PR**，写清摘要、关联 Issue（`Refs #<issue>`，仅确有关闭关系才用 `Closes`）、变更范围、验证命令与结果、风险分级与审批状态、回滚/兼容说明。
+- 独立复核记录必须绑定 `base_sha` 与 `head_sha` 的**完整 40 位 SHA**、复核角色、范围与证据；**换头失效**（head 变化须重新复核并重跑受影响检查）；**主线前移**须核对新基线并重验；必需检查/审查/保护规则未配置时记 `NOT CONFIGURED` / `NOT VERIFIED`，不得按空集通过。
 - 模板、Skills、自然语言规则与场景表由以下测试回归（同时随 `scripts/check.py` 的 `pytest tests/harness` 执行）：
 
 ```powershell
@@ -80,25 +82,36 @@ cd backend
 uv run --locked python -m pytest tests/harness/governance -q
 ```
 
+- 注意：上述模板/场景测试属于**静态**文档与结构一致性检查，不等同于实际**端到端**流程验证；端到端证据来自实际运行的命令、CI 执行与授权范围内的流程记录。
 - 推送后跟进远端 CI（`gh pr checks <pr>`）与审查意见，修复到满足合并条件；具体门禁映射见 `$verification`。
 
 ## 风险分级与合并权限
 
 | 类别 | 典型变更 | 合并 / 发布权限 |
 | --- | --- | --- |
-| **普通任务** | 文档、模板、Skills、测试、局部 UI/缺陷、不跨公共契约的小重构 | 验收标准满足且必需检查通过后可自动合并 |
-| **高风险任务** | 认证/授权/信任边界/委派；密钥/凭据/加密；持久化/迁移/数据模型；Runtime 状态/并发/恢复/幂等/审批；公共 API/Contract/ADR；删除或不可逆操作；依赖/工具链/CI 权限变更 | 合并前必须取得 **Owner 明确确认**；未确认前保持 Draft PR 并准备证据 |
-| **正式发布** | tag、GitHub Release、发布/上传候选包或镜像、部署、修改远端设置、真实数据/模型/Web 调用 | 必须由 **Owner 单独授权**；不随常规合并自动发生 |
+| **普通任务** | 文档、模板、测试、局部 UI/缺陷、不跨公共契约且不改变 Agent 权限/门禁/发布入口的小改动 | 验收标准满足且必需检查通过后可自动合并 |
+| **高风险任务** | 认证/授权/信任边界/委派；密钥/凭据/加密；持久化/迁移/数据模型；Runtime 状态/并发/恢复/幂等/审批；公共 API/Contract/ADR；删除或不可逆操作；依赖/工具链/CI 权限变更；**削弱或绕过门禁/测试**；**修改 Agent 权限/指令/委派边界**；**修改发布入口（release/publish/tag/部署脚本或 workflow）** | 合并前必须取得 **Owner 明确确认**；未确认前保持 Draft PR 并准备证据 |
+| **对外发布（正式发布）** | tag、GitHub Release、向外部上传/发布候选包或镜像、部署、修改远端设置、真实数据/模型/Web 调用 | 必须由 **Owner 单独授权**（按每次对外发布单次确认）；CI 自动构建并保存无秘密候选产物不属于对外发布，可按授权自动执行 |
 
 不确定时按最高风险处理并向协调者/Owner 确认。具体自然语言场景见 `.agents/skills/engineering-workflow/references/scenarios.md`。
+
+## 独立复核与合并有效性
+
+- 独立复核必须绑定 `base_sha` 与 `head_sha` 的**完整 40 位 SHA**、复核角色、范围、时间与证据；不得只写短 SHA。
+- **换头失效**：head 发生任何变化后旧复核/验证结论失效，必须重新复核并重跑受影响检查。
+- **主线前移**重验：`origin/main` 前移后必须核对新基线、同步变更并重跑相关必需检查与复核，不得用旧基线证据直接合并。
+- **未配置不得空集通过**：必需检查、必需审查或保护规则未配置/无法读取时，记录 `NOT CONFIGURED` / `NOT VERIFIED` 并阻塞合并，不得按空集通过。
+- 合并前确认 `base_sha`/`head_sha` 与复核记录一致、全部阻塞审查已解决、风险对应授权有效。
 
 ## 发布与升级
 
 - 目标版本 `v2.0.0-beta.1`，Windows 优先兼顾 Compose；候选包构建、Windows/Compose 冒烟、升级前备份、迁移只向前与恢复验证见 `$release`。
+- **自动候选产物与对外发布分离**：CI/本地可自动构建并保存无秘密、无真实数据的候选产物（artifacts/wheel/报告）；**对外发布**仅在 Owner 单独授权（每次对外发布单次确认）范围内执行。修改发布入口（release/publish/tag/部署脚本或 workflow）属于高风险，须先取得 Owner 确认。
 - 业务迁移位于 `backend/migrations/{sqlite,postgresql}`，由 `schema_migrations` 做版本连续性与 sha256 校验且**无 down migration**；回滚依赖备份恢复与部署回退，升级前务必保留备份。真实旧数据迁移仅按 `docs/runbooks/legacy-import.md` 与 Owner 单独授权执行。
-- 正式发布（tag/GitHub Release/发布物/部署/远端设置）只在 Owner 当次明确授权范围内执行；当前不提供未授权的自动发布流程。
+- 正式发布（tag/GitHub Release/发布物/部署/远端设置）只在 Owner 当次明确授权范围内执行；当前不提供未授权的自动对外发布流程。
 
 ## 安全与数据
 
+- 区分可审查的无密钥模板（`.env.example`、`.env.local.example`，仅占位值）与真实环境文件（本机实际 `.env`/`.env.local` 等配置，不读取、不复制、不提交）。
 - 默认使用合成数据、Fake 与 MockTransport；不读取、不复制、不提交秘密或真实数据。
 - 发现敏感信息或真实数据泄露风险时立即停止并向 Owner 上报，不在公开 Issue/PR 中扩散内容。
