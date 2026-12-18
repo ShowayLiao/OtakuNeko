@@ -38,7 +38,9 @@ def _model(
     return gateway, client
 
 
-def test_host_end_to_end_with_local_model_and_no_key_in_trace(tmp_path: Path):
+def test_host_end_to_end_with_local_model_and_no_key_in_trace(
+    tmp_path: Path, allow_loopback_connections: None
+):
     with _server() as (base, _):
         model, client = _model(base, "/fast", key="trace-canary-key")
         host = build_host(
@@ -76,7 +78,7 @@ def test_host_end_to_end_with_local_model_and_no_key_in_trace(tmp_path: Path):
             host.close()
 
 
-def test_two_host_sessions_run_concurrently(tmp_path: Path):
+def test_two_host_sessions_run_concurrently(tmp_path: Path, allow_loopback_connections: None):
     with _server() as (base, _):
         model, client = _model(base, "/fast", key="concurrent-canary")
         host = build_host(
@@ -118,7 +120,7 @@ def test_two_host_sessions_run_concurrently(tmp_path: Path):
             host.close()
 
 
-def test_same_session_is_busy_during_model_call(tmp_path: Path):
+def test_same_session_is_busy_during_model_call(tmp_path: Path, allow_loopback_connections: None):
     with _server() as (base, _):
         model, client = _model(base, "/slow", key="busy-canary")
         host = build_host(

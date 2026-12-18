@@ -364,7 +364,12 @@ describe("PersonalSettingsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "高级信息" }));
     expect(screen.getByText("配置版本")).toBeTruthy();
     expect(screen.getByText("v3")).toBeTruthy();
-    expect(screen.getByText("2026年11月20日 21:15")).toBeTruthy();
+    const updatedAt = new Date(PERSONAL_MOCK_SETTINGS.settings.updated_at);
+    const expectedUpdatedAt =
+      `${updatedAt.getFullYear()}年${updatedAt.getMonth() + 1}月${updatedAt.getDate()}日 ` +
+      `${String(updatedAt.getHours()).padStart(2, "0")}:` +
+      `${String(updatedAt.getMinutes()).padStart(2, "0")}`;
+    expect(screen.getByText(expectedUpdatedAt)).toBeTruthy();
 
     expect(getSettingsMock).toHaveBeenCalledTimes(1);
     expect(listTasksMock).toHaveBeenCalledWith({ limit: 20 });

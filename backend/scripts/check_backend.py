@@ -1541,7 +1541,7 @@ def main() -> int:
         )
         return 2
     expected_venv = (BACKEND_ROOT / ".venv").resolve()
-    if expected_venv not in Path(sys.executable).resolve().parents:
+    if Path(sys.prefix).resolve() != expected_venv:
         print(
             f"FAIL: Python is not running from {expected_venv}: {sys.executable}", file=sys.stderr
         )

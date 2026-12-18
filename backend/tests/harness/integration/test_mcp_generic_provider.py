@@ -59,7 +59,9 @@ async def _start_server(app: Starlette, port: int) -> tuple[UvicornServer, async
     return server, task
 
 
-def test_generic_provider_discovers_and_calls_a_real_mcp_server(tmp_path: Path) -> None:
+def test_generic_provider_discovers_and_calls_a_real_mcp_server(
+    tmp_path: Path, allow_loopback_connections: None
+) -> None:
     async def scenario() -> None:
         port = _free_port()
         fixture = await build_fixture(tmp_path / "generic.sqlite3", port)

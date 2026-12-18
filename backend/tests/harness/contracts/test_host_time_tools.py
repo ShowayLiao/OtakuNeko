@@ -229,13 +229,16 @@ def test_bundle_composes_and_routes_both_capabilities() -> None:
 
 
 def test_router_dispatches_the_composed_bundle() -> None:
-    tools = compose_tools((host_time_bundle(clock=_FixedClock(_FIXED_NOW)),))
+    tools = compose_tools(
+        (host_time_bundle(clock=_FixedClock(_FIXED_NOW), timezones=HostTimezone("Asia/Shanghai")),)
+    )
     invocation = _invocation(USER_TIMEZONE_CAPABILITY_ID, USER_TIMEZONE_ACTION_ID)
 
     result = asyncio.run(tools.executor.invoke(invocation, _context(USER_TIMEZONE_CAPABILITY_ID)))
 
     assert result.status is ToolStatus.SUCCEEDED
-    assert result.output["timezone"] == "UTC+08:00"
+    assert result.output["timezone"] == "Asia/Shanghai"
+    assert result.output["utc_offset_seconds"] == 28_800
     assert result.output_projection_version == "observation-projection-v2"
 
 

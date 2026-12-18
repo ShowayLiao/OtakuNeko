@@ -251,6 +251,7 @@ async def _exercise_host_tool(
 )
 def test_each_business_mcp_read_flows_through_the_real_host_and_synthetic_service(
     tmp_path: Path,
+    allow_loopback_connections: None,
     capability_id: str,
     arguments: dict[str, object],
     required_scope: str,

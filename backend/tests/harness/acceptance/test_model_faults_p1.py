@@ -150,7 +150,7 @@ def _gateway(base: str, path: str, *, timeout: float = 5.0, stream: bool = False
     return gateway, client
 
 
-def test_429_then_manual_retry_succeeds():
+def test_429_then_manual_retry_succeeds(allow_loopback_connections: None):
     with _server() as (base, _):
 
         async def scenario():
@@ -167,7 +167,7 @@ def test_429_then_manual_retry_succeeds():
         assert response.decision.final.content == "OK"
 
 
-def test_timeout_then_manual_retry_succeeds():
+def test_timeout_then_manual_retry_succeeds(allow_loopback_connections: None):
     with _server() as (base, _):
 
         async def scenario():
@@ -183,7 +183,7 @@ def test_timeout_then_manual_retry_succeeds():
         assert response.decision.final is not None
 
 
-def test_stream_connection_cut_fails_without_completed():
+def test_stream_connection_cut_fails_without_completed(allow_loopback_connections: None):
     with _server() as (base, _):
 
         async def scenario():
@@ -199,7 +199,7 @@ def test_stream_connection_cut_fails_without_completed():
         assert events[-1].kind is StreamEventKind.FAILED
 
 
-def test_slow_chunked_stream_completes():
+def test_slow_chunked_stream_completes(allow_loopback_connections: None):
     with _server() as (base, _):
 
         async def scenario():
@@ -219,7 +219,9 @@ def test_slow_chunked_stream_completes():
         assert "slow-" in text
 
 
-def test_large_response_is_bounded_by_contract_not_truncated_silently():
+def test_large_response_is_bounded_by_contract_not_truncated_silently(
+    allow_loopback_connections: None,
+):
     with _server() as (base, _):
 
         async def scenario():
@@ -234,7 +236,7 @@ def test_large_response_is_bounded_by_contract_not_truncated_silently():
         assert len(response.decision.final.content) == 30_000
 
 
-def test_local_server_handles_concurrent_requests():
+def test_local_server_handles_concurrent_requests(allow_loopback_connections: None):
     with _server() as (base, _):
 
         async def scenario():
@@ -249,7 +251,7 @@ def test_local_server_handles_concurrent_requests():
         assert all(item.decision.final is not None for item in responses)
 
 
-def test_local_html_and_redirect_are_protocol_errors():
+def test_local_html_and_redirect_are_protocol_errors(allow_loopback_connections: None):
     with _server() as (base, _):
 
         async def scenario(path: str) -> None:
@@ -264,7 +266,7 @@ def test_local_html_and_redirect_are_protocol_errors():
         asyncio.run(scenario("/redirect"))
 
 
-def test_connection_refused_is_safe_transport_error():
+def test_connection_refused_is_safe_transport_error(allow_loopback_connections: None):
     async def scenario():
         cursor, client = _gateway("http://127.0.0.1:1", "/chat/completions")
         try:

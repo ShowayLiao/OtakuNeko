@@ -323,6 +323,7 @@ async def _serve(
 
 def test_business_mcp_result_flows_through_host_observation_and_safe_events(
     tmp_path: Path,
+    allow_loopback_connections: None,
 ) -> None:
     async def exercise() -> None:
         proposal = ToolProposal(
@@ -530,7 +531,9 @@ class _ToolRecorder:
         self.calls.append((server_id, tuple(tool.name for tool in tools)))
 
 
-def test_business_mcp_executor_refreshes_the_shared_catalog_from_validated_listing() -> None:
+def test_business_mcp_executor_refreshes_the_shared_catalog_from_validated_listing(
+    allow_loopback_connections: None,
+) -> None:
     async def exercise() -> None:
         async with _serve() as url:
             recorder = _ToolRecorder()
@@ -554,7 +557,9 @@ def test_business_mcp_executor_refreshes_the_shared_catalog_from_validated_listi
     asyncio.run(exercise())
 
 
-def test_business_mcp_executor_uses_trusted_identity_and_real_streamable_http() -> None:
+def test_business_mcp_executor_uses_trusted_identity_and_real_streamable_http(
+    allow_loopback_connections: None,
+) -> None:
     async def exercise() -> None:
         async with _serve() as url:
             provider = _TokenProvider()
@@ -582,7 +587,9 @@ def test_business_mcp_executor_uses_trusted_identity_and_real_streamable_http() 
     asyncio.run(exercise())
 
 
-def test_business_mcp_executor_forwards_media_search_cursor() -> None:
+def test_business_mcp_executor_forwards_media_search_cursor(
+    allow_loopback_connections: None,
+) -> None:
     async def exercise() -> None:
         async with _serve() as url:
             provider = _TokenProvider()
@@ -617,7 +624,9 @@ def test_business_mcp_executor_forwards_media_search_cursor() -> None:
     asyncio.run(exercise())
 
 
-def test_business_mcp_executor_rejects_unknown_server_and_directory_drift() -> None:
+def test_business_mcp_executor_rejects_unknown_server_and_directory_drift(
+    allow_loopback_connections: None,
+) -> None:
     async def exercise() -> None:
         provider = _TokenProvider()
         unknown = BusinessMCPExecutor(
