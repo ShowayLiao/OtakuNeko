@@ -44,7 +44,8 @@
 ## 检查清单
 
 - [ ] 已阅读 `AGENTS.md`、相关 Contract/ADR 与 `.agents/skills/engineering-workflow`
-- [ ] 提交按逻辑拆分为原子提交，提交信息清晰
+- [ ] 提交按逻辑拆分为原子提交，提交信息清晰（Conventional Commits 中文）
+- [ ] 已运行 `scripts/check_commit.py` 轻量提交前检查（不自动安装钩子；显式暂存范围、保护已有修改、敏感信息/大文件检测不输出秘密，并核对按模块验证与阶段 SHA 恢复说明）
 - [ ] 敏感信息检查：无密钥/Token/Cookie/密码/私钥、无真实环境文件、无真实用户数据或数据库、无生成物/大文件；仅 `.env.example`/`.env.local.example` 等无密钥占位模板可随仓库评审
 - [ ] 模板 / Skills / 自然语言流程变更已运行 `cd backend && uv run --locked python -m pytest tests/harness/governance -q`（并注意其为静态检查，不替代端到端）
 - [ ] 只修改自己的任务工作树；未切换或清理其他工作树，未改动 #8，未触碰真实数据

@@ -39,6 +39,7 @@ description: "Use when selecting and running repository checks for a change and 
 - `scripts/check_backend.py` 依次执行 wheel 构建与内容/entry point 校验、wheel 入口导入校验、ruff、格式、mypy、`pytest tests/backend`（含 JUnit 校验）与要求的 PostgreSQL 测试。
 - 远端 CI（`.github/workflows`）：`frontend-quality`（前端 lint/typecheck/test/build、离线 Playwright、Inspector）、`business-offline`（PostgreSQL 16 + `Batch11-B --require-postgres`）、`harness-offline`（`CCO-R1.2` 累计门禁 + C5 context quality）。推送/PR 触发；用 `gh pr checks <pr>` 查看状态。CI 通过不能替代针对本次改动的本地定向证据。
 - `tests/harness/governance` 是**静态**模板/规则回归入口，不替代实际端到端流程。
+- 提交前轻量检查入口：`scripts/check_commit.py`（不自动安装钩子）只读暂存区校验任务分支与基线、显式暂存范围、保护已有修改、Conventional Commits 中文、敏感信息与大文件（不输出秘密；被禁止的真实环境文件不读取内容），并输出按模块验证建议与阶段 SHA 恢复说明；临时仓库正负测试位于 `tests/harness/governance/test_commit_guard.py`。
 
 ## 独立复核与必需项绑定
 

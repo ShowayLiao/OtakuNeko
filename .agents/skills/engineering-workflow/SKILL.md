@@ -36,7 +36,7 @@ description: "Use for every repository task to classify risk, choose an isolated
 
 ## 3. 原子提交与敏感信息检查
 
-- 每个提交只解决一个逻辑问题，不夹带无关重构；消息使用 `<type>(<scope>): <summary>`（`feat`、`fix`、`docs`、`test`、`chore`、`refactor`、`ci`），正文写动机、影响范围与验证结果，分阶段任务使用 `Refs #<issue>`。
+- 每个提交只解决一个逻辑问题，不夹带无关重构；消息使用 `<type>(<scope>): <summary>`（`feat`、`fix`、`docs`、`test`、`chore`、`refactor`、`ci`、`revert`），摘要须为中文（Conventional Commits 中文；可用 `--message`/`--message-file` 校验），正文写动机、影响范围与验证结果，分阶段任务使用 `Refs #<issue>`。
 - 提交前逐项审阅 `git diff --cached`，并检查：
   - 无真实环境文件内容、API Key/Token/密码/私钥/证书私钥、Cookie、凭据文件；
   - 无真实用户数据、真实数据库/SQLite、真实账号截图或未脱敏日志；
@@ -44,6 +44,14 @@ description: "Use for every repository task to classify risk, choose an isolated
   - 仅允许可审查的无密钥模板（`.env.example`、`.env.local.example`）使用占位值，不得含真实密钥。
 - 若已误提交秘密：停止扩散并上报 Owner；未经授权不重写共享历史或强推。
 - 不同逻辑改动拆分为多个提交；每个提交都应可独立理解与回滚。
+
+### 轻量提交前检查入口（不自动安装钩子）
+
+- 提交前显式运行 `scripts/check_commit.py`（在 `backend/` 使用 uv 环境：`cd backend && uv run --locked python ../scripts/check_commit.py --scope <path> --message "docs(governance): 中文摘要"`；也可用 `--message-file` 手动传入 commit-msg 文件）。入口**不自动安装钩子**，不修改 `.git/hooks` 或 `core.hooksPath`；是否手动接入钩子由贡献者自行决定。
+- 只读暂存区：校验任务分支与基线（禁止 main/detached；分支须为 `<area>/<issue>-<slug>`；基线未落后）；要求**显式暂存**范围（`--scope`，暂存范围外文件拒绝）；**保护已有修改**（不执行 `git add -A`/reset/checkout，不包含未暂存或未跟踪内容，只报告并保持原样）。
+- 提交信息校验：Conventional Commits 中文（允许 `revert`；摘要须含中文，非法标题拒绝）。
+- 敏感信息与大文件：只读暂存内容检测，真实环境/凭据/数据库文件与超过默认 1 MiB 的**大文件**会被拒绝；**不输出秘密**（发现仅显示路径、行号与规则名，内容已隐去；被禁止的真实环境文件不读取内容）。
+- 通过或失败时输出**按模块验证**建议与**阶段 SHA 恢复**说明（`base_sha`、`head_sha`、暂存 diff SHA256；仅撤回暂存用 `git restore --staged` 且保留工作区修改，回退已提交阶段优先 `git revert` 且不改写共享历史）。
 
 ## 4. Draft PR、CI、独立复核与审查
 

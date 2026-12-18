@@ -70,12 +70,15 @@ git worktree add <path> -b <area>/<issue>-<slug> origin/main
 
 ## 提交
 
-- 使用逻辑原子提交：每个提交解决一个独立问题，消息格式 `<type>(<scope>): <summary>`（`feat`/`fix`/`docs`/`test`/`chore`/`refactor`/`ci`），正文说明动机、影响范围与验证结果；分阶段任务使用 `Refs #<issue>`。
+- 使用逻辑原子提交：每个提交解决一个独立问题，消息格式 `<type>(<scope>): <summary>`（`feat`/`fix`/`docs`/`test`/`chore`/`refactor`/`ci`/`revert`；摘要须为中文，Conventional Commits 中文），正文说明动机、影响范围与验证结果；分阶段任务使用 `Refs #<issue>`。
 - 提交前逐项检查 `git diff --cached`，确保不含：
   - 真实环境文件内容、API Key/Token/密码/私钥/证书私钥、Cookie、凭据文件；
   - 真实用户数据、真实数据库/SQLite、未脱敏日志或截图；
   - `.artifacts/`、`.local/`、构建产物/缓存、大体积二进制或临时文件。
 - 可审查的无密钥模板（`.env.example`、`.env.local.example`）允许提交评审，但只能使用占位值，不含真实密钥。
+- 轻量提交前检查入口：显式运行 `scripts/check_commit.py`（例如 `cd backend && uv run --locked python ../scripts/check_commit.py --scope <path> --message "docs(governance): 中文摘要"`；`--message-file` 供手动 commit-msg 文件校验）。**不自动安装钩子**，不修改 `.git/hooks` 或 `core.hooksPath`；需要钩子时由贡献者手动配置。
+- 入口只读暂存区：校验任务分支与基线、显式暂存范围（`--scope` 拒绝范围外暂存文件）、保护已有修改（不暂存/重置/清理未暂存或未跟踪改动）、Conventional Commits 中文、敏感信息与大文件检测；不输出秘密（仅路径/行号/规则名，内容已隐去；被禁止的真实环境文件不读取内容）。
+- 入口输出按模块验证建议与阶段 SHA 恢复说明（`base_sha`/`head_sha`/暂存 diff SHA256；仅撤回暂存用 `git restore --staged` 保留工作区，回退已提交阶段优先 `git revert` 不改写共享历史）。
 - 若误提交秘密：停止扩散并通知 Owner；未经授权不重写共享历史或强推。
 
 ## Issue 与 PR
