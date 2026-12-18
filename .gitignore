@@ -150,7 +150,9 @@ docs/superpowers/plans/todo/
 
 backend/spec/
 
-.agents/
+# Agent skills are versioned; ignore only other local agent files.
+.agents/*
+!.agents/skills/
 
 # ==========================
 # 10. Bangumi 数据 dump
