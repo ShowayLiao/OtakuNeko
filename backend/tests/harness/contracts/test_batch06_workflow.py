@@ -40,6 +40,7 @@ def test_business_workflow_requires_real_postgresql_service_and_gate() -> None:
 
     assert "pull_request:" in workflow
     assert "push:" in workflow
+    assert "runs-on: ubuntu-24.04" in workflow
     assert "image: postgres:16" in workflow
     assert "pg_isready -U otakuneko_test -d otakuneko_test" in workflow
     assert "POSTGRES_DB: otakuneko_test" in workflow

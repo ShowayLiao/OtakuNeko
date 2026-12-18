@@ -15,7 +15,8 @@ concurrency:
 jobs:
   batch11-business:
     name: Batch11-B real PostgreSQL business gate
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 provides PostgreSQL 16 client tools matching the postgres:16 service.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       postgres:

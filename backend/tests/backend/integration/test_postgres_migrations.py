@@ -47,6 +47,21 @@ def _pg_tools_environment(dsn: str) -> tuple[list[str], dict[str, str]]:
     return args, env
 
 
+def _pg_tool_major_version(tool: str) -> int:
+    completed = subprocess.run(
+        [tool, "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, (
+        f"{tool} --version failed with exit code {completed.returncode}"
+    )
+    match = re.search(r"\(PostgreSQL\)\s+(\d+)", completed.stdout)
+    assert match is not None, f"unrecognized {tool} version output: {completed.stdout!r}"
+    return int(match.group(1))
+
+
 def test_postgres_migration_ledger_and_backup_restore(
     isolated_postgres_dsn: str, tmp_path: Path
 ) -> None:
@@ -65,6 +80,17 @@ def test_postgres_migration_ledger_and_backup_restore(
 
     repositories = PostgresRepositorySet(PostgresDatabase(isolated_postgres_dsn))
     repositories.migrate()
+    with repositories.transaction() as tx:
+        server_version = tx.execute(
+            "SELECT current_setting('server_version_num') AS version_num"
+        ).fetchone()
+    server_major = int(server_version["version_num"]) // 10000
+    dump_major = _pg_tool_major_version(pg_dump)
+    restore_major = _pg_tool_major_version(pg_restore)
+    assert dump_major == restore_major == server_major, (
+        "backup/restore requires matching PostgreSQL client and server major versions: "
+        f"pg_dump={dump_major}, pg_restore={restore_major}, server={server_major}"
+    )
     migration_root = Path(__file__).resolve().parents[3] / "migrations" / "postgresql"
     migrations = sorted(migration_root.glob("[0-9][0-9][0-9][0-9]_*.sql"))
     with repositories.transaction() as tx:
