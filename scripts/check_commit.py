@@ -452,8 +452,9 @@ def _read_message_file(path: Path) -> str:
         raise CheckError("提交信息文件必须是可信普通文件（拒绝链接/目录/特殊文件）")
     if info.st_nlink != 1:
         raise CheckError("提交信息文件不得是链接文件（可信普通文件要求）")
-    if _is_environment_name(path.name):
-        raise CheckError("提交信息文件不得是环境文件（失败闭锁）")
+    sensitive_reason = _forbidden_path_reason(path.name)
+    if sensitive_reason:
+        raise CheckError(f"提交信息文件被拒绝：{sensitive_reason}（读取前路径规则，失败闭锁）")
     try:
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):

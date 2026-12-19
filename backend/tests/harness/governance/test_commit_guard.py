@@ -786,6 +786,77 @@ def test_negative_message_file_rejects_env_directory_and_links(tmp_path: Path) -
     assert hardlink is not None or symlink is not None
 
 
+@pytest.mark.parametrize(
+    "name",
+    (
+        ".env",
+        ".env.local",
+        ".ENV",
+        "credentials.json",
+        "CREDENTIALS.JSON",
+        "id_rsa",
+        "server.key",
+        "cert.pem",
+        "cookies.txt",
+        "app.sqlite3",
+        "app.db-wal",
+    ),
+)
+def test_negative_message_file_sensitive_paths_zero_content_read(
+    tmp_path: Path, monkeypatch, capsys, name: str
+) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch="docs/123-msg-file-probe")
+    _stage_file(repo, env, "docs/note.md", "消息文件敏感路径探针暂存\n")
+    sentinel = _sentinel("MSGFILE")
+    message_file = tmp_path / "sensitive-messages" / name
+    message_file.parent.mkdir(parents=True, exist_ok=True)
+    message_file.write_text(f"docs: 敏感文件不应读取\n{sentinel}\n", encoding="utf-8")
+    module = _load_checker_module()
+    monkeypatch.chdir(repo)
+    target = message_file.resolve()
+    read_cases: list[str] = []
+    original_read_text = Path.read_text
+
+    def guarded_read_text(self: Path, *args, **kwargs) -> str:
+        if self.resolve() == target:
+            read_cases.append(str(self))
+        return original_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", guarded_read_text)
+    result = module.main(["--scope", "docs", "--message-file", str(message_file)])
+    captured = capsys.readouterr()
+    output = captured.out + captured.err
+    assert result == 2, output
+    assert read_cases == []
+    assert "提交信息文件被拒绝" in captured.err
+    assert "结果：PASS" not in captured.out
+    assert sentinel not in output
+
+
+def test_positive_message_file_normal_path(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch="docs/123-msg-file-positive")
+    _stage_file(repo, env, "docs/note.md", "正常消息文件暂存\n")
+    message_file = tmp_path / "commit-msg.txt"
+    message_file.write_text(
+        "docs: 从正常消息文件读取示例\n# 忽略注释行\n",
+        encoding="utf-8",
+    )
+    before = _snapshot(repo, env)
+    result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "docs",
+        "--message-file",
+        str(message_file),
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "结果：PASS" in output
+    assert "docs: 从正常消息文件读取示例" not in output
+    assert _snapshot(repo, env) == before
+
+
 def test_scope_star_single_segment_and_double_star_recursive(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path)
     _stage_file(repo, env, "docs/top.md", "top\n")
