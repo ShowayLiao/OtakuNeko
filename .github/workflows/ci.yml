@@ -119,96 +119,8 @@ jobs:
     if: needs.scope.outputs.run_business == 'true'
     uses: ./.github/workflows/business-offline.yml
 
-  lightweight-summary:
-    name: CI lightweight summary
-    needs: [scope, governance, frontend, harness, business]
-    if: always() && github.event_name == 'push' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Fetch current run jobs
-        run: |
-          curl --fail --silent --show-error \
-            -H "Authorization: Bearer ${{ github.token }}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
-            > "$RUNNER_TEMP/ci-jobs.json"
-
-      - name: Evaluate lightweight summary
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref }}
-          PR_DRAFT: ${{ github.event.pull_request.draft }}
-          SCOPE_MODE: ${{ needs.scope.outputs.mode }}
-          SCOPE_SUMMARY_KIND: ${{ needs.scope.outputs.summary_kind }}
-          SCOPE_RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
-          SCOPE_RUN_PLAYWRIGHT: ${{ needs.scope.outputs.run_playwright }}
-          SCOPE_RUN_INSPECTOR: ${{ needs.scope.outputs.run_inspector }}
-          SCOPE_RUN_BUSINESS: ${{ needs.scope.outputs.run_business }}
-          SCOPE_RUN_CCO: ${{ needs.scope.outputs.run_cco }}
-          SCOPE_RUN_C5: ${{ needs.scope.outputs.run_c5 }}
-          SCOPE_RUN_GOVERNANCE: ${{ needs.scope.outputs.run_governance }}
-          NEEDS_SCOPE_RESULT: ${{ needs.scope.result }}
-          NEEDS_GOVERNANCE_RESULT: ${{ needs.governance.result }}
-          NEEDS_FRONTEND_RESULT: ${{ needs.frontend.result }}
-          NEEDS_HARNESS_RESULT: ${{ needs.harness.result }}
-          NEEDS_BUSINESS_RESULT: ${{ needs.business.result }}
-        run: python3 scripts/ci_gate.py summary --kind lightweight --jobs-file "$RUNNER_TEMP/ci-jobs.json"
-
-  draft-summary:
-    name: CI draft scope summary
-    needs: [scope, governance, frontend, harness, business]
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == true
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Fetch current run jobs
-        run: |
-          curl --fail --silent --show-error \
-            -H "Authorization: Bearer ${{ github.token }}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
-            > "$RUNNER_TEMP/ci-jobs.json"
-
-      - name: Evaluate draft scope summary
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref }}
-          PR_DRAFT: ${{ github.event.pull_request.draft }}
-          SCOPE_MODE: ${{ needs.scope.outputs.mode }}
-          SCOPE_SUMMARY_KIND: ${{ needs.scope.outputs.summary_kind }}
-          SCOPE_RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
-          SCOPE_RUN_PLAYWRIGHT: ${{ needs.scope.outputs.run_playwright }}
-          SCOPE_RUN_INSPECTOR: ${{ needs.scope.outputs.run_inspector }}
-          SCOPE_RUN_BUSINESS: ${{ needs.scope.outputs.run_business }}
-          SCOPE_RUN_CCO: ${{ needs.scope.outputs.run_cco }}
-          SCOPE_RUN_C5: ${{ needs.scope.outputs.run_c5 }}
-          SCOPE_RUN_GOVERNANCE: ${{ needs.scope.outputs.run_governance }}
-          NEEDS_SCOPE_RESULT: ${{ needs.scope.result }}
-          NEEDS_GOVERNANCE_RESULT: ${{ needs.governance.result }}
-          NEEDS_FRONTEND_RESULT: ${{ needs.frontend.result }}
-          NEEDS_HARNESS_RESULT: ${{ needs.harness.result }}
-          NEEDS_BUSINESS_RESULT: ${{ needs.business.result }}
-        run: python3 scripts/ci_gate.py summary --kind draft --jobs-file "$RUNNER_TEMP/ci-jobs.json"
-
-  required-summary:
-    name: "${{ (((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))) && 'CI required summary' || format('CI summary (non-gate: {0})', github.event_name)) }}"
+  summary:
+    name: "${{ (((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.event_name == 'merge_group') && 'CI required summary') || ((github.event_name == 'pull_request' && github.event.pull_request.draft == true) && 'CI draft scope summary') || ((github.event_name == 'push' && github.ref == 'refs/heads/main') && 'CI main summary') || ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && 'CI release summary') || ((github.event_name == 'push') && 'CI lightweight summary') || ((github.event_name == 'workflow_dispatch') && 'CI manual summary') || format('CI summary (non-gate: {0})', github.event_name) }}"
     needs: [scope, governance, frontend, harness, business]
     if: always()
     runs-on: ubuntu-latest
@@ -222,7 +134,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Evaluate required summary
+      - name: Evaluate summary
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref }}
@@ -242,14 +154,9 @@ jobs:
           NEEDS_HARNESS_RESULT: ${{ needs.harness.result }}
           NEEDS_BUSINESS_RESULT: ${{ needs.business.result }}
         run: |
-          ACTIVE="${{ ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))) }}"
-          if [ "$ACTIVE" != "true" ]; then
-            echo "CI required summary is only reported on full-gate events; skipping evaluation."
-            exit 0
-          fi
           curl --fail --silent --show-error \
             -H "Authorization: Bearer ${{ github.token }}" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
             > "$RUNNER_TEMP/ci-jobs.json"
-          python3 scripts/ci_gate.py summary --kind required --jobs-file "$RUNNER_TEMP/ci-jobs.json"
+          python3 scripts/ci_gate.py summary --kind auto --jobs-file "$RUNNER_TEMP/ci-jobs.json"

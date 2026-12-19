@@ -27,6 +27,10 @@ MODE_FULL = "full"
 SUMMARY_LIGHTWEIGHT = "lightweight"
 SUMMARY_DRAFT = "draft"
 SUMMARY_REQUIRED = "required"
+SUMMARY_MAIN = "main"
+SUMMARY_RELEASE = "release"
+SUMMARY_MANUAL = "manual"
+FULL_SUMMARY_KINDS = frozenset({SUMMARY_REQUIRED, SUMMARY_MAIN, SUMMARY_RELEASE, SUMMARY_MANUAL})
 
 GOVERNANCE = "governance"
 
@@ -82,6 +86,9 @@ SUMMARY_JOB_NAMES = frozenset(
         "CI lightweight summary",
         "CI draft scope summary",
         "CI required summary",
+        "CI main summary",
+        "CI release summary",
+        "CI manual summary",
     }
 )
 NON_GATE_SUMMARY_PREFIX = "CI summary (non-gate:"
@@ -203,16 +210,20 @@ def classify_event(event: str, ref: str, pr_draft: object = False) -> tuple[str,
     event_name = event.strip()
     ref_name = ref.strip()
     if event_name == "push":
-        if ref_name == "refs/heads/main" or ref_name.startswith("refs/tags/"):
-            return MODE_FULL, SUMMARY_REQUIRED
+        if ref_name == "refs/heads/main":
+            return MODE_FULL, SUMMARY_MAIN
+        if ref_name.startswith("refs/tags/"):
+            return MODE_FULL, SUMMARY_RELEASE
         return MODE_LIGHTWEIGHT, SUMMARY_LIGHTWEIGHT
     if event_name == "pull_request":
         if _as_bool(pr_draft):
             return MODE_DRAFT, SUMMARY_DRAFT
         return MODE_FULL, SUMMARY_REQUIRED
-    if event_name in {"merge_group", "workflow_dispatch"}:
+    if event_name == "merge_group":
         return MODE_FULL, SUMMARY_REQUIRED
-    return MODE_FULL, SUMMARY_REQUIRED
+    if event_name == "workflow_dispatch":
+        return MODE_FULL, SUMMARY_MANUAL
+    return MODE_FULL, SUMMARY_MANUAL
 
 
 def changed_files_from_git(base_sha: str, head_sha: str, repo_root: str | Path = ".") -> list[str]:
@@ -337,11 +348,11 @@ def evaluate_summary(
             reasons.append(
                 f"lightweight scope components {sorted(scope_components)} != {sorted(expected)}"
             )
-    elif expected_kind == SUMMARY_REQUIRED:
+    elif expected_kind in FULL_SUMMARY_KINDS:
         expected = frozenset(ALL_COMPONENTS)
         if scope_components != expected:
             reasons.append(
-                f"required scope components {sorted(scope_components)} != {sorted(expected)}"
+                f"{expected_kind} scope components {sorted(scope_components)} != {sorted(expected)}"
             )
     else:
         expected = scope_components
@@ -500,11 +511,17 @@ def _run_summary(args: argparse.Namespace) -> int:
         "business": os.environ.get("NEEDS_BUSINESS_RESULT", ""),
         "governance": os.environ.get("NEEDS_GOVERNANCE_RESULT", ""),
     }
+    event = os.environ.get("EVENT_NAME", "")
+    ref = os.environ.get("REF_NAME", "")
+    pr_draft = os.environ.get("PR_DRAFT", "")
+    kind = args.kind
+    if kind == "auto":
+        _, kind = classify_event(event, ref, pr_draft)
     outcome = evaluate_summary(
-        kind=args.kind,
-        event=os.environ.get("EVENT_NAME", ""),
-        ref=os.environ.get("REF_NAME", ""),
-        pr_draft=os.environ.get("PR_DRAFT", ""),
+        kind=kind,
+        event=event,
+        ref=ref,
+        pr_draft=pr_draft,
         scope_outputs=_read_scope_outputs_from_env(),
         needs_results=needs_results,
         jobs_payload=jobs_payload,
@@ -538,7 +555,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     summary.add_argument(
         "--kind",
         required=True,
-        choices=(SUMMARY_LIGHTWEIGHT, SUMMARY_DRAFT, SUMMARY_REQUIRED),
+        choices=(
+            "auto",
+            SUMMARY_LIGHTWEIGHT,
+            SUMMARY_DRAFT,
+            SUMMARY_REQUIRED,
+            SUMMARY_MAIN,
+            SUMMARY_RELEASE,
+            SUMMARY_MANUAL,
+        ),
     )
     summary.add_argument("--jobs-file", required=True)
     args = parser.parse_args(argv)

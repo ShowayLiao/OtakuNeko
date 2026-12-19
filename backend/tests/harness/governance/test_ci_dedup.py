@@ -91,15 +91,15 @@ REQUIRED_NEEDS = {
 @pytest.mark.parametrize(
     ("event", "ref", "pr_draft", "expected_mode", "expected_kind"),
     [
-        ("push", "refs/heads/main", False, "full", "required"),
-        ("push", "refs/tags/v2.0.0-beta.1", False, "full", "required"),
+        ("push", "refs/heads/main", False, "full", "main"),
+        ("push", "refs/tags/v2.0.0-beta.1", False, "full", "release"),
         ("push", "refs/heads/feature-x", False, "lightweight", "lightweight"),
         ("pull_request", "refs/pull/16/merge", True, "draft", "draft"),
         ("pull_request", "refs/pull/16/merge", "true", "draft", "draft"),
         ("pull_request", "refs/pull/16/merge", False, "full", "required"),
         ("merge_group", "refs/heads/gh-readonly-queue/main/pr-1", False, "full", "required"),
-        ("workflow_dispatch", "refs/heads/main", False, "full", "required"),
-        ("workflow_dispatch", "refs/heads/feature-x", False, "full", "required"),
+        ("workflow_dispatch", "refs/heads/main", False, "full", "manual"),
+        ("workflow_dispatch", "refs/heads/feature-x", False, "full", "manual"),
     ],
 )
 def test_event_matrix(gate, event, ref, pr_draft, expected_mode, expected_kind) -> None:
@@ -173,10 +173,10 @@ def test_decide_scope_lightweight_and_full(gate) -> None:
     for flag in ("run_frontend", "run_playwright", "run_inspector", "run_business", "run_cco"):
         assert lightweight[flag] == "false"
 
-    required = gate.decide_scope(event="push", ref="refs/heads/main")
-    assert required["mode"] == "full"
-    assert required["summary_kind"] == "required"
-    assert required["run_governance"] == "false"
+    main_scope = gate.decide_scope(event="push", ref="refs/heads/main")
+    assert main_scope["mode"] == "full"
+    assert main_scope["summary_kind"] == "main"
+    assert main_scope["run_governance"] == "false"
     for flag in (
         "run_frontend",
         "run_playwright",
@@ -185,7 +185,7 @@ def test_decide_scope_lightweight_and_full(gate) -> None:
         "run_cco",
         "run_c5",
     ):
-        assert required[flag] == "true"
+        assert main_scope[flag] == "true"
 
 
 def test_decide_scope_draft_uses_changed_files_and_falls_back_to_full(gate) -> None:
@@ -279,8 +279,8 @@ def test_scope_cli_writes_github_output(gate, tmp_path, capsys) -> None:
 def test_summary_required_success_allows_skipped_governance(gate) -> None:
     outcome = gate.evaluate_summary(
         kind="required",
-        event="push",
-        ref="refs/heads/main",
+        event="pull_request",
+        ref="refs/pull/18/merge",
         pr_draft=False,
         scope_outputs=_scope_outputs(gate, "full", "required", set(gate.ALL_COMPONENTS)),
         needs_results=dict(REQUIRED_NEEDS),
@@ -309,7 +309,6 @@ def test_summary_lightweight_and_draft_docs_success(gate) -> None:
                 "Governance static checks": "success",
                 "CI scope": "success",
                 "CI lightweight summary": "",
-                "CI summary (non-gate: push)": "success",
             }
         ),
     )
@@ -339,7 +338,6 @@ def test_summary_lightweight_and_draft_docs_success(gate) -> None:
                 _api_job_name("C5 offline context quality"): "skipped",
                 "CI scope": "success",
                 "CI draft scope summary": "",
-                "CI summary (non-gate: pull_request)": "success",
             }
         ),
     )
@@ -401,18 +399,57 @@ def test_summary_draft_inspector_only_checks_internal_skips(gate) -> None:
     assert any("Inspector build unit and browser" in reason for reason in masked_skip.reasons)
 
 
-def _required_case(gate, entries, *, needs=None, scope=None, kind="required", event="push"):
+_FULL_KIND_EVENTS = {
+    "required": ("pull_request", "refs/pull/18/merge", False),
+    "main": ("push", "refs/heads/main", False),
+    "release": ("push", "refs/tags/v2.0.0-beta.1", False),
+    "manual": ("workflow_dispatch", "refs/heads/infra/11-ci-dedup", False),
+}
+
+
+def _required_case(gate, entries, *, needs=None, scope=None, kind="required"):
+    event, ref, pr_draft = _FULL_KIND_EVENTS[kind]
     return gate.evaluate_summary(
         kind=kind,
         event=event,
-        ref="refs/heads/main" if event == "push" else "refs/pull/18/merge",
-        pr_draft=event != "push",
+        ref=ref,
+        pr_draft=pr_draft,
         scope_outputs=scope
         if scope is not None
-        else _scope_outputs(gate, "full", "required", set(gate.ALL_COMPONENTS)),
+        else _scope_outputs(gate, "full", kind, set(gate.ALL_COMPONENTS)),
         needs_results=dict(REQUIRED_NEEDS) if needs is None else needs,
         jobs_payload=_jobs_payload(entries),
     )
+
+
+@pytest.mark.parametrize("kind", ["required", "main", "release", "manual"])
+def test_summary_full_kinds_success(gate, kind) -> None:
+    outcome = _required_case(gate, _all_component_successes(), kind=kind)
+    assert outcome.ok, outcome.reasons
+    assert set(outcome.expected) == set(gate.ALL_COMPONENTS)
+
+
+@pytest.mark.parametrize("kind", ["required", "main", "release", "manual"])
+def test_summary_full_kinds_block_on_component_failure(gate, kind) -> None:
+    entries = _all_component_successes()
+    entries[_api_job_name("CCO-R1.2 offline cumulative")] = "failure"
+    outcome = _required_case(gate, entries, kind=kind)
+    assert not outcome.ok
+    assert any("CCO-R1.2 offline cumulative" in reason for reason in outcome.reasons)
+
+
+def test_manual_event_cannot_use_required_kind(gate) -> None:
+    outcome = gate.evaluate_summary(
+        kind="required",
+        event="workflow_dispatch",
+        ref="refs/heads/infra/11-ci-dedup",
+        pr_draft=False,
+        scope_outputs=_scope_outputs(gate, "full", "required", set(gate.ALL_COMPONENTS)),
+        needs_results=dict(REQUIRED_NEEDS),
+        jobs_payload=_jobs_payload(_all_component_successes()),
+    )
+    assert not outcome.ok
+    assert any("summary kind" in reason for reason in outcome.reasons)
 
 
 @pytest.mark.parametrize(
@@ -464,7 +501,15 @@ def test_summary_scope_and_caller_failures_block(gate) -> None:
     assert not bad_caller.ok
     assert any("caller frontend" in reason for reason in bad_caller.reasons)
 
-    mismatched_kind = _required_case(gate, _all_component_successes(), kind="draft")
+    mismatched_kind = gate.evaluate_summary(
+        kind="draft",
+        event="pull_request",
+        ref="refs/pull/18/merge",
+        pr_draft=False,
+        scope_outputs=_scope_outputs(gate, "full", "required", set(gate.ALL_COMPONENTS)),
+        needs_results=dict(REQUIRED_NEEDS),
+        jobs_payload=_jobs_payload(_all_component_successes()),
+    )
     assert not mismatched_kind.ok
     assert any("summary kind" in reason for reason in mismatched_kind.reasons)
 
@@ -505,8 +550,8 @@ def test_summary_rejects_incomplete_or_invalid_jobs_payload(gate) -> None:
     payload = _jobs_payload(_all_component_successes(), total_count=99)
     outcome = gate.evaluate_summary(
         kind="required",
-        event="push",
-        ref="refs/heads/main",
+        event="pull_request",
+        ref="refs/pull/18/merge",
         pr_draft=False,
         scope_outputs=_scope_outputs(gate, "full", "required", set(gate.ALL_COMPONENTS)),
         needs_results=dict(REQUIRED_NEEDS),
@@ -517,8 +562,8 @@ def test_summary_rejects_incomplete_or_invalid_jobs_payload(gate) -> None:
 
     malformed = gate.evaluate_summary(
         kind="required",
-        event="push",
-        ref="refs/heads/main",
+        event="pull_request",
+        ref="refs/pull/18/merge",
         pr_draft=False,
         scope_outputs=_scope_outputs(gate, "full", "required", set(gate.ALL_COMPONENTS)),
         needs_results=dict(REQUIRED_NEEDS),
@@ -553,7 +598,7 @@ def test_summary_cli_success_and_failure_exit_codes(gate, tmp_path, monkeypatch,
     monkeypatch.setenv("NEEDS_BUSINESS_RESULT", "skipped")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
 
-    assert gate.main(["summary", "--kind", "lightweight", "--jobs-file", str(jobs_file)]) == 0
+    assert gate.main(["summary", "--kind", "auto", "--jobs-file", str(jobs_file)]) == 0
     assert "CI lightweight summary: PASS" in capsys.readouterr().out
 
     failed_payload = _jobs_payload(
@@ -564,7 +609,7 @@ def test_summary_cli_success_and_failure_exit_codes(gate, tmp_path, monkeypatch,
         }
     )
     jobs_file.write_text(json.dumps(failed_payload), encoding="utf-8")
-    assert gate.main(["summary", "--kind", "lightweight", "--jobs-file", str(jobs_file)]) == 1
+    assert gate.main(["summary", "--kind", "auto", "--jobs-file", str(jobs_file)]) == 1
     assert "CI lightweight summary: FAIL" in capsys.readouterr().out
 
 
@@ -584,40 +629,51 @@ def test_ci_workflow_static_contract(gate) -> None:
     assert "PR_BASE_SHA" in ci and "PR_HEAD_SHA" in ci
     assert "ref: ${{ github.event.pull_request.head.sha }}" not in ci
 
-    # Fixed summary jobs with separate names and per-job verification.
-    assert "name: CI lightweight summary" in ci
-    assert "name: CI draft scope summary" in ci
-    assert "    name: CI required summary\n" not in ci
-    assert (
-        "&& 'CI required summary' || format('CI summary (non-gate: {0})', github.event_name)"
-    ) in ci
-    assert ci.count("'CI required summary'") == 1
-    full_gate_predicate = (
-        "((github.event_name == 'pull_request' && github.event.pull_request.draft == false) "
-        "|| github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' "
-        "|| (github.event_name == 'push' && (github.ref == 'refs/heads/main' "
-        "|| startsWith(github.ref, 'refs/tags/'))))"
+    # One always-reported summary job; fixed required name only for Ready PR / merge_group.
+    summary_names = (
+        "CI lightweight summary",
+        "CI draft scope summary",
+        "CI required summary",
+        "CI main summary",
+        "CI release summary",
+        "CI manual summary",
     )
-    assert ci.count(full_gate_predicate) == 2
+    for name in summary_names:
+        assert f"    name: {name}\n" not in ci
+        assert f"'{name}'" in ci
+    assert ci.count("'CI required summary'") == 1
+    assert '    name: "${{' in ci
+    assert (
+        "((github.event_name == 'pull_request' && github.event.pull_request.draft == false) "
+        "|| github.event_name == 'merge_group') && 'CI required summary'" in ci
+    )
+    assert (
+        "((github.event_name == 'pull_request' && github.event.pull_request.draft == true) "
+        "&& 'CI draft scope summary')" in ci
+    )
+    assert (
+        "((github.event_name == 'push' && github.ref == 'refs/heads/main') "
+        "&& 'CI main summary')" in ci
+    )
+    assert (
+        "((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) "
+        "&& 'CI release summary')" in ci
+    )
+    assert "((github.event_name == 'push') && 'CI lightweight summary')" in ci
+    assert "((github.event_name == 'workflow_dispatch') && 'CI manual summary')" in ci
+    assert "format('CI summary (non-gate: {0})', github.event_name)" in ci
     assert gate.NON_GATE_SUMMARY_PREFIX == "CI summary (non-gate:"
-    assert ci.count("needs: [scope, governance, frontend, harness, business]") == 3
-    assert ci.count("if: always() &&") == 2
-    assert ("    needs: [scope, governance, frontend, harness, business]\n    if: always()\n") in ci
-    assert "python3 scripts/ci_gate.py summary --kind lightweight" in ci
-    assert "python3 scripts/ci_gate.py summary --kind draft" in ci
-    assert "python3 scripts/ci_gate.py summary --kind required" in ci
+    assert ci.count("needs: [scope, governance, frontend, harness, business]") == 1
+    assert "    needs: [scope, governance, frontend, harness, business]\n    if: always()\n" in ci
+    assert ci.count("if: always() &&") == 0
+    assert "python3 scripts/ci_gate.py summary --kind auto" in ci
     jobs_api = (
         '"https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/'
         '${GITHUB_RUN_ID}/jobs?per_page=100"'
     )
-    assert ci.count(jobs_api) == 3
-    assert ci.count("curl --fail --silent --show-error") == 3
-    assert ci.count("Authorization: Bearer ${{ github.token }}") == 3
-    assert "if: always() && github.event_name == 'push' && github.ref != 'refs/heads/main'" in ci
-    assert "github.event_name == 'pull_request' && github.event.pull_request.draft == true" in ci
-    assert "github.event_name == 'pull_request' && github.event.pull_request.draft == false" in ci
-    assert "github.event_name == 'merge_group'" in ci
-    assert "github.event_name == 'workflow_dispatch'" in ci
+    assert ci.count(jobs_api) == 1
+    assert ci.count("curl --fail --silent --show-error") == 1
+    assert ci.count("Authorization: Bearer ${{ github.token }}") == 1
 
     # Concurrency keeps main/tag runs unique and cancels stale PR/branch runs.
     assert "github.run_id" in ci
@@ -629,7 +685,7 @@ def test_ci_workflow_static_contract(gate) -> None:
 
     # Minimal permissions, no secrets or failure masking.
     assert "permissions:\n  contents: read\n" in ci
-    assert ci.count("    permissions:\n      actions: read\n      contents: read\n") == 3
+    assert ci.count("    permissions:\n      actions: read\n      contents: read\n") == 1
     for forbidden in (
         "secrets.",
         "continue-on-error",

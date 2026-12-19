@@ -6,18 +6,19 @@
 
 | 事件 / 条件 | 模式 | 运行 job | 上报的汇总检查 |
 | --- | --- | --- | --- |
-| `push` 到 `main` | full | 六项既有 job | `CI required summary` |
-| `push` tag（`refs/tags/**`） | full | 六项既有 job | `CI required summary` |
+| `push` 到 `main` | full | 六项既有 job | `CI main summary` |
+| `push` tag（`refs/tags/**`） | full | 六项既有 job | `CI release summary` |
 | `push` 其他分支 | lightweight | `Governance static checks`（`pytest tests/harness/governance -q`） | `CI lightweight summary` |
 | `pull_request` 且 `draft=true`（`opened`、`synchronize`、`reopened`、`converted_to_draft`） | draft | 按变更范围选择子集；未知、多范围、检测失败→全量六项 | `CI draft scope summary` |
 | `pull_request` 且 `draft=false`（`opened`、`synchronize`、`reopened`、`ready_for_review`） | full | 六项既有 job | `CI required summary` |
 | `merge_group` | full | 六项既有 job | `CI required summary` |
-| `workflow_dispatch` | full | 六项既有 job | `CI required summary` |
+| `workflow_dispatch` | full | 六项既有 job | `CI manual summary` |
 
 - 不监听 `edited`，避免修改标题/正文时用同 SHA 的绿色汇总覆盖失败或必需状态。
 - `pull_request` 校验默认 merge ref（`refs/pull/<n>/merge`，PR 合并结果），不把 checkout 改成 head SHA。
-- 轻量、Draft、全量使用三个独立汇总名；`CI required summary` 只用于全量门禁，Draft 转 Ready 的同一 SHA 下旧 Draft 绿色汇总不满足必需检查。
-- `CI required summary` 只在全量门禁事件（Ready PR、`merge_group`、`main` push、tag、`workflow_dispatch`）上作为活跃 job 名上报；其他事件该 job 以 `CI summary (non-gate: <event>)` 动态名运行空操作步骤，连 skipped 也不占用固定必需检查名。
+- 所有事件共用单一 `summary` job（`if: always()`），按事件动态求值检查名；没有独立的 skipped 汇总 job，非本事件汇总名不会作为 skipped 检查出现。
+- 固定必需名 `CI required summary` **只用于 Ready PR（`pull_request` 且 `draft=false`）与 `merge_group`**；`main`、tag、`workflow_dispatch` 仍运行全量六项 job 并执行同样的逐项失败阻断校验，但分别使用 `CI main summary`、`CI release summary`、`CI manual summary` 独立汇总名，手动运行不会在 PR head SHA 上产生固定必需检查。
+- Draft 转 Ready 的同一 SHA 下旧 Draft 绿色汇总（`CI draft scope summary`）不满足必需检查；**同 SHA 再次 Ready 时旧 `CI required summary` 结果可能被复用的风险仍作为独立验收项保留**，命名隔离不能证明该风险已解决，需在后续步骤用严格基线/合并队列或新 head SHA 的协调实测验收。
 
 ## Draft 范围映射（fail-closed）
 
@@ -32,7 +33,8 @@
 
 ## 固定汇总检查语义
 
-- 三个汇总 job 均 `needs: [scope, governance, frontend, harness, business]` 且 `if: always() && ...`，因此即使上游失败、跳过或取消也会上报。
+- 单一 `summary` job 使用 `needs: [scope, governance, frontend, harness, business]` 且 `if: always()`，按事件名表达式求值为 `CI required summary` / `CI main summary` / `CI release summary` / `CI manual summary` / `CI draft scope summary` / `CI lightweight summary`（未配置事件回退为 `CI summary (non-gate: <event>)`），即使上游失败、跳过或取消也会上报。
+  - `CI required summary`：Ready PR 与 `merge_group`；`CI main summary`：`refs/heads/main` push；`CI release summary`：`refs/tags/**` push；`CI manual summary`：`workflow_dispatch`；`CI draft scope summary`：Draft PR；`CI lightweight summary`：其他分支 push。
 - 汇总通过 GitHub API 读取当前 run 的逐个 job 结果，按叶子 job 名匹配（可复用 workflow 的 API 名称带调用 job 前缀，如 `Frontend gates / Frontend offline Playwright`），核对六个组件 job 与治理 job 的结论，防止可复用工作流整体成功掩盖内部跳过。
 - 期望项必须为 `success`；缺失、`skipped`、`failure`、`cancelled`、`timed_out`、`neutral` 一律阻断。
 - 非期望项也不得出现 `failure`/`cancelled` 等失败结论；任何仍在 `pending` 的 job 阻断。
@@ -59,4 +61,4 @@
 
 ## 负例与验收
 
-`backend/tests/harness/governance/test_ci_dedup.py` 覆盖：事件矩阵、路径映射正负例、多范围与未知路径升级全量、git 失败升级全量、汇总期望缺失/跳过/失败/取消/未完成/非法 Draft 子集/非法范围输出/API 不完整、scope 或 caller 失败、内部跳过不被整体成功掩盖、CLI 退出码、workflow 静态约束（触发事件、并发、独立汇总命名、`always()`、逐项核对、最小权限、无 secrets/失败掩蔽）。真实 Actions 事件矩阵与同变更前后作业数/运行分钟数对比在交付 PR 中记录。
+`backend/tests/harness/governance/test_ci_dedup.py` 覆盖：事件矩阵（`required`/`main`/`release`/`manual` 等）、路径映射正负例、多范围与未知路径升级全量、git 失败升级全量、四类全量汇总的成功与组件失败阻断、手动事件不能冒用 required 类型、汇总期望缺失/跳过/失败/取消/未完成/非法 Draft 子集/非法范围输出/API 不完整、scope 或 caller 失败、内部跳过不被整体成功掩盖、CLI 退出码、workflow 静态约束（触发事件、并发、动态汇总命名与固定必需名唯一性、`always()`、逐项核对、最小权限、无 secrets/失败掩蔽）。真实 Actions 验证需按 run、event、head SHA、实际检出 SHA 与 suite/check 分列；手动运行成功不能替代 Ready 实证，同 SHA 再次 Ready 的旧结果风险单独验收。
