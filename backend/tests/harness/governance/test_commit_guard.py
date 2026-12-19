@@ -707,6 +707,26 @@ def _env_line(key: str, value: str, tail: str = "") -> str:
     return key + "=" + value + tail
 
 
+def _type_alias(name: str, rhs: str) -> str:
+    return "type " + name + " = " + rhs + ";"
+
+
+def _typed_line(name: str, typ: str, *, optional: bool = False, ts: bool = False) -> str:
+    marker = "?" if optional else ""
+    prefix = "const " if ts else ""
+    return prefix + name + marker + ": " + typ
+
+
+def _typed_assign(name: str, typ: str, value: str, *, ts: bool = False) -> str:
+    prefix = "const " if ts else ""
+    line = prefix + name + ": " + typ + " = " + value
+    return line + (";" if ts else "")
+
+
+def _field(name: str, value: str, tail: str = "") -> str:
+    return name + ": " + value + tail
+
+
 def _sentinel(prefix: str) -> str:
     return prefix + "_" + "Z" * 32
 
@@ -1200,6 +1220,131 @@ def test_negative_template_full_assignment_quoted_extra_and_multi_cases(
     assert "dummy extra" not in output
     assert sentinel not in output
     assert _snapshot(repo, env) == before
+
+
+def test_type_declarations_excluded_but_values_config_templates_and_high_confidence_kept(
+    tmp_path: Path,
+) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path / "pure", branch="docs/123-type-pure")
+    ts_pure = (
+        "\n".join(
+            [
+                _type_alias("Token", "string"),
+                "export interface Credentials {",
+                "  " + _typed_line("token", "string") + ";",
+                "  " + _typed_line("password", "string") + ";",
+                "  " + _typed_line("apiKey", "string") + ";",
+                "  " + _typed_line("clientSecret", "string") + ";",
+                "  " + _typed_line("tokenOptional", "string", optional=True) + ";",
+                "}",
+                "export class CredentialsClass {",
+                "  " + _typed_line("token", "string") + ";",
+                "}",
+                "declare " + _typed_line("token", "string", ts=True) + ";",
+            ]
+        )
+        + "\n"
+    )
+    py_pure = (
+        "\n".join(
+            [
+                "from typing import Optional",
+                _typed_line("token", "str"),
+                _typed_line("password", "str"),
+                _typed_line("api_key", "str"),
+                _typed_line("secret", "bytes"),
+                _typed_line("client_secret", "str"),
+                _typed_line("password_value", "Optional[str]"),
+                "def authenticate(" + _typed_line("token", "str") + "):",
+                "    pass",
+            ]
+        )
+        + "\n"
+    )
+    _stage_file(repo, env, "types/pure.ts", ts_pure)
+    _stage_file(repo, env, "types/pure.py", py_pure)
+    pure_result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "types/pure.ts",
+        "--scope",
+        "types/pure.py",
+        "--message",
+        "docs: 纯类型声明不误报示例",
+    )
+    pure_output = pure_result.stdout + pure_result.stderr
+    assert pure_result.returncode == 0, pure_output
+    assert "敏感信息检测：PASS" in pure_output
+    assert "assignment-secret" not in pure_output
+    assert "结果：PASS" in pure_output
+
+    config_ts = (
+        "\n".join(
+            [
+                "export const config = {",
+                "  " + _field("token", '"real-value"') + ",",
+                "  " + _field("password", '"dummy"') + ",",
+                "  " + _field("apiKey", '"real-key"') + ",",
+                _typed_assign("token", "string", '"real-value"', ts=True),
+                _typed_assign("password", "string", '"dummy"', ts=True),
+                _type_alias("Leak", '"' + SYNTHETIC_SAMPLE + '"'),
+                "};",
+            ]
+        )
+        + "\n"
+    )
+    _stage_file(repo, env, "types/config.ts", config_ts)
+    config_ts_result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "types/config.ts",
+        "--message",
+        "docs: 带值配置与高置信规则保持示例",
+    )
+    config_ts_output = config_ts_result.stdout + config_ts_result.stderr
+    assert config_ts_result.returncode == 1, config_ts_output
+    for line_no in (2, 4, 5, 7):
+        assert f"types/config.ts:{line_no} " in config_ts_output
+    for line_no in (3, 6):
+        assert f"types/config.ts:{line_no} " not in config_ts_output
+    assert "github-token" in config_ts_output
+    assert "assignment-secret" in config_ts_output
+    assert "内容已隐去" in config_ts_output
+    assert "real-value" not in config_ts_output
+    assert "real-key" not in config_ts_output
+    assert SYNTHETIC_SAMPLE not in config_ts_output
+
+    config_py = (
+        "\n".join(
+            [
+                "from typing import Optional",
+                _env_line("password", '"real-password"'),
+                _typed_assign("token", "str", '"real-token"'),
+                _typed_assign("token", "str", '"dummy"'),
+                _typed_assign("password_value", "Optional[str]", "None"),
+            ]
+        )
+        + "\n"
+    )
+    _stage_file(repo, env, "types/config.py", config_py)
+    config_py_result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "types/config.py",
+        "--message",
+        "docs: Python 带值与默认占位保持示例",
+    )
+    config_py_output = config_py_result.stdout + config_py_result.stderr
+    assert config_py_result.returncode == 1, config_py_output
+    for line_no in (2, 3):
+        assert f"types/config.py:{line_no} " in config_py_output
+    for line_no in (4, 5):
+        assert f"types/config.py:{line_no} " not in config_py_output
+    assert "real-password" not in config_py_output
+    assert "real-token" not in config_py_output
 
 
 def test_trace_out_of_scope_and_sensitive_not_read(tmp_path: Path) -> None:
