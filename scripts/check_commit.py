@@ -248,44 +248,52 @@ def _resolve_head_ref(root: Path) -> tuple[str, str]:
     return head_ref, branch
 
 
-def _resolve_base_ref(root: Path, requested: str | None) -> tuple[str, str]:
-    if requested is None:
-        ref = DEFAULT_BASE_REF
-    else:
-        ref = requested.strip()
-        if not ref:
-            raise CheckError("--base-ref 不能为空")
-        if (
-            ref in {"HEAD", "@"}
-            or ref.startswith("HEAD")
-            or ref.startswith("-")
-            or any(token in ref for token in ("~", "^", "@{", "..", ":"))
-        ):
-            raise CheckError(
-                "--base-ref 禁止 HEAD/相对修订/含混参数伪造基线（离线边界）；"
-                "请使用固定 refs/remotes/... 或完整提交 SHA"
-            )
-        if HEX_COMMIT_RE.fullmatch(ref):
-            if set(ref) == {"0"}:
-                raise CheckError("--base-ref 不能使用全零 SHA（失败闭锁）")
-            resolved = _git_text(
-                root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"
-            )
-            if resolved != ref:
-                raise CheckError("--base-ref 完整 SHA 无法精确解析为提交（失败闭锁）")
-            return ref, ref
-        if not REMOTE_REF_RE.fullmatch(ref):
-            raise CheckError(
-                "--base-ref 只接受固定 refs/remotes/... 全限定引用或完整提交 SHA；"
-                "拒绝 main/同名 tag/本地分支/短名伪造主线（离线边界）"
-            )
+def _resolve_fixed_main(root: Path) -> tuple[str, str]:
+    """独立固定本地 refs/remotes/origin/main，显式 --base-ref 也必须校验其存在。"""
+
+    ref = DEFAULT_BASE_REF
     check = _git(root, "show-ref", "--verify", "--quiet", ref)
     if check.returncode != 0:
-        if requested is None:
-            raise CheckError(
-                "缺少固定基线 refs/remotes/origin/main；请先 git fetch origin，或显式 --base-ref "
-                "refs/remotes/... / 完整提交 SHA（禁止静默降级 main、同名 tag 或 HEAD；离线边界）"
-            )
+        raise CheckError(
+            "缺少固定主线 refs/remotes/origin/main；请先 git fetch origin 并确保本地主线存在"
+            "（显式 --base-ref 也需独立固定主线；不查询远端，离线边界；失败闭锁）"
+        )
+    sha = _git_text(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+    if not HEX_COMMIT_RE.fullmatch(sha):
+        raise CheckError("固定主线 refs/remotes/origin/main 解析异常（失败闭锁）")
+    return ref, sha
+
+
+def _resolve_base_ref(root: Path, requested: str | None) -> tuple[str, str]:
+    if requested is None:
+        return _resolve_fixed_main(root)
+    ref = requested.strip()
+    if not ref:
+        raise CheckError("--base-ref 不能为空")
+    if (
+        ref in {"HEAD", "@"}
+        or ref.startswith("HEAD")
+        or ref.startswith("-")
+        or any(token in ref for token in ("~", "^", "@{", "..", ":"))
+    ):
+        raise CheckError(
+            "--base-ref 禁止 HEAD/相对修订/含混参数伪造基线（离线边界）；"
+            "请使用固定 refs/remotes/... 或完整提交 SHA"
+        )
+    if HEX_COMMIT_RE.fullmatch(ref):
+        if set(ref) == {"0"}:
+            raise CheckError("--base-ref 不能使用全零 SHA（失败闭锁）")
+        resolved = _git_text(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+        if resolved != ref:
+            raise CheckError("--base-ref 完整 SHA 无法精确解析为提交（失败闭锁）")
+        return ref, ref
+    if not REMOTE_REF_RE.fullmatch(ref):
+        raise CheckError(
+            "--base-ref 只接受固定 refs/remotes/... 全限定引用或完整提交 SHA；"
+            "拒绝 main/同名 tag/本地分支/短名伪造主线（离线边界）"
+        )
+    check = _git(root, "show-ref", "--verify", "--quiet", ref)
+    if check.returncode != 0:
         raise CheckError(f"固定基线引用 {ref} 不存在（失败闭锁）")
     sha = _git_text(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
     return ref, sha
@@ -638,6 +646,8 @@ def _verify_unchanged(
     head_sha: str,
     base_ref: str,
     base_ref_sha: str,
+    main_ref: str,
+    main_sha: str,
     manifest_digest: str,
 ) -> None:
     current_ref_result = _git(root, "symbolic-ref", "-q", "HEAD")
@@ -649,6 +659,14 @@ def _verify_unchanged(
     current_head = _git_text(root, "rev-parse", "--verify", "HEAD")
     if current_head != head_sha:
         raise CheckError("检查期间 HEAD 提交发生变化（失败闭锁）")
+    main_check = _git(root, "show-ref", "--verify", "--quiet", main_ref)
+    if main_check.returncode != 0:
+        raise CheckError("检查期间固定本地主线引用消失（失败闭锁）")
+    current_main = _git_text(
+        root, "rev-parse", "--verify", "--end-of-options", f"{main_ref}^{{commit}}"
+    )
+    if current_main != main_sha:
+        raise CheckError("检查期间固定本地主线引用发生变化（失败闭锁）")
     _, current_digest = _staged_manifest(root, head_sha)
     if current_digest != manifest_digest:
         raise CheckError("检查期间暂存区发生变化（失败闭锁）")
@@ -676,17 +694,33 @@ def _collect_context(
             f"分支名 {branch!r} 不符合任务分支格式 <area>/<slug>（可含 Issue 编号；"
             "获准免 Issue 的轻量任务可用无编号 slug；小写字母/数字/._-）"
         )
-    base_ref, base_ref_sha = _resolve_base_ref(root, base_ref_arg)
+    main_ref, main_sha = _resolve_fixed_main(root)
+    if base_ref_arg is None:
+        base_ref, base_ref_sha = main_ref, main_sha
+    else:
+        base_ref, base_ref_sha = _resolve_base_ref(root, base_ref_arg)
     head_sha = _git_text(root, "rev-parse", "--verify", "HEAD")
-    merge_base_result = _git(root, "merge-base", head_sha, base_ref_sha)
-    if merge_base_result.returncode != 0:
-        raise CheckError(f"无法计算固定 HEAD 与基线 {base_ref} 的 merge-base（失败闭锁）")
-    base_sha = merge_base_result.stdout.decode("utf-8", errors="replace").strip()
-    if base_sha != base_ref_sha:
+    main_merge_result = _git(root, "merge-base", head_sha, main_sha)
+    if main_merge_result.returncode != 0:
+        raise CheckError(f"无法计算固定 HEAD 与固定本地主线 {main_ref} 的 merge-base（失败闭锁）")
+    main_merge_base = main_merge_result.stdout.decode("utf-8", errors="replace").strip()
+    if main_merge_base != main_sha:
         violations.append(
-            f"任务分支基线落后于 {base_ref}：merge-base={base_sha}，当前基线={base_ref_sha}；"
-            "请先同步最新主线并重新验证"
+            f"任务分支基线落后于固定本地主线 {main_ref}：merge-base={main_merge_base}，"
+            f"当前主线={main_sha}；显式 --base-ref 不能绕过主线祖先检查，请先同步最新主线并重新验证"
         )
+    if base_ref == main_ref and base_ref_sha == main_sha:
+        base_sha = main_merge_base
+    else:
+        merge_base_result = _git(root, "merge-base", head_sha, base_ref_sha)
+        if merge_base_result.returncode != 0:
+            raise CheckError(f"无法计算固定 HEAD 与基线 {base_ref} 的 merge-base（失败闭锁）")
+        base_sha = merge_base_result.stdout.decode("utf-8", errors="replace").strip()
+        if base_sha != base_ref_sha:
+            violations.append(
+                f"任务分支基线落后于 {base_ref}：merge-base={base_sha}，"
+                f"当前基线={base_ref_sha}；请先同步最新主线并重新验证"
+            )
     unmerged = _git_raw_fields(root, "ls-files", "-u", "-z")
     if unmerged:
         raise CheckError("暂存区存在未解决冲突 unmerged（失败闭锁）")
@@ -760,6 +794,8 @@ def _collect_context(
         head_sha=head_sha,
         base_ref=base_ref,
         base_ref_sha=base_ref_sha,
+        main_ref=main_ref,
+        main_sha=main_sha,
         manifest_digest=staged_manifest_digest,
     )
     return context, violations, sensitive_findings, large_files

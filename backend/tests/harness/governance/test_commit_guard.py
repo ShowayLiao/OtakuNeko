@@ -954,6 +954,122 @@ def test_negative_fixed_base_ref_no_fallback_or_forgery(tmp_path: Path) -> None:
     assert _snapshot(repo, env) == before
 
 
+def test_negative_explicit_base_cannot_bypass_fixed_main(tmp_path: Path) -> None:
+    repo, old_main, env = _init_repo(tmp_path / "stale", branch="main")
+    _git(repo, env, "switch", "-c", "feat/123-old-main")
+    _git(repo, env, "switch", "main")
+    (repo / "README.md").write_text("主线前移\n", encoding="utf-8")
+    _git(repo, env, "add", "README.md")
+    _git(repo, env, "commit", "-m", "docs: 主线前移示例")
+    new_main = _git(repo, env, "rev-parse", "HEAD").stdout.strip()
+    _git(repo, env, "update-ref", "refs/remotes/origin/main", new_main)
+    _git(repo, env, "update-ref", "refs/remotes/origin/old-main", old_main)
+    _git(repo, env, "switch", "feat/123-old-main")
+    _stage_file(repo, env, "docs/note.md", "基于旧主线暂存\n")
+
+    default_result = _run_checker(
+        repo, env, "--scope", "docs", "--message", "docs: 默认基线落后示例"
+    )
+    default_output = default_result.stdout + default_result.stderr
+    assert default_result.returncode == 1, default_output
+    assert "基线落后" in default_output
+    assert "结果：PASS" not in default_output
+
+    old_sha_result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "docs",
+        "--base-ref",
+        old_main,
+        "--message",
+        "docs: 显式旧SHA主线祖先示例",
+    )
+    old_sha_output = old_sha_result.stdout + old_sha_result.stderr
+    assert old_sha_result.returncode == 1, old_sha_output
+    assert "基线落后" in old_sha_output
+    assert "固定本地主线" in old_sha_output
+    assert "结果：PASS" not in old_sha_output
+
+    old_remote_result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "docs",
+        "--base-ref",
+        "refs/remotes/origin/old-main",
+        "--message",
+        "docs: 显式旧远端主线祖先示例",
+    )
+    old_remote_output = old_remote_result.stdout + old_remote_result.stderr
+    assert old_remote_result.returncode == 1, old_remote_output
+    assert "基线落后" in old_remote_output
+    assert "固定本地主线" in old_remote_output
+    assert "结果：PASS" not in old_remote_output
+
+    equal_repo, equal_base, equal_env = _init_repo(tmp_path / "equal")
+    _stage_file(equal_repo, equal_env, "docs/note.md", "主线等值暂存\n")
+    equal_result = _run_checker(
+        equal_repo,
+        equal_env,
+        "--scope",
+        "docs",
+        "--base-ref",
+        equal_base,
+        "--message",
+        "docs: 显式等值主线正例",
+    )
+    equal_output = equal_result.stdout + equal_result.stderr
+    assert equal_result.returncode == 0, equal_output
+    assert "结果：PASS" in equal_output
+
+    missing_repo, missing_base, missing_env = _init_repo(tmp_path / "missing", origin_main=False)
+    _stage_file(missing_repo, missing_env, "docs/note.md", "缺失主线暂存\n")
+    missing_result = _run_checker(
+        missing_repo,
+        missing_env,
+        "--scope",
+        "docs",
+        "--base-ref",
+        missing_base,
+        "--message",
+        "docs: 缺失主线显式基线拒绝",
+    )
+    missing_output = missing_result.stdout + missing_result.stderr
+    assert missing_result.returncode == 2, missing_output
+    assert "缺少固定主线" in missing_output
+    assert "refs/remotes/origin/main" in missing_output
+    assert "离线边界" in missing_output
+    assert "结果：PASS" not in missing_output
+
+
+def test_end_recheck_detects_fixed_main_advance(tmp_path: Path) -> None:
+    repo, base_sha, env = _init_repo(tmp_path, branch="feat/123-main-advance")
+    _stage_file(repo, env, "docs/note.md", "主线中途前移暂存\n")
+    module = _load_checker_module()
+    head_ref = "refs/heads/feat/123-main-advance"
+    head_sha = _git(repo, env, "rev-parse", "HEAD").stdout.strip()
+    _, manifest_digest = module._staged_manifest(repo, head_sha)
+    _git(repo, env, "switch", "main")
+    (repo / "README.md").write_text("主线再次前移\n", encoding="utf-8")
+    _git(repo, env, "add", "README.md")
+    _git(repo, env, "commit", "-m", "docs: 主线中途前移示例")
+    new_main = _git(repo, env, "rev-parse", "HEAD").stdout.strip()
+    _git(repo, env, "switch", "feat/123-main-advance")
+    _git(repo, env, "update-ref", "refs/remotes/origin/main", new_main)
+    with pytest.raises(module.CheckError, match="固定本地主线"):
+        module._verify_unchanged(
+            repo,
+            head_ref=head_ref,
+            head_sha=head_sha,
+            base_ref=base_sha,
+            base_ref_sha=base_sha,
+            main_ref="refs/remotes/origin/main",
+            main_sha=base_sha,
+            manifest_digest=manifest_digest,
+        )
+
+
 @pytest.mark.parametrize(
     "relative",
     (".ENV.LOCAL", "FOO.ENV", "DATA.SQLITE3", "DATA.SQLITE3-WAL", "DATA.DB-SHM", "CERT.PEM"),
@@ -1353,6 +1469,8 @@ def test_end_recheck_detects_index_change(monkeypatch) -> None:
             head_sha=oid,
             base_ref=oid,
             base_ref_sha=oid,
+            main_ref="refs/remotes/origin/main",
+            main_sha=oid,
             manifest_digest="0" * 64,
         )
 
@@ -1373,6 +1491,8 @@ def test_end_recheck_detects_branch_switch_at_same_sha(tmp_path: Path) -> None:
             head_sha=head_sha,
             base_ref="refs/remotes/origin/main",
             base_ref_sha=base_sha,
+            main_ref="refs/remotes/origin/main",
+            main_sha=base_sha,
             manifest_digest=manifest_digest,
         )
 
