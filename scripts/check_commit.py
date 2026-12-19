@@ -603,10 +603,12 @@ def _generic_assignment_values(line: bytes, *, structural: bool = False) -> list
 
 PYTHON_TYPE_SUFFIXES = (".py", ".pyi")
 TS_TYPE_SUFFIXES = (".ts", ".tsx", ".mts", ".cts")
-PY_TYPED_ASSIGN_RE = re.compile(r"^(?P<target>(?:self\.)?[A-Za-z_]\w*)\s*:\s*[^=]+?=(?!=)\s*(.*)$")
+PY_TYPED_ASSIGN_RE = re.compile(
+    r"^(?P<target>(?:self\.)?[A-Za-z_]\w*)\s*:\s*[^=]+?=(?!=)\s*(?P<rhs>.*)$"
+)
 TS_TYPED_ASSIGN_RE = re.compile(
     r"^(?:export\s+)?(?:declare\s+)?(?:(?:const|let|var)\s+)?"
-    r"(?P<target>[A-Za-z_$][\w$]*)\??\s*:\s*[^=]+?=(?!=)\s*(.*)$"
+    r"(?P<target>[A-Za-z_$][\w$]*)\??\s*:\s*[^=]+?=(?!=)\s*(?P<rhs>.*)$"
 )
 
 
@@ -686,7 +688,7 @@ def _typed_assignment_rhs(path: str, text: str) -> bytes | None:
             target = match.group("target").rsplit(".", 1)[-1]
             if not SENSITIVE_KEYWORD_RE.search(target):
                 return None
-            return match.group(2).strip().encode("utf-8")
+            return match.group("rhs").strip().encode("utf-8")
         return None
     if lowered_path.endswith(TS_TYPE_SUFFIXES):
         match = TS_TYPED_ASSIGN_RE.match(text)
@@ -694,11 +696,180 @@ def _typed_assignment_rhs(path: str, text: str) -> bytes | None:
             target = match.group("target")
             if not SENSITIVE_KEYWORD_RE.search(target):
                 return None
-            rhs = match.group(1).strip()
+            rhs = match.group("rhs").strip()
             if rhs.endswith(";"):
                 rhs = rhs[:-1].rstrip()
             return rhs.encode("utf-8")
     return None
+
+
+def _skip_quoted_bytes(line: bytes, pos: int) -> int:
+    quote = line[pos]
+    pos += 1
+    length = len(line)
+    while pos < length:
+        byte = line[pos]
+        if byte == 92 and pos + 1 < length:
+            pos += 2
+            continue
+        if byte == quote:
+            return pos + 1
+        pos += 1
+    return pos
+
+
+def _scan_annotation(line: bytes, start: int, language: str) -> tuple[int | None, int]:
+    """定位类型注解段的顶层赋值等号（若有）并返回段定界位置。"""
+
+    length = len(line)
+    pos = start
+    depth = 0
+    angle = 0
+    is_ts = language == "ts"
+    while pos < length:
+        byte = line[pos]
+        if byte in (34, 39) or (is_ts and byte == 96):
+            pos = _skip_quoted_bytes(line, pos)
+            continue
+        if byte == 35:
+            return None, pos
+        if byte in (40, 91, 123):
+            depth += 1
+            pos += 1
+            continue
+        if byte in (41, 93, 125):
+            if depth == 0:
+                return None, pos
+            depth -= 1
+            pos += 1
+            continue
+        if is_ts and byte == 47 and line[pos : pos + 2] == b"//":
+            return None, pos
+        if is_ts and byte == 60 and depth == 0:
+            angle += 1
+            pos += 1
+            continue
+        if is_ts and byte == 62 and depth == 0 and angle > 0:
+            angle -= 1
+            pos += 1
+            continue
+        if byte in (59, 44) and depth == 0 and angle == 0:
+            return None, pos
+        if byte == 61 and depth == 0 and angle == 0:
+            prev_byte = line[pos - 1 : pos] if pos > start else b""
+            next_byte = line[pos + 1 : pos + 2]
+            if next_byte not in (b"=", b">") and prev_byte not in (b"=", b"<", b">", b"!"):
+                return pos, pos
+        pos += 1
+    return None, pos
+
+
+TS_TYPE_SEGMENT_RE = re.compile(
+    r"^[A-Za-z_$][\w$]*(?:\s*<[^;{}]+>)?(?:\s*\[\])?"
+    r"(?:\s*[|&]\s*[A-Za-z_$][\w$]*(?:\s*<[^;{}]+>)?(?:\s*\[\])?)*$"
+)
+
+
+def _is_ts_type_segment(segment: bytes) -> bool:
+    try:
+        text = segment.decode("ascii").strip()
+    except UnicodeDecodeError:
+        return False
+    return bool(text and TS_TYPE_SEGMENT_RE.fullmatch(text))
+
+
+def _is_ts_decl_annotation_context(line: bytes, key_start: int) -> bool:
+    prefix = line[:key_start].decode("utf-8", errors="replace").strip()
+    if re.match(
+        r"^(?:export\s+)?(?:declare\s+)?(?:readonly\s+)?(?:const|let|var)$",
+        prefix,
+    ):
+        return True
+    return bool(
+        re.match(
+            r"^(?:export\s+)?(?:declare\s+)?(?:async\s+)?function\s+"
+            r"[A-Za-z_$][\w$]*\s*\([^)]*$",
+            prefix,
+        )
+    )
+
+
+def _skip_leading_spaces(line: bytes, pos: int) -> int:
+    length = len(line)
+    while pos < length and line[pos] in (32, 9):
+        pos += 1
+    return pos
+
+
+def _scan_structural_line(line: bytes, language: str, *, ts_class_context: bool = False) -> bool:
+    """逐项校验一行内的所有语法敏感赋值，不因占位或纯类型跳过其余赋值。"""
+
+    length = len(line)
+    pos = 0
+    while pos < length:
+        match = GENERIC_ASSIGNMENT.search(line, pos)
+        if match is None:
+            return False
+        matched = line[match.start() : match.end()]
+        sep = b":" if b":" in matched else b"="
+        if sep == b":":
+            eq, seg_end = _scan_annotation(line, match.end(), language)
+            if eq is not None:
+                rhs_pos = _skip_leading_spaces(line, eq + 1)
+                value, new_pos, keep_going = _assignment_value_at(line, rhs_pos, structural=True)
+                if not _is_typed_default_placeholder(value):
+                    return True
+                if not keep_going:
+                    return False
+                pos = new_pos if new_pos > match.start() else match.end()
+                continue
+            if language == "ts":
+                segment = line[match.end() : seg_end]
+                pure_allowed = _is_ts_decl_annotation_context(line, match.start())
+                if ts_class_context and b"=" not in line[: match.start()]:
+                    prefix_bytes = line[: match.start()]
+                    if b"return" not in prefix_bytes and (
+                        not prefix_bytes.rstrip().endswith(b"{") or b"class" in prefix_bytes
+                    ):
+                        pure_allowed = True
+                if pure_allowed and _is_ts_type_segment(segment):
+                    pos = seg_end
+                    if pos < length and line[pos : pos + 1] in (
+                        b";",
+                        b",",
+                        b")",
+                        b"]",
+                        b"}",
+                    ):
+                        pos += 1
+                    if pos <= match.start():
+                        pos = match.end()
+                    continue
+                value, new_pos, keep_going = _assignment_value_at(
+                    line, match.end(), structural=True
+                )
+                if not _is_typed_default_placeholder(value):
+                    return True
+            else:
+                pos = seg_end
+                if pos < length and line[pos : pos + 1] in (b";", b",", b")", b"]", b"}"):
+                    pos += 1
+                elif pos < length and line[pos : pos + 1] == b"#":
+                    return False
+                if pos <= match.start():
+                    pos = match.end()
+                continue
+            if not keep_going:
+                return False
+            pos = new_pos if new_pos > match.start() else match.end()
+            continue
+        value, new_pos, keep_going = _assignment_value_at(line, match.end(), structural=True)
+        if not _is_exact_placeholder(value):
+            return True
+        if not keep_going:
+            return False
+        pos = new_pos if new_pos > match.start() else match.end()
+    return False
 
 
 def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
@@ -718,54 +889,45 @@ def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
         if line.lstrip().startswith(b"#"):
             continue
         text = line.decode("utf-8", errors="replace").strip()
-        pure_type = False
-        typed_rhs: bytes | None = None
+        structural_hit = False
         if is_python:
-            if _is_python_pure_type_line(text):
-                pure_type = True
-            else:
-                typed_rhs = _typed_assignment_rhs(path, text)
+            structural_hit = _scan_structural_line(line, "py")
         elif is_ts:
-            if ts_block_kind is not None:
-                pure_type = True if ts_block_kind == "type" else _is_ts_type_property_line(text)
+            if ts_block_kind == "type":
                 ts_block_depth += _ts_brace_delta(text)
                 if ts_block_depth <= 0:
                     ts_block_kind = None
                     ts_block_depth = 0
-            else:
-                block_kind = _is_ts_type_block_start(text)
-                if block_kind is not None:
-                    pure_type = True
-                    ts_block_kind = block_kind
-                    ts_block_depth = max(0, _ts_brace_delta(text))
-                    if ts_block_depth == 0:
-                        ts_block_kind = None
-                elif _is_ts_type_alias_line(text) or _is_ts_pure_annotation_line(text):
-                    pure_type = True
-                else:
-                    typed_rhs = _typed_assignment_rhs(path, text)
-        if pure_type:
-            continue
-        if typed_rhs is not None:
-            value = _assignment_value_at(typed_rhs, 0, structural=True)[0]
-            if (
-                not _is_typed_default_placeholder(value)
-                and (
-                    line_number,
-                    "assignment-secret",
-                )
-                not in seen
-            ):
-                findings.append(SecretFinding(path, line_number, "assignment-secret"))
-                seen.add((line_number, "assignment-secret"))
-            continue
-        for value in _generic_assignment_values(line, structural=is_python or is_ts):
-            if _is_exact_placeholder(value):
                 continue
-            if (line_number, "assignment-secret") not in seen:
-                findings.append(SecretFinding(path, line_number, "assignment-secret"))
-                seen.add((line_number, "assignment-secret"))
-                break
+            block_kind = _is_ts_type_block_start(text)
+            if ts_block_kind is None and block_kind == "type":
+                ts_block_depth = max(0, _ts_brace_delta(text))
+                if ts_block_depth > 0:
+                    ts_block_kind = "type"
+                continue
+            if ts_block_kind is None and block_kind is None and _is_ts_type_alias_line(text):
+                continue
+            class_context = ts_block_kind == "class" or block_kind == "class"
+            header_line = False
+            if ts_block_kind is None and block_kind == "class":
+                ts_block_kind = "class"
+                ts_block_depth = max(0, _ts_brace_delta(text))
+                header_line = True
+            structural_hit = _scan_structural_line(line, "ts", ts_class_context=class_context)
+            if ts_block_kind == "class":
+                if not header_line:
+                    ts_block_depth += _ts_brace_delta(text)
+                if ts_block_depth <= 0:
+                    ts_block_kind = None
+                    ts_block_depth = 0
+        else:
+            for value in _generic_assignment_values(line):
+                if not _is_exact_placeholder(value):
+                    structural_hit = True
+                    break
+        if structural_hit and (line_number, "assignment-secret") not in seen:
+            findings.append(SecretFinding(path, line_number, "assignment-secret"))
+            seen.add((line_number, "assignment-secret"))
     return findings
 
 

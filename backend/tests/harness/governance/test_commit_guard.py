@@ -727,6 +727,10 @@ def _field(name: str, value: str, tail: str = "") -> str:
     return name + ": " + value + tail
 
 
+def _property_init(name: str, typ: str, value: str) -> str:
+    return name + ": " + typ + " = " + value + ";"
+
+
 def _sentinel(prefix: str) -> str:
     return prefix + "_" + "Z" * 32
 
@@ -1345,6 +1349,166 @@ def test_type_declarations_excluded_but_values_config_templates_and_high_confide
         assert f"types/config.py:{line_no} " not in config_py_output
     assert "real-password" not in config_py_output
     assert "real-token" not in config_py_output
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "expected_rc"),
+    (
+        ("password", '"dummy"', 0),
+        ("token", '"dummy"', 0),
+        ("password", '"fixture-only"', 1),
+        ("token", '"fixture-only"', 1),
+    ),
+)
+def test_ts_typed_assignment_four_cell_independent_validation(
+    tmp_path: Path, name: str, value: str, expected_rc: int
+) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch="docs/123-ts-four-cell")
+    line = "export " + _typed_assign(name, "string", value, ts=True)
+    _stage_file(repo, env, "types/sample.ts", line + "\n")
+    result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "types/sample.ts",
+        "--message",
+        "docs: 类型四格独立样例",
+    )
+    output = result.stdout + result.stderr
+    if expected_rc == 0:
+        assert result.returncode == 0, output
+        assert "敏感信息检测：PASS" in output
+        assert "结果：PASS" in output
+    else:
+        assert result.returncode == 1, output
+        assert "敏感信息检测：FAIL" in output
+        assert "types/sample.ts:1 " in output
+        assert "assignment-secret" in output
+    assert value.strip('"') not in output
+
+
+def test_ts_single_line_class_initializers_checked_per_assignment(
+    tmp_path: Path,
+) -> None:
+    cases = (
+        (
+            "class-dummy",
+            "export class Config { " + _property_init("token", "string", '"dummy"') + " }",
+            0,
+        ),
+        (
+            "class-fixture-only",
+            "export class Config { " + _property_init("token", "string", '"fixture-only"') + " }",
+            1,
+        ),
+        (
+            "class-two-fields",
+            "export class Config { "
+            + _property_init("token", "string", '"dummy"')
+            + " "
+            + _property_init("password", "string", '"fixture-only"')
+            + " }",
+            1,
+        ),
+        (
+            "class-pure",
+            "export class Config { " + _typed_line("token", "string") + "; }",
+            0,
+        ),
+    )
+    for label, line, expected_rc in cases:
+        repo, _base_sha, env = _init_repo(tmp_path / label, branch="docs/123-ts-class-line")
+        _stage_file(repo, env, "types/class-config.ts", line + "\n")
+        result = _run_checker(
+            repo,
+            env,
+            "--scope",
+            "types/class-config.ts",
+            "--message",
+            "docs: 单行类初始化样例",
+        )
+        output = result.stdout + result.stderr
+        if expected_rc == 0:
+            assert result.returncode == 0, (label, output)
+            assert "敏感信息检测：PASS" in output, (label, output)
+            assert "结果：PASS" in output, (label, output)
+        else:
+            assert result.returncode == 1, (label, output)
+            assert "敏感信息检测：FAIL" in output, (label, output)
+            assert "types/class-config.ts:1 " in output, (label, output)
+            assert "assignment-secret" in output, (label, output)
+        assert "fixture-only" not in output, (label, output)
+        assert '"dummy"' not in output, (label, output)
+
+
+def test_python_same_line_placeholder_does_not_skip_later_assignment(
+    tmp_path: Path,
+) -> None:
+    cases = (
+        (
+            "placeholder-then-assignment",
+            _typed_assign("token", "str", '"dummy"')
+            + "; "
+            + _env_line("password", '"fixture-only"'),
+            1,
+        ),
+        (
+            "placeholder-then-annotated",
+            _typed_assign("token", "str", '"dummy"')
+            + "; "
+            + _typed_assign("password", "str", '"fixture-only"'),
+            1,
+        ),
+        (
+            "reversed-assignment-then-placeholder",
+            _env_line("password", '"fixture-only"')
+            + "; "
+            + _typed_assign("token", "str", '"dummy"'),
+            1,
+        ),
+        (
+            "reversed-annotated-then-placeholder",
+            _typed_assign("password", "str", '"fixture-only"')
+            + "; "
+            + _typed_assign("token", "str", '"dummy"'),
+            1,
+        ),
+        (
+            "both-placeholders",
+            _typed_assign("token", "str", '"dummy"')
+            + "; "
+            + _typed_assign("password", "str", '"dummy"'),
+            0,
+        ),
+        (
+            "pure-annotation-then-assignment",
+            _typed_line("token", "str") + "; " + _env_line("password", '"fixture-only"'),
+            1,
+        ),
+    )
+    for label, line, expected_rc in cases:
+        repo, _base_sha, env = _init_repo(tmp_path / label, branch="docs/123-py-same-line")
+        _stage_file(repo, env, "types/sample.py", line + "\n")
+        result = _run_checker(
+            repo,
+            env,
+            "--scope",
+            "types/sample.py",
+            "--message",
+            "docs: Python 同行多赋值样例",
+        )
+        output = result.stdout + result.stderr
+        if expected_rc == 0:
+            assert result.returncode == 0, (label, output)
+            assert "敏感信息检测：PASS" in output, (label, output)
+            assert "结果：PASS" in output, (label, output)
+        else:
+            assert result.returncode == 1, (label, output)
+            assert "敏感信息检测：FAIL" in output, (label, output)
+            assert "types/sample.py:1 " in output, (label, output)
+            assert "assignment-secret" in output, (label, output)
+        assert "fixture-only" not in output, (label, output)
+        assert '"dummy"' not in output, (label, output)
 
 
 def test_trace_out_of_scope_and_sensitive_not_read(tmp_path: Path) -> None:
