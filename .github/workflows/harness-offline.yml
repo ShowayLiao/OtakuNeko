@@ -1,16 +1,10 @@
 name: harness-offline
 
 on:
-  pull_request:
-  push:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: harness-offline-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 defaults:
   run:
