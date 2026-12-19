@@ -26,9 +26,10 @@
   普通文件，拒绝链接与环境文件；
 - 敏感信息与大文件：按模块规范大小写不敏感拦截真实环境/凭据/数据库（含 WAL/SHM）路径；
   模板同样检查赋值（含 `SERVICE_API_KEY` 等），逐行遍历全部匹配，仅精确占位值放行；
-  TS/Python 纯类型声明按语法排除泛化赋值误报，带类型注解赋值仅校验右值；带值配置/
-  注解赋值、模板与高置信规则仍检查；被禁止/超阈值/删除/范围外内容不读取；发现仅给
-  路径、行号与规则名，不输出秘密值；
+  TS/Python 纯类型声明与注解按语法排除泛化赋值误报；TS 仅掩蔽实际类型段，跟踪嵌套
+  括号并忽略字符串/注释内括号，类型段闭合或分号后继续扫描同行其余语句（非完整编译
+  器）；Python/带类型注解赋值逐项校验实际右值；带值配置、模板与高置信规则仍检查；
+  被禁止/超阈值/删除/范围外内容不读取；发现仅给路径、行号与规则名，不输出秘密值；
 - 输出按模块验证建议与阶段 SHA 恢复说明（不写入对象库）。
 
 退出码：0 通过；1 检查不通过；2 用法或 Git 环境/读取故障（失败闭锁）。
@@ -615,104 +616,33 @@ def _generic_assignment_values(line: bytes, *, structural: bool = False) -> list
 
 PYTHON_TYPE_SUFFIXES = (".py", ".pyi")
 TS_TYPE_SUFFIXES = (".ts", ".tsx", ".mts", ".cts")
-PY_TYPED_ASSIGN_RE = re.compile(
-    r"^(?P<target>(?:self\.)?[A-Za-z_]\w*)\s*:\s*[^=]+?=(?!=)\s*(?P<rhs>.*)$"
-)
-TS_TYPED_ASSIGN_RE = re.compile(
-    r"^(?:export\s+)?(?:declare\s+)?(?:(?:const|let|var)\s+)?"
-    r"(?P<target>[A-Za-z_$][\w$]*)\??\s*:\s*[^=]+?=(?!=)\s*(?P<rhs>.*)$"
-)
 
 
-def _is_python_pure_type_line(text: str) -> bool:
-    if not text or text.startswith("#"):
-        return False
-    if re.match(r"^(?:self\.)?[A-Za-z_]\w*\s*:\s*[^=#]+(?:#.*)?$", text):
-        return True
-    return bool(
-        re.match(r"^(?:async\s+)?def\s+\w+\s*\(", text)
-        and "=" not in text
-        and not any(ch in text for ch in ('"', "'", "`"))
-    )
-
-
-def _ts_brace_delta(text: str) -> int:
-    return text.count("{") - text.count("}")
-
-
-def _is_ts_type_block_start(text: str) -> str | None:
-    if re.match(r"^(?:export\s+)?(?:declare\s+)?interface\s+[A-Za-z_$][\w$]*", text):
-        return "type"
-    if re.match(
-        r"^(?:export\s+)?(?:declare\s+)?type\s+[A-Za-z_$][\w$]*\s*(?:<[^>]*>)?\s*=\s*\{",
-        text,
-    ):
-        return "type"
-    if re.match(
-        r"^(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+[A-Za-z_$][\w$]*",
-        text,
-    ):
-        return "class"
-    return None
-
-
-def _is_ts_type_alias_line(text: str) -> bool:
+def _is_ts_class_start(text: str) -> bool:
     return bool(
         re.match(
-            r"^(?:export\s+)?(?:declare\s+)?type\s+[A-Za-z_$][\w$]*\s*(?:<[^>]*>)?\s*=",
+            r"^(?:export\s+)?(?:declare\s+)?(?:default\s+)?(?:abstract\s+)?class\s+"
+            r"[A-Za-z_$][\w$]*",
             text,
         )
     )
 
 
-def _is_ts_type_property_line(text: str) -> bool:
-    return bool(
-        re.match(
-            r"^(?:readonly\s+)?[A-Za-z_$][\w$]*\??\s*:\s*[^=;{}'\"`]+;?$",
-            text,
-        )
-    )
-
-
-def _is_ts_pure_annotation_line(text: str) -> bool:
-    if re.match(
-        r"^(?:export\s+)?(?:declare\s+)?(?:const|let|var)\s+"
-        r"[A-Za-z_$][\w$]*\??\s*:\s*[^=;{}'\"`]+;?$",
-        text,
-    ):
-        return True
-    return bool(
-        re.match(
-            r"^(?:export\s+)?(?:declare\s+)?(?:async\s+)?function\s+"
-            r"[A-Za-z_$][\w$]*\s*\(",
-            text,
-        )
-        and "=" not in text.split("{", 1)[0]
-        and not any(ch in text for ch in ('"', "'", "`"))
-    )
-
-
-def _typed_assignment_rhs(path: str, text: str) -> bytes | None:
-    lowered_path = path.lower()
-    if lowered_path.endswith(PYTHON_TYPE_SUFFIXES):
-        match = PY_TYPED_ASSIGN_RE.match(text)
-        if match is not None:
-            target = match.group("target").rsplit(".", 1)[-1]
-            if not SENSITIVE_KEYWORD_RE.search(target):
-                return None
-            return match.group("rhs").strip().encode("utf-8")
-        return None
-    if lowered_path.endswith(TS_TYPE_SUFFIXES):
-        match = TS_TYPED_ASSIGN_RE.match(text)
-        if match is not None:
-            target = match.group("target")
-            if not SENSITIVE_KEYWORD_RE.search(target):
-                return None
-            rhs = match.group("rhs").strip()
-            if rhs.endswith(";"):
-                rhs = rhs[:-1].rstrip()
-            return rhs.encode("utf-8")
-    return None
+def _ts_code_brace_delta(line: bytes) -> int:
+    delta = 0
+    pos = 0
+    length = len(line)
+    while pos < length:
+        byte = line[pos]
+        if byte in (34, 39, 96):
+            pos = _skip_quoted_bytes(line, pos)
+            continue
+        if byte == 123:
+            delta += 1
+        elif byte == 125:
+            delta -= 1
+        pos += 1
+    return delta
 
 
 def _skip_quoted_bytes(line: bytes, pos: int) -> int:
@@ -866,53 +796,214 @@ def _skip_leading_spaces(line: bytes, pos: int) -> int:
     return pos
 
 
-def _scan_ts_braces(line: bytes, initial_depth: int) -> tuple[int, int | None]:
-    """扫描一行 TS 花括号深度；返回（最终深度，闭合到 <=0 的位置）。"""
-
-    depth = initial_depth
-    pos = 0
-    length = len(line)
-    while pos < length:
-        byte = line[pos]
-        if byte in (34, 39, 96):
-            pos = _skip_quoted_bytes(line, pos)
-            continue
-        if byte == 47 and line[pos : pos + 2] == b"//":
-            break
-        if byte == 123:
-            depth += 1
-        elif byte == 125:
-            depth -= 1
-            if depth <= 0:
-                return depth, pos + 1
-        pos += 1
-    return depth, None
+def _is_ts_ident_byte(byte: int) -> bool:
+    return byte in (36, 95) or 48 <= byte <= 57 or 65 <= byte <= 90 or 97 <= byte <= 122
 
 
-def _find_ts_statement_semicolon(line: bytes) -> int | None:
-    depth = 0
-    pos = 0
-    length = len(line)
-    while pos < length:
-        byte = line[pos]
-        if byte in (34, 39, 96):
-            pos = _skip_quoted_bytes(line, pos)
-            continue
-        if byte == 47 and line[pos : pos + 2] == b"//":
+def _ts_type_decl_start(line: bytes, pos: int) -> str | None:
+    if pos > 0 and _is_ts_ident_byte(line[pos - 1]):
+        return None
+    if line.startswith(b"interface", pos):
+        after = pos + 9
+        if after < len(line) and _is_ts_ident_byte(line[after]):
             return None
-        if byte in (40, 91, 123):
-            depth += 1
-        elif byte in (41, 93, 125):
-            if depth > 0:
-                depth -= 1
-        elif byte == 59 and depth == 0:
-            return pos + 1
-        pos += 1
+        cursor = after
+        while cursor < len(line) and line[cursor] in (32, 9):
+            cursor += 1
+        if cursor >= len(line) or not _is_ts_ident_byte(line[cursor]):
+            return None
+        if 48 <= line[cursor] <= 57:
+            return None
+        return "interface"
+    if line.startswith(b"type", pos):
+        after = pos + 4
+        if after < len(line) and _is_ts_ident_byte(line[after]):
+            return None
+        cursor = after
+        while cursor < len(line) and line[cursor] in (32, 9):
+            cursor += 1
+        if cursor >= len(line) or not _is_ts_ident_byte(line[cursor]):
+            return None
+        if 48 <= line[cursor] <= 57:
+            return None
+        while cursor < len(line) and _is_ts_ident_byte(line[cursor]):
+            cursor += 1
+        angle = 0
+        while cursor < len(line):
+            byte = line[cursor]
+            if byte in (34, 39, 96):
+                cursor = _skip_quoted_bytes(line, cursor)
+                continue
+            if byte == 60:
+                angle += 1
+            elif byte == 62 and angle > 0:
+                angle -= 1
+            elif (
+                byte == 61
+                and angle == 0
+                and line[cursor + 1 : cursor + 2] != b">"
+                and line[cursor - 1 : cursor] not in (b"=", b"<", b">", b"!")
+            ):
+                return "type"
+            elif angle == 0 and (byte in (59, 123, 125) or byte == 44):
+                return None
+            cursor += 1
+        return None
     return None
 
 
-def _trim_ts_statement_start(segment: bytes) -> bytes:
-    return segment.lstrip(b" \t;,")
+def _ts_runtime_declaration_start(line: bytes) -> bool:
+    return bool(
+        re.match(
+            rb"^(?:export\s+)?(?:declare\s+)?(?:default\s+)?(?:async\s+)?"
+            rb"(?:const|let|var|function|class)\s+[A-Za-z_$][\w$]*",
+            line.lstrip(),
+        )
+    )
+
+
+def _mask_ts_comments(line: bytes, state: dict[str, object]) -> bytes:
+    out = bytearray(line)
+    length = len(line)
+    pos = 0
+    quote = state.get("quote")
+    while pos < length:
+        if state.get("comment"):
+            end = line.find(b"*/", pos)
+            if end < 0:
+                out[pos:] = b" " * (length - pos)
+                return bytes(out)
+            out[pos : end + 2] = b" " * (end + 2 - pos)
+            state["comment"] = False
+            pos = end + 2
+            continue
+        if quote is not None:
+            byte = line[pos]
+            if byte == 92 and pos + 1 < length:
+                pos += 2
+                continue
+            if byte == quote:
+                quote = None
+                state["quote"] = None
+                pos += 1
+                continue
+            pos += 1
+            continue
+        byte = line[pos]
+        if byte in (34, 39, 96):
+            quote = byte
+            state["quote"] = quote
+            pos += 1
+            continue
+        if byte == 47 and line[pos : pos + 2] == b"//":
+            out[pos:] = b" " * (length - pos)
+            break
+        if byte == 47 and line[pos : pos + 2] == b"/*":
+            out[pos : pos + 2] = b"  "
+            state["comment"] = True
+            pos += 2
+            continue
+        pos += 1
+    if quote is not None and quote != 96:
+        state["quote"] = None
+    return bytes(out)
+
+
+def _reset_ts_type_state(state: dict[str, object], mode: str | None = None) -> None:
+    state.update(
+        {
+            "mode": mode,
+            "brace": 0,
+            "paren": 0,
+            "bracket": 0,
+            "angle": 0,
+            "seen_brace": False,
+        }
+    )
+
+
+def _mask_ts_type_segments(line: bytes, state: dict[str, object]) -> bytes:
+    """仅掩蔽实际 TS 类型声明段；闭合或分号后继续保留同行其余代码。"""
+
+    length = len(line)
+    out = bytearray(line)
+    if state.get("mode") is not None and _ts_runtime_declaration_start(line):
+        _reset_ts_type_state(state)
+
+    def blank(start: int, end: int) -> None:
+        if end > start:
+            out[start:end] = b" " * (end - start)
+
+    pos = 0
+    while pos < length:
+        mode = state.get("mode")
+        if mode is not None:
+            byte = line[pos]
+            if byte in (34, 39, 96):
+                end_pos = _skip_quoted_bytes(line, pos)
+                blank(pos, end_pos)
+                pos = end_pos
+                continue
+            out[pos] = 32
+            if mode == "interface":
+                if byte == 123:
+                    state["seen_brace"] = True
+                    state["brace"] = int(state["brace"]) + 1
+                elif byte == 125 and state.get("seen_brace"):
+                    state["brace"] = int(state["brace"]) - 1
+                    if int(state["brace"]) == 0:
+                        _reset_ts_type_state(state)
+                        pos += 1
+                        continue
+            else:
+                if byte == 123:
+                    state["brace"] = int(state["brace"]) + 1
+                elif byte == 125:
+                    state["brace"] = max(0, int(state["brace"]) - 1)
+                elif byte == 40:
+                    state["paren"] = int(state["paren"]) + 1
+                elif byte == 41:
+                    state["paren"] = max(0, int(state["paren"]) - 1)
+                elif byte == 91:
+                    state["bracket"] = int(state["bracket"]) + 1
+                elif byte == 93:
+                    state["bracket"] = max(0, int(state["bracket"]) - 1)
+                elif byte == 60:
+                    state["angle"] = int(state["angle"]) + 1
+                elif byte == 62:
+                    state["angle"] = max(0, int(state["angle"]) - 1)
+                elif (
+                    byte == 59
+                    and int(state["brace"]) == 0
+                    and int(state["paren"]) == 0
+                    and int(state["bracket"]) == 0
+                    and int(state["angle"]) == 0
+                ):
+                    _reset_ts_type_state(state)
+                    pos += 1
+                    continue
+            pos += 1
+            continue
+        byte = line[pos]
+        if byte in (34, 39, 96):
+            pos = _skip_quoted_bytes(line, pos)
+            continue
+        decl_kind = _ts_type_decl_start(line, pos)
+        if decl_kind is not None:
+            _reset_ts_type_state(state, decl_kind)
+            continue
+        pos += 1
+    if (
+        state.get("mode") == "type"
+        and int(state["brace"]) == 0
+        and int(state["paren"]) == 0
+        and int(state["bracket"]) == 0
+        and int(state["angle"]) == 0
+    ):
+        trailing = line.rstrip()
+        if not trailing or trailing[-1:] not in (b"|", b"&", b"=", b",", b"(", b"[", b"<"):
+            _reset_ts_type_state(state)
+    return bytes(out)
 
 
 def _scan_structural_line(line: bytes, language: str, *, ts_class_context: bool = False) -> bool:
@@ -994,6 +1085,9 @@ def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
     is_ts = lowered_path.endswith(TS_TYPE_SUFFIXES)
     ts_block_kind: str | None = None
     ts_block_depth = 0
+    ts_comment_state: dict[str, object] = {"comment": False, "quote": None}
+    ts_type_state: dict[str, object] = {}
+    _reset_ts_type_state(ts_type_state)
     for line_number, line in enumerate(content.splitlines(), start=1):
         for rule, pattern in KNOWN_PATTERNS:
             for _match in pattern.finditer(line):
@@ -1002,56 +1096,28 @@ def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
                     seen.add((line_number, rule))
         if line.lstrip().startswith(b"#"):
             continue
-        text = line.decode("utf-8", errors="replace").strip()
         structural_hit = False
         if is_python:
             structural_hit = _scan_structural_line(line, "py")
         elif is_ts:
-            if ts_block_kind == "type":
-                new_depth, close_pos = _scan_ts_braces(line, ts_block_depth)
-                if close_pos is None:
-                    ts_block_depth = new_depth
-                    continue
-                ts_block_kind = None
-                ts_block_depth = 0
-                suffix = _trim_ts_statement_start(line[close_pos:])
-                if suffix:
-                    structural_hit = _scan_structural_line(suffix, "ts")
-            else:
-                block_kind = _is_ts_type_block_start(text)
-                if ts_block_kind is None and block_kind == "type":
-                    new_depth, close_pos = _scan_ts_braces(line, 0)
-                    if close_pos is None:
-                        ts_block_depth = max(0, new_depth)
-                        if ts_block_depth > 0:
-                            ts_block_kind = "type"
-                        continue
-                    suffix = _trim_ts_statement_start(line[close_pos:])
-                    if suffix:
-                        structural_hit = _scan_structural_line(suffix, "ts")
-                elif ts_block_kind is None and block_kind is None and _is_ts_type_alias_line(text):
-                    end_pos = _find_ts_statement_semicolon(line)
-                    if end_pos is None:
-                        continue
-                    suffix = _trim_ts_statement_start(line[end_pos:])
-                    if suffix:
-                        structural_hit = _scan_structural_line(suffix, "ts")
-                else:
-                    class_context = ts_block_kind == "class" or block_kind == "class"
-                    header_line = False
-                    if ts_block_kind is None and block_kind == "class":
-                        ts_block_kind = "class"
-                        ts_block_depth = max(0, _ts_brace_delta(text))
-                        header_line = True
-                    structural_hit = _scan_structural_line(
-                        line, "ts", ts_class_context=class_context
-                    )
-                    if ts_block_kind == "class":
-                        if not header_line:
-                            ts_block_depth += _ts_brace_delta(text)
-                        if ts_block_depth <= 0:
-                            ts_block_kind = None
-                            ts_block_depth = 0
+            masked = _mask_ts_type_segments(
+                _mask_ts_comments(line, ts_comment_state), ts_type_state
+            )
+            masked_text = masked.decode("utf-8", errors="replace").strip()
+            class_start = _is_ts_class_start(masked_text)
+            class_context = ts_block_kind == "class" or class_start
+            header_line = False
+            if ts_block_kind is None and class_start:
+                ts_block_kind = "class"
+                ts_block_depth = max(0, _ts_code_brace_delta(masked))
+                header_line = True
+            structural_hit = _scan_structural_line(masked, "ts", ts_class_context=class_context)
+            if ts_block_kind == "class":
+                if not header_line:
+                    ts_block_depth += _ts_code_brace_delta(masked)
+                if ts_block_depth <= 0:
+                    ts_block_kind = None
+                    ts_block_depth = 0
         else:
             for value in _generic_assignment_values(line):
                 if not _is_exact_placeholder(value):

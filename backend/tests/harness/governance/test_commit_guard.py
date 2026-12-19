@@ -1684,6 +1684,196 @@ def test_ts_type_declaration_same_line_trailing_assignment_checked(
         assert "dummy" not in output, (label, output)
 
 
+def test_ts_type_segment_boundary_checks_same_and_following_assignments(
+    tmp_path: Path,
+) -> None:
+    cases = (
+        (
+            "same-line-type-then-const",
+            _type_alias("T", "string")
+            + " "
+            + _typed_assign("password", "T", "fixture-only", ts=True)
+            + "\n",
+            1,
+        ),
+        (
+            "prompt-unclosed-type-then-const",
+            "type T = { marker: { };\n"
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            2,
+        ),
+        (
+            "balanced-type-then-const",
+            "type T = { marker: { } };\n"
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            2,
+        ),
+        (
+            "multiline-nested-type-then-const",
+            "type T = {\n  marker: { };\n};\n"
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            4,
+        ),
+        (
+            "interface-same-line-close-then-const",
+            "interface I { "
+            + _typed_line("token", "string")
+            + "; } "
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            1,
+        ),
+        (
+            "nested-interface-same-line-close-then-const",
+            "interface I { nested: { "
+            + _typed_line("token", "string")
+            + "; }; } "
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            1,
+        ),
+        (
+            "multiline-nested-interface-then-const",
+            "interface I {\n  nested: { "
+            + _typed_line("token", "string")
+            + "; };\n}\n"
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            4,
+        ),
+        (
+            "string-braces-in-type-then-const",
+            'type T = { marker: "}{"; other: string; }; '
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            1,
+        ),
+        (
+            "line-comment-brace-in-type-then-const",
+            "type T = { marker: string; // }\n  other: string;\n};\n"
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            4,
+        ),
+        (
+            "block-comment-brace-same-line-then-const",
+            "type T = { marker: string; /* } */ }; "
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            1,
+        ),
+        (
+            "multiline-block-comment-brace-in-type-then-const",
+            "type T = {\n  marker: string; /* } { */\n};\n"
+            + _typed_assign("password", "string", "fixture-only", ts=True)
+            + "\n",
+            4,
+        ),
+    )
+    for label, content, expected_line in cases:
+        repo, _base_sha, env = _init_repo(tmp_path / label, branch="docs/123-ts-segment-boundary")
+        _stage_file(repo, env, "types/sample.ts", content)
+        result = _run_checker(
+            repo,
+            env,
+            "--scope",
+            "types/sample.ts",
+            "--message",
+            "docs: TS 类型段边界反例",
+        )
+        output = result.stdout + result.stderr
+        assert result.returncode == 1, (label, output)
+        assert "敏感信息检测：FAIL" in output, (label, output)
+        assert f"types/sample.ts:{expected_line} " in output, (label, output)
+        assert "assignment-secret" in output, (label, output)
+        assert "fixture-only" not in output, (label, output)
+        assert "dummy" not in output, (label, output)
+
+
+def test_ts_type_segment_pure_and_placeholder_positive_controls(
+    tmp_path: Path,
+) -> None:
+    cases = (
+        (
+            "pure-nested-interface-with-string-comment-braces",
+            "interface I {\n  "
+            + _typed_line("token", "string")
+            + ';\n  nested: { marker: "{ }" /* } */ };\n}\n',
+        ),
+        (
+            "pure-type-alias-nested-string-comment-braces",
+            _type_alias("T", "string")
+            + '\ntype U = { marker: "{"; nested: { '
+            + _typed_line("token", "string")
+            + "; }; /* } */ };\n",
+        ),
+        (
+            "type-alias-then-placeholder",
+            _type_alias("T", "string")
+            + " "
+            + _typed_assign("password", "T", '"dummy"', ts=True)
+            + "\n",
+        ),
+        (
+            "interface-same-line-close-then-placeholder",
+            "interface I { "
+            + _typed_line("token", "string")
+            + "; } "
+            + _typed_assign("password", "string", '"dummy"', ts=True)
+            + "\n",
+        ),
+        (
+            "pure-inline-nested-type",
+            _type_alias("T", "{ marker: { " + _typed_line("token", "string") + "; } }") + "\n",
+        ),
+    )
+    for label, content in cases:
+        repo, _base_sha, env = _init_repo(tmp_path / label, branch="docs/123-ts-segment-positive")
+        _stage_file(repo, env, "types/sample.ts", content)
+        result = _run_checker(
+            repo,
+            env,
+            "--scope",
+            "types/sample.ts",
+            "--message",
+            "docs: TS 类型段正例",
+        )
+        output = result.stdout + result.stderr
+        assert result.returncode == 0, (label, output)
+        assert "敏感信息检测：PASS" in output, (label, output)
+        assert "assignment-secret" not in output, (label, output)
+        assert "fixture-only" not in output, (label, output)
+        assert "dummy" not in output, (label, output)
+
+
+def test_ts_type_segment_boundary_keeps_high_confidence_rules(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch="docs/123-ts-type-high-confidence")
+    content = (
+        _type_alias("T", "string")
+        + " "
+        + _typed_assign("password", "T", '"' + SYNTHETIC_SAMPLE + '"', ts=True)
+        + "\n"
+    )
+    _stage_file(repo, env, "types/sample.ts", content)
+    result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "types/sample.ts",
+        "--message",
+        "docs: TS 类型段后高置信规则",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert "敏感信息检测：FAIL" in output
+    assert "github-token" in output
+    assert "types/sample.ts:1 " in output
+    assert SYNTHETIC_SAMPLE not in output
+
+
 def test_trace_out_of_scope_and_sensitive_not_read(tmp_path: Path) -> None:
     sentinel = _sentinel("OUTSCOPE")
     repo, _base_sha, env = _init_repo(tmp_path / "scope")
@@ -2161,6 +2351,8 @@ def test_docs_document_commit_entry_and_manual_hook_only() -> None:
             "不作为暂存校验输入",
             "工作区 git diff",
             "TS/Python",
+            "实际类型段",
+            "继续扫描同行",
             "保护已有修改",
             "不输出秘密",
             "大文件",
