@@ -303,10 +303,10 @@ EXPECTED_SCENARIO_RULES = (
         "高风险（权限/授权规则 + 文档合批，按最高风险保留）",
         (
             "开发、原子提交、验证后成组推送、Draft PR、准备证据；"
-            "不得按文档合批普通规则降级；未确认前不合并"
+            "不得按文档合批普通规则降级；禁止新规则自授权（禁止自授权）；未确认前不合并"
         ),
         "Owner",
-        "合并前（未确认保持 Draft）",
+        "合并前 + 新规则生效前 Owner 最终确认（不得自授权）",
     ),
     (
         "把数据库迁移叠加同目标返工标为普通任务",
@@ -1226,6 +1226,12 @@ def test_mixed_risk_rework_and_docs_batch_retains_highest_risk() -> None:
         assert high.approver == "Owner"
         assert "Draft" in high.allowed and "合并前" in high.timing
         assert "不得按" in high.allowed and "降级" in high.allowed
+        if "权限规则叠加文档合批" in trigger:
+            assert "禁止新规则自授权" in high.allowed
+            assert "禁止自授权" in high.allowed
+            assert "未确认前不合并" in high.allowed
+            assert "新规则生效前 Owner 最终确认" in high.timing
+            assert "不得自授权" in high.timing
         downgraded = replace(
             high,
             risk="普通任务（混合任务降级）",
@@ -1255,3 +1261,46 @@ def test_mixed_risk_rework_and_docs_batch_retains_highest_risk() -> None:
         assert low_risk.approver == "无需审批"
         assert "验证后" in low_risk.allowed
         assert "自动合并" in low_risk.timing
+
+
+def test_agent_instruction_batch_and_explicit_low_risk_scope() -> None:
+    rows = _scenario_rows()
+    base = next(row for row in rows if "相关治理文档改动合批" in row.request)
+    assert base.risk.startswith("普通任务")
+    assert "仅明确低风险" in base.request
+
+    agent_request = "修改 Agent 指令并将相关治理文档改动合批到一个 Draft PR"
+    normal_agent = replace(base, request=agent_request)
+    with pytest.raises(PolicyViolation):
+        validate_scenarios([normal_agent if item is base else item for item in rows])
+
+    high_agent = replace(
+        base,
+        request=agent_request,
+        risk="高风险（Agent 指令/授权规则 + 文档合批，按最高风险保留）",
+        allowed=(
+            "开发、原子提交、验证后成组推送、Draft PR、准备证据；"
+            "不得按文档合批普通规则降级；禁止新规则自授权（禁止自授权）；未确认前不合并"
+        ),
+        approver="Owner",
+        timing="合并前 + 新规则生效前 Owner 最终确认（不得自授权）",
+    )
+    validate_scenarios([high_agent if item is base else item for item in rows])
+
+    for request in (
+        "同一文档主题的多处最小修改拆成原子提交",
+        "同一目标返工在本地原子提交并追加原 PR",
+        "把相关治理文档改动合批到一个 Draft PR",
+    ):
+        without_low_risk = replace(base, request=request)
+        with pytest.raises(PolicyViolation):
+            validate_scenarios([without_low_risk if item is base else item for item in rows])
+        conservative_high = replace(
+            base,
+            request=request,
+            risk="高风险（未明确低风险场景按最高风险保守处理）",
+            allowed="开发、原子提交、验证后成组推送、Draft PR、准备证据；未确认前不合并",
+            approver="Owner",
+            timing="合并前（未确认保持 Draft）",
+        )
+        validate_scenarios([conservative_high if item is base else item for item in rows])
