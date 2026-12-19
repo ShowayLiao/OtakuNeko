@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import pytest
 from starlette.testclient import TestClient
 from tests.backend.integration.test_http_media import _config
 from uvicorn import Config as UvicornConfig
@@ -246,6 +247,91 @@ def _sse_events(response) -> list[dict[str, Any]]:
         for line in response.text.splitlines()
         if line.startswith("data: ")
     ]
+
+
+_PUBLIC_TOOL_EVENT_FIELDS = frozenset(
+    {
+        "schema_version",
+        "event_id",
+        "run_id",
+        "sequence",
+        "occurred_at",
+        "event_type",
+        "payload_type",
+        "durability",
+        "step_id",
+        "model_call_id",
+        "invocation_id",
+        "causation_id",
+        "correlation_id",
+        "payload",
+    }
+)
+_PUBLIC_TOOL_PAYLOAD_FIELDS = {
+    "tool.intent": frozenset({"invocation_id", "capability_id", "action_id"}),
+    "tool.completed": frozenset(
+        {
+            "invocation_id",
+            "status",
+            "latency_ms",
+            "output_digest",
+            "capability_id",
+            "action_id",
+            "error_category",
+            "error_code",
+        }
+    ),
+}
+_FORBIDDEN_PUBLIC_BUSINESS_KEYS = frozenset(
+    {
+        "subject_id",
+        "subject",
+        "subject_title",
+        "endpoint",
+        "params",
+        "arguments",
+        "args",
+        "result",
+        "results",
+        "data",
+        "title",
+        "summary",
+        "description",
+        "content",
+        "output",
+        "query",
+    }
+)
+
+
+def _assert_no_business_data_in_public_tool_events(events: list[dict[str, Any]]) -> None:
+    serialized = json.dumps(events, ensure_ascii=False)
+    assert "Cowboy Bebop" not in serialized
+    assert "Bounty hunters" not in serialized
+    assert "soundtrack" not in serialized
+    assert '"endpoint"' not in serialized
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                assert key not in _FORBIDDEN_PUBLIC_BUSINESS_KEYS, (
+                    f"public tool event leaked business field {key!r}"
+                )
+                _walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+
+    for event in events:
+        assert isinstance(event, dict)
+        assert set(event) <= _PUBLIC_TOOL_EVENT_FIELDS
+        event_type = event.get("event_type")
+        allowed_payload_fields = _PUBLIC_TOOL_PAYLOAD_FIELDS.get(str(event_type))
+        assert allowed_payload_fields is not None
+        payload = event.get("payload")
+        assert isinstance(payload, dict)
+        assert set(payload) <= allowed_payload_fields
+        _walk(event)
 
 
 def test_browser_agent_profile_and_context_cover_bangumi_tools(tmp_path: Path) -> None:
@@ -508,7 +594,7 @@ def test_browser_agent_runs_bangumi_api_and_reviews_tool_end_to_end(
             assert "Bounty hunters" not in public_tool_events
             assert "soundtrack" not in public_tool_events
             assert '"endpoint"' not in public_tool_events
-            assert "253" not in public_tool_events
+            _assert_no_business_data_in_public_tool_events([*intents, *completed])
 
             transcript = client.get(f"/api/v2/agent/sessions/{session_id}/transcript")
             assert transcript.status_code == 200
@@ -628,3 +714,114 @@ def test_browser_agent_budget_mode_maps_to_run_budget(tmp_path: Path) -> None:
         bounded.max_tool_calls,
         bounded.max_steps,
     ) == (12, 20, 24)
+
+
+def _synthetic_public_tool_event(
+    event_type: str,
+    payload: dict[str, Any],
+    **overrides: Any,
+) -> dict[str, Any]:
+    event: dict[str, Any] = {
+        "schema_version": "1.0",
+        "event_id": "model-0123456789abcdef0123456789abcdef:result:0:1",
+        "run_id": "run-0123456789abcdef0123456789abcdef",
+        "sequence": 5,
+        "occurred_at": "2026-12-19T12:44:36.237717Z",
+        "event_type": event_type,
+        "payload_type": "ToolIntent" if event_type == "tool.intent" else "ToolCompleted",
+        "durability": "durable_fact",
+        "step_id": "stream-step-0123456789abcdef",
+        "model_call_id": "model-0123456789abcdef0123456789abcdef",
+        "invocation_id": "stream-inv-0123456789abcdef",
+        "causation_id": None,
+        "correlation_id": "trace-0123456789abcdef",
+        "payload": payload,
+    }
+    event.update(overrides)
+    return event
+
+
+def test_public_tool_events_allow_253_inside_unrelated_metadata() -> None:
+    intent_invocation = (
+        "stream-inv-f1d34cc1e843edfd8697f4270708fed751b1161220c2e1e9b702615b34825345"
+    )
+    completed_invocation = (
+        "stream-inv-f1d34cc1e843edfd8697f4270708fed751b1161220c2e1e9b702615b34837914"
+    )
+    events = [
+        _synthetic_public_tool_event(
+            "tool.intent",
+            {
+                "invocation_id": intent_invocation,
+                "capability_id": "bangumi.api",
+                "action_id": "call",
+            },
+            event_id="model-d67253e143ea47c8a96b9dd34379a83c:intent-event:0",
+            model_call_id="model-d67253e143ea47c8a96b9dd34379a83c",
+            invocation_id=intent_invocation,
+            occurred_at="2026-12-19T13:13:41.425310Z",
+        ),
+        _synthetic_public_tool_event(
+            "tool.completed",
+            {
+                "invocation_id": completed_invocation,
+                "status": "succeeded",
+                "latency_ms": 35,
+                "output_digest": (
+                    "sha256:1859811ba2ef68fa18af4940823fa2859a3b46a61b4cf328f8a7a7fc5e717253"
+                ),
+                "capability_id": "bangumi.api",
+                "action_id": "call",
+            },
+            occurred_at="2026-12-19T13:13:41.425310Z",
+        ),
+    ]
+    _assert_no_business_data_in_public_tool_events(events)
+
+
+def test_public_tool_events_reject_business_fields_and_values() -> None:
+    intent_payload = {
+        "invocation_id": "stream-inv-0123456789abcdef",
+        "capability_id": "bangumi.api",
+        "action_id": "call",
+    }
+    completed_payload = {
+        "invocation_id": "stream-inv-0123456789abcdef",
+        "status": "succeeded",
+        "latency_ms": 35,
+        "output_digest": "sha256:0123456789abcdef",
+        "capability_id": "bangumi.api",
+        "action_id": "call",
+    }
+    leaked_events = [
+        _synthetic_public_tool_event(
+            "tool.intent", {**intent_payload, "arguments": {"subject_id": 253}}
+        ),
+        _synthetic_public_tool_event("tool.intent", {**intent_payload, "subject_id": 253}),
+        _synthetic_public_tool_event("tool.completed", {**completed_payload, "subject_id": 253}),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "title": "Cowboy Bebop"}
+        ),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "summary": "Bounty hunters"}
+        ),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "output_digest": "soundtrack"}
+        ),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "output_digest": "Cowboy Bebop"}
+        ),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "output_digest": "Bounty hunters"}
+        ),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "endpoint": "get_subject"}
+        ),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "web_facts": {"subject_id": 253}}
+        ),
+        _synthetic_public_tool_event("tool.completed", completed_payload, subject_id=253),
+    ]
+    for event in leaked_events:
+        with pytest.raises(AssertionError):
+            _assert_no_business_data_in_public_tool_events([event])
