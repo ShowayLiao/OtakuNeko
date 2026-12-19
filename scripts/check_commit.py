@@ -25,12 +25,14 @@
   必须提供 `--message` 或 `--message-file`（无消息不得完整 PASS）；消息文件仅接受可信
   普通文件，拒绝链接与环境文件；
 - 敏感信息与大文件：按模块规范大小写不敏感拦截真实环境/凭据/数据库（含 WAL/SHM）路径；
-  模板同样检查赋值（含 `SERVICE_API_KEY` 等），逐行遍历全部匹配，仅精确占位值放行；
+  模板同样检查赋值（含 `SERVICE_API_KEY` 等），逐行遍历全部匹配，仅精确占位值放行
+  （Python 引号内字符串字面量占位可直接放行；同名裸名称须按绑定证明校验）；
   TS/Python 纯类型声明与注解按语法排除泛化赋值误报；TS 仅掩蔽实际类型段，跟踪嵌套
   括号并忽略字符串/注释内括号，类型段闭合或分号后继续扫描同行其余语句（非完整编译
   器）；Python 按完整暂存源码额外区分比较运算与赋值，仅已核实预算字段的整数关键字
   实参放行，敏感引用仅在同一暂存文件可证明唯一绑定、无重绑定、作用域可见且绑定为
-  合规占位时放行，无法证明即拒绝；Python/带类型注解赋值逐项校验实际右值；带值配置、
+  合规占位时放行，无法证明即拒绝；Python 引号内精确占位字面量与同名裸名称分别校验；
+  Python/带类型注解赋值逐项校验实际右值；带值配置、
   全文件、模板与高置信规则仍检查，同行后续赋值继续扫描；
   被禁止/超阈值/删除/范围外内容不读取；发现仅给路径、行号与规则名，不输出秘密值；
 - 输出按模块验证建议与阶段 SHA 恢复说明（不写入对象库）。
@@ -1008,6 +1010,78 @@ def _python_comparison_equals_position(line: bytes, match: re.Match[bytes]) -> i
     return eq_position
 
 
+PYTHON_STRING_PREFIXES = ("r", "u", "b", "br", "rb")
+
+
+def _is_python_placeholder_literal(
+    line: bytes,
+    value_position: int,
+    value: bytes,
+) -> bool:
+    """仅将引号内精确占位字符串视为字面量放行；同名裸名称不得走字面量捷径。"""
+
+    if value == b"":
+        return True
+    if value_position < 0 or value_position >= len(line):
+        return False
+    if line[value_position] in (34, 39):
+        return _is_exact_placeholder(value)
+    prefix_end = value_position
+    while (
+        prefix_end < len(line) and prefix_end - value_position < 2 and line[prefix_end] in b"rRuUbB"
+    ):
+        prefix_end += 1
+    prefix = line[value_position:prefix_end].lower()
+    if prefix.decode("ascii", errors="ignore") not in PYTHON_STRING_PREFIXES:
+        return False
+    if prefix_end >= len(line) or line[prefix_end] not in (34, 39):
+        return False
+    quote = line[prefix_end]
+    pos = prefix_end + 1
+    closed = False
+    while pos < len(line):
+        byte = line[pos]
+        if byte == 92 and pos + 1 < len(line):
+            pos += 2
+            continue
+        if byte == quote:
+            closed = True
+            pos += 1
+            break
+        pos += 1
+    if not closed:
+        return False
+    raw = line[value_position:pos]
+    if value != raw:
+        return False
+    try:
+        parsed = ast.literal_eval(raw.decode("utf-8"))
+    except (SyntaxError, ValueError, UnicodeDecodeError):
+        return False
+    if isinstance(parsed, bytes):
+        return _is_exact_placeholder(parsed)
+    if isinstance(parsed, str):
+        try:
+            return _is_exact_placeholder(parsed.encode("utf-8"))
+        except UnicodeEncodeError:
+            return False
+    return False
+
+
+def _is_python_typed_default_literal(
+    line: bytes,
+    value_position: int,
+    value: bytes,
+) -> bool:
+    if _is_python_placeholder_literal(line, value_position, value):
+        return True
+    return (
+        value.strip() == b"None"
+        and value_position >= 0
+        and line[value_position : value_position + 4] == b"None"
+    )
+
+
 def _is_python_placeholder_reference(
     value: bytes,
     value_position: int,
@@ -1462,7 +1536,11 @@ def _scan_structural_line(
             if eq is not None:
                 rhs_pos = _skip_leading_spaces(line, eq + 1)
                 value, new_pos, keep_going = _assignment_value_at(line, rhs_pos, structural=True)
-                if not _is_typed_default_placeholder(value) and not (
+                if language == "py":
+                    typed_default = _is_python_typed_default_literal(line, rhs_pos, value)
+                else:
+                    typed_default = _is_typed_default_placeholder(value)
+                if not typed_default and not (
                     language == "py"
                     and _is_python_placeholder_reference(value, rhs_pos, line_number, python_sites)
                 ):
@@ -1512,11 +1590,14 @@ def _scan_structural_line(
             pos = new_pos if new_pos > match.start() else match.end()
             continue
         rhs_pos = _skip_leading_spaces(line, match.end())
-        value, new_pos, keep_going = _assignment_value_at(line, match.end(), structural=True)
-        if not _is_exact_placeholder(value) and not (
-            language == "py"
-            and _is_python_placeholder_reference(value, rhs_pos, line_number, python_sites)
-        ):
+        value, new_pos, keep_going = _assignment_value_at(line, rhs_pos, structural=True)
+        if language == "py":
+            placeholder_literal = _is_python_placeholder_literal(line, rhs_pos, value)
+            if not placeholder_literal and not _is_python_placeholder_reference(
+                value, rhs_pos, line_number, python_sites
+            ):
+                return True
+        elif not _is_exact_placeholder(value):
             return True
         if not keep_going:
             return False
