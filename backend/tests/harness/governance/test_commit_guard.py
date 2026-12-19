@@ -468,6 +468,50 @@ def test_negative_main_and_bad_branch_rejected(tmp_path: Path) -> None:
     assert "任务分支格式" in bad_output
 
 
+def test_negative_main_master_tag_ambiguity_and_normal_task_branch(tmp_path: Path) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch="main")
+    _stage_file(repo, env, "docs/note.md", "主分支同名标签暂存\n")
+    _git(repo, env, "tag", "main")
+    main_result = _run_checker(
+        repo, env, "--scope", "docs", "--message", "docs: 主分支同名标签拒绝示例"
+    )
+    main_output = main_result.stdout + main_result.stderr
+    assert main_result.returncode == 1, main_output
+    assert "禁止直接在 main" in main_output
+    assert "结果：PASS" not in main_output
+
+    _git(repo, env, "switch", "-c", "feat/123-tag-safe")
+    _git(repo, env, "tag", "feat/123-tag-safe")
+    task_result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "docs",
+        "--message",
+        "docs: 正常任务分支同名标签保留示例",
+    )
+    task_output = task_result.stdout + task_result.stderr
+    assert task_result.returncode == 0, task_output
+    assert "结果：PASS" in task_output
+    assert "feat/123-tag-safe" in task_output
+
+    _git(repo, env, "branch", "master", "HEAD")
+    _git(repo, env, "switch", "master")
+    _git(repo, env, "tag", "master")
+    master_result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "docs",
+        "--message",
+        "docs: master 同名标签拒绝示例",
+    )
+    master_output = master_result.stdout + master_result.stderr
+    assert master_result.returncode == 1, master_output
+    assert "禁止直接在 master" in master_output
+    assert "结果：PASS" not in master_output
+
+
 def test_negative_detached_head_and_stale_baseline_rejected(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path)
     _stage_file(repo, env, "docs/note.md", "暂存文档\n")
@@ -1138,6 +1182,10 @@ def test_end_recheck_detects_index_change(monkeypatch) -> None:
     raw = f":000000 100644 {zero} {oid} A\0docs/a.md\0".encode()
 
     def fake_git(*args, **_kwargs):
+        if len(args) > 1 and args[1] == "symbolic-ref":
+            return subprocess.CompletedProcess(
+                args=[], returncode=0, stdout=b"refs/heads/feat/123-test\n", stderr=b""
+            )
         if len(args) > 1 and args[1] == "rev-parse":
             return subprocess.CompletedProcess(
                 args=[], returncode=0, stdout=(oid + "\n").encode(), stderr=b""
@@ -1148,10 +1196,31 @@ def test_end_recheck_detects_index_change(monkeypatch) -> None:
     with pytest.raises(module.CheckError, match="暂存区发生变化"):
         module._verify_unchanged(
             Path("/unused"),
+            head_ref="refs/heads/feat/123-test",
             head_sha=oid,
             base_ref=oid,
             base_ref_sha=oid,
             manifest_digest="0" * 64,
+        )
+
+
+def test_end_recheck_detects_branch_switch_at_same_sha(tmp_path: Path) -> None:
+    repo, base_sha, env = _init_repo(tmp_path, branch="feat/123-switch-a")
+    _stage_file(repo, env, "docs/note.md", "同 SHA 换分支暂存\n")
+    _git(repo, env, "branch", "feat/123-switch-b", "HEAD")
+    module = _load_checker_module()
+    head_ref = "refs/heads/feat/123-switch-a"
+    head_sha = _git(repo, env, "rev-parse", "HEAD").stdout.strip()
+    _, manifest_digest = module._staged_manifest(repo, head_sha)
+    _git(repo, env, "switch", "feat/123-switch-b")
+    with pytest.raises(module.CheckError, match="分支引用发生变化"):
+        module._verify_unchanged(
+            repo,
+            head_ref=head_ref,
+            head_sha=head_sha,
+            base_ref="refs/remotes/origin/main",
+            base_ref_sha=base_sha,
+            manifest_digest=manifest_digest,
         )
 
 

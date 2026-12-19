@@ -234,6 +234,20 @@ def _resolve_repo_root() -> Path:
     return Path(result.stdout.decode("utf-8", errors="replace").strip())
 
 
+def _resolve_head_ref(root: Path) -> tuple[str, str]:
+    """读取完整 refs/heads/ 引用并精确去前缀，避免同名标签下的歧义短名。"""
+
+    result = _git(root, "symbolic-ref", "-q", "HEAD")
+    if result.returncode != 0:
+        raise CheckError("detached HEAD：请在获授权的任务分支提交")
+    head_ref = result.stdout.decode("utf-8", errors="replace").strip()
+    prefix = "refs/heads/"
+    if not head_ref.startswith(prefix) or head_ref == prefix:
+        raise CheckError("HEAD 未指向完整 refs/heads/ 任务分支（失败闭锁）")
+    branch = head_ref.removeprefix(prefix)
+    return head_ref, branch
+
+
 def _resolve_base_ref(root: Path, requested: str | None) -> tuple[str, str]:
     if requested is None:
         ref = DEFAULT_BASE_REF
@@ -549,14 +563,21 @@ def _module_suggestions(paths: tuple[str, ...]) -> list[str]:
 def _verify_unchanged(
     root: Path,
     *,
+    head_ref: str,
     head_sha: str,
     base_ref: str,
     base_ref_sha: str,
     manifest_digest: str,
 ) -> None:
+    current_ref_result = _git(root, "symbolic-ref", "-q", "HEAD")
+    if current_ref_result.returncode != 0:
+        raise CheckError("检查期间 HEAD 不再指向任务分支（失败闭锁）")
+    current_ref = current_ref_result.stdout.decode("utf-8", errors="replace").strip()
+    if current_ref != head_ref:
+        raise CheckError("检查期间 HEAD 分支引用发生变化（失败闭锁）")
     current_head = _git_text(root, "rev-parse", "--verify", "HEAD")
     if current_head != head_sha:
-        raise CheckError("检查期间 HEAD 发生变化（失败闭锁）")
+        raise CheckError("检查期间 HEAD 提交发生变化（失败闭锁）")
     _, current_digest = _staged_manifest(root, head_sha)
     if current_digest != manifest_digest:
         raise CheckError("检查期间暂存区发生变化（失败闭锁）")
@@ -575,10 +596,7 @@ def _collect_context(
     scope_raw: list[str], base_ref_arg: str | None, max_file_bytes: int
 ) -> tuple[Context, list[str], list[SecretFinding], list[str]]:
     root = _resolve_repo_root()
-    branch_result = _git(root, "symbolic-ref", "--short", "-q", "HEAD")
-    if branch_result.returncode != 0:
-        raise CheckError("detached HEAD：请在获授权的任务分支提交")
-    branch = branch_result.stdout.decode("utf-8", errors="replace").strip()
+    head_ref, branch = _resolve_head_ref(root)
     violations: list[str] = []
     if branch in {"main", "master"}:
         violations.append(f"禁止直接在 {branch} 上提交；请在任务分支提交")
@@ -667,6 +685,7 @@ def _collect_context(
         sensitive_findings.extend(_scan_secret_text(entry.path, content_result.stdout))
     _verify_unchanged(
         root,
+        head_ref=head_ref,
         head_sha=head_sha,
         base_ref=base_ref,
         base_ref_sha=base_ref_sha,
