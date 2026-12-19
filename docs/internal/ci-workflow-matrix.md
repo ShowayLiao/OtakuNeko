@@ -1,0 +1,61 @@
+# CI 去重事件矩阵与覆盖清单
+
+`ci`（`.github/workflows/ci.yml`）是唯一直接监听事件的 CI 入口；`frontend-quality.yml`、`business-offline.yml`、`harness-offline.yml` 改为 `workflow_call` 可复用工作流，保留全部门禁命令、超时、只读权限与禁止 secrets/continue-on-error/upload-artifact 的约束。范围判定与汇总判定位于 `scripts/ci_gate.py`（仅标准库），回归测试位于 `backend/tests/harness/governance/test_ci_dedup.py` 与 `backend/tests/harness/contracts/test_batch06_workflow.py`。
+
+## 事件矩阵
+
+| 事件 / 条件 | 模式 | 运行 job | 上报的汇总检查 |
+| --- | --- | --- | --- |
+| `push` 到 `main` | full | 六项既有 job | `CI required summary` |
+| `push` tag（`refs/tags/**`） | full | 六项既有 job | `CI required summary` |
+| `push` 其他分支 | lightweight | `Governance static checks`（`pytest tests/harness/governance -q`） | `CI lightweight summary` |
+| `pull_request` 且 `draft=true`（`opened`、`synchronize`、`reopened`、`converted_to_draft`） | draft | 按变更范围选择子集；未知、多范围、检测失败→全量六项 | `CI draft scope summary` |
+| `pull_request` 且 `draft=false`（`opened`、`synchronize`、`reopened`、`ready_for_review`） | full | 六项既有 job | `CI required summary` |
+| `merge_group` | full | 六项既有 job | `CI required summary` |
+| `workflow_dispatch` | full | 六项既有 job | `CI required summary` |
+
+- 不监听 `edited`，避免修改标题/正文时用同 SHA 的绿色汇总覆盖失败或必需状态。
+- `pull_request` 校验默认 merge ref（`refs/pull/<n>/merge`，PR 合并结果），不把 checkout 改成 head SHA。
+- 轻量、Draft、全量使用三个独立汇总名；`CI required summary` 只用于全量门禁，Draft 转 Ready 的同一 SHA 下旧 Draft 绿色汇总不满足必需检查。
+
+## Draft 范围映射（fail-closed）
+
+| 变更路径 | 期望组件 |
+| --- | --- |
+| `*.md`、`docs/**`、`.agents/**`、`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`README.md`、`ARCHITECTURE.md`、`CONTRACTS.md`、`.github/ISSUE_TEMPLATE/**`、`.github/PULL_REQUEST_TEMPLATE.md`、`backend/tests/harness/governance/**` | 治理静态 job |
+| `frontend/**` | 前端 lint/typecheck/unit/build + 离线 Playwright + Inspector |
+| `run-inspector/**` | Inspector |
+| `backend/src/otakuneko_*`、`backend/business/**`、`backend/migrations/**`、`backend/tests/backend/**`、`backend/scripts/check_backend.py` | Batch11-B（PostgreSQL） |
+| `backend/src/harness_*`、`backend/tests/harness/**`（governance 除外）、`backend/scripts/check.py`、`backend/scripts/batches.json`、`backend/scripts/evaluate.py`、`benchmarks/**`、`backend/benchmarks/**`、`backend/benchmark/**`、`backend/evals/**` | CCO-R1.2 + C5 |
+| `.github/**`（模板除外）、`backend/pyproject.toml`、`backend/uv.lock`、`scripts/**`、任何未映射路径、多个范围家族同时命中、空文件列表之外的非法输入、git diff 失败/超时、超过 5000 个文件、超过 1 MB 输出 | 全量六项 job |
+
+## 固定汇总检查语义
+
+- 三个汇总 job 均 `needs: [scope, governance, frontend, harness, business]` 且 `if: always() && ...`，因此即使上游失败、跳过或取消也会上报。
+- 汇总通过 GitHub API 读取当前 run 的逐个 job 结果，核对六个组件 job 与治理 job 的名称和结论，防止可复用工作流整体成功掩盖内部跳过。
+- 期望项必须为 `success`；缺失、`skipped`、`failure`、`cancelled`、`timed_out`、`neutral` 一律阻断。
+- 非期望项也不得出现 `failure`/`cancelled` 等失败结论；任何仍在 `pending` 的 job 阻断。
+- `scope` job 结果必须成功，输出的 `mode`、`summary_kind` 与各范围标志必须与事件分类和允许的集合一致，否则阻断；jobs API 的 `total_count` 大于返回条数时阻断。
+- 汇总 job 仅有 `actions: read` 与 `contents: read`；不使用 secrets、`continue-on-error` 或 `|| true`。
+
+## 并发与取消
+
+- `group: ${{ github.workflow }}-${{ github.ref }}-${{ (main 或 tag) && github.run_id || 'shared' }}`。
+- PR、功能分支与 `merge_group` 使用共享组并 `cancel-in-progress: true`，按工作流与 PR/ref 取消过期运行。
+- `main` 与 tag 组的名字带 `github.run_id` 且 `cancel-in-progress: false`，不会替换待运行任务，也不会让后一次合并取消前一次主线集成回归。
+
+## 覆盖清单
+
+| 原有门禁 | 新触发与覆盖 |
+| --- | --- |
+| 前端 lint/typecheck/unit/build | Draft `frontend/**`；Ready/`merge_group`/main/tag/`workflow_dispatch` 全量 |
+| 前端离线 Playwright | 同上 |
+| Inspector 构建/单测/浏览器 | Draft `frontend/**` 与 `run-inspector/**`；全量事件 |
+| Batch11-B 真实 PostgreSQL | Draft 业务后端路径；全量事件 |
+| CCO-R1.2 累计门禁 | Draft harness 路径；Ready/`merge_group`/main/tag/`workflow_dispatch` 全量 |
+| C5 context quality | 同上 |
+| 治理静态回归 | 功能分支 push 轻量；Draft 文档/治理路径；全量事件由 CCO-R1.2 的 `pytest tests/harness` 覆盖 |
+
+## 负例与验收
+
+`backend/tests/harness/governance/test_ci_dedup.py` 覆盖：事件矩阵、路径映射正负例、多范围与未知路径升级全量、git 失败升级全量、汇总期望缺失/跳过/失败/取消/未完成/非法 Draft 子集/非法范围输出/API 不完整、scope 或 caller 失败、内部跳过不被整体成功掩盖、CLI 退出码、workflow 静态约束（触发事件、并发、独立汇总命名、`always()`、逐项核对、最小权限、无 secrets/失败掩蔽）。真实 Actions 事件矩阵与同变更前后作业数/运行分钟数对比在交付 PR 中记录。
