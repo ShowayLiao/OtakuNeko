@@ -210,7 +210,7 @@ jobs:
   required-summary:
     name: "${{ (((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))) && 'CI required summary' || format('CI summary (non-gate: {0})', github.event_name)) }}"
     needs: [scope, governance, frontend, harness, business]
-    if: always() && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))))
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -221,14 +221,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Fetch current run jobs
-        run: |
-          curl --fail --silent --show-error \
-            -H "Authorization: Bearer ${{ github.token }}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
-            > "$RUNNER_TEMP/ci-jobs.json"
 
       - name: Evaluate required summary
         env:
@@ -249,4 +241,15 @@ jobs:
           NEEDS_FRONTEND_RESULT: ${{ needs.frontend.result }}
           NEEDS_HARNESS_RESULT: ${{ needs.harness.result }}
           NEEDS_BUSINESS_RESULT: ${{ needs.business.result }}
-        run: python3 scripts/ci_gate.py summary --kind required --jobs-file "$RUNNER_TEMP/ci-jobs.json"
+        run: |
+          ACTIVE="${{ ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))) }}"
+          if [ "$ACTIVE" != "true" ]; then
+            echo "CI required summary is only reported on full-gate events; skipping evaluation."
+            exit 0
+          fi
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
+            > "$RUNNER_TEMP/ci-jobs.json"
+          python3 scripts/ci_gate.py summary --kind required --jobs-file "$RUNNER_TEMP/ci-jobs.json"

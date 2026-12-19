@@ -309,7 +309,7 @@ def test_summary_lightweight_and_draft_docs_success(gate) -> None:
                 "Governance static checks": "success",
                 "CI scope": "success",
                 "CI lightweight summary": "",
-                "CI summary (non-gate: push)": "skipped",
+                "CI summary (non-gate: push)": "success",
             }
         ),
     )
@@ -339,7 +339,7 @@ def test_summary_lightweight_and_draft_docs_success(gate) -> None:
                 _api_job_name("C5 offline context quality"): "skipped",
                 "CI scope": "success",
                 "CI draft scope summary": "",
-                "CI summary (non-gate: pull_request)": "skipped",
+                "CI summary (non-gate: pull_request)": "success",
             }
         ),
     )
@@ -601,7 +601,8 @@ def test_ci_workflow_static_contract(gate) -> None:
     assert ci.count(full_gate_predicate) == 2
     assert gate.NON_GATE_SUMMARY_PREFIX == "CI summary (non-gate:"
     assert ci.count("needs: [scope, governance, frontend, harness, business]") == 3
-    assert ci.count("if: always() &&") == 3
+    assert ci.count("if: always() &&") == 2
+    assert ("    needs: [scope, governance, frontend, harness, business]\n    if: always()\n") in ci
     assert "python3 scripts/ci_gate.py summary --kind lightweight" in ci
     assert "python3 scripts/ci_gate.py summary --kind draft" in ci
     assert "python3 scripts/ci_gate.py summary --kind required" in ci

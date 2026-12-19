@@ -17,7 +17,7 @@
 - 不监听 `edited`，避免修改标题/正文时用同 SHA 的绿色汇总覆盖失败或必需状态。
 - `pull_request` 校验默认 merge ref（`refs/pull/<n>/merge`，PR 合并结果），不把 checkout 改成 head SHA。
 - 轻量、Draft、全量使用三个独立汇总名；`CI required summary` 只用于全量门禁，Draft 转 Ready 的同一 SHA 下旧 Draft 绿色汇总不满足必需检查。
-- `CI required summary` 只在全量门禁事件（Ready PR、`merge_group`、`main` push、tag、`workflow_dispatch`）上作为活跃 job 名上报；其他事件该 job 被跳过时使用 `CI summary (non-gate: <event>)` 动态名，连 skipped 也不占用固定必需检查名。
+- `CI required summary` 只在全量门禁事件（Ready PR、`merge_group`、`main` push、tag、`workflow_dispatch`）上作为活跃 job 名上报；其他事件该 job 以 `CI summary (non-gate: <event>)` 动态名运行空操作步骤，连 skipped 也不占用固定必需检查名。
 
 ## Draft 范围映射（fail-closed）
 
