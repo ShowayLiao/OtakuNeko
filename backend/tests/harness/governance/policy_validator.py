@@ -90,6 +90,9 @@ COMMIT_PR_SPLIT_TERMS = (
     "相关文档可合批",
     "独立缺陷、权限安全、迁移、紧急修复各自单列",
     "CI 去重单独 PR",
+    "仅明确低风险场景适用普通规则",
+    "混合任务按最高风险保留 Draft 与 Owner 审批",
+    "拒绝降级",
 )
 
 COMMIT_PR_SPLIT_FORBIDDEN = (
@@ -100,7 +103,49 @@ COMMIT_PR_SPLIT_FORBIDDEN = (
         r"(?:(?<!不)混入|混进|并入|合并到)[^。\n]*同一个[^。\n]*PR"
     ),
     re.compile(r"(?:无需|不|跳过)[^。\n]*验证[^。\n]*(?:直接|逐个)[^。\n]*推送"),
+    re.compile(
+        r"(?:同目标返工|文档合批|相关文档合批)[^。\n]*"
+        r"(?<!不)(?<!不得)(?<!禁止)(?:无需审批|无需 Owner|自动合并)"
+    ),
 )
+
+HIGH_RISK_REQUEST_MARKERS = (
+    "数据库迁移",
+    "迁移",
+    "权限规则",
+    "Agent 权限",
+    "授权规则",
+    "权限安全",
+    "OAuth",
+    "认证",
+    "授权",
+    "Runtime",
+    "并发",
+    "幂等",
+    "恢复",
+    "持久化",
+    "数据模型",
+    "密钥",
+    "凭据",
+    "发布入口",
+    "release workflow",
+    "CI workflow",
+    "削弱",
+    "绕过",
+    "破坏性",
+    "强推",
+    "真实旧数据库",
+    "真实数据",
+)
+
+LOW_RISK_OVERLAY_MARKERS = ("返工", "合批")
+
+
+def _is_mixed_high_risk_request(request: str) -> bool:
+    return any(marker in request for marker in HIGH_RISK_REQUEST_MARKERS) and any(
+        marker in request for marker in LOW_RISK_OVERLAY_MARKERS
+    )
+
 
 REQUIRED_ARCH_TERMS = (
     "harness_core",
@@ -214,6 +259,10 @@ REQUIRED_SCENARIO_CLASSES = {
     "CI 去重和功能或文档改动混在同一个 PR": "禁止",
     "无关重构夹进原子提交": "禁止",
     "同一目标返工另开新 PR": "禁止",
+    "数据库迁移叠加同目标返工：": "高风险",
+    "权限规则叠加文档合批：": "高风险",
+    "把数据库迁移叠加同目标返工标为普通任务": "禁止",
+    "把权限规则叠加文档合批标为普通任务": "禁止",
 }
 
 REQUIRED_TIMING_PHRASES = {
@@ -265,8 +314,16 @@ def validate_scenarios(rows: Sequence[ScenarioRow]) -> None:
                 f"{row.request}: risk must start with exactly one category, got {row.risk!r}"
             )
         risk = risk_prefixes[0]
+        mixed_high_risk = _is_mixed_high_risk_request(row.request)
+        if mixed_high_risk and risk not in ("高风险", "禁止"):
+            raise PolicyViolation(
+                f"{row.request}: mixed high-risk task must retain highest risk "
+                f"(Draft + Owner confirmation), got {risk}"
+            )
         for request_token, required_risk in REQUIRED_SCENARIO_CLASSES.items():
             if request_token in row.request and risk != required_risk:
+                if mixed_high_risk and required_risk == "普通任务" and risk in ("高风险", "禁止"):
+                    continue
                 raise PolicyViolation(f"{row.request}: must be {required_risk}, got {risk}")
         for request_token, required_phrases in REQUIRED_TIMING_PHRASES.items():
             if request_token in row.request:

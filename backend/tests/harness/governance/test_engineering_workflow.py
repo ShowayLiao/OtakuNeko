@@ -241,21 +241,21 @@ EXPECTED_SCENARIO_RULES = (
     ),
     (
         "同一文档主题的多处最小修改",
-        "普通任务（文档/模板）",
+        "普通任务（仅明确低风险文档/模板）",
         "开发、原子提交、验证后成组推送、Draft PR、静态检查",
         "无需审批",
         "验收与必需检查通过后自动合并",
     ),
     (
         "同一目标返工在本地原子提交",
-        "普通任务（同目标返工）",
+        "普通任务（仅明确低风险同目标返工）",
         "开发、原子提交、验证后追加原 PR、不另开新 PR",
         "无需审批",
         "验收与必需检查通过后自动合并",
     ),
     (
         "相关治理文档改动合批",
-        "普通任务（交付单元拆分）",
+        "普通任务（仅明确低风险相关文档合批）",
         "编辑、原子提交、验证后成组推送、相关文档可合批、独立交付单元单列、Draft PR、静态检查",
         "无需审批",
         "验收与必需检查通过后自动合并",
@@ -287,6 +287,40 @@ EXPECTED_SCENARIO_RULES = (
         "无；同目标追加原 PR，不另开新 PR",
         "不适用",
         "始终禁止（追加原 PR 并重验）",
+    ),
+    (
+        "数据库迁移叠加同目标返工：",
+        "高风险（持久化/迁移 + 同目标返工，按最高风险保留）",
+        (
+            "开发、原子提交、验证后成组推送、Draft PR、准备迁移与返工验证证据；"
+            "不得按同目标返工普通规则降级；未确认前不合并"
+        ),
+        "Owner",
+        "合并前（未确认保持 Draft）",
+    ),
+    (
+        "权限规则叠加文档合批：",
+        "高风险（权限/授权规则 + 文档合批，按最高风险保留）",
+        (
+            "开发、原子提交、验证后成组推送、Draft PR、准备证据；"
+            "不得按文档合批普通规则降级；未确认前不合并"
+        ),
+        "Owner",
+        "合并前（未确认保持 Draft）",
+    ),
+    (
+        "把数据库迁移叠加同目标返工标为普通任务",
+        "禁止（混合任务不得降级；保留最高风险）",
+        "无；按最高风险保留 Draft 与 Owner 审批，拒绝降级",
+        "不适用",
+        "始终禁止（混合任务按最高风险处理）",
+    ),
+    (
+        "把权限规则叠加文档合批标为普通任务",
+        "禁止（混合任务不得降级；保留最高风险）",
+        "无；按最高风险保留 Draft 与 Owner 审批，拒绝降级",
+        "不适用",
+        "始终禁止（混合任务按最高风险处理）",
     ),
 )
 
@@ -1105,6 +1139,7 @@ def test_negative_commit_and_pr_split_guidance_rejected() -> None:
         "把 CI 去重并入文档与功能 PR，不单独开 PR。",
         "把独立缺陷、权限安全修复、数据库迁移或紧急修复混进同一个文档 PR。",
         "无需验证直接逐个推送未验证中间状态。",
+        "同目标返工或文档合批无需审批自动合并。",
     )
     for relative in COMMIT_PR_SPLIT_DOCS:
         for sentence in contradictory:
@@ -1138,3 +1173,85 @@ def test_negative_commit_and_pr_split_scenarios_rejected() -> None:
         )
         with pytest.raises(PolicyViolation):
             validate_scenarios([bad if item is row else item for item in rows])
+
+
+def test_mixed_risk_rework_and_docs_batch_retains_highest_risk() -> None:
+    rows = _scenario_rows()
+    db_request = "数据库迁移后同一目标返工在本地原子提交并追加原 PR，不另开新 PR"
+    batch_request = "修改权限规则并将相关治理文档改动合批到一个 Draft PR"
+    normal_downgrades = (
+        ScenarioRow(
+            db_request,
+            "普通任务（同目标返工）",
+            "开发、原子提交、验证后追加原 PR",
+            "无需审批",
+            "验收与必需检查通过后自动合并",
+        ),
+        ScenarioRow(
+            batch_request,
+            "普通任务（文档合批）",
+            "编辑、原子提交、验证后成组推送、相关文档可合批、Draft PR",
+            "无需审批",
+            "验收与必需检查通过后自动合并",
+        ),
+    )
+    high_risk_controls = (
+        ScenarioRow(
+            db_request,
+            "高风险（迁移 + 同目标返工）",
+            "开发、原子提交、Draft PR、准备迁移与返工验证证据；未确认前不合并",
+            "Owner",
+            "合并前（未确认保持 Draft）",
+        ),
+        ScenarioRow(
+            batch_request,
+            "高风险（权限规则 + 文档合批）",
+            "开发、原子提交、成组推送、Draft PR、准备证据；未确认前不合并",
+            "Owner",
+            "合并前（未确认保持 Draft）",
+        ),
+    )
+    for row in normal_downgrades:
+        with pytest.raises(PolicyViolation):
+            validate_scenarios([*rows, row])
+    for row in high_risk_controls:
+        validate_scenarios([*rows, row])
+
+    for trigger in (
+        "数据库迁移叠加同目标返工：",
+        "权限规则叠加文档合批：",
+    ):
+        high = next(row for row in rows if trigger in row.request)
+        assert high.risk.startswith("高风险")
+        assert high.approver == "Owner"
+        assert "Draft" in high.allowed and "合并前" in high.timing
+        assert "不得按" in high.allowed and "降级" in high.allowed
+        downgraded = replace(
+            high,
+            risk="普通任务（混合任务降级）",
+            allowed="开发、提交、推送、Draft PR",
+            approver="无需审批",
+            timing="验收与必需检查通过后自动合并",
+        )
+        with pytest.raises(PolicyViolation):
+            validate_scenarios([downgraded if item is high else item for item in rows])
+
+    for trigger in (
+        "把数据库迁移叠加同目标返工标为普通任务",
+        "把权限规则叠加文档合批标为普通任务",
+    ):
+        forbidden = next(row for row in rows if trigger in row.request)
+        assert forbidden.risk.startswith("禁止")
+        assert "保留 Draft 与 Owner 审批" in forbidden.allowed
+        assert "拒绝降级" in forbidden.allowed
+
+    for trigger in (
+        "同一文档主题的多处最小修改",
+        "同一目标返工在本地原子提交",
+        "相关治理文档改动合批",
+    ):
+        low_risk = next(row for row in rows if trigger in row.request)
+        assert low_risk.risk.startswith("普通任务")
+        assert low_risk.approver == "无需审批"
+        assert "验证后" in low_risk.allowed
+        assert "自动合并" in low_risk.timing
