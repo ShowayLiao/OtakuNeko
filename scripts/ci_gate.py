@@ -84,6 +84,7 @@ SUMMARY_JOB_NAMES = frozenset(
         "CI required summary",
     }
 )
+NON_GATE_SUMMARY_PREFIX = "CI summary (non-gate:"
 FAILED_CONCLUSIONS = frozenset(
     {
         "failure",
@@ -390,7 +391,7 @@ def evaluate_summary(
         if not isinstance(name, str) or not name:
             reasons.append("jobs payload contains a job without a name")
             continue
-        if name in SUMMARY_JOB_NAMES:
+        if name in SUMMARY_JOB_NAMES or name.startswith(NON_GATE_SUMMARY_PREFIX):
             continue
         conclusion_text = "" if conclusion is None else str(conclusion)
         leaf_name = name.rsplit(" / ", 1)[-1] if " / " in name else name

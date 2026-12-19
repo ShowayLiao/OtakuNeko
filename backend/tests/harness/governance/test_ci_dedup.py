@@ -309,6 +309,7 @@ def test_summary_lightweight_and_draft_docs_success(gate) -> None:
                 "Governance static checks": "success",
                 "CI scope": "success",
                 "CI lightweight summary": "",
+                "CI summary (non-gate: push)": "skipped",
             }
         ),
     )
@@ -338,6 +339,7 @@ def test_summary_lightweight_and_draft_docs_success(gate) -> None:
                 _api_job_name("C5 offline context quality"): "skipped",
                 "CI scope": "success",
                 "CI draft scope summary": "",
+                "CI summary (non-gate: pull_request)": "skipped",
             }
         ),
     )
@@ -585,7 +587,19 @@ def test_ci_workflow_static_contract(gate) -> None:
     # Fixed summary jobs with separate names and per-job verification.
     assert "name: CI lightweight summary" in ci
     assert "name: CI draft scope summary" in ci
-    assert "name: CI required summary" in ci
+    assert "    name: CI required summary\n" not in ci
+    assert (
+        "&& 'CI required summary' || format('CI summary (non-gate: {0})', github.event_name)"
+    ) in ci
+    assert ci.count("'CI required summary'") == 1
+    full_gate_predicate = (
+        "((github.event_name == 'pull_request' && github.event.pull_request.draft == false) "
+        "|| github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' "
+        "|| (github.event_name == 'push' && (github.ref == 'refs/heads/main' "
+        "|| startsWith(github.ref, 'refs/tags/'))))"
+    )
+    assert ci.count(full_gate_predicate) == 2
+    assert gate.NON_GATE_SUMMARY_PREFIX == "CI summary (non-gate:"
     assert ci.count("needs: [scope, governance, frontend, harness, business]") == 3
     assert ci.count("if: always() &&") == 3
     assert "python3 scripts/ci_gate.py summary --kind lightweight" in ci
