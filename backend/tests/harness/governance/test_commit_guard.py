@@ -1533,7 +1533,15 @@ def _py_value(text: str) -> str:
     return '"' + text + '"'
 
 
-def _run_python_gate_case(tmp_path: Path, name: str, content: str) -> tuple[int, str]:
+def _run_python_gate_case(
+    tmp_path: Path,
+    name: str,
+    content: str,
+    *,
+    compile_valid: bool = True,
+) -> tuple[int, str]:
+    if compile_valid:
+        compile(content, "probe.py", "exec")
     repo, _base_sha, env = _init_repo(tmp_path / name, branch="fix/python-gate")
     _stage_file(repo, env, "probe.py", content)
     result = _run_checker(
@@ -1762,7 +1770,7 @@ def test_python_gate_issue18_boundary_positives(tmp_path: Path) -> None:
             + "\n"
             + "configure(\n"
             + "    "
-            + _py_kwarg("service_secret", fixture)
+            + _py_kwarg("admin_secret", fixture)
             + ",\n"
             + "    "
             + _py_kwarg("max_context_tokens", "131_072")
@@ -1884,6 +1892,56 @@ def test_python_gate_issue18_boundary_negatives(tmp_path: Path) -> None:
             + "\n",
             [3],
         ),
+        "wildcard_import_override": (
+            "from synthetic_module import *\n"
+            + _assignment(fixture, exact_value)
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            [3],
+        ),
+        "wildcard_import_after_use": (
+            _assignment(fixture, exact_value)
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n"
+            + "from synthetic_module import *\n",
+            [2],
+        ),
+        "conditional_if_binding": (
+            "if condition:\n"
+            + "    "
+            + _assignment(fixture, exact_value).rstrip("\n")
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            [3],
+        ),
+        "conditional_try_binding": (
+            "try:\n"
+            + "    "
+            + _assignment(fixture, exact_value).rstrip("\n")
+            + "\n"
+            + "except Exception:\n"
+            + "    pass\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            [5],
+        ),
+        "use_before_binding": (
+            _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n"
+            + _assignment(fixture, exact_value),
+            [1],
+        ),
+        "local_use_before_binding": (
+            "def check_order():\n"
+            + "    "
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n"
+            + "    "
+            + _assignment(fixture, exact_value).rstrip("\n")
+            + "\n",
+            [2],
+        ),
     }
     for name, (content, expected_lines) in cases.items():
         returncode, output = _run_python_gate_case(tmp_path, name, content)
@@ -1892,6 +1950,44 @@ def test_python_gate_issue18_boundary_negatives(tmp_path: Path) -> None:
         assert "assignment-secret" in output, (name, output)
         for line_number in expected_lines:
             assert f"probe.py:{line_number} " in output, (name, output)
+        assert bad_value.strip('"') not in output, (name, output)
+
+
+def test_python_gate_issue18_comparison_requires_real_ast_sites(tmp_path: Path) -> None:
+    bad_value = '"not-a-placeholder"'
+    parse_failure_content = (
+        _py_function(
+            "check",
+            "return " + _py_binary("reserved_output_tokens", "==", "16_384"),
+        )
+        + ")\n"
+    )
+    string_similar_content = (
+        "label = " + _py_value(_py_binary("reserved_output_tokens", "==", "16_384")) + "\n"
+    )
+    valid_then_assignment_content = (
+        "assert "
+        + _py_binary("max_context_tokens", "==", "131_072")
+        + "; "
+        + _env_line("password", bad_value)
+        + "\n"
+    )
+    cases = (
+        ("parse_failure", parse_failure_content, False, 2),
+        ("string_similar_text", string_similar_content, True, 1),
+        ("valid_then_assignment", valid_then_assignment_content, True, 1),
+    )
+    for name, content, compile_valid, expected_line in cases:
+        returncode, output = _run_python_gate_case(
+            tmp_path,
+            name,
+            content,
+            compile_valid=compile_valid,
+        )
+        assert returncode == 1, (name, output)
+        assert "敏感信息检测：FAIL" in output, (name, output)
+        assert "assignment-secret" in output, (name, output)
+        assert f"probe.py:{expected_line} " in output, (name, output)
         assert bad_value.strip('"') not in output, (name, output)
 
 

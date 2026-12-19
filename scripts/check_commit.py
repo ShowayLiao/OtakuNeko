@@ -44,11 +44,13 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import io
 import os
 import re
 import stat
 import subprocess
 import sys
+import tokenize
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
@@ -157,6 +159,7 @@ class SecretFinding:
 
 @dataclass(frozen=True)
 class PythonSecretSites:
+    comparison_equals_sites: frozenset[tuple[int, int]] = frozenset()
     budget_arg_sites: frozenset[tuple[int, int]] = frozenset()
     allowed_reference_sites: frozenset[tuple[int, int]] = frozenset()
 
@@ -633,7 +636,9 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
         self._scope_parents: list[int | None] = [None]
         self._scope_is_class: list[bool] = [False]
         self._scope = 0
-        self._bindings: dict[str, list[tuple[int, bool]]] = {}
+        self._unconditional = True
+        self._wildcard_scopes: set[int] = set()
+        self._bindings: dict[str, list[tuple[int, bool, tuple[int, int] | None]]] = {}
         self._loads: list[tuple[str, int, int, int]] = []
         self._budget_sites: set[tuple[int, int]] = set()
 
@@ -648,8 +653,15 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
     def _pop_scope(self, previous: int) -> None:
         self._scope = previous
 
-    def _bind(self, name: str, *, compliant: bool = False) -> None:
-        self._bindings.setdefault(name, []).append((self._scope, compliant))
+    def _bind(
+        self,
+        name: str,
+        *,
+        compliant: bool = False,
+        position: tuple[int, int] | None = None,
+    ) -> None:
+        effective = bool(compliant and self._unconditional)
+        self._bindings.setdefault(name, []).append((self._scope, effective, position))
 
     def _constant_placeholder(self, node: ast.expr) -> bool:
         if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
@@ -699,9 +711,11 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
 
     def visit_Assign(self, node: ast.Assign) -> None:
         if len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            target = node.targets[0]
             self._bind(
-                node.targets[0].id,
+                target.id,
                 compliant=self._constant_placeholder(node.value),
+                position=(target.lineno, target.col_offset),
             )
         else:
             for target in node.targets:
@@ -710,9 +724,11 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
 
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         if isinstance(node.target, ast.Name):
+            target = node.target
             self._bind(
-                node.target.id,
+                target.id,
                 compliant=node.value is not None and self._constant_placeholder(node.value),
+                position=(target.lineno, target.col_offset),
             )
         else:
             self._bind_target(node.target)
@@ -734,7 +750,9 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         for alias in node.names:
-            if alias.name != "*":
+            if alias.name == "*":
+                self._wildcard_scopes.add(self._scope)
+            else:
                 self._bind(alias.asname or alias.name)
 
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
@@ -766,11 +784,14 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
         if node.returns is not None:
             self.visit(node.returns)
         previous = self._push_scope()
+        previous_unconditional = self._unconditional
+        self._unconditional = True
         try:
             self._bind_arguments(node.args)
             for statement in node.body:
                 self.visit(statement)
         finally:
+            self._unconditional = previous_unconditional
             self._pop_scope(previous)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
@@ -782,10 +803,13 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
     def visit_Lambda(self, node: ast.Lambda) -> None:
         self._visit_defaults_and_annotations(node.args)
         previous = self._push_scope()
+        previous_unconditional = self._unconditional
+        self._unconditional = True
         try:
             self._bind_arguments(node.args)
             self.visit(node.body)
         finally:
+            self._unconditional = previous_unconditional
             self._pop_scope(previous)
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
@@ -797,10 +821,13 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
         for keyword in node.keywords:
             self.visit(keyword.value)
         previous = self._push_scope(is_class=True)
+        previous_unconditional = self._unconditional
+        self._unconditional = True
         try:
             for statement in node.body:
                 self.visit(statement)
         finally:
+            self._unconditional = previous_unconditional
             self._pop_scope(previous)
 
     def visit_Call(self, node: ast.Call) -> None:
@@ -852,6 +879,41 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
     def visit_GeneratorExp(self, node: ast.GeneratorExp) -> None:
         self._visit_comprehension(node)
 
+    def _visit_conditional(self, node: ast.AST) -> None:
+        previous = self._unconditional
+        self._unconditional = False
+        try:
+            self.generic_visit(node)
+        finally:
+            self._unconditional = previous
+
+    def visit_If(self, node: ast.If) -> None:
+        self._visit_conditional(node)
+
+    def visit_For(self, node: ast.For) -> None:
+        self._visit_conditional(node)
+
+    def visit_AsyncFor(self, node: ast.AsyncFor) -> None:
+        self._visit_conditional(node)
+
+    def visit_While(self, node: ast.While) -> None:
+        self._visit_conditional(node)
+
+    def visit_Try(self, node: ast.Try) -> None:
+        self._visit_conditional(node)
+
+    def visit_TryStar(self, node: ast.AST) -> None:
+        self._visit_conditional(node)
+
+    def visit_With(self, node: ast.With) -> None:
+        self._visit_conditional(node)
+
+    def visit_AsyncWith(self, node: ast.AsyncWith) -> None:
+        self._visit_conditional(node)
+
+    def visit_Match(self, node: ast.AST) -> None:
+        self._visit_conditional(node)
+
     def visit_MatchAs(self, node: ast.MatchAs) -> None:
         if node.name is not None:
             self._bind(node.name)
@@ -873,8 +935,12 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
             bindings = self._bindings.get(name, [])
             if len(bindings) != 1:
                 continue
-            binding_scope, compliant = bindings[0]
-            if not compliant:
+            binding_scope, compliant, binding_position = bindings[0]
+            if not compliant or binding_position is None:
+                continue
+            if binding_scope in self._wildcard_scopes:
+                continue
+            if binding_position >= (lineno, col_offset):
                 continue
             scope: int | None = load_scope
             visible = False
@@ -892,28 +958,54 @@ class _PythonSecretContextBuilder(ast.NodeVisitor):
         )
 
 
+def _python_comparison_equals_sites(source: str) -> frozenset[tuple[int, int]]:
+    sites: set[tuple[int, int]] = set()
+    source_lines = source.splitlines(keepends=True)
+    try:
+        lexemes = tokenize.generate_tokens(io.StringIO(source).readline)
+        for item in lexemes:
+            if item.type != tokenize.OP or item.string != "==":
+                continue
+            row, column = item.start
+            line_text = source_lines[row - 1] if 0 < row <= len(source_lines) else ""
+            byte_column = len(line_text[:column].encode("utf-8"))
+            sites.add((row, byte_column))
+    except (IndentationError, SyntaxError, UnicodeError, ValueError, tokenize.TokenError):
+        return frozenset()
+    return frozenset(sites)
+
+
 def _python_secret_sites(content: bytes) -> PythonSecretSites:
     try:
-        tree = ast.parse(content.decode("utf-8"))
+        source = content.decode("utf-8")
+        tree = ast.parse(source)
     except (SyntaxError, UnicodeError, ValueError, RecursionError):
         return PythonSecretSites()
+    comparison_sites = _python_comparison_equals_sites(source)
     builder = _PythonSecretContextBuilder()
     try:
         builder.visit(tree)
     except (RecursionError, ValueError, TypeError, AttributeError):
         return PythonSecretSites()
-    return builder.build()
+    sites = builder.build()
+    return PythonSecretSites(
+        comparison_equals_sites=comparison_sites,
+        budget_arg_sites=sites.budget_arg_sites,
+        allowed_reference_sites=sites.allowed_reference_sites,
+    )
 
 
-def _is_python_comparison_match(line: bytes, match: re.Match[bytes]) -> bool:
+def _python_comparison_equals_position(line: bytes, match: re.Match[bytes]) -> int | None:
     matched = line[match.start() : match.end()]
     if b":" in matched:
-        return False
+        return None
     eq_offset = matched.rfind(b"=")
     if eq_offset < 0:
-        return False
+        return None
     eq_position = match.start() + eq_offset
-    return line[eq_position + 1 : eq_position + 2] == b"="
+    if line[eq_position + 1 : eq_position + 2] != b"=":
+        return None
+    return eq_position
 
 
 def _is_python_placeholder_reference(
@@ -1343,9 +1435,16 @@ def _scan_structural_line(
             return False
         matched = line[match.start() : match.end()]
         sep = b":" if b":" in matched else b"="
-        if language == "py" and sep == b"=" and _is_python_comparison_match(line, match):
-            pos = match.end() if match.end() > match.start() else match.start() + 1
-            continue
+        if language == "py" and sep == b"=":
+            comparison_position = _python_comparison_equals_position(line, match)
+            if (
+                comparison_position is not None
+                and line_number is not None
+                and python_sites is not None
+                and (line_number, comparison_position) in python_sites.comparison_equals_sites
+            ):
+                pos = match.end() if match.end() > match.start() else match.start() + 1
+                continue
         if (
             language == "py"
             and sep == b"="
