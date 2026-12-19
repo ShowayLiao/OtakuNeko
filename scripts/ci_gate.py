@@ -137,6 +137,7 @@ def classify_path(path: str) -> tuple[str, frozenset[str]]:
     """Return (family, components) for one repository-relative path.
 
     A ``full`` family means the draft scope must escalate to all six gates.
+    Full-scope rules take priority over overlapping documentation or code scopes.
     """
     normalized = _normalize_path(path)
     if normalized.startswith(".github/"):
@@ -146,6 +147,8 @@ def classify_path(path: str) -> tuple[str, frozenset[str]]:
         ):
             return "governance", frozenset({GOVERNANCE})
         return "full", frozenset(ALL_COMPONENTS)
+    if normalized in SHARED_FULL_FILES or normalized.startswith("scripts/"):
+        return "full", frozenset(ALL_COMPONENTS)
     if (
         normalized.endswith(".md")
         or normalized.startswith(("docs/", ".agents/"))
@@ -153,8 +156,6 @@ def classify_path(path: str) -> tuple[str, frozenset[str]]:
         or normalized.startswith("backend/tests/harness/governance/")
     ):
         return "governance", frozenset({GOVERNANCE})
-    if normalized in SHARED_FULL_FILES or normalized.startswith("scripts/"):
-        return "full", frozenset(ALL_COMPONENTS)
     if normalized.startswith("frontend/"):
         return "frontend", FRONTEND_COMPONENTS
     if normalized.startswith("run-inspector/"):
@@ -177,6 +178,19 @@ def classify_path(path: str) -> tuple[str, frozenset[str]]:
     ):
         return "harness", HARNESS_COMPONENTS
     return "full", frozenset(ALL_COMPONENTS)
+
+
+def concurrency_group(event: str, workflow: str, ref: str, run_id: str) -> tuple[str, bool]:
+    """Mirror the workflow concurrency expression for contract tests.
+
+    Returns (group, cancel_in_progress). Main/tag runs carry run_id and never
+    cancel; other runs share a group per workflow + event + ref and cancel stale
+    runs, so same-ref push, merge_group and workflow_dispatch never cancel each
+    other while a new pull_request synchronize cancels the stale PR run.
+    """
+    is_main_or_tag = ref == "refs/heads/main" or ref.startswith("refs/tags/")
+    suffix = run_id if is_main_or_tag else "shared"
+    return f"{workflow}-{event}-{ref}-{suffix}", not is_main_or_tag
 
 
 def scope_from_files(files: Sequence[str]) -> frozenset[str]:

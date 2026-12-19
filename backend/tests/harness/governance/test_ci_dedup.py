@@ -152,6 +152,55 @@ def test_draft_path_scope_unknown_escalates_to_full(gate, changed_file) -> None:
     assert gate.scope_from_files([changed_file]) == frozenset(gate.ALL_COMPONENTS)
 
 
+def test_full_scope_rules_take_priority_over_overlapping_doc_paths(gate) -> None:
+    for changed_file in (
+        "scripts/example.md",
+        "scripts/nested/guide.md",
+        ".github/README.md",
+        "scripts/ci_gate.py",
+    ):
+        assert gate.scope_from_files([changed_file]) == frozenset(gate.ALL_COMPONENTS)
+    for changed_file in (
+        "docs/scripts/example.md",
+        "frontend/README.md",
+        "backend/README.md",
+        ".github/ISSUE_TEMPLATE/bug_report.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        "backend/tests/harness/governance/test_ci_dedup.py",
+    ):
+        assert gate.scope_from_files([changed_file]) == frozenset({"governance"})
+
+
+def test_concurrency_group_isolates_events_and_cancels_stale_runs(gate) -> None:
+    push = gate.concurrency_group("push", "ci", "refs/heads/feature-x", "101")
+    merge_group = gate.concurrency_group("merge_group", "ci", "refs/heads/feature-x", "102")
+    dispatch = gate.concurrency_group("workflow_dispatch", "ci", "refs/heads/feature-x", "103")
+    assert len({push[0], merge_group[0], dispatch[0]}) == 3
+    assert push[1] is True and merge_group[1] is True and dispatch[1] is True
+
+    branch_old = gate.concurrency_group("push", "ci", "refs/heads/feature-x", "104")
+    branch_new = gate.concurrency_group("push", "ci", "refs/heads/feature-x", "105")
+    assert branch_old[0] == push[0] == branch_new[0]
+    assert branch_old[1] is True and branch_new[1] is True
+
+    pr_old = gate.concurrency_group("pull_request", "ci", "refs/pull/17/merge", "201")
+    pr_new = gate.concurrency_group("pull_request", "ci", "refs/pull/17/merge", "202")
+    assert pr_old[0] == pr_new[0]
+    assert pr_old[1] is True and pr_new[1] is True
+
+    pr_dispatch = gate.concurrency_group("workflow_dispatch", "ci", "refs/pull/17/merge", "203")
+    assert pr_dispatch[0] != pr_old[0]
+
+    main_old = gate.concurrency_group("push", "ci", "refs/heads/main", "301")
+    main_new = gate.concurrency_group("push", "ci", "refs/heads/main", "302")
+    tag_old = gate.concurrency_group("push", "ci", "refs/tags/v2.0.0-beta.1", "401")
+    tag_new = gate.concurrency_group("push", "ci", "refs/tags/v2.0.0-beta.1", "402")
+    assert main_old[0] != main_new[0] and tag_old[0] != tag_new[0]
+    assert "301" in main_old[0] and "401" in tag_old[0]
+    for result in (main_old, main_new, tag_old, tag_new):
+        assert result[1] is False
+
+
 def test_draft_path_scope_multi_family_and_empty_are_fail_closed(gate) -> None:
     multi_family = gate.scope_from_files(["docs/a.md", "frontend/src/a.tsx"])
     assert multi_family == frozenset(gate.ALL_COMPONENTS)
@@ -676,7 +725,11 @@ def test_ci_workflow_static_contract(gate) -> None:
     assert ci.count("Authorization: Bearer ${{ github.token }}") == 1
 
     # Concurrency keeps main/tag runs unique and cancels stale PR/branch runs.
-    assert "github.run_id" in ci
+    assert (
+        "  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ "
+        "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) "
+        "&& github.run_id || 'shared' }}"
+    ) in ci
     assert (
         "cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' || "
         "startsWith(github.ref, 'refs/tags/')) }}" in ci

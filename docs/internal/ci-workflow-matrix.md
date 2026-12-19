@@ -22,6 +22,8 @@
 
 ## Draft 范围映射（fail-closed）
 
+优先级：**全量范围规则优先于重叠的文档/代码范围**。`.github/**`（模板除外）、`scripts/**`（含 `scripts/example.md` 等 .md 文件）、共享配置/锁文件先判为全量；随后才判文档/治理规则，再判各代码家族；未映射路径仍回退全量。因此 `scripts/example.md` → 全量六项，`docs/scripts/example.md`、`frontend/README.md`、`.github/ISSUE_TEMPLATE/*.md` → 治理静态；模板例外 `.github/ISSUE_TEMPLATE/**` 与 `.github/PULL_REQUEST_TEMPLATE.md` 归治理。
+
 | 变更路径 | 期望组件 |
 | --- | --- |
 | `*.md`、`docs/**`、`.agents/**`、`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`README.md`、`ARCHITECTURE.md`、`CONTRACTS.md`、`.github/ISSUE_TEMPLATE/**`、`.github/PULL_REQUEST_TEMPLATE.md`、`backend/tests/harness/governance/**` | 治理静态 job |
@@ -43,9 +45,9 @@
 
 ## 并发与取消
 
-- `group: ${{ github.workflow }}-${{ github.ref }}-${{ (main 或 tag) && github.run_id || 'shared' }}`。
-- PR、功能分支与 `merge_group` 使用共享组并 `cancel-in-progress: true`，按工作流与 PR/ref 取消过期运行。
-- `main` 与 tag 组的名字带 `github.run_id` 且 `cancel-in-progress: false`，不会替换待运行任务，也不会让后一次合并取消前一次主线集成回归。
+- `group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ (main 或 tag) && github.run_id || 'shared' }}`；`cancel-in-progress: ${{ !(main 或 tag) }}`。
+- 并发键包含 `github.event_name`：同一 ref 上的 `push`、`merge_group`、`workflow_dispatch` 属于不同组，互不取消；同一 PR 的 `pull_request` 新 `synchronize` 与原 run 同组并 `cancel-in-progress: true`，淘汰过期运行；功能分支同事件 push 也淘汰该分支过期 push 运行。
+- `main` 与 tag 组同时带 `github.event_name`、`ref` 与 `github.run_id` 且 `cancel-in-progress: false`，不会替换待运行任务，也不会让后一次合并取消前一次主线集成回归或发布全量。
 
 ## 覆盖清单
 
