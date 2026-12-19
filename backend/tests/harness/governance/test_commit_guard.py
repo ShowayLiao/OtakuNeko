@@ -1512,6 +1512,389 @@ def test_python_same_line_placeholder_does_not_skip_later_assignment(
         assert '"dummy"' not in output, (label, output)
 
 
+def _py_call(name: str, *arguments: str) -> str:
+    return name + "(" + ", ".join(arguments) + ")"
+
+
+def _py_kwarg(name: str, value: str) -> str:
+    return name + "=" + value
+
+
+def _py_binary(left: str, operator: str, right: str) -> str:
+    return left + " " + operator + " " + right
+
+
+def _py_function(name: str, *body_lines: str) -> str:
+    body = "\n".join("    " + line for line in body_lines)
+    return "def " + name + "():\n" + body + "\n"
+
+
+def _py_value(text: str) -> str:
+    return '"' + text + '"'
+
+
+def _run_python_gate_case(tmp_path: Path, name: str, content: str) -> tuple[int, str]:
+    repo, _base_sha, env = _init_repo(tmp_path / name, branch="fix/python-gate")
+    _stage_file(repo, env, "probe.py", content)
+    result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        "probe.py",
+        "--message",
+        "test: Python 门禁正负例",
+    )
+    return result.returncode, result.stdout + result.stderr
+
+
+def test_python_gate_issue18_core_positive_and_negative_cases(tmp_path: Path) -> None:
+    exact_value = '"placeholder"'
+    template_value = '"<synthetic-template-placeholder>"'
+    bad_value = '"not-a-placeholder"'
+    fixture = "_FIXTURE_VALUE"
+    cases = (
+        (
+            "P1_python_comparison",
+            _py_function("check", "return " + _py_binary("limit_tokens", "==", "16_384")),
+            0,
+            None,
+            [],
+        ),
+        (
+            "P2_budget_verified_int_args",
+            _py_function("configure_limits", "pass")
+            + "\n"
+            + _py_call(
+                "configure_limits",
+                _py_kwarg("max_context_tokens", "131_072"),
+                _py_kwarg("max_output_tokens", "32_768"),
+            )
+            + "\n",
+            0,
+            None,
+            [],
+        ),
+        (
+            "P3_reference_exact_placeholder",
+            _assignment(fixture, exact_value)
+            + "\n"
+            + _py_function("configure", "pass")
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            0,
+            None,
+            [],
+        ),
+        (
+            "P4_reference_template_placeholder",
+            _assignment(fixture, template_value)
+            + "\n"
+            + _py_function("configure", "pass")
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            0,
+            None,
+            [],
+        ),
+        (
+            "P5_direct_exact_placeholder_arg",
+            _py_function("configure", "pass")
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", exact_value))
+            + "\n",
+            0,
+            None,
+            [],
+        ),
+        (
+            "P6_direct_template_placeholder_arg",
+            _py_function("configure", "pass")
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", template_value))
+            + "\n",
+            0,
+            None,
+            [],
+        ),
+        (
+            "N1_non_placeholder_binding",
+            _assignment(fixture, bad_value)
+            + "\n"
+            + _py_function("configure", "pass")
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            1,
+            "assignment-secret",
+            [6],
+        ),
+        (
+            "N2_unknown_source_reference",
+            _py_function("configure", "pass")
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", "EXTERNAL_FIXTURE_VALUE"))
+            + "\n",
+            1,
+            "assignment-secret",
+            [4],
+        ),
+        (
+            "N3_rebound_binding",
+            _assignment(fixture, exact_value)
+            + _assignment(fixture, '"fake"')
+            + "\n"
+            + _py_function("configure", "pass")
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            1,
+            "assignment-secret",
+            [7],
+        ),
+        (
+            "N4_nearby_budget_field",
+            _py_function("configure_limits", "pass")
+            + "\n"
+            + _py_call(
+                "configure_limits",
+                _py_kwarg("max_context_tokens_nearby", "131_072"),
+            )
+            + "\n",
+            1,
+            "assignment-secret",
+            [4],
+        ),
+        (
+            "N5_budget_non_integer",
+            _py_function("configure_limits", "pass")
+            + "\n"
+            + _py_call(
+                "configure_limits",
+                _py_kwarg("max_context_tokens", '"131072"'),
+            )
+            + "\n",
+            1,
+            "assignment-secret",
+            [4],
+        ),
+        (
+            "N6_same_line_subsequent_assignment",
+            _py_function(
+                "run",
+                "assert "
+                + _py_binary("max_context_tokens", "==", "131_072")
+                + "; "
+                + _env_line("service_secret", bad_value),
+            ),
+            1,
+            "assignment-secret",
+            [2],
+        ),
+        (
+            "N7_high_confidence_secret",
+            _py_function(
+                "compare",
+                "candidate = " + _py_value(SYNTHETIC_SAMPLE),
+                "return " + _py_binary("candidate", "==", _py_value("synthetic")),
+            ),
+            1,
+            "github-token",
+            [2],
+        ),
+    )
+    positive_count = 0
+    negative_count = 0
+    for name, content, expected_rc, expected_rule, expected_lines in cases:
+        returncode, output = _run_python_gate_case(tmp_path, name, content)
+        assert returncode == expected_rc, (name, output)
+        if expected_rc == 0:
+            positive_count += 1
+            assert "敏感信息检测：PASS" in output, (name, output)
+        else:
+            negative_count += 1
+            assert "敏感信息检测：FAIL" in output, (name, output)
+            assert expected_rule in output, (name, output)
+            for line_number in expected_lines:
+                assert f"probe.py:{line_number} " in output, (name, output)
+        assert SYNTHETIC_SAMPLE not in output, (name, output)
+        assert bad_value.strip('"') not in output, (name, output)
+    assert (positive_count, negative_count) == (6, 7)
+
+
+def test_python_gate_issue18_boundary_positives(tmp_path: Path) -> None:
+    exact_value = '"placeholder"'
+    template_value = '"<synthetic-template-placeholder>"'
+    fixture = "_FIXTURE_VALUE"
+    second_fixture = "_SECOND_FIXTURE"
+    cases = {
+        "comparison_operators": _py_function(
+            "check",
+            "return " + _py_binary("reserved_output_tokens", ">=", "0"),
+            "return " + _py_binary("limit_tokens", "!=", "0"),
+            "return " + _py_binary("limit_tokens", "<=", "16_384"),
+        ),
+        "typed_reference": (
+            _assignment(fixture, exact_value)
+            + "\n"
+            + _typed_assign("_audit_secret", "str", fixture)
+            + "\n"
+        ),
+        "typed_binding_reference": (
+            _typed_assign(fixture, "str", exact_value)
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n"
+        ),
+        "reference_inside_try_bare_except": (
+            _assignment(fixture, exact_value)
+            + "try:\n"
+            + "    "
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n"
+            + "except:\n"
+            + "    pass\n"
+        ),
+        "multiline_call_and_repeated_refs": (
+            _assignment(fixture, exact_value)
+            + _assignment(second_fixture, template_value)
+            + "\n"
+            + "configure(\n"
+            + "    "
+            + _py_kwarg("service_secret", fixture)
+            + ",\n"
+            + "    "
+            + _py_kwarg("max_context_tokens", "131_072")
+            + ",\n"
+            + "    "
+            + _py_kwarg("password", second_fixture)
+            + ",\n"
+            + "    "
+            + _py_kwarg("service_secret", fixture)
+            + ",\n"
+            + ")\n"
+        ),
+        "local_same_scope": (
+            "def check_local():\n"
+            + "    "
+            + _assignment(fixture, exact_value).rstrip("\n")
+            + "\n"
+            + "    "
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n"
+        ),
+        "spaced_keyword_reference": (
+            _assignment(fixture, exact_value)
+            + "\n"
+            + "configure("
+            + "service_secret"
+            + " = "
+            + fixture
+            + ")\n"
+        ),
+        "same_line_repeated_refs": (
+            _assignment(fixture, exact_value)
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "; "
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n"
+        ),
+    }
+    for name, content in cases.items():
+        returncode, output = _run_python_gate_case(tmp_path, name, content)
+        assert returncode == 0, (name, output)
+        assert "敏感信息检测：PASS" in output, (name, output)
+        assert "assignment-secret" not in output, (name, output)
+
+
+def test_python_gate_issue18_boundary_negatives(tmp_path: Path) -> None:
+    exact_value = '"placeholder"'
+    bad_value = '"not-a-placeholder"'
+    fixture = "_FIXTURE_VALUE"
+    cases = {
+        "budget_invalid_value_types": (
+            _py_call("configure", _py_kwarg("max_context_tokens", "131_072.0"))
+            + "\n"
+            + _py_call("configure", _py_kwarg("max_output_tokens", "True"))
+            + "\n"
+            + _py_call("configure", _py_kwarg("max_context_tokens", "-1"))
+            + "\n",
+            [1, 2, 3],
+        ),
+        "budget_non_argument_contexts": (
+            "def configure("
+            + _py_kwarg("max_context_tokens", "131_072")
+            + "):\n"
+            + "    pass\n"
+            + _assignment("max_context_tokens", "131_072"),
+            [1, 3],
+        ),
+        "reference_sibling_scope": (
+            "def first():\n"
+            + "    "
+            + _assignment(fixture, exact_value).rstrip("\n")
+            + "\n"
+            + "\n"
+            + "def second():\n"
+            + "    "
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            [5],
+        ),
+        "reference_non_simple_expression": (
+            _assignment(fixture, exact_value)
+            + "\n"
+            + _py_call(
+                "configure",
+                _py_kwarg("service_secret", fixture + " + " + _py_value("")),
+            )
+            + "\n",
+            [3],
+        ),
+        "reference_import_binding": (
+            "from module import "
+            + fixture
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            [2],
+        ),
+        "reference_then_later_assignment_same_line": (
+            _assignment(fixture, exact_value)
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "; "
+            + _env_line("password", bad_value)
+            + "\n",
+            [3],
+        ),
+        "budget_then_later_assignment_same_line": (
+            _py_call("configure_limits", _py_kwarg("max_context_tokens", "131_072"))
+            + "; "
+            + _env_line("password", bad_value)
+            + "\n",
+            [1],
+        ),
+        "reference_bad_template_binding": (
+            _assignment(fixture, '"<not a placeholder>"')
+            + "\n"
+            + _py_call("configure", _py_kwarg("service_secret", fixture))
+            + "\n",
+            [3],
+        ),
+    }
+    for name, (content, expected_lines) in cases.items():
+        returncode, output = _run_python_gate_case(tmp_path, name, content)
+        assert returncode == 1, (name, output)
+        assert "敏感信息检测：FAIL" in output, (name, output)
+        assert "assignment-secret" in output, (name, output)
+        for line_number in expected_lines:
+            assert f"probe.py:{line_number} " in output, (name, output)
+        assert bad_value.strip('"') not in output, (name, output)
+
+
 def _typed_parameter(name: str, typ: str, default: str = "") -> str:
     rendered = name + ": " + typ
     if default:

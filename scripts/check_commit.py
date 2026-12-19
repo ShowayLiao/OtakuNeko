@@ -28,7 +28,10 @@
   模板同样检查赋值（含 `SERVICE_API_KEY` 等），逐行遍历全部匹配，仅精确占位值放行；
   TS/Python 纯类型声明与注解按语法排除泛化赋值误报；TS 仅掩蔽实际类型段，跟踪嵌套
   括号并忽略字符串/注释内括号，类型段闭合或分号后继续扫描同行其余语句（非完整编译
-  器）；Python/带类型注解赋值逐项校验实际右值；带值配置、模板与高置信规则仍检查；
+  器）；Python 按完整暂存源码额外区分比较运算与赋值，仅已核实预算字段的整数关键字
+  实参放行，敏感引用仅在同一暂存文件可证明唯一绑定、无重绑定、作用域可见且绑定为
+  合规占位时放行，无法证明即拒绝；Python/带类型注解赋值逐项校验实际右值；带值配置、
+  全文件、模板与高置信规则仍检查，同行后续赋值继续扫描；
   被禁止/超阈值/删除/范围外内容不读取；发现仅给路径、行号与规则名，不输出秘密值；
 - 输出按模块验证建议与阶段 SHA 恢复说明（不写入对象库）。
 
@@ -39,6 +42,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import os
 import re
@@ -66,6 +70,8 @@ HEX_COMMIT_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 REMOTE_REF_RE = re.compile(r"^refs/remotes/[A-Za-z0-9][A-Za-z0-9._/-]*$")
 OID_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 ALLOWED_ENV_TEMPLATES = {".env.example", ".env.local.example"}
+PYTHON_BUDGET_INT_ARG_FIELDS = frozenset({"max_context_tokens", "max_output_tokens"})
+PYTHON_SIMPLE_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 FORBIDDEN_SUFFIXES = (
     ".sqlite",
     ".sqlite3",
@@ -147,6 +153,12 @@ class SecretFinding:
     path: str
     line: int
     rule: str
+
+
+@dataclass(frozen=True)
+class PythonSecretSites:
+    budget_arg_sites: frozenset[tuple[int, int]] = frozenset()
+    allowed_reference_sites: frozenset[tuple[int, int]] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -614,6 +626,313 @@ def _generic_assignment_values(line: bytes, *, structural: bool = False) -> list
     return values
 
 
+class _PythonSecretContextBuilder(ast.NodeVisitor):
+    """从完整暂存 Python 源码收集预算实参与可证明的合规占位引用。"""
+
+    def __init__(self) -> None:
+        self._scope_parents: list[int | None] = [None]
+        self._scope_is_class: list[bool] = [False]
+        self._scope = 0
+        self._bindings: dict[str, list[tuple[int, bool]]] = {}
+        self._loads: list[tuple[str, int, int, int]] = []
+        self._budget_sites: set[tuple[int, int]] = set()
+
+    def _push_scope(self, *, is_class: bool = False) -> int:
+        previous = self._scope
+        scope_id = len(self._scope_parents)
+        self._scope_parents.append(previous)
+        self._scope_is_class.append(is_class)
+        self._scope = scope_id
+        return previous
+
+    def _pop_scope(self, previous: int) -> None:
+        self._scope = previous
+
+    def _bind(self, name: str, *, compliant: bool = False) -> None:
+        self._bindings.setdefault(name, []).append((self._scope, compliant))
+
+    def _constant_placeholder(self, node: ast.expr) -> bool:
+        if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+            return False
+        try:
+            return _is_exact_placeholder(node.value.encode("utf-8"))
+        except UnicodeEncodeError:
+            return False
+
+    def _bind_target(self, target: ast.expr) -> None:
+        if isinstance(target, ast.Name):
+            self._bind(target.id)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for element in target.elts:
+                self._bind_target(element)
+        elif isinstance(target, ast.Starred):
+            self._bind_target(target.value)
+        else:
+            self.visit(target)
+
+    def _visit_defaults_and_annotations(self, args: ast.arguments) -> None:
+        all_args = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+        if args.vararg is not None:
+            all_args.append(args.vararg)
+        if args.kwarg is not None:
+            all_args.append(args.kwarg)
+        for arg in all_args:
+            if arg.annotation is not None:
+                self.visit(arg.annotation)
+        for default in (*args.defaults, *args.kw_defaults):
+            if default is not None:
+                self.visit(default)
+
+    def _bind_arguments(self, args: ast.arguments) -> None:
+        for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+            self._bind(arg.arg)
+        if args.vararg is not None:
+            self._bind(args.vararg.arg)
+        if args.kwarg is not None:
+            self._bind(args.kwarg.arg)
+
+    def visit_Name(self, node: ast.Name) -> None:
+        if isinstance(node.ctx, ast.Load):
+            self._loads.append((node.id, node.lineno, node.col_offset, self._scope))
+        else:
+            self._bind(node.id)
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        if len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            self._bind(
+                node.targets[0].id,
+                compliant=self._constant_placeholder(node.value),
+            )
+        else:
+            for target in node.targets:
+                self._bind_target(target)
+        self.visit(node.value)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        if isinstance(node.target, ast.Name):
+            self._bind(
+                node.target.id,
+                compliant=node.value is not None and self._constant_placeholder(node.value),
+            )
+        else:
+            self._bind_target(node.target)
+        self.visit(node.annotation)
+        if node.value is not None:
+            self.visit(node.value)
+
+    def visit_AugAssign(self, node: ast.AugAssign) -> None:
+        self._bind_target(node.target)
+        self.visit(node.value)
+
+    def visit_NamedExpr(self, node: ast.NamedExpr) -> None:
+        self._bind_target(node.target)
+        self.visit(node.value)
+
+    def visit_Import(self, node: ast.Import) -> None:
+        for alias in node.names:
+            self._bind(alias.asname or alias.name.split(".")[0])
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        for alias in node.names:
+            if alias.name != "*":
+                self._bind(alias.asname or alias.name)
+
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        if isinstance(node.name, str):
+            self._bind(node.name)
+        elif isinstance(node.name, ast.Name):
+            self._bind(node.name.id)
+        if node.type is not None:
+            self.visit(node.type)
+        for statement in node.body:
+            self.visit(statement)
+
+    def visit_Global(self, node: ast.Global) -> None:
+        for name in node.names:
+            self._bind(name)
+
+    def visit_Nonlocal(self, node: ast.Nonlocal) -> None:
+        for name in node.names:
+            self._bind(name)
+
+    def _visit_function(
+        self,
+        node: ast.FunctionDef | ast.AsyncFunctionDef,
+    ) -> None:
+        self._bind(node.name)
+        for decorator in node.decorator_list:
+            self.visit(decorator)
+        self._visit_defaults_and_annotations(node.args)
+        if node.returns is not None:
+            self.visit(node.returns)
+        previous = self._push_scope()
+        try:
+            self._bind_arguments(node.args)
+            for statement in node.body:
+                self.visit(statement)
+        finally:
+            self._pop_scope(previous)
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._visit_function(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._visit_function(node)
+
+    def visit_Lambda(self, node: ast.Lambda) -> None:
+        self._visit_defaults_and_annotations(node.args)
+        previous = self._push_scope()
+        try:
+            self._bind_arguments(node.args)
+            self.visit(node.body)
+        finally:
+            self._pop_scope(previous)
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self._bind(node.name)
+        for decorator in node.decorator_list:
+            self.visit(decorator)
+        for base in node.bases:
+            self.visit(base)
+        for keyword in node.keywords:
+            self.visit(keyword.value)
+        previous = self._push_scope(is_class=True)
+        try:
+            for statement in node.body:
+                self.visit(statement)
+        finally:
+            self._pop_scope(previous)
+
+    def visit_Call(self, node: ast.Call) -> None:
+        for keyword in node.keywords:
+            if (
+                keyword.arg in PYTHON_BUDGET_INT_ARG_FIELDS
+                and isinstance(keyword.value, ast.Constant)
+                and type(keyword.value.value) is int
+            ):
+                self._budget_sites.add((keyword.lineno, keyword.col_offset))
+        self.visit(node.func)
+        for arg in node.args:
+            self.visit(arg)
+        for keyword in node.keywords:
+            self.visit(keyword.value)
+
+    def _visit_comprehension(
+        self,
+        node: ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp,
+    ) -> None:
+        generators = node.generators
+        if generators:
+            self.visit(generators[0].iter)
+        previous = self._push_scope()
+        try:
+            for index, generator in enumerate(generators):
+                if index > 0:
+                    self.visit(generator.iter)
+                self._bind_target(generator.target)
+                for condition in generator.ifs:
+                    self.visit(condition)
+            if isinstance(node, ast.DictComp):
+                self.visit(node.key)
+                self.visit(node.value)
+            else:
+                self.visit(node.elt)
+        finally:
+            self._pop_scope(previous)
+
+    def visit_ListComp(self, node: ast.ListComp) -> None:
+        self._visit_comprehension(node)
+
+    def visit_SetComp(self, node: ast.SetComp) -> None:
+        self._visit_comprehension(node)
+
+    def visit_DictComp(self, node: ast.DictComp) -> None:
+        self._visit_comprehension(node)
+
+    def visit_GeneratorExp(self, node: ast.GeneratorExp) -> None:
+        self._visit_comprehension(node)
+
+    def visit_MatchAs(self, node: ast.MatchAs) -> None:
+        if node.name is not None:
+            self._bind(node.name)
+        self.generic_visit(node)
+
+    def visit_MatchStar(self, node: ast.MatchStar) -> None:
+        if node.name is not None:
+            self._bind(node.name)
+        self.generic_visit(node)
+
+    def visit_MatchMapping(self, node: ast.MatchMapping) -> None:
+        if node.rest is not None:
+            self._bind(node.rest)
+        self.generic_visit(node)
+
+    def build(self) -> PythonSecretSites:
+        allowed_references: set[tuple[int, int]] = set()
+        for name, lineno, col_offset, load_scope in self._loads:
+            bindings = self._bindings.get(name, [])
+            if len(bindings) != 1:
+                continue
+            binding_scope, compliant = bindings[0]
+            if not compliant:
+                continue
+            scope: int | None = load_scope
+            visible = False
+            while scope is not None:
+                if scope == binding_scope:
+                    if not self._scope_is_class[scope] or scope == load_scope:
+                        visible = True
+                    break
+                scope = self._scope_parents[scope]
+            if visible:
+                allowed_references.add((lineno, col_offset))
+        return PythonSecretSites(
+            budget_arg_sites=frozenset(self._budget_sites),
+            allowed_reference_sites=frozenset(allowed_references),
+        )
+
+
+def _python_secret_sites(content: bytes) -> PythonSecretSites:
+    try:
+        tree = ast.parse(content.decode("utf-8"))
+    except (SyntaxError, UnicodeError, ValueError, RecursionError):
+        return PythonSecretSites()
+    builder = _PythonSecretContextBuilder()
+    try:
+        builder.visit(tree)
+    except (RecursionError, ValueError, TypeError, AttributeError):
+        return PythonSecretSites()
+    return builder.build()
+
+
+def _is_python_comparison_match(line: bytes, match: re.Match[bytes]) -> bool:
+    matched = line[match.start() : match.end()]
+    if b":" in matched:
+        return False
+    eq_offset = matched.rfind(b"=")
+    if eq_offset < 0:
+        return False
+    eq_position = match.start() + eq_offset
+    return line[eq_position + 1 : eq_position + 2] == b"="
+
+
+def _is_python_placeholder_reference(
+    value: bytes,
+    value_position: int,
+    line_number: int | None,
+    python_sites: PythonSecretSites | None,
+) -> bool:
+    if line_number is None or python_sites is None:
+        return False
+    try:
+        identifier = value.decode("ascii")
+    except UnicodeDecodeError:
+        return False
+    if not PYTHON_SIMPLE_IDENTIFIER_RE.fullmatch(identifier):
+        return False
+    return (line_number, value_position) in python_sites.allowed_reference_sites
+
+
 PYTHON_TYPE_SUFFIXES = (".py", ".pyi")
 TS_TYPE_SUFFIXES = (".ts", ".tsx", ".mts", ".cts")
 
@@ -1006,7 +1325,14 @@ def _mask_ts_type_segments(line: bytes, state: dict[str, object]) -> bytes:
     return bytes(out)
 
 
-def _scan_structural_line(line: bytes, language: str, *, ts_class_context: bool = False) -> bool:
+def _scan_structural_line(
+    line: bytes,
+    language: str,
+    *,
+    ts_class_context: bool = False,
+    line_number: int | None = None,
+    python_sites: PythonSecretSites | None = None,
+) -> bool:
     """逐项校验一行内的所有语法敏感赋值，不因占位或纯类型跳过其余赋值。"""
 
     length = len(line)
@@ -1017,12 +1343,30 @@ def _scan_structural_line(line: bytes, language: str, *, ts_class_context: bool 
             return False
         matched = line[match.start() : match.end()]
         sep = b":" if b":" in matched else b"="
+        if language == "py" and sep == b"=" and _is_python_comparison_match(line, match):
+            pos = match.end() if match.end() > match.start() else match.start() + 1
+            continue
+        if (
+            language == "py"
+            and sep == b"="
+            and line_number is not None
+            and python_sites is not None
+            and (line_number, match.start()) in python_sites.budget_arg_sites
+        ):
+            _value, new_pos, keep_going = _assignment_value_at(line, match.end(), structural=True)
+            if not keep_going:
+                return False
+            pos = new_pos if new_pos > match.start() else match.end()
+            continue
         if sep == b":":
             eq, seg_end = _scan_annotation(line, match.end(), language)
             if eq is not None:
                 rhs_pos = _skip_leading_spaces(line, eq + 1)
                 value, new_pos, keep_going = _assignment_value_at(line, rhs_pos, structural=True)
-                if not _is_typed_default_placeholder(value):
+                if not _is_typed_default_placeholder(value) and not (
+                    language == "py"
+                    and _is_python_placeholder_reference(value, rhs_pos, line_number, python_sites)
+                ):
                     return True
                 if not keep_going:
                     return False
@@ -1068,8 +1412,12 @@ def _scan_structural_line(line: bytes, language: str, *, ts_class_context: bool 
                 return False
             pos = new_pos if new_pos > match.start() else match.end()
             continue
+        rhs_pos = _skip_leading_spaces(line, match.end())
         value, new_pos, keep_going = _assignment_value_at(line, match.end(), structural=True)
-        if not _is_exact_placeholder(value):
+        if not _is_exact_placeholder(value) and not (
+            language == "py"
+            and _is_python_placeholder_reference(value, rhs_pos, line_number, python_sites)
+        ):
             return True
         if not keep_going:
             return False
@@ -1083,6 +1431,7 @@ def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
     lowered_path = path.lower()
     is_python = lowered_path.endswith(PYTHON_TYPE_SUFFIXES)
     is_ts = lowered_path.endswith(TS_TYPE_SUFFIXES)
+    python_sites = _python_secret_sites(content) if is_python else None
     ts_block_kind: str | None = None
     ts_block_depth = 0
     ts_comment_state: dict[str, object] = {"comment": False, "quote": None}
@@ -1098,7 +1447,12 @@ def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
             continue
         structural_hit = False
         if is_python:
-            structural_hit = _scan_structural_line(line, "py")
+            structural_hit = _scan_structural_line(
+                line,
+                "py",
+                line_number=line_number,
+                python_sites=python_sites,
+            )
         elif is_ts:
             masked = _mask_ts_type_segments(
                 _mask_ts_comments(line, ts_comment_state), ts_type_state
