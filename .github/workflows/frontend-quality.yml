@@ -1,20 +1,28 @@
 name: frontend-quality
 
 on:
-  pull_request:
-  push:
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      run_frontend:
+        type: string
+        required: false
+        default: "false"
+      run_playwright:
+        type: string
+        required: false
+        default: "false"
+      run_inspector:
+        type: string
+        required: false
+        default: "false"
 
 permissions:
   contents: read
 
-concurrency:
-  group: frontend-quality-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   frontend-quality:
     name: Frontend lint typecheck unit build
+    if: inputs.run_frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -56,6 +64,7 @@ jobs:
 
   frontend-playwright:
     name: Frontend offline Playwright
+    if: inputs.run_playwright == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -104,6 +113,7 @@ jobs:
 
   inspector-quality:
     name: Inspector build unit and browser
+    if: inputs.run_inspector == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

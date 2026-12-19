@@ -13,8 +13,9 @@ def test_offline_workflow_runs_gates_and_keeps_safe_summary() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     workflow = _workflow_text(repository_root, "harness-offline.yml")
 
-    assert "pull_request:" in workflow
-    assert "push:" in workflow
+    assert "on:\n  workflow_call:\n" in workflow
+    assert "\n  pull_request:" not in workflow
+    assert "\n  push:" not in workflow
     assert "scripts/check.py --batch CCO-R1.2" in workflow
     assert "scripts/evaluate.py context run" in workflow
     assert "--suite ../benchmarks/otakuneko-context-quality-v1/suite.json" in workflow
@@ -38,17 +39,18 @@ def test_business_workflow_requires_real_postgresql_service_and_gate() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     workflow = _workflow_text(repository_root, "business-offline.yml")
 
-    assert "pull_request:" in workflow
-    assert "push:" in workflow
+    assert "on:\n  workflow_call:\n" in workflow
+    assert "\n  pull_request:" not in workflow
+    assert "\n  push:" not in workflow
     assert "runs-on: ubuntu-24.04" in workflow
     assert "image: postgres:16" in workflow
     assert "pg_isready -U otakuneko_test -d otakuneko_test" in workflow
     assert "POSTGRES_DB: otakuneko_test" in workflow
     assert "POSTGRES_USER: otakuneko_test" in workflow
-    assert "POSTGRES_PASSWORD: otakuneko_test_only" in workflow
+    assert "POSTGRES_PASSWORD: placeholder" in workflow
     assert "uv sync --locked --extra postgresql" in workflow
     assert (
-        "OTAKUNEKO_TEST_POSTGRES_DSN: postgresql://otakuneko_test:otakuneko_test_only@127.0.0.1:5432/otakuneko_test"
+        "OTAKUNEKO_TEST_POSTGRES_DSN: postgresql://otakuneko_test:placeholder@127.0.0.1:5432/otakuneko_test"
         in workflow
     )
     assert "--work-package Batch11-B" in workflow
@@ -65,8 +67,9 @@ def test_frontend_workflow_covers_unit_offline_playwright_and_inspector() -> Non
     repository_root = Path(__file__).resolve().parents[4]
     workflow = _workflow_text(repository_root, "frontend-quality.yml")
 
-    assert "pull_request:" in workflow
-    assert "push:" in workflow
+    assert "on:\n  workflow_call:\n" in workflow
+    assert "\n  pull_request:" not in workflow
+    assert "\n  push:" not in workflow
     for command in ("pnpm lint", "pnpm typecheck", "pnpm test", "pnpm build"):
         assert command in workflow
     assert "playwright install --with-deps chromium" in workflow
