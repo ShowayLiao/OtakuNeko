@@ -290,7 +290,8 @@ def test_positive_unrelated_changes_preserved_and_no_real_env_read(tmp_path: Pat
     assert "未暂存修改" in output
     assert "未跟踪文件" in output
     assert "不执行工作区 git diff 内容比较" in output
-    assert "不读取工作区未暂存或未跟踪内容" in output
+    assert "不主动比较未暂存业务内容" in output
+    assert "不作为暂存校验输入" in output
     assert "docs/note.md" in output
     assert SYNTHETIC_SAMPLE not in output
     assert app.read_text(encoding="utf-8") == "alpha\nlocal-unstaged-edit\n"
@@ -1808,7 +1809,7 @@ def test_end_recheck_detects_branch_switch_at_same_sha(tmp_path: Path) -> None:
         )
 
 
-def test_external_diff_textconv_and_unstaged_content_not_read(tmp_path: Path) -> None:
+def test_external_diff_textconv_and_unstaged_content_not_compared(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path)
     marker = tmp_path / "external-diff-ran.txt"
     evil = tmp_path / "evil_diff.py"
@@ -1842,7 +1843,7 @@ def test_external_diff_textconv_and_unstaged_content_not_read(tmp_path: Path) ->
         "--scope",
         "docs/note.md",
         "--message",
-        "docs: 禁止外部diff与未暂存读取示例",
+        "docs: 禁止外部diff与未暂存比较示例",
     )
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
@@ -1859,9 +1860,11 @@ def test_external_diff_textconv_and_unstaged_content_not_read(tmp_path: Path) ->
     assert _snapshot(repo, env) == before
 
 
-def test_same_size_unstaged_not_read_with_positive_staged_control(
+def test_same_size_unstaged_not_compared_with_positive_staged_control(
     tmp_path: Path,
 ) -> None:
+    """同大小未暂存样本不主动比较；trace2 只核对命令集合/OID，不证明系统调用级零读取。"""
+
     repo, _base_sha, env = _init_repo(tmp_path, branch="docs/123-same-size-zero-read")
     tracked = repo / "docs" / "unstaged.bin"
     tracked.parent.mkdir(parents=True, exist_ok=True)
@@ -1888,12 +1891,14 @@ def test_same_size_unstaged_not_read_with_positive_staged_control(
         "--scope",
         "docs/staged.md",
         "--message",
-        "docs: 同大小未暂存零读取样本",
+        "docs: 同大小未暂存不主动比较样本",
     )
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert "结果：PASS" in output
     assert "不执行工作区 git diff 内容比较" in output
+    assert "不主动比较未暂存业务内容" in output
+    assert "不作为暂存校验输入" in output
     assert "未暂存修改" in output
     assert tracked.read_bytes() == unstaged_payload
     assert _snapshot(repo, env) == before
@@ -1979,6 +1984,9 @@ def test_docs_document_commit_entry_and_manual_hook_only() -> None:
             "精确占位",
             "独立固定本地",
             "固定主线",
+            "旧祖先",
+            "不主动比较未暂存业务内容",
+            "不作为暂存校验输入",
             "工作区 git diff",
             "TS/Python",
             "保护已有修改",
