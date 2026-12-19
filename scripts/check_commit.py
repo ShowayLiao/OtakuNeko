@@ -99,7 +99,7 @@ GENERIC_ASSIGNMENT = re.compile(
     rb"[A-Za-z0-9_-]*"
     rb"(?:API[_-]?KEY|SECRET|TOKEN|PASSWORD|PASSWD|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|CLIENT[_-]?SECRET)"
     rb"[A-Za-z0-9_-]*"
-    rb"\s*[:=]\s*['\"]?([^\s'\"`\\]*)['\"]?"
+    rb"\s*[:=]\s*"
 )
 EXACT_PLACEHOLDERS = frozenset(
     {
@@ -492,6 +492,76 @@ def _is_exact_placeholder(value: bytes) -> bool:
     return any(pattern.fullmatch(value) for pattern in EXACT_PLACEHOLDER_PATTERNS)
 
 
+def _generic_assignment_values(line: bytes) -> list[bytes]:
+    """按完整赋值提取泛化敏感键的值（支持引号、尾注释与同行多赋值）。"""
+
+    values: list[bytes] = []
+    pos = 0
+    length = len(line)
+    while True:
+        match = GENERIC_ASSIGNMENT.search(line, pos)
+        if match is None:
+            break
+        pos = match.end()
+        if pos >= length or line[pos] == 35:  # 空值或尾注释
+            values.append(b"")
+            if pos < length:
+                break
+            continue
+        if line[pos] in (34, 39):  # ASCII 双引号/单引号包裹完整值
+            quote = line[pos]
+            pos += 1
+            buf = bytearray()
+            closed = False
+            while pos < length:
+                byte = line[pos]
+                if byte == 92 and pos + 1 < length:
+                    buf.extend(line[pos : pos + 2])
+                    pos += 2
+                    continue
+                if byte == quote:
+                    closed = True
+                    pos += 1
+                    break
+                buf.append(byte)
+                pos += 1
+            if not closed:
+                values.append(b'"' + bytes(buf))
+                break
+            while pos < length and line[pos] in (32, 9):
+                pos += 1
+            if pos >= length:
+                values.append(bytes(buf))
+                break
+            if line[pos] == 35:
+                values.append(bytes(buf))
+                break
+            if GENERIC_ASSIGNMENT.match(line, pos) is not None:
+                values.append(bytes(buf))
+                continue
+            values.append(bytes(buf) + b" " + line[pos:].strip())
+            break
+        parts: list[bytes] = []
+        while pos < length:
+            while pos < length and line[pos] in (32, 9):
+                pos += 1
+            if pos >= length:
+                break
+            if line[pos] == 35:
+                pos = length
+                break
+            if GENERIC_ASSIGNMENT.match(line, pos) is not None:
+                break
+            part_start = pos
+            while pos < length and line[pos] not in (32, 9):
+                pos += 1
+            parts.append(line[part_start:pos])
+        values.append(b" ".join(parts))
+        if pos >= length:
+            break
+    return values
+
+
 def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
     findings: list[SecretFinding] = []
     seen: set[tuple[int, str]] = set()
@@ -503,13 +573,13 @@ def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
                     seen.add((line_number, rule))
         if line.lstrip().startswith(b"#"):
             continue
-        for match in GENERIC_ASSIGNMENT.finditer(line):
-            value = match.group(1)
+        for value in _generic_assignment_values(line):
             if _is_exact_placeholder(value):
                 continue
             if (line_number, "assignment-secret") not in seen:
                 findings.append(SecretFinding(path, line_number, "assignment-secret"))
                 seen.add((line_number, "assignment-secret"))
+                break
     return findings
 
 

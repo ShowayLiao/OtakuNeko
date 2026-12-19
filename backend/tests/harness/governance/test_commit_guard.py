@@ -269,7 +269,7 @@ def test_positive_unrelated_changes_preserved_and_no_real_env_read(tmp_path: Pat
     scratch = repo / "scratch.txt"
     scratch.write_text("untracked\n", encoding="utf-8")
     env_local = repo / ".env.local"
-    env_local.write_text(f"TOKEN={SYNTHETIC_SAMPLE}\n", encoding="utf-8")
+    env_local.write_text(_env_line("TOKEN", SYNTHETIC_SAMPLE, "\n"), encoding="utf-8")
     message_file = tmp_path / "commit-msg.txt"
     message_file.write_text(
         "# comment line\n\ndocs(governance): 处理暂存文档\n# another comment\nRefs #11\n",
@@ -293,7 +293,7 @@ def test_positive_unrelated_changes_preserved_and_no_real_env_read(tmp_path: Pat
     assert SYNTHETIC_SAMPLE not in output
     assert app.read_text(encoding="utf-8") == "alpha\nlocal-unstaged-edit\n"
     assert scratch.read_text(encoding="utf-8") == "untracked\n"
-    assert env_local.read_text(encoding="utf-8") == f"TOKEN={SYNTHETIC_SAMPLE}\n"
+    assert env_local.read_text(encoding="utf-8") == _env_line("TOKEN", SYNTHETIC_SAMPLE, "\n")
     assert _snapshot(repo, env) == before
 
 
@@ -330,12 +330,12 @@ def test_positive_env_template_allowed(tmp_path: Path) -> None:
         repo,
         env,
         ".env.example",
-        "OPENAI_API_KEY=your-openai-api-key\n"
-        "SERVICE_API_KEY=your-service-api-key\n"
-        "JWT_SECRET_KEY=dev-jwt-secret-change-in-production\n"
-        "POSTGRES_PASSWORD=password\n"
-        "OTAKUNEKO_LOCAL_SETUP_SECRET=\n"
-        "# placeholder only\n",
+        _env_line("OPENAI_API_KEY", "your-openai-api-key", "\n")
+        + _env_line("SERVICE_API_KEY", "your-service-api-key", "\n")
+        + _env_line("JWT_SECRET_KEY", "dev-jwt-secret-change-in-production", "\n")
+        + _env_line("POSTGRES_PASSWORD", "password", "\n")
+        + _env_line("OTAKUNEKO_LOCAL_SETUP_SECRET", "", "\n")
+        + "# placeholder only\n",
     )
     result = _run_checker(
         repo,
@@ -365,7 +365,7 @@ def test_negative_invalid_commit_titles_rejected(tmp_path: Path, title: str) -> 
 
 def test_negative_fake_secrets_and_real_env_file_not_printed(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path)
-    _stage_file(repo, env, "config/github.txt", f"TOKEN={SYNTHETIC_SAMPLE}\n")
+    _stage_file(repo, env, "config/github.txt", _env_line("TOKEN", SYNTHETIC_SAMPLE, "\n"))
     _stage_file(repo, env, "config/private.txt", f"{PRIVATE_HEADER}\nfake-body\n")
     _stage_file(
         repo,
@@ -403,7 +403,7 @@ def test_negative_fake_secrets_and_real_env_file_not_printed(tmp_path: Path) -> 
         "config/private.txt",
         "config/generic.txt",
     )
-    _stage_file(repo, env, ".env.local", f"TOKEN={SYNTHETIC_SAMPLE}\n")
+    _stage_file(repo, env, ".env.local", _env_line("TOKEN", SYNTHETIC_SAMPLE, "\n"))
     before_env = _snapshot(repo, env)
     env_result = _run_checker(
         repo,
@@ -680,7 +680,7 @@ def test_negative_deletion_outside_scope_rejected(tmp_path: Path) -> None:
 
 def test_negative_git_read_failure_fails_closed(tmp_path: Path) -> None:
     repo, _base_sha, env = _init_repo(tmp_path)
-    _stage_file(repo, env, "docs/note.md", f"TOKEN={SYNTHETIC_SAMPLE}\n")
+    _stage_file(repo, env, "docs/note.md", _assignment("TOKEN", SYNTHETIC_SAMPLE))
     blob_line = _git(repo, env, "ls-files", "-s", "--", "docs/note.md").stdout.strip()
     blob_sha = blob_line.split()[1]
     object_path = repo / ".git" / "objects" / blob_sha[:2] / blob_sha[2:]
@@ -699,6 +699,10 @@ def test_negative_git_read_failure_fails_closed(tmp_path: Path) -> None:
 
 def _assignment(key: str, value: str) -> str:
     return key + "=" + value + "\n"
+
+
+def _env_line(key: str, value: str, tail: str = "") -> str:
+    return key + "=" + value + tail
 
 
 def _sentinel(prefix: str) -> str:
@@ -999,6 +1003,84 @@ def test_negative_template_assignments_full_scan_and_exact_placeholder(
     assert "内容已隐去" in output
     assert sentinel_one not in output
     assert sentinel_two not in output
+    assert _snapshot(repo, env) == before
+
+
+def test_positive_template_full_assignment_placeholders_empty_and_comments(
+    tmp_path: Path,
+) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch="docs/123-template-positive")
+    lines = [
+        _env_line("SERVICE_API_KEY", "your-service-api-key"),
+        _env_line("SERVICE_API_KEY", ""),
+        _env_line("SERVICE_API_KEY", '""'),
+        _env_line("SERVICE_API_KEY", "dummy", " # 尾注释"),
+        _env_line("SERVICE_API_KEY", '"dummy"', " # 引号纯占位尾注释"),
+        _env_line("OTHER_TOKEN", "your-token")
+        + " "
+        + _env_line("SERVICE_API_KEY", "dummy")
+        + " # 多赋值",
+        _env_line("SERVICE_API_KEY", "<your-token>"),
+        _env_line("SERVICE_API_KEY", "${API_KEY}"),
+        _env_line("SERVICE_API_KEY", '"{{API_KEY}}"'),
+    ]
+    _stage_file(repo, env, ".env.example", "\n".join(lines) + "\n")
+    before = _snapshot(repo, env)
+    result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        ".env.example",
+        "--message",
+        "docs: 模板完整赋值正例",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "结果：PASS" in output
+    assert "your-service-api-key" not in output
+    assert "{{API_KEY}}" not in output
+    assert _snapshot(repo, env) == before
+
+
+def test_negative_template_full_assignment_quoted_extra_and_multi_cases(
+    tmp_path: Path,
+) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch="docs/123-template-negative")
+    sentinel = _sentinel("MULTI")
+    lines = [
+        _env_line("SERVICE_API_KEY", "your-service-api-key"),
+        _env_line("SERVICE_API_KEY", '"dummy extra"'),
+        _env_line("SERVICE_API_KEY", ""),
+        _env_line("SERVICE_API_KEY", '""'),
+        _env_line("SERVICE_API_KEY", "dummy", " # 尾注释"),
+        _env_line("SERVICE_API_KEY", '"dummy"', " # 尾注释"),
+        _env_line("SERVICE_API_KEY", "dummy extra", " # 尾注释"),
+        _env_line("SERVICE_API_KEY", '"dummy extra"', " # 尾注释"),
+        _env_line("OTHER_TOKEN", "your-token") + " " + _env_line("SERVICE_API_KEY", "dummy"),
+        _env_line("OTHER_TOKEN", "dummy") + " " + _env_line("SERVICE_API_KEY", ""),
+        _env_line("OTHER_TOKEN", "dummy") + " " + _env_line("SERVICE_API_KEY", sentinel),
+        _env_line("OTHER_TOKEN", '"dummy extra"') + " " + _env_line("SERVICE_API_KEY", "dummy"),
+        _env_line("SERVICE_API_KEY", "'dummy extra'"),
+    ]
+    _stage_file(repo, env, ".env.example", "\n".join(lines) + "\n")
+    before = _snapshot(repo, env)
+    result = _run_checker(
+        repo,
+        env,
+        "--scope",
+        ".env.example",
+        "--message",
+        "docs: 模板完整赋值反例",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    for line_no in (2, 7, 8, 11, 12, 13):
+        assert f".env.example:{line_no} " in output
+    for line_no in (1, 3, 4, 5, 6, 9, 10):
+        assert f".env.example:{line_no} " not in output
+    assert "内容已隐去" in output
+    assert "dummy extra" not in output
+    assert sentinel not in output
     assert _snapshot(repo, env) == before
 
 
