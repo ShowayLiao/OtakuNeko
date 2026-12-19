@@ -44,6 +44,7 @@ description: "Use for every repository task to classify risk, choose an isolated
   - 仅允许可审查的无密钥模板（`.env.example`、`.env.local.example`）使用占位值，不得含真实密钥。
 - 若已误提交秘密：停止扩散并上报 Owner；未经授权不重写共享历史或强推。
 - 不同逻辑改动拆分为多个提交；每个提交都应可独立理解与回滚。
+- 最小可验证修改单独原子提交；相关提交组先按 `$verification` 验证，验证后成组推送，不把未验证或失败中间状态当作完成证据；同目标追加原 PR（不另开新 PR，不重写共享历史或强推）。
 
 ### 轻量提交前检查入口（不自动安装钩子）
 
@@ -55,6 +56,8 @@ description: "Use for every repository task to classify risk, choose an isolated
 - 入口补充约束：基线固定本地 `refs/remotes/origin/main`（离线边界：不查询远端，禁止降级 main、同名 tag 或 HEAD 伪造）；`--scope` 必填且 `*` 不跨目录、递归显式 `**`；`--message`/`--message-file` 必须提供（无消息不得完整 PASS），消息文件仅可信普通文件、拒绝链接及环境文件；路径与大小检查前仅生成不读取内容的元数据清单摘要（失败时闭锁）；拒绝冲突、gitlink、未知状态及有损路径，仅明确 D 可无新 blob；模板同样查赋值（含 SERVICE_API_KEY），仅精确占位值放行；独立固定本地 refs/remotes/origin/main 并末检，显式全限定 ref/完整 SHA 基线仍需通过固定主线祖先检查（旧祖先如旧 SHA/旧远端不得掩盖落后于固定主线；缺失或中途漂移均拒绝）；不主动比较未暂存业务内容（不执行工作区 git diff 内容比较），仅校验暂存清单并准确提示未暂存/未跟踪内容保持原样且不作为暂存校验输入；TS/Python 纯类型声明按语法排除泛化赋值误报（TS 仅掩蔽实际类型段，跟踪嵌套括号并忽略字符串/注释内括号，类型段结束后继续扫描同行余语句）；带值配置/注解赋值、模板与高置信规则仍检查。
 
 ## 4. Draft PR、CI、独立复核与审查
+
+- PR 按可独立验收与回滚的交付单元拆分：相关文档可合批；独立缺陷、权限安全、迁移、紧急修复各自单列；CI 去重单独 PR，不混入文档/功能 PR；不夹带无关重构或未验证中间态。
 
 1. 推送任务分支后先开 **Draft PR**，使用 `.github/PULL_REQUEST_TEMPLATE.md`；在正文写明摘要、关联（`Refs #<issue>`，仅确有关闭关系才用 `Closes`）、变更范围、验证证据、风险与审批状态、回滚/兼容说明。
 2. 按 `$verification` 执行本地检查并在 PR 中如实记录命令与 PASS/FAIL/NOT RUN；不要把未运行或失败项写成通过。

@@ -72,6 +72,7 @@ git worktree add <path> -b <area>/<slug> origin/main
 ## 提交
 
 - 使用逻辑原子提交：每个提交解决一个独立问题，消息格式 `<type>(<scope>): <summary>`（`feat`/`fix`/`docs`/`test`/`chore`/`refactor`/`ci`/`revert`；摘要须为中文，Conventional Commits 中文），正文说明动机、影响范围与验证结果；分阶段任务使用 `Refs #<issue>`。
+- 最小可验证修改单独原子提交；相关提交组先按对应范围检查验证，验证后成组推送，不把未验证或失败中间状态当作完成证据；同目标追加原 PR（不另开新 PR，不重写共享历史或强推）。
 - 提交前逐项检查 `git diff --cached`，确保不含：
   - 真实环境文件内容、API Key/Token/密码/私钥/证书私钥、Cookie、凭据文件；
   - 真实用户数据、真实数据库/SQLite、未脱敏日志或截图；
@@ -86,6 +87,7 @@ git worktree add <path> -b <area>/<slug> origin/main
 
 - 新缺陷、功能诉求或工程任务使用 `.github/ISSUE_TEMPLATE/` 中的 Issue 表单（Bug 报告 / 功能诉求 / 工程任务）；不要在 Issue 中粘贴敏感信息。
 - PR 使用 `.github/PULL_REQUEST_TEMPLATE.md`。默认先开 **Draft PR**，写清摘要、关联 Issue（`Refs #<issue>`，仅确有关闭关系才用 `Closes`）、变更范围、验证命令与结果、风险分级与审批状态、回滚/兼容说明。
+- PR 按可独立验收与回滚的交付单元拆分：相关文档可合批；独立缺陷、权限安全、迁移、紧急修复各自单列；CI 去重单独 PR，不混入文档/功能 PR；不夹带无关重构或未验证中间态。
 - 独立复核记录必须绑定 `base_sha` 与 `head_sha` 的**完整 40 位 SHA**、复核角色、范围与证据；**换头失效**（head 变化须重新复核并重跑受影响检查）；**主线前移**须核对新基线并重验；必需检查/审查/保护规则未配置时记 `NOT CONFIGURED` / `NOT VERIFIED`，不得按空集通过。
 - 模板、Skills、自然语言规则与场景表由以下测试回归（同时随 `scripts/check.py` 的 `pytest tests/harness` 执行）：
 
