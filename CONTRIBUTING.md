@@ -59,9 +59,10 @@ pnpm build
 - 仅在获得明确实施授权且属于授权批次/范围时，才可从已核实的 `origin/main` 创建独立任务分支与工作树，例如：
 
 ```powershell
-git worktree add <path> -b <area>/<issue>-<slug> origin/main
+git worktree add <path> -b <area>/<slug> origin/main
 ```
 
+- 分支名使用 `<area>/<slug>`（`<slug>` 可含 Issue 编号；获准**免 Issue** 的轻量任务可用无编号 slug，例如 `docs/typo`，不强制创建无意义 Issue）。
 - **只读任务不得建树/分支或写入**，只读取并报告。
 
 - **禁止切换、重置、清理或删除其他已有工作树**（主工作树、既有重构工作树、其他并行任务工作树）。每个任务只在自己的工作树写入。
@@ -70,12 +71,15 @@ git worktree add <path> -b <area>/<issue>-<slug> origin/main
 
 ## 提交
 
-- 使用逻辑原子提交：每个提交解决一个独立问题，消息格式 `<type>(<scope>): <summary>`（`feat`/`fix`/`docs`/`test`/`chore`/`refactor`/`ci`），正文说明动机、影响范围与验证结果；分阶段任务使用 `Refs #<issue>`。
+- 使用逻辑原子提交：每个提交解决一个独立问题，消息格式 `<type>(<scope>): <summary>`（`feat`/`fix`/`docs`/`test`/`chore`/`refactor`/`ci`/`revert`；摘要须为中文，Conventional Commits 中文），正文说明动机、影响范围与验证结果；分阶段任务使用 `Refs #<issue>`。
 - 提交前逐项检查 `git diff --cached`，确保不含：
   - 真实环境文件内容、API Key/Token/密码/私钥/证书私钥、Cookie、凭据文件；
   - 真实用户数据、真实数据库/SQLite、未脱敏日志或截图；
   - `.artifacts/`、`.local/`、构建产物/缓存、大体积二进制或临时文件。
 - 可审查的无密钥模板（`.env.example`、`.env.local.example`）允许提交评审，但只能使用占位值，不含真实密钥。
+- 轻量提交前检查入口：显式运行 `scripts/check_commit.py`（例如 `cd backend && uv run --locked python ../scripts/check_commit.py --scope <path> --message "docs(governance): 中文摘要"`；`--scope` 必填、可重复；`--message-file` 供手动 commit-msg 文件校验）。**不自动安装钩子**，不修改 `.git/hooks` 或 `core.hooksPath`；需要钩子时由贡献者手动配置。
+- 入口只读暂存区：校验任务分支与基线、显式暂存范围（`--scope` 必填，**显式范围不可缺省**，缺省拒绝；`--no-renames` 下**重命名**同时检查源和目标路径，**删除**按作用域校验）、保护已有修改（不暂存/重置/清理未暂存或未跟踪改动；不主动比较未暂存业务内容（不执行工作区 git diff 内容比较），未暂存/未跟踪仅提示并保持原样）、Conventional Commits 中文、敏感信息与大文件检测；不输出秘密（仅路径/行号/规则名，内容已隐去；被禁止的真实环境文件不读取内容）。
+- 路径与大小检查前仅生成不读取内容的**暂存元数据清单**摘要（不读取被拒内容，不使用全量 `--binary` diff），Git 读取失败时**失败时闭锁**；入口输出按模块验证建议与阶段 SHA 恢复说明（`base_sha`/`head_sha`/暂存元数据清单 SHA256；仅撤回暂存用 `git restore --staged` 保留工作区，回退已提交阶段优先 `git revert` 不改写共享历史）。入口补充约束：基线固定本地 `refs/remotes/origin/main`（离线边界：不查询远端，禁止降级 main、同名 tag 或 HEAD 伪造）；`--scope` 必填且 `*` 不跨目录、递归显式 `**`；`--message`/`--message-file` 必须提供（无消息不得完整 PASS），消息文件仅可信普通文件、拒绝链接及环境文件；路径与大小检查前仅生成不读取内容的元数据清单摘要（失败时闭锁）；拒绝冲突、gitlink、未知状态及有损路径，仅明确 D 可无新 blob；模板同样查赋值（含 SERVICE_API_KEY），仅精确占位值放行；独立固定本地 refs/remotes/origin/main 并末检，显式全限定 ref/完整 SHA 基线仍需通过固定主线祖先检查（旧祖先如旧 SHA/旧远端不得掩盖落后于固定主线；缺失或中途漂移均拒绝）；不主动比较未暂存业务内容（不执行工作区 git diff 内容比较），仅校验暂存清单并准确提示未暂存/未跟踪内容保持原样且不作为暂存校验输入；TS/Python 纯类型声明按语法排除泛化赋值误报（TS 仅掩蔽实际类型段，跟踪嵌套括号并忽略字符串/注释内括号，类型段结束后继续扫描同行余语句）；带值配置/注解赋值、模板与高置信规则仍检查。
 - 若误提交秘密：停止扩散并通知 Owner；未经授权不重写共享历史或强推。
 
 ## Issue 与 PR
