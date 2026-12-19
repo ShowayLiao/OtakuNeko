@@ -289,6 +289,8 @@ def test_positive_unrelated_changes_preserved_and_no_real_env_read(tmp_path: Pat
     assert "提交信息：PASS" in output
     assert "未暂存修改" in output
     assert "未跟踪文件" in output
+    assert "不执行工作区 git diff 内容比较" in output
+    assert "不读取工作区未暂存或未跟踪内容" in output
     assert "docs/note.md" in output
     assert SYNTHETIC_SAMPLE not in output
     assert app.read_text(encoding="utf-8") == "alpha\nlocal-unstaged-edit\n"
@@ -1544,10 +1546,82 @@ def test_external_diff_textconv_and_unstaged_content_not_read(tmp_path: Path) ->
         assert "--binary" not in call
         assert "--ext-diff" not in call
         assert "--textconv" not in call
-        if call and call[0] == "diff":
-            assert "--cached" not in call
-            assert "--name-only" in call
+        assert not (call and call[0] in {"diff", "show"})
     assert _snapshot(repo, env) == before
+
+
+def test_same_size_unstaged_not_read_with_positive_staged_control(
+    tmp_path: Path,
+) -> None:
+    repo, _base_sha, env = _init_repo(tmp_path, branch="docs/123-same-size-zero-read")
+    tracked = repo / "docs" / "unstaged.bin"
+    tracked.parent.mkdir(parents=True, exist_ok=True)
+    base_payload = b"A" * 64
+    tracked.write_bytes(base_payload)
+    _git(repo, env, "add", "docs/unstaged.bin")
+    _git(repo, env, "commit", "-m", "docs: 添加同大小未暂存样本")
+    new_base = _git(repo, env, "rev-parse", "HEAD").stdout.strip()
+    _git(repo, env, "update-ref", "refs/remotes/origin/main", new_base)
+    _stage_file(repo, env, "docs/staged.md", "暂存文档\n")
+    unstaged_payload = b"B" * len(base_payload)
+    assert len(unstaged_payload) == len(base_payload)
+    tracked.write_bytes(unstaged_payload)
+    unstaged_oid = (
+        _git(repo, env, "ls-files", "-s", "--", "docs/unstaged.bin").stdout.strip().split()[1]
+    )
+    staged_oid = _git(repo, env, "ls-files", "-s", "--", "docs/staged.md").stdout.strip().split()[1]
+    before = _snapshot(repo, env)
+    trace = tmp_path / "trace-same-size.json"
+    result = _run_checker_traced(
+        repo,
+        env,
+        trace,
+        "--scope",
+        "docs/staged.md",
+        "--message",
+        "docs: 同大小未暂存零读取样本",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "结果：PASS" in output
+    assert "不执行工作区 git diff 内容比较" in output
+    assert "未暂存修改" in output
+    assert tracked.read_bytes() == unstaged_payload
+    assert _snapshot(repo, env) == before
+    calls = _git_calls(trace)
+    assert calls
+    assert not any(call and call[0] in {"diff", "show"} for call in calls)
+    content_reads = [call for call in calls if _is_content_read_call(call)]
+    assert content_reads
+    assert any(staged_oid in call for call in content_reads)
+    assert all(unstaged_oid not in call for call in content_reads)
+
+    positive_sentinel = _sentinel("POSITIVE")
+    _stage_file(repo, env, "docs/positive.txt", _assignment("POSITIVE_TOKEN", positive_sentinel))
+    positive_oid = (
+        _git(repo, env, "ls-files", "-s", "--", "docs/positive.txt").stdout.strip().split()[1]
+    )
+    positive_trace = tmp_path / "trace-positive-control.json"
+    positive_result = _run_checker_traced(
+        repo,
+        env,
+        positive_trace,
+        "--scope",
+        "docs/positive.txt",
+        "--message",
+        "docs: 阳性暂存读取对照",
+    )
+    positive_output = positive_result.stdout + positive_result.stderr
+    assert positive_result.returncode == 1, positive_output
+    assert "敏感信息检测：FAIL" in positive_output
+    assert "docs/positive.txt:1" in positive_output
+    assert "assignment-secret" in positive_output
+    assert positive_sentinel not in positive_output
+    positive_calls = _git_calls(positive_trace)
+    assert not any(call and call[0] in {"diff", "show"} for call in positive_calls)
+    positive_reads = [call for call in positive_calls if _is_content_read_call(call)]
+    assert any(positive_oid in call for call in positive_reads)
+    assert all(unstaged_oid not in call for call in positive_reads)
 
 
 def test_docs_document_commit_entry_and_manual_hook_only() -> None:

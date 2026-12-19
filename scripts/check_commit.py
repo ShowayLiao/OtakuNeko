@@ -158,7 +158,6 @@ class Context:
     base_sha: str
     head_sha: str
     staged: tuple[str, ...]
-    unstaged: tuple[str, ...]
     untracked: tuple[str, ...]
     staged_manifest_digest: str
 
@@ -728,15 +727,6 @@ def _collect_context(
     staged = tuple(entry.path for entry in entries)
     if not staged:
         violations.append("暂存区为空：请用显式 git add <paths> 暂存本次范围")
-    unstaged = _git_nul_paths(
-        root,
-        "diff",
-        "--name-only",
-        "--no-renames",
-        "--no-ext-diff",
-        "--no-textconv",
-        "-z",
-    )
     untracked = _git_nul_paths(root, "ls-files", "--others", "--exclude-standard", "-z")
     scopes = [_normalize_scope(raw) for raw in scope_raw]
     in_scope: set[str] = set()
@@ -758,7 +748,6 @@ def _collect_context(
         base_sha=base_sha,
         head_sha=head_sha,
         staged=staged,
-        unstaged=unstaged,
         untracked=untracked,
         staged_manifest_digest=staged_manifest_digest,
     )
@@ -816,20 +805,14 @@ def _print_report(
     print(f"暂存范围（{len(context.staged)} 个文件）：")
     for path in context.staged:
         print(f"  - {path}")
-    if context.unstaged:
-        print("未暂存修改（仅元数据，不读取内容；不会包含在提交中，已保持原样）：")
-        for path in context.unstaged:
-            print(f"  - {path}")
     if context.untracked:
-        print("未跟踪文件（仅元数据，不读取内容；不会自动暂存，已保持原样）：")
+        print("未跟踪文件（仅路径名，不读取内容；不会自动暂存，已保持原样）：")
         for path in context.untracked:
             print(f"  - {path}")
-    partial = sorted(set(context.staged) & set(context.unstaged))
-    if partial:
-        print(
-            "注意：以下文件同时存在未暂存修改，未暂存部分不会被包含且保持原样："
-            + ", ".join(partial)
-        )
+    print(
+        "未暂存修改/未跟踪文件：不执行工作区 git diff 内容比较、不读取工作区未暂存或未跟踪内容"
+        "（仅校验显式暂存清单；未暂存改动不会包含在提交中，也不会被暂存、重置或清理，已保持原样）。"
+    )
     if message_problems:
         print("提交信息：FAIL（" + "；".join(message_problems) + "）")
     else:
@@ -862,11 +845,13 @@ def _print_report(
         "不读取暂存内容，也不写入 Git 对象）"
     )
     print(
-        "  - 离线边界：固定校验本地 refs/remotes/origin/main（或显式全限定 ref/完整 SHA）；"
+        "  - 离线边界：独立固定本地 refs/remotes/origin/main 并末检；显式全限定 ref/完整 SHA "
+        "基线仍需通过固定主线祖先检查；"
         "不查询远端，禁止静默回退 main、同名 tag 或 HEAD 伪造。"
     )
     print(
-        "  - 路径与大小检查前只生成元数据清单，不对被拒内容做全量二进制补丁 diff；"
+        "  - 路径与大小检查前只生成元数据清单，不对被拒内容做全量二进制补丁 diff，"
+        "也不执行工作区未暂存内容 diff 比较；"
         "拒绝冲突/gitlink/未知状态/有损路径，仅明确 D 可无新 blob；"
         "枚举/大小/内容读取失败均退出 2 闭锁。"
     )
