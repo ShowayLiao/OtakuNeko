@@ -50,19 +50,31 @@ def _jobs_payload(entries: dict[str, str], *, total_count: int | None = None) ->
     return {"total_count": count, "jobs": jobs}
 
 
+_API_PREFIXES = {
+    "Frontend lint typecheck unit build": "Frontend gates",
+    "Frontend offline Playwright": "Frontend gates",
+    "Inspector build unit and browser": "Frontend gates",
+    "Batch11-B real PostgreSQL business gate": "Business gates",
+    "CCO-R1.2 offline cumulative": "Harness gates",
+    "C5 offline context quality": "Harness gates",
+}
+
+
+def _api_job_name(leaf_name: str) -> str:
+    prefix = _API_PREFIXES.get(leaf_name)
+    return f"{prefix} / {leaf_name}" if prefix else leaf_name
+
+
 def _all_component_successes() -> dict[str, str]:
     return {
-        "Frontend lint typecheck unit build": "success",
-        "Frontend offline Playwright": "success",
-        "Inspector build unit and browser": "success",
-        "Batch11-B real PostgreSQL business gate": "success",
-        "CCO-R1.2 offline cumulative": "success",
-        "C5 offline context quality": "success",
+        _api_job_name("Frontend lint typecheck unit build"): "success",
+        _api_job_name("Frontend offline Playwright"): "success",
+        _api_job_name("Inspector build unit and browser"): "success",
+        _api_job_name("Batch11-B real PostgreSQL business gate"): "success",
+        _api_job_name("CCO-R1.2 offline cumulative"): "success",
+        _api_job_name("C5 offline context quality"): "success",
         "Governance static checks": "skipped",
         "CI scope": "success",
-        "Frontend gates": "success",
-        "Harness gates": "success",
-        "Business gates": "success",
         "CI required summary": "",
     }
 
@@ -318,12 +330,12 @@ def test_summary_lightweight_and_draft_docs_success(gate) -> None:
         jobs_payload=_jobs_payload(
             {
                 "Governance static checks": "success",
-                "Frontend lint typecheck unit build": "skipped",
-                "Frontend offline Playwright": "skipped",
-                "Inspector build unit and browser": "skipped",
-                "Batch11-B real PostgreSQL business gate": "skipped",
-                "CCO-R1.2 offline cumulative": "skipped",
-                "C5 offline context quality": "skipped",
+                _api_job_name("Frontend lint typecheck unit build"): "skipped",
+                _api_job_name("Frontend offline Playwright"): "skipped",
+                _api_job_name("Inspector build unit and browser"): "skipped",
+                _api_job_name("Batch11-B real PostgreSQL business gate"): "skipped",
+                _api_job_name("CCO-R1.2 offline cumulative"): "skipped",
+                _api_job_name("C5 offline context quality"): "skipped",
                 "CI scope": "success",
                 "CI draft scope summary": "",
             }
@@ -349,12 +361,11 @@ def test_summary_draft_inspector_only_checks_internal_skips(gate) -> None:
         },
         jobs_payload=_jobs_payload(
             {
-                "Frontend lint typecheck unit build": "skipped",
-                "Frontend offline Playwright": "skipped",
-                "Inspector build unit and browser": "success",
+                _api_job_name("Frontend lint typecheck unit build"): "skipped",
+                _api_job_name("Frontend offline Playwright"): "skipped",
+                _api_job_name("Inspector build unit and browser"): "success",
                 "Governance static checks": "skipped",
                 "CI scope": "success",
-                "Frontend gates": "success",
                 "CI draft scope summary": "",
             }
         ),
@@ -378,9 +389,8 @@ def test_summary_draft_inspector_only_checks_internal_skips(gate) -> None:
         },
         jobs_payload=_jobs_payload(
             {
-                "Inspector build unit and browser": "skipped",
+                _api_job_name("Inspector build unit and browser"): "skipped",
                 "CI scope": "success",
-                "Frontend gates": "success",
                 "CI draft scope summary": "",
             }
         ),
@@ -409,7 +419,7 @@ def _required_case(gate, entries, *, needs=None, scope=None, kind="required", ev
 )
 def test_summary_expected_job_rejects_non_success(gate, conclusion) -> None:
     entries = _all_component_successes()
-    entries["CCO-R1.2 offline cumulative"] = conclusion
+    entries[_api_job_name("CCO-R1.2 offline cumulative")] = conclusion
     outcome = _required_case(gate, entries)
     assert not outcome.ok
     assert any("CCO-R1.2 offline cumulative" in reason for reason in outcome.reasons)
@@ -417,7 +427,7 @@ def test_summary_expected_job_rejects_non_success(gate, conclusion) -> None:
 
 def test_summary_missing_expected_job_fails(gate) -> None:
     entries = _all_component_successes()
-    del entries["C5 offline context quality"]
+    del entries[_api_job_name("C5 offline context quality")]
     outcome = _required_case(gate, entries)
     assert not outcome.ok
     assert any("expected job missing: C5 offline context quality" in r for r in outcome.reasons)
@@ -479,7 +489,7 @@ def test_summary_rejects_malformed_scope_outputs(gate) -> None:
         },
         jobs_payload=_jobs_payload(
             {
-                "Frontend lint typecheck unit build": "success",
+                _api_job_name("Frontend lint typecheck unit build"): "success",
                 "CI scope": "success",
                 "CI draft scope summary": "",
             }

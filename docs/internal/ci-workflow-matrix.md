@@ -32,7 +32,7 @@
 ## 固定汇总检查语义
 
 - 三个汇总 job 均 `needs: [scope, governance, frontend, harness, business]` 且 `if: always() && ...`，因此即使上游失败、跳过或取消也会上报。
-- 汇总通过 GitHub API 读取当前 run 的逐个 job 结果，核对六个组件 job 与治理 job 的名称和结论，防止可复用工作流整体成功掩盖内部跳过。
+- 汇总通过 GitHub API 读取当前 run 的逐个 job 结果，按叶子 job 名匹配（可复用 workflow 的 API 名称带调用 job 前缀，如 `Frontend gates / Frontend offline Playwright`），核对六个组件 job 与治理 job 的结论，防止可复用工作流整体成功掩盖内部跳过。
 - 期望项必须为 `success`；缺失、`skipped`、`failure`、`cancelled`、`timed_out`、`neutral` 一律阻断。
 - 非期望项也不得出现 `failure`/`cancelled` 等失败结论；任何仍在 `pending` 的 job 阻断。
 - `scope` job 结果必须成功，输出的 `mode`、`summary_kind` 与各范围标志必须与事件分类和允许的集合一致，否则阻断；jobs API 的 `total_count` 大于返回条数时阻断。

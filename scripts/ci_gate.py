@@ -393,10 +393,11 @@ def evaluate_summary(
         if name in SUMMARY_JOB_NAMES:
             continue
         conclusion_text = "" if conclusion is None else str(conclusion)
-        if name in component_job_names:
-            if name in job_rows and job_rows[name] != conclusion_text:
-                reasons.append(f"duplicate component job {name!r} with conflicting results")
-            job_rows[name] = conclusion_text
+        leaf_name = name.rsplit(" / ", 1)[-1] if " / " in name else name
+        if leaf_name in component_job_names:
+            if leaf_name in job_rows and job_rows[leaf_name] != conclusion_text:
+                reasons.append(f"duplicate component job {leaf_name!r} with conflicting results")
+            job_rows[leaf_name] = conclusion_text
         if conclusion_text in FAILED_CONCLUSIONS:
             reasons.append(f"job {name!r} concluded {conclusion_text!r}")
         elif conclusion_text in PENDING_CONCLUSIONS:
