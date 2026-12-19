@@ -1512,6 +1512,178 @@ def test_python_same_line_placeholder_does_not_skip_later_assignment(
         assert '"dummy"' not in output, (label, output)
 
 
+def _typed_parameter(name: str, typ: str, default: str = "") -> str:
+    rendered = name + ": " + typ
+    if default:
+        rendered += " = " + default
+    return rendered
+
+
+def _method_signature(inner: str) -> str:
+    return (
+        "  setup(displayName: string, "
+        + inner
+        + ", options: IdempotencyOptions = {}): Promise<LocalSetupResult> {"
+    )
+
+
+def test_ts_method_parameter_signature_allowed_and_literal_default_rejected(
+    tmp_path: Path,
+) -> None:
+    cases = (
+        (
+            "original-signature",
+            _method_signature(_typed_parameter("setupSecret", "string")),
+            0,
+        ),
+        (
+            "placeholder-default",
+            _method_signature(_typed_parameter("setupSecret", "string", "'dummy'")),
+            0,
+        ),
+        (
+            "literal-default",
+            _method_signature(_typed_parameter("setupSecret", "string", "'fixture-only'")),
+            1,
+        ),
+    )
+    for label, line, expected_rc in cases:
+        repo, _base_sha, env = _init_repo(tmp_path / label, branch="docs/123-ts-method")
+        _stage_file(
+            repo,
+            env,
+            "frontend/src/services/v2/auth.ts",
+            line + "\n",
+        )
+        result = _run_checker(
+            repo,
+            env,
+            "--scope",
+            "frontend/src/services/v2/auth.ts",
+            "--message",
+            "docs: 方法参数类型签名正反例",
+        )
+        output = result.stdout + result.stderr
+        if expected_rc == 0:
+            assert result.returncode == 0, (label, output)
+            assert "敏感信息检测：PASS" in output, (label, output)
+            assert "assignment-secret" not in output, (label, output)
+            assert "结果：PASS" in output, (label, output)
+        else:
+            assert result.returncode == 1, (label, output)
+            assert "敏感信息检测：FAIL" in output, (label, output)
+            assert "frontend/src/services/v2/auth.ts:1 " in output, (label, output)
+            assert "assignment-secret" in output, (label, output)
+        assert "fixture-only" not in output, (label, output)
+        assert "dummy" not in output, (label, output)
+
+
+def test_ts_type_declaration_same_line_trailing_assignment_checked(
+    tmp_path: Path,
+) -> None:
+    multiline = (
+        "interface Info {\n"
+        "  "
+        + _typed_line("token", "string")
+        + ";\n"
+        + "} "
+        + _typed_assign("password", "string", "'fixture-only'", ts=True)
+        + "\n"
+    )
+    cases = (
+        (
+            "type-block-real",
+            "type Info = { token: string }; "
+            + _typed_assign("password", "string", "'fixture-only'", ts=True)
+            + "\n",
+            1,
+            1,
+        ),
+        (
+            "type-block-dummy",
+            "type Info = { token: string }; "
+            + _typed_assign("password", "string", "'dummy'", ts=True)
+            + "\n",
+            0,
+            1,
+        ),
+        (
+            "export-type-block-real",
+            "export type Info = { token: string }; "
+            + _typed_assign("password", "string", "'fixture-only'", ts=True)
+            + "\n",
+            1,
+            1,
+        ),
+        (
+            "interface-end-real",
+            "interface Info { token: string } "
+            + _typed_assign("password", "string", "'fixture-only'", ts=True)
+            + "\n",
+            1,
+            1,
+        ),
+        (
+            "interface-end-dummy",
+            "interface Info { token: string } "
+            + _typed_assign("password", "string", "'dummy'", ts=True)
+            + "\n",
+            0,
+            1,
+        ),
+        (
+            "export-interface-end-real",
+            "export interface Info { token: string } "
+            + _typed_assign("password", "string", "'fixture-only'", ts=True)
+            + "\n",
+            1,
+            1,
+        ),
+        (
+            "type-alias-real",
+            "type Info = string; "
+            + _typed_assign("password", "string", "'fixture-only'", ts=True)
+            + "\n",
+            1,
+            1,
+        ),
+        (
+            "type-alias-dummy",
+            "type Info = string; " + _typed_assign("password", "string", "'dummy'", ts=True) + "\n",
+            0,
+            1,
+        ),
+        ("pure-type-block", "type Info = { token: string };\n", 0, 1),
+        ("pure-interface", "interface Info { token: string }\n", 0, 1),
+        ("pure-type-alias", "type Info = string;\n", 0, 1),
+        ("multiline-type-end-real", multiline, 1, 3),
+    )
+    for label, content, expected_rc, expected_line in cases:
+        repo, _base_sha, env = _init_repo(tmp_path / label, branch="docs/123-ts-block")
+        _stage_file(repo, env, "types/same-line.ts", content)
+        result = _run_checker(
+            repo,
+            env,
+            "--scope",
+            "types/same-line.ts",
+            "--message",
+            "docs: 类型声明同行余语句正反例",
+        )
+        output = result.stdout + result.stderr
+        if expected_rc == 0:
+            assert result.returncode == 0, (label, output)
+            assert "敏感信息检测：PASS" in output, (label, output)
+            assert "assignment-secret" not in output, (label, output)
+            assert "结果：PASS" in output, (label, output)
+        else:
+            assert result.returncode == 1, (label, output)
+            assert "敏感信息检测：FAIL" in output, (label, output)
+            assert f"types/same-line.ts:{expected_line} " in output, (label, output)
+            assert "assignment-secret" in output, (label, output)
+        assert "fixture-only" not in output, (label, output)
+        assert "dummy" not in output, (label, output)
+
+
 def test_trace_out_of_scope_and_sensitive_not_read(tmp_path: Path) -> None:
     sentinel = _sentinel("OUTSCOPE")
     repo, _base_sha, env = _init_repo(tmp_path / "scope")

@@ -547,10 +547,18 @@ def _assignment_value_at(
         while pos < length and line[pos] in (32, 9):
             pos += 1
         if structural:
+            separator_consumed = False
             while pos < length and line[pos] in (44, 59, 125, 41, 93):
+                separator_consumed = True
                 pos += 1
                 while pos < length and line[pos] in (32, 9):
                     pos += 1
+            if separator_consumed:
+                if pos >= length:
+                    return bytes(buf), pos, False
+                if line[pos] == 35:
+                    return bytes(buf), length, False
+                return bytes(buf), pos, True
         if pos >= length:
             return bytes(buf), pos, False
         if line[pos] == 35:
@@ -584,6 +592,8 @@ def _assignment_value_at(
         ):
             pos += 1
         parts.append(line[part_start:pos])
+        if structural and pos < length and line[pos] in (44, 59, 125, 41, 93):
+            return b" ".join(parts), pos, True
     return b" ".join(parts), pos, pos < length
 
 
@@ -787,11 +797,64 @@ def _is_ts_decl_annotation_context(line: bytes, key_start: int) -> bool:
         prefix,
     ):
         return True
+    if re.match(
+        r"^(?:export\s+)?(?:declare\s+)?(?:async\s+)?function\s+"
+        r"[A-Za-z_$][\w$]*\s*\([^)]*$",
+        prefix,
+    ):
+        return True
+    return _is_ts_method_parameter_context(line, key_start)
+
+
+def _is_ts_method_parameter_context(line: bytes, key_start: int) -> bool:
+    """判断 key 是否位于对象/类方法或函数参数列表的顶层类型注解位置。"""
+
+    prefix = line[:key_start].decode("utf-8", errors="replace")
+    parens: list[int] = []
+    braces = 0
+    brackets = 0
+    pos = 0
+    length = len(prefix)
+    while pos < length:
+        char = prefix[pos]
+        if char in "'\"`":
+            quote = char
+            pos += 1
+            while pos < length:
+                if prefix[pos] == "\\":
+                    pos += 2
+                    continue
+                if prefix[pos] == quote:
+                    pos += 1
+                    break
+                pos += 1
+            continue
+        if char == "/" and prefix[pos : pos + 2] == "//":
+            break
+        if char == "(":
+            parens.append(pos)
+        elif char == ")":
+            if parens:
+                parens.pop()
+        elif char == "{":
+            braces += 1
+        elif char == "}":
+            if braces:
+                braces -= 1
+        elif char == "[":
+            brackets += 1
+        elif char == "]" and brackets:
+            brackets -= 1
+        pos += 1
+    if len(parens) != 1 or braces != 0 or brackets != 0:
+        return False
+    before_open = prefix[: parens[0]].rstrip()
     return bool(
-        re.match(
-            r"^(?:export\s+)?(?:declare\s+)?(?:async\s+)?function\s+"
-            r"[A-Za-z_$][\w$]*\s*\([^)]*$",
-            prefix,
+        re.search(
+            r"(?:(?:export|default|declare|async|public|private|protected|"
+            r"static|readonly|override)\s+)*(?:function\s+)?"
+            r"[A-Za-z_$][\w$]*\s*(?:<[^<>()]*>)?$",
+            before_open,
         )
     )
 
@@ -801,6 +864,55 @@ def _skip_leading_spaces(line: bytes, pos: int) -> int:
     while pos < length and line[pos] in (32, 9):
         pos += 1
     return pos
+
+
+def _scan_ts_braces(line: bytes, initial_depth: int) -> tuple[int, int | None]:
+    """扫描一行 TS 花括号深度；返回（最终深度，闭合到 <=0 的位置）。"""
+
+    depth = initial_depth
+    pos = 0
+    length = len(line)
+    while pos < length:
+        byte = line[pos]
+        if byte in (34, 39, 96):
+            pos = _skip_quoted_bytes(line, pos)
+            continue
+        if byte == 47 and line[pos : pos + 2] == b"//":
+            break
+        if byte == 123:
+            depth += 1
+        elif byte == 125:
+            depth -= 1
+            if depth <= 0:
+                return depth, pos + 1
+        pos += 1
+    return depth, None
+
+
+def _find_ts_statement_semicolon(line: bytes) -> int | None:
+    depth = 0
+    pos = 0
+    length = len(line)
+    while pos < length:
+        byte = line[pos]
+        if byte in (34, 39, 96):
+            pos = _skip_quoted_bytes(line, pos)
+            continue
+        if byte == 47 and line[pos : pos + 2] == b"//":
+            return None
+        if byte in (40, 91, 123):
+            depth += 1
+        elif byte in (41, 93, 125):
+            if depth > 0:
+                depth -= 1
+        elif byte == 59 and depth == 0:
+            return pos + 1
+        pos += 1
+    return None
+
+
+def _trim_ts_statement_start(segment: bytes) -> bytes:
+    return segment.lstrip(b" \t;,")
 
 
 def _scan_structural_line(line: bytes, language: str, *, ts_class_context: bool = False) -> bool:
@@ -896,32 +1008,50 @@ def _scan_secret_text(path: str, content: bytes) -> list[SecretFinding]:
             structural_hit = _scan_structural_line(line, "py")
         elif is_ts:
             if ts_block_kind == "type":
-                ts_block_depth += _ts_brace_delta(text)
-                if ts_block_depth <= 0:
-                    ts_block_kind = None
-                    ts_block_depth = 0
-                continue
-            block_kind = _is_ts_type_block_start(text)
-            if ts_block_kind is None and block_kind == "type":
-                ts_block_depth = max(0, _ts_brace_delta(text))
-                if ts_block_depth > 0:
-                    ts_block_kind = "type"
-                continue
-            if ts_block_kind is None and block_kind is None and _is_ts_type_alias_line(text):
-                continue
-            class_context = ts_block_kind == "class" or block_kind == "class"
-            header_line = False
-            if ts_block_kind is None and block_kind == "class":
-                ts_block_kind = "class"
-                ts_block_depth = max(0, _ts_brace_delta(text))
-                header_line = True
-            structural_hit = _scan_structural_line(line, "ts", ts_class_context=class_context)
-            if ts_block_kind == "class":
-                if not header_line:
-                    ts_block_depth += _ts_brace_delta(text)
-                if ts_block_depth <= 0:
-                    ts_block_kind = None
-                    ts_block_depth = 0
+                new_depth, close_pos = _scan_ts_braces(line, ts_block_depth)
+                if close_pos is None:
+                    ts_block_depth = new_depth
+                    continue
+                ts_block_kind = None
+                ts_block_depth = 0
+                suffix = _trim_ts_statement_start(line[close_pos:])
+                if suffix:
+                    structural_hit = _scan_structural_line(suffix, "ts")
+            else:
+                block_kind = _is_ts_type_block_start(text)
+                if ts_block_kind is None and block_kind == "type":
+                    new_depth, close_pos = _scan_ts_braces(line, 0)
+                    if close_pos is None:
+                        ts_block_depth = max(0, new_depth)
+                        if ts_block_depth > 0:
+                            ts_block_kind = "type"
+                        continue
+                    suffix = _trim_ts_statement_start(line[close_pos:])
+                    if suffix:
+                        structural_hit = _scan_structural_line(suffix, "ts")
+                elif ts_block_kind is None and block_kind is None and _is_ts_type_alias_line(text):
+                    end_pos = _find_ts_statement_semicolon(line)
+                    if end_pos is None:
+                        continue
+                    suffix = _trim_ts_statement_start(line[end_pos:])
+                    if suffix:
+                        structural_hit = _scan_structural_line(suffix, "ts")
+                else:
+                    class_context = ts_block_kind == "class" or block_kind == "class"
+                    header_line = False
+                    if ts_block_kind is None and block_kind == "class":
+                        ts_block_kind = "class"
+                        ts_block_depth = max(0, _ts_brace_delta(text))
+                        header_line = True
+                    structural_hit = _scan_structural_line(
+                        line, "ts", ts_class_context=class_context
+                    )
+                    if ts_block_kind == "class":
+                        if not header_line:
+                            ts_block_depth += _ts_brace_delta(text)
+                        if ts_block_depth <= 0:
+                            ts_block_kind = None
+                            ts_block_depth = 0
         else:
             for value in _generic_assignment_values(line):
                 if not _is_exact_placeholder(value):
