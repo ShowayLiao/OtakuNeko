@@ -6,7 +6,7 @@ import {
 } from "./support/seedChatModel";
 
 const FAKE_AGENT_ORIGIN = "http://127.0.0.1:8100";
-const LOCAL_SETUP_SECRET = "playwright-fake-setup-secret";
+const LOCAL_SETUP_VALUE = "playwright-fake-setup-secret";
 
 let pageErrors: string[];
 
@@ -45,7 +45,7 @@ async function setupLocalOwner(page: Page) {
       body: JSON.stringify({ display_name: "Fake Browser Owner" }),
     });
     return { status: result.status };
-  }, LOCAL_SETUP_SECRET);
+  }, LOCAL_SETUP_VALUE);
   if (setup.status !== 201) {
     const localSession = await page.evaluate(async () => {
       const result = await fetch("/api/v2/auth/sessions/local", {
@@ -251,6 +251,8 @@ test("reload replays the same usage numbers from durable events", async ({
   await releaseUsage(page, "usage-complete");
   const status = usageStatus(page);
   await expect(status).toContainText("120 tok", { timeout: 20_000 });
+  await expect(status).toHaveAttribute("data-run-state", "terminal");
+  await expect(page.getByTestId("run-usage-model-time")).toContainText("800ms");
   const beforeReload = await status.innerText();
 
   await page.reload();
@@ -258,6 +260,7 @@ test("reload replays the same usage numbers from durable events", async ({
   await expect(usageStatus(page)).toContainText("120 tok", {
     timeout: 20_000,
   });
+  await expect(usageStatus(page)).toHaveAttribute("data-run-state", "terminal");
   await expect(page.getByTestId("run-usage-model-time")).toContainText("800ms");
   expect(await usageStatus(page).innerText()).toBe(beforeReload);
 });
