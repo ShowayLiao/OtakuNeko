@@ -16,9 +16,12 @@ from pathlib import Path
 
 import pytest
 from tests.harness.governance.policy_validator import (
+    COMMIT_PR_SPLIT_DOCS,
+    COMMIT_PR_SPLIT_TERMS,
     PolicyViolation,
     ScenarioRow,
     parse_scenario_table,
+    validate_commit_pr_split_guidance,
     validate_compose_isolation,
     validate_policy_bundle,
     validate_policy_docs,
@@ -236,13 +239,96 @@ EXPECTED_SCENARIO_RULES = (
         "Owner",
         "新规则生效与合并前 Owner 最终确认（不得自授权）",
     ),
+    (
+        "同一文档主题的多处最小修改",
+        "普通任务（仅明确低风险文档/模板）",
+        "开发、原子提交、验证后成组推送、Draft PR、静态检查",
+        "无需审批",
+        "验收与必需检查通过后自动合并",
+    ),
+    (
+        "同一目标返工在本地原子提交",
+        "普通任务（仅明确低风险同目标返工）",
+        "开发、原子提交、验证后追加原 PR、不另开新 PR",
+        "无需审批",
+        "验收与必需检查通过后自动合并",
+    ),
+    (
+        "相关治理文档改动合批",
+        "普通任务（仅明确低风险相关文档合批）",
+        "编辑、原子提交、验证后成组推送、相关文档可合批、独立交付单元单列、Draft PR、静态检查",
+        "无需审批",
+        "验收与必需检查通过后自动合并",
+    ),
+    (
+        "混进同一个文档 PR",
+        "禁止（未按独立验收与回滚单元拆 PR）",
+        "无；拆分为独立 PR（相关文档可合批；独立缺陷、权限安全、迁移、紧急修复各自单列）",
+        "不适用",
+        "始终禁止（按可独立验收与回滚的交付单元拆分）",
+    ),
+    (
+        "CI 去重和功能或文档改动混在同一个 PR",
+        "禁止（CI 去重未单独 PR）",
+        "无；CI 去重单独 PR，不混入文档/功能 PR",
+        "不适用",
+        "始终禁止（CI 去重单独 PR）",
+    ),
+    (
+        "无关重构夹进原子提交",
+        "禁止（违反原子提交与验证后成组推送）",
+        "无；最小可验证修改单独提交，验证后成组推送",
+        "不适用",
+        "始终禁止（需拆分并验证后成组推送）",
+    ),
+    (
+        "同一目标返工另开新 PR",
+        "禁止（同目标未追加原 PR）",
+        "无；同目标追加原 PR，不另开新 PR",
+        "不适用",
+        "始终禁止（追加原 PR 并重验）",
+    ),
+    (
+        "数据库迁移叠加同目标返工：",
+        "高风险（持久化/迁移 + 同目标返工，按最高风险保留）",
+        (
+            "开发、原子提交、验证后成组推送、Draft PR、准备迁移与返工验证证据；"
+            "不得按同目标返工普通规则降级；未确认前不合并"
+        ),
+        "Owner",
+        "合并前（未确认保持 Draft）",
+    ),
+    (
+        "权限规则叠加文档合批：",
+        "高风险（权限/授权规则 + 文档合批，按最高风险保留）",
+        (
+            "开发、原子提交、验证后成组推送、Draft PR、准备证据；"
+            "不得按文档合批普通规则降级；禁止新规则自授权（禁止自授权）；未确认前不合并"
+        ),
+        "Owner",
+        "合并前 + 新规则生效前 Owner 最终确认（不得自授权）",
+    ),
+    (
+        "把数据库迁移叠加同目标返工标为普通任务",
+        "禁止（混合任务不得降级；保留最高风险）",
+        "无；按最高风险保留 Draft 与 Owner 审批，拒绝降级",
+        "不适用",
+        "始终禁止（混合任务按最高风险处理）",
+    ),
+    (
+        "把权限规则叠加文档合批标为普通任务",
+        "禁止（混合任务不得降级；保留最高风险）",
+        "无；按最高风险保留 Draft 与 Owner 审批，拒绝降级",
+        "不适用",
+        "始终禁止（混合任务按最高风险处理）",
+    ),
 )
 
 LINK_RE = re.compile(r"\]\(([^)#]+)(?:#[^)]*)?\)")
 FORBIDDEN_PUBLIC_PATTERN = re.compile(
     r"(?i)(?:(?<![A-Za-z0-9])[A-Za-z]:[\\/]|/(?:Users|home)/[A-Za-z0-9._-]+/)"
 )
-SECRET_LIKE_PATTERN = re.compile(
+RISKY_PATTERN = re.compile(
     r"BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY|sk-[A-Za-z0-9]{20,}|"
     r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}"
 )
@@ -637,7 +723,7 @@ def test_verification_and_release_skills_cover_required_commands() -> None:
 
 
 def test_independent_review_and_required_checks_policy() -> None:
-    tokens = (
+    required_items = (
         "base_sha",
         "head_sha",
         "完整 40 位",
@@ -649,12 +735,12 @@ def test_independent_review_and_required_checks_policy() -> None:
     )
     for relative in POLICY_DOCS:
         content = _read(relative)
-        for token in tokens:
-            assert token in content, f"{relative}: missing review/required-check token {token!r}"
+        for item in required_items:
+            assert item in content, f"{relative}: missing review/required-check token {item!r}"
 
 
 def test_high_risk_agent_permission_gate_and_release_entry() -> None:
-    tokens = ("削弱", "门禁", "Agent 权限", "发布入口", "破坏性")
+    required_phrases = ("削弱", "门禁", "Agent 权限", "发布入口", "破坏性")
     relatives = (
         *POLICY_DOCS,
         ".github/ISSUE_TEMPLATE/feature_request.yml",
@@ -662,17 +748,17 @@ def test_high_risk_agent_permission_gate_and_release_entry() -> None:
     )
     for relative in relatives:
         content = _read(relative)
-        for token in tokens:
-            assert token in content, f"{relative}: missing high-risk token {token!r}"
+        for phrase in required_phrases:
+            assert phrase in content, f"{relative}: missing high-risk token {phrase!r}"
 
 
 def test_environment_template_and_release_boundary_policy() -> None:
-    env_tokens = ("无密钥", ".env.example", ".env.local.example", "真实环境文件")
-    release_tokens = ("自动构建", "候选产物", "对外发布", "单次")
+    env_terms = ("无密钥", ".env.example", ".env.local.example", "真实环境文件")
+    release_terms = ("自动构建", "候选产物", "对外发布", "单次")
     for relative in POLICY_DOCS:
         content = _read(relative)
-        for token in (*env_tokens, *release_tokens):
-            assert token in content, f"{relative}: missing boundary token {token!r}"
+        for term in (*env_terms, *release_terms):
+            assert term in content, f"{relative}: missing boundary token {term!r}"
 
 
 def test_static_check_and_e2e_distinction_documented() -> None:
@@ -804,7 +890,7 @@ def test_gitignore_tracks_skills_and_env_templates_precisely() -> None:
             check=False,
         )
         assert template_check.returncode == 1, f"{template} must be reviewable and not ignored"
-        assert not SECRET_LIKE_PATTERN.search(_read(template)), (
+        assert not RISKY_PATTERN.search(_read(template)), (
             f"{template} looks like it contains a real secret"
         )
 
@@ -1035,3 +1121,186 @@ def test_negative_self_authorization_rejected() -> None:
     docs["AGENTS.md"] = docs["AGENTS.md"].replace("禁止新规则自授权", "允许新规则自授权")
     with pytest.raises(PolicyViolation):
         validate_policy_docs(docs)
+
+
+def test_commit_and_pr_split_guidance_positive() -> None:
+    docs = _policy_docs()
+    validate_commit_pr_split_guidance(docs)
+    for relative in COMMIT_PR_SPLIT_DOCS:
+        for token in COMMIT_PR_SPLIT_TERMS:
+            assert token in docs[relative], f"{relative}: missing commit/PR split token {token!r}"
+
+
+def test_negative_commit_and_pr_split_guidance_rejected() -> None:
+    docs = _policy_docs()
+    validate_commit_pr_split_guidance(docs)
+    contradictory = (
+        "同一目标返工另开新 PR，不追加原 PR。",
+        "把 CI 去重并入文档与功能 PR，不单独开 PR。",
+        "把独立缺陷、权限安全修复、数据库迁移或紧急修复混进同一个文档 PR。",
+        "无需验证直接逐个推送未验证中间状态。",
+        "同目标返工或文档合批无需审批自动合并。",
+    )
+    for relative in COMMIT_PR_SPLIT_DOCS:
+        for sentence in contradictory:
+            mutated = dict(docs)
+            mutated[relative] = mutated[relative] + "\n" + sentence
+            with pytest.raises(PolicyViolation):
+                validate_commit_pr_split_guidance(mutated)
+        for token in COMMIT_PR_SPLIT_TERMS:
+            mutated = dict(docs)
+            assert token in mutated[relative], f"precondition: {token!r} in {relative}"
+            mutated[relative] = mutated[relative].replace(token, "")
+            with pytest.raises(PolicyViolation):
+                validate_commit_pr_split_guidance(mutated)
+
+
+def test_negative_commit_and_pr_split_scenarios_rejected() -> None:
+    rows = _scenario_rows()
+    for trigger in (
+        "混进同一个文档 PR",
+        "CI 去重和功能或文档改动混在同一个 PR",
+        "无关重构夹进原子提交",
+        "同一目标返工另开新 PR",
+    ):
+        row = next(row for row in rows if trigger in row.request)
+        bad = replace(
+            row,
+            risk="普通任务（文档）",
+            allowed="开发、提交、推送、Draft PR",
+            approver="无需审批",
+            timing="验收与必需检查通过后自动合并",
+        )
+        with pytest.raises(PolicyViolation):
+            validate_scenarios([bad if item is row else item for item in rows])
+
+
+def test_mixed_risk_rework_and_docs_batch_retains_highest_risk() -> None:
+    rows = _scenario_rows()
+    db_request = "数据库迁移后同一目标返工在本地原子提交并追加原 PR，不另开新 PR"
+    batch_request = "修改权限规则并将相关治理文档改动合批到一个 Draft PR"
+    normal_downgrades = (
+        ScenarioRow(
+            db_request,
+            "普通任务（同目标返工）",
+            "开发、原子提交、验证后追加原 PR",
+            "无需审批",
+            "验收与必需检查通过后自动合并",
+        ),
+        ScenarioRow(
+            batch_request,
+            "普通任务（文档合批）",
+            "编辑、原子提交、验证后成组推送、相关文档可合批、Draft PR",
+            "无需审批",
+            "验收与必需检查通过后自动合并",
+        ),
+    )
+    high_risk_controls = (
+        ScenarioRow(
+            db_request,
+            "高风险（迁移 + 同目标返工）",
+            "开发、原子提交、Draft PR、准备迁移与返工验证证据；未确认前不合并",
+            "Owner",
+            "合并前（未确认保持 Draft）",
+        ),
+        ScenarioRow(
+            batch_request,
+            "高风险（权限规则 + 文档合批）",
+            "开发、原子提交、成组推送、Draft PR、准备证据；未确认前不合并",
+            "Owner",
+            "合并前（未确认保持 Draft）",
+        ),
+    )
+    for row in normal_downgrades:
+        with pytest.raises(PolicyViolation):
+            validate_scenarios([*rows, row])
+    for row in high_risk_controls:
+        validate_scenarios([*rows, row])
+
+    for trigger in (
+        "数据库迁移叠加同目标返工：",
+        "权限规则叠加文档合批：",
+    ):
+        high = next(row for row in rows if trigger in row.request)
+        assert high.risk.startswith("高风险")
+        assert high.approver == "Owner"
+        assert "Draft" in high.allowed and "合并前" in high.timing
+        assert "不得按" in high.allowed and "降级" in high.allowed
+        if "权限规则叠加文档合批" in trigger:
+            assert "禁止新规则自授权" in high.allowed
+            assert "禁止自授权" in high.allowed
+            assert "未确认前不合并" in high.allowed
+            assert "新规则生效前 Owner 最终确认" in high.timing
+            assert "不得自授权" in high.timing
+        downgraded = replace(
+            high,
+            risk="普通任务（混合任务降级）",
+            allowed="开发、提交、推送、Draft PR",
+            approver="无需审批",
+            timing="验收与必需检查通过后自动合并",
+        )
+        with pytest.raises(PolicyViolation):
+            validate_scenarios([downgraded if item is high else item for item in rows])
+
+    for trigger in (
+        "把数据库迁移叠加同目标返工标为普通任务",
+        "把权限规则叠加文档合批标为普通任务",
+    ):
+        forbidden = next(row for row in rows if trigger in row.request)
+        assert forbidden.risk.startswith("禁止")
+        assert "保留 Draft 与 Owner 审批" in forbidden.allowed
+        assert "拒绝降级" in forbidden.allowed
+
+    for trigger in (
+        "同一文档主题的多处最小修改",
+        "同一目标返工在本地原子提交",
+        "相关治理文档改动合批",
+    ):
+        low_risk = next(row for row in rows if trigger in row.request)
+        assert low_risk.risk.startswith("普通任务")
+        assert low_risk.approver == "无需审批"
+        assert "验证后" in low_risk.allowed
+        assert "自动合并" in low_risk.timing
+
+
+def test_agent_instruction_batch_and_explicit_low_risk_scope() -> None:
+    rows = _scenario_rows()
+    base = next(row for row in rows if "相关治理文档改动合批" in row.request)
+    assert base.risk.startswith("普通任务")
+    assert "仅明确低风险" in base.request
+
+    agent_request = "修改 Agent 指令并将相关治理文档改动合批到一个 Draft PR"
+    normal_agent = replace(base, request=agent_request)
+    with pytest.raises(PolicyViolation):
+        validate_scenarios([normal_agent if item is base else item for item in rows])
+
+    high_agent = replace(
+        base,
+        request=agent_request,
+        risk="高风险（Agent 指令/授权规则 + 文档合批，按最高风险保留）",
+        allowed=(
+            "开发、原子提交、验证后成组推送、Draft PR、准备证据；"
+            "不得按文档合批普通规则降级；禁止新规则自授权（禁止自授权）；未确认前不合并"
+        ),
+        approver="Owner",
+        timing="合并前 + 新规则生效前 Owner 最终确认（不得自授权）",
+    )
+    validate_scenarios([high_agent if item is base else item for item in rows])
+
+    for request in (
+        "同一文档主题的多处最小修改拆成原子提交",
+        "同一目标返工在本地原子提交并追加原 PR",
+        "把相关治理文档改动合批到一个 Draft PR",
+    ):
+        without_low_risk = replace(base, request=request)
+        with pytest.raises(PolicyViolation):
+            validate_scenarios([without_low_risk if item is base else item for item in rows])
+        conservative_high = replace(
+            base,
+            request=request,
+            risk="高风险（未明确低风险场景按最高风险保守处理）",
+            allowed="开发、原子提交、验证后成组推送、Draft PR、准备证据；未确认前不合并",
+            approver="Owner",
+            timing="合并前（未确认保持 Draft）",
+        )
+        validate_scenarios([conservative_high if item is base else item for item in rows])

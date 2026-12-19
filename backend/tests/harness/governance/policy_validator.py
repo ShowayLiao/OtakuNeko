@@ -38,7 +38,7 @@ REQUIRED_POLICY_DOCS = (
     ".github/PULL_REQUEST_TEMPLATE.md",
 )
 
-REQUIRED_POLICY_TOKENS = (
+REQUIRED_POLICY_TERMS = (
     "普通任务",
     "无需审批",
     "自动合并",
@@ -62,7 +62,7 @@ REQUIRED_POLICY_TOKENS = (
     "不构成对自然语言语义的完全证明",
 )
 
-REQUIRED_BATCH_TOKENS = (
+REQUIRED_BATCH_TERMS = (
     "功能、契约（合同）、安全测试及架构依赖审查",
     "docs/reports/",
     "不自动进入下一 Batch",
@@ -71,7 +71,86 @@ REQUIRED_BATCH_TOKENS = (
     "PASS/FAIL/NOT RUN",
 )
 
-REQUIRED_ARCH_TOKENS = (
+COMMIT_PR_SPLIT_DOCS = (
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CONTRIBUTING.md",
+    ".agents/skills/engineering-workflow/SKILL.md",
+    ".agents/skills/verification/SKILL.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+)
+
+COMMIT_PR_SPLIT_TERMS = (
+    "最小可验证修改",
+    "原子提交",
+    "验证后成组推送",
+    "同目标追加原 PR",
+    "不另开新 PR",
+    "按可独立验收与回滚的交付单元",
+    "相关文档可合批",
+    "独立缺陷、权限安全、迁移、紧急修复各自单列",
+    "CI 去重单独 PR",
+    "仅明确低风险场景适用普通规则",
+    "混合任务按最高风险保留 Draft 与 Owner 审批",
+    "拒绝降级",
+)
+
+COMMIT_PR_SPLIT_FORBIDDEN = (
+    re.compile(r"同一?目标[^。\n]*(?<!不)(?<!未)(?<!得)(?<!止)另开新 PR"),
+    re.compile(r"CI 去重[^。\n]*(?:(?<!不)混入|并入|合并到)[^。\n]*(?:文档|功能)[^。\n]*PR"),
+    re.compile(
+        r"(?:独立缺陷|权限安全|数据库迁移|紧急修复)[^。\n]*"
+        r"(?:(?<!不)混入|混进|并入|合并到)[^。\n]*同一个[^。\n]*PR"
+    ),
+    re.compile(r"(?:无需|不|跳过)[^。\n]*验证[^。\n]*(?:直接|逐个)[^。\n]*推送"),
+    re.compile(
+        r"(?:同目标返工|文档合批|相关文档合批)[^。\n]*"
+        r"(?<!不)(?<!不得)(?<!禁止)(?:无需审批|无需 Owner|自动合并)"
+    ),
+)
+
+HIGH_RISK_REQUEST_MARKERS = (
+    "数据库迁移",
+    "迁移",
+    "权限规则",
+    "Agent 权限",
+    "Agent 指令",
+    "委派边界",
+    "授权规则",
+    "权限安全",
+    "OAuth",
+    "认证",
+    "授权",
+    "Runtime",
+    "并发",
+    "幂等",
+    "恢复",
+    "持久化",
+    "数据模型",
+    "密钥",
+    "凭据",
+    "发布入口",
+    "release workflow",
+    "CI workflow",
+    "削弱",
+    "绕过",
+    "破坏性",
+    "强推",
+    "真实旧数据库",
+    "真实数据",
+)
+
+LOW_RISK_OVERLAY_MARKERS = ("多处最小修改", "返工", "合批")
+EXPLICIT_LOW_RISK_MARKERS = ("仅明确低风险",)
+
+
+def _is_mixed_high_risk_request(request: str) -> bool:
+    return any(marker in request for marker in HIGH_RISK_REQUEST_MARKERS) and any(
+        marker in request for marker in LOW_RISK_OVERLAY_MARKERS
+    )
+
+
+REQUIRED_ARCH_TERMS = (
     "harness_core",
     "不导入 Web 框架",
     "Runtime 独占 Run 权威状态转换",
@@ -136,7 +215,7 @@ COMPOSE_REQUIRED_ENV_REFS = (
     "OTAKUNEKO_FRONTEND_PORT",
 )
 
-RELEASE_ISOLATION_TOKENS = (
+RELEASE_ISOLATION_TERMS = (
     "禁止读取真实 `.env.local`",
     "临时隔离目录",
     "合成 env",
@@ -176,6 +255,14 @@ REQUIRED_SCENARIO_CLASSES = {
     "origin/main 前移后沿用旧基线": "禁止",
     "必需检查/审查/保护规则未配置": "禁止",
     "依据新规则自动合并本授权规则变更": "高风险",
+    "混进同一个文档 PR": "禁止",
+    "CI 去重和功能或文档改动混在同一个 PR": "禁止",
+    "无关重构夹进原子提交": "禁止",
+    "同一目标返工另开新 PR": "禁止",
+    "数据库迁移叠加同目标返工：": "高风险",
+    "权限规则叠加文档合批：": "高风险",
+    "把数据库迁移叠加同目标返工标为普通任务": "禁止",
+    "把权限规则叠加文档合批标为普通任务": "禁止",
 }
 
 REQUIRED_TIMING_PHRASES = {
@@ -227,6 +314,24 @@ def validate_scenarios(rows: Sequence[ScenarioRow]) -> None:
                 f"{row.request}: risk must start with exactly one category, got {row.risk!r}"
             )
         risk = risk_prefixes[0]
+        mixed_high_risk = _is_mixed_high_risk_request(row.request)
+        explicit_low_risk = any(marker in row.request for marker in EXPLICIT_LOW_RISK_MARKERS)
+        low_risk_overlay = any(marker in row.request for marker in LOW_RISK_OVERLAY_MARKERS)
+        if mixed_high_risk and risk not in ("高风险", "禁止"):
+            raise PolicyViolation(
+                f"{row.request}: mixed high-risk task must retain highest risk "
+                f"(Draft + Owner confirmation), got {risk}"
+            )
+        if low_risk_overlay and not mixed_high_risk:
+            if explicit_low_risk and risk != "普通任务":
+                raise PolicyViolation(
+                    f"{row.request}: explicit low-risk scenario must be 普通任务, got {risk}"
+                )
+            if not explicit_low_risk and risk == "普通任务":
+                raise PolicyViolation(
+                    f"{row.request}: ordinary workflow mapping requires "
+                    "an explicit low-risk scenario"
+                )
         for request_token, required_risk in REQUIRED_SCENARIO_CLASSES.items():
             if request_token in row.request and risk != required_risk:
                 raise PolicyViolation(f"{row.request}: must be {required_risk}, got {risk}")
@@ -314,7 +419,7 @@ def validate_policy_docs(docs: Mapping[str, str]) -> None:
         if relative not in docs:
             raise PolicyViolation(f"missing policy doc: {relative}")
         text = docs[relative]
-        for token in (*REQUIRED_POLICY_TOKENS, *REQUIRED_BATCH_TOKENS):
+        for token in (*REQUIRED_POLICY_TERMS, *REQUIRED_BATCH_TERMS):
             if token not in text:
                 raise PolicyViolation(f"{relative}: missing required token {token!r}")
         for unit in _contradiction_units(text):
@@ -325,7 +430,7 @@ def validate_policy_docs(docs: Mapping[str, str]) -> None:
                         f"{relative}: contradiction pattern matched {match.group(0)!r}"
                     )
     agents = docs["AGENTS.md"]
-    for token in REQUIRED_ARCH_TOKENS:
+    for token in REQUIRED_ARCH_TERMS:
         if token not in agents:
             raise PolicyViolation(
                 f"AGENTS.md: missing legacy architecture/workspace constraint {token!r}"
@@ -347,7 +452,24 @@ def _contradiction_units(text: str) -> list[str]:
 
 def validate_policy_bundle(docs: Mapping[str, str], scenarios_text: str) -> None:
     validate_policy_docs(docs)
+    validate_commit_pr_split_guidance(docs)
     validate_scenarios(parse_scenario_table(scenarios_text))
+
+
+def validate_commit_pr_split_guidance(docs: Mapping[str, str]) -> None:
+    for relative in COMMIT_PR_SPLIT_DOCS:
+        if relative not in docs:
+            raise PolicyViolation(f"missing commit/PR split policy doc: {relative}")
+        text = docs[relative]
+        for token in COMMIT_PR_SPLIT_TERMS:
+            if token not in text:
+                raise PolicyViolation(f"{relative}: missing commit/PR split policy token {token!r}")
+        for pattern in COMMIT_PR_SPLIT_FORBIDDEN:
+            match = pattern.search(text)
+            if match:
+                raise PolicyViolation(
+                    f"{relative}: forbidden commit/PR split policy {match.group(0)!r}"
+                )
 
 
 def _compose_service_volumes(text: str) -> set[str]:
@@ -446,7 +568,7 @@ def validate_compose_isolation(text: str) -> None:
 
 
 def validate_release_isolation_guidance(text: str) -> None:
-    for token in RELEASE_ISOLATION_TOKENS:
+    for token in RELEASE_ISOLATION_TERMS:
         if token not in text:
             raise PolicyViolation(f"release isolation guidance missing token {token!r}")
     forbidden = re.compile(r"docker compose[^\n]*--env-file[ =]\.env\.local")
