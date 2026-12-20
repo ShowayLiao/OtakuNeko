@@ -215,6 +215,7 @@ export const ApprovalPanel = ({
             className={styles.primary}
             aria-label="允许本次操作"
             loading={submitting}
+            disabled={submitting}
             onClick={onApprove}
           >
             允许本次操作
