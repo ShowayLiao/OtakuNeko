@@ -64,3 +64,9 @@
 ## 负例与验收
 
 `backend/tests/harness/governance/test_ci_dedup.py` 覆盖：事件矩阵（`required`/`main`/`release`/`manual` 等）、路径映射正负例、多范围与未知路径升级全量、git 失败升级全量、四类全量汇总的成功与组件失败阻断、手动事件不能冒用 required 类型、汇总期望缺失/跳过/失败/取消/未完成/非法 Draft 子集/非法范围输出/API 不完整（含 `total_count` 缺失、非整数、布尔值、偏大、偏小）、非期望作业出现 `neutral`/未知结论、scope 或 caller 失败、内部跳过不被整体成功掩盖、CLI 退出码、workflow 静态约束（触发事件、并发、动态汇总命名与固定必需名唯一性、`always()`、逐项核对、最小权限、无 secrets/失败掩蔽）。真实 Actions 验证需按 run、event、head SHA、实际检出 SHA 与 suite/check 分列；手动运行成功不能替代 Ready 实证，同 SHA 再次 Ready 的旧结果风险单独验收。
+
+## 真实运行证据（持续补充）
+
+- 保留历史失败证据：`pull_request` Draft run [50491527631](https://github.com/ShowayLiao/OtakuNeko/actions/runs/50491527631)（head `3c40630c`）在 Batch11-B 与离线 Playwright 失败后，`CI draft scope summary` 如实失败；失败根因由独立测试 PR #27 与已合入的 #19 修复，不能以成功轻量 push 放行。
+- 同步主线并加固汇总后，head `77fbd83f` 的 `push` run [50610039239](https://github.com/ShowayLiao/OtakuNeko/actions/runs/50610039239) 成功：实际启动 `CI scope`、`Governance static checks`、`CI lightweight summary` 三个作业，未选中的 caller 显示为 skipped；该汇总仅覆盖轻量治理，不构成合并放行证据。
+- 真实 Draft、Ready、就绪后更新、取消替代与同 SHA 再次 Ready 的最终 head、run ID、实际检出合并结果 SHA、逐项结论和成本对照，以 `docs/reports/` 验收报告及对应 Actions 运行记录为准；本地静态/负例测试不替代远端证据。
