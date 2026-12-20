@@ -535,6 +535,18 @@ def test_summary_unexpected_failed_or_pending_job_never_masked(gate) -> None:
     assert any("jobs still pending" in reason for reason in outcome.reasons)
 
 
+@pytest.mark.parametrize(
+    "conclusion",
+    ["neutral", "cancelled", "timed_out", "action_required", "startup_failure", "stale", "mystery"],
+)
+def test_summary_unexpected_job_must_be_success_or_skipped(gate, conclusion) -> None:
+    entries = _all_component_successes()
+    entries["Governance static checks"] = conclusion
+    outcome = _required_case(gate, entries)
+    assert not outcome.ok
+    assert any("Governance static checks" in reason for reason in outcome.reasons)
+
+
 def test_summary_scope_and_caller_failures_block(gate) -> None:
     bad_scope = _required_case(
         gate, _all_component_successes(), needs={**REQUIRED_NEEDS, "scope": "failure"}
@@ -620,6 +632,29 @@ def test_summary_rejects_incomplete_or_invalid_jobs_payload(gate) -> None:
     )
     assert not malformed.ok
     assert any("missing the jobs list" in reason for reason in malformed.reasons)
+
+
+@pytest.mark.parametrize("total_count", [None, "9", 9.0, True, 8, 0])
+def test_summary_rejects_missing_or_inconsistent_total_count(gate, total_count) -> None:
+    payload: dict[str, object] = {
+        "jobs": [
+            {"name": name, "conclusion": conclusion}
+            for name, conclusion in _all_component_successes().items()
+        ]
+    }
+    if total_count is not None:
+        payload["total_count"] = total_count
+    outcome = gate.evaluate_summary(
+        kind="required",
+        event="pull_request",
+        ref="refs/pull/18/merge",
+        pr_draft=False,
+        scope_outputs=_scope_outputs(gate, "full", "required", set(gate.ALL_COMPONENTS)),
+        needs_results=dict(REQUIRED_NEEDS),
+        jobs_payload=payload,
+    )
+    assert not outcome.ok
+    assert any("jobs payload" in reason for reason in outcome.reasons)
 
 
 def test_summary_cli_success_and_failure_exit_codes(gate, tmp_path, monkeypatch, capsys) -> None:

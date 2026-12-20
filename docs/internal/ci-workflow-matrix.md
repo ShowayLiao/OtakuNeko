@@ -39,8 +39,8 @@
   - `CI required summary`：Ready PR 与 `merge_group`；`CI main summary`：`refs/heads/main` push；`CI release summary`：`refs/tags/**` push；`CI manual summary`：`workflow_dispatch`；`CI draft scope summary`：Draft PR；`CI lightweight summary`：其他分支 push。
 - 汇总通过 GitHub API 读取当前 run 的逐个 job 结果，按叶子 job 名匹配（可复用 workflow 的 API 名称带调用 job 前缀，如 `Frontend gates / Frontend offline Playwright`），核对六个组件 job 与治理 job 的结论，防止可复用工作流整体成功掩盖内部跳过。
 - 期望项必须为 `success`；缺失、`skipped`、`failure`、`cancelled`、`timed_out`、`neutral` 一律阻断。
-- 非期望项也不得出现 `failure`/`cancelled` 等失败结论；任何仍在 `pending` 的 job 阻断。
-- `scope` job 结果必须成功，输出的 `mode`、`summary_kind` 与各范围标志必须与事件分类和允许的集合一致，否则阻断；jobs API 的 `total_count` 大于返回条数时阻断。
+- 非期望项只允许 `success` 或 `skipped`；`failure`、`cancelled`、`timed_out`、`neutral` 等其他结论或任何仍在 `pending` 的 job 一律阻断。
+- `scope` job 结果必须成功，输出的 `mode`、`summary_kind` 与各范围标志必须与事件分类和允许的集合一致，否则阻断；jobs API 的 `total_count` 必须为非布尔整数且等于实际返回条数，缺失、类型错误、偏大或偏小都表示结果不完整或不一致并阻断。
 - 汇总 job 仅有 `actions: read` 与 `contents: read`；不使用 secrets、`continue-on-error` 或 `|| true`。
 
 ## 并发与取消
@@ -63,4 +63,4 @@
 
 ## 负例与验收
 
-`backend/tests/harness/governance/test_ci_dedup.py` 覆盖：事件矩阵（`required`/`main`/`release`/`manual` 等）、路径映射正负例、多范围与未知路径升级全量、git 失败升级全量、四类全量汇总的成功与组件失败阻断、手动事件不能冒用 required 类型、汇总期望缺失/跳过/失败/取消/未完成/非法 Draft 子集/非法范围输出/API 不完整、scope 或 caller 失败、内部跳过不被整体成功掩盖、CLI 退出码、workflow 静态约束（触发事件、并发、动态汇总命名与固定必需名唯一性、`always()`、逐项核对、最小权限、无 secrets/失败掩蔽）。真实 Actions 验证需按 run、event、head SHA、实际检出 SHA 与 suite/check 分列；手动运行成功不能替代 Ready 实证，同 SHA 再次 Ready 的旧结果风险单独验收。
+`backend/tests/harness/governance/test_ci_dedup.py` 覆盖：事件矩阵（`required`/`main`/`release`/`manual` 等）、路径映射正负例、多范围与未知路径升级全量、git 失败升级全量、四类全量汇总的成功与组件失败阻断、手动事件不能冒用 required 类型、汇总期望缺失/跳过/失败/取消/未完成/非法 Draft 子集/非法范围输出/API 不完整（含 `total_count` 缺失、非整数、布尔值、偏大、偏小）、非期望作业出现 `neutral`/未知结论、scope 或 caller 失败、内部跳过不被整体成功掩盖、CLI 退出码、workflow 静态约束（触发事件、并发、动态汇总命名与固定必需名唯一性、`always()`、逐项核对、最小权限、无 secrets/失败掩蔽）。真实 Actions 验证需按 run、event、head SHA、实际检出 SHA 与 suite/check 分列；手动运行成功不能替代 Ready 实证，同 SHA 再次 Ready 的旧结果风险单独验收。

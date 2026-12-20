@@ -100,9 +100,11 @@ FAILED_CONCLUSIONS = frozenset(
         "action_required",
         "startup_failure",
         "stale",
+        "neutral",
     }
 )
 PENDING_CONCLUSIONS = frozenset({"", "in_progress", "queued", "waiting", "pending"})
+ALLOWED_UNEXPECTED_CONCLUSIONS = frozenset({"success", "skipped"})
 
 MAX_CHANGED_FILES = 5000
 MAX_DIFF_BYTES = 1_000_000
@@ -403,8 +405,11 @@ def evaluate_summary(
     else:
         jobs = jobs_payload["jobs"]
         total = jobs_payload.get("total_count")
-        if isinstance(total, int) and total > len(jobs):
-            reasons.append(f"jobs payload incomplete: total_count={total}, received={len(jobs)}")
+        if type(total) is not int or total != len(jobs):
+            reasons.append(
+                f"jobs payload incomplete or inconsistent: "
+                f"total_count={total!r}, received={len(jobs)}"
+            )
     component_job_names = set(COMPONENT_JOB_NAMES.values())
     pending_names: list[str] = []
     for raw_job in jobs:
@@ -428,6 +433,8 @@ def evaluate_summary(
             reasons.append(f"job {name!r} concluded {conclusion_text!r}")
         elif conclusion_text in PENDING_CONCLUSIONS:
             pending_names.append(name)
+        elif conclusion_text not in ALLOWED_UNEXPECTED_CONCLUSIONS:
+            reasons.append(f"job {name!r} concluded unexpected {conclusion_text!r}")
     if pending_names:
         reasons.append(f"jobs still pending: {sorted(set(pending_names))}")
 
