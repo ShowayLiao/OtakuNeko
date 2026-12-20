@@ -1,16 +1,10 @@
 name: business-offline
 
 on:
-  pull_request:
-  push:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: business-offline-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   batch11-business:
@@ -24,7 +18,7 @@ jobs:
         env:
           POSTGRES_DB: otakuneko_test
           POSTGRES_USER: otakuneko_test
-          POSTGRES_PASSWORD: otakuneko_test_only
+          POSTGRES_PASSWORD: placeholder
         ports:
           - 5432:5432
         options: >-
@@ -53,7 +47,7 @@ jobs:
 
       - name: Run independent business gate with required PostgreSQL tests
         env:
-          OTAKUNEKO_TEST_POSTGRES_DSN: postgresql://otakuneko_test:otakuneko_test_only@127.0.0.1:5432/otakuneko_test
+          OTAKUNEKO_TEST_POSTGRES_DSN: postgresql://otakuneko_test:placeholder@127.0.0.1:5432/otakuneko_test
         run: >-
           uv run --locked python scripts/check_backend.py
           --work-package Batch11-B

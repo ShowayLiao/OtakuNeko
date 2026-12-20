@@ -1,0 +1,162 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "**"
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - converted_to_draft
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.run_id || 'shared' }}
+  cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
+
+jobs:
+  scope:
+    name: CI scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.decide.outputs.mode }}
+      summary_kind: ${{ steps.decide.outputs.summary_kind }}
+      run_frontend: ${{ steps.decide.outputs.run_frontend }}
+      run_playwright: ${{ steps.decide.outputs.run_playwright }}
+      run_inspector: ${{ steps.decide.outputs.run_inspector }}
+      run_business: ${{ steps.decide.outputs.run_business }}
+      run_cco: ${{ steps.decide.outputs.run_cco }}
+      run_c5: ${{ steps.decide.outputs.run_c5 }}
+      run_governance: ${{ steps.decide.outputs.run_governance }}
+    steps:
+      - name: Check out repository (light)
+        if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out repository (draft diff)
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft == true
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Decide CI scope
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 scripts/ci_gate.py scope \
+            --event "$EVENT_NAME" \
+            --ref "$REF_NAME" \
+            --pr-draft "${PR_DRAFT:-false}" \
+            --base-sha "${PR_BASE_SHA:-}" \
+            --head-sha "${PR_HEAD_SHA:-}" \
+            --out-file "$GITHUB_OUTPUT"
+
+  governance:
+    name: Governance static checks
+    needs: scope
+    if: needs.scope.outputs.run_governance == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain
+        run: uv sync --locked
+
+      - name: Run governance static checks
+        run: uv run --locked python -m pytest tests/harness/governance -q
+
+  frontend:
+    name: Frontend gates
+    needs: scope
+    if: needs.scope.outputs.run_frontend == 'true' || needs.scope.outputs.run_playwright == 'true' || needs.scope.outputs.run_inspector == 'true'
+    uses: ./.github/workflows/frontend-quality.yml
+    with:
+      run_frontend: ${{ needs.scope.outputs.run_frontend }}
+      run_playwright: ${{ needs.scope.outputs.run_playwright }}
+      run_inspector: ${{ needs.scope.outputs.run_inspector }}
+
+  harness:
+    name: Harness gates
+    needs: scope
+    if: needs.scope.outputs.run_cco == 'true' || needs.scope.outputs.run_c5 == 'true'
+    uses: ./.github/workflows/harness-offline.yml
+
+  business:
+    name: Business gates
+    needs: scope
+    if: needs.scope.outputs.run_business == 'true'
+    uses: ./.github/workflows/business-offline.yml
+
+  summary:
+    name: "${{ (((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.event_name == 'merge_group') && 'CI required summary') || ((github.event_name == 'pull_request' && github.event.pull_request.draft == true) && 'CI draft scope summary') || ((github.event_name == 'push' && github.ref == 'refs/heads/main') && 'CI main summary') || ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && 'CI release summary') || ((github.event_name == 'push') && 'CI lightweight summary') || ((github.event_name == 'workflow_dispatch') && 'CI manual summary') || format('CI summary (non-gate: {0})', github.event_name) }}"
+    needs: [scope, governance, frontend, harness, business]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Evaluate summary
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          SCOPE_MODE: ${{ needs.scope.outputs.mode }}
+          SCOPE_SUMMARY_KIND: ${{ needs.scope.outputs.summary_kind }}
+          SCOPE_RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
+          SCOPE_RUN_PLAYWRIGHT: ${{ needs.scope.outputs.run_playwright }}
+          SCOPE_RUN_INSPECTOR: ${{ needs.scope.outputs.run_inspector }}
+          SCOPE_RUN_BUSINESS: ${{ needs.scope.outputs.run_business }}
+          SCOPE_RUN_CCO: ${{ needs.scope.outputs.run_cco }}
+          SCOPE_RUN_C5: ${{ needs.scope.outputs.run_c5 }}
+          SCOPE_RUN_GOVERNANCE: ${{ needs.scope.outputs.run_governance }}
+          NEEDS_SCOPE_RESULT: ${{ needs.scope.result }}
+          NEEDS_GOVERNANCE_RESULT: ${{ needs.governance.result }}
+          NEEDS_FRONTEND_RESULT: ${{ needs.frontend.result }}
+          NEEDS_HARNESS_RESULT: ${{ needs.harness.result }}
+          NEEDS_BUSINESS_RESULT: ${{ needs.business.result }}
+        run: |
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
+            > "$RUNNER_TEMP/ci-jobs.json"
+          python3 scripts/ci_gate.py summary --kind auto --jobs-file "$RUNNER_TEMP/ci-jobs.json"
