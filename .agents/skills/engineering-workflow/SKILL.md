@@ -57,7 +57,7 @@ description: "Use for every repository task to classify risk, choose an isolated
 
 ## 4. Draft PR、CI、独立复核与审查
 
-- PR 按可独立验收与回滚的交付单元拆分：相关文档可合批；独立缺陷、权限安全、迁移、紧急修复各自单列；CI 去重单独 PR，不混入文档/功能 PR；不夹带无关重构或未验证中间态。
+- PR 按可独立验收与回滚的交付单元拆分：相关文档可合批；独立缺陷、权限安全、迁移、紧急修复各自单列；CI 去重单独 PR，不混入文档/功能 PR；不夹带无关重构或未验证中间态。上述规范仅明确低风险场景适用普通规则；混合任务按最高风险保留 Draft 与 Owner 审批，拒绝降级。
 
 1. 推送任务分支后先开 **Draft PR**，使用 `.github/PULL_REQUEST_TEMPLATE.md`；在正文写明摘要、关联（`Refs #<issue>`，仅确有关闭关系才用 `Closes`）、变更范围、验证证据、风险与审批状态、回滚/兼容说明。
 2. 按 `$verification` 执行本地检查并在 PR 中如实记录命令与 PASS/FAIL/NOT RUN；不要把未运行或失败项写成通过。
