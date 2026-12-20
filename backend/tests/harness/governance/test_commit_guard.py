@@ -2840,3 +2840,95 @@ def test_docs_document_commit_entry_and_manual_hook_only() -> None:
             "不自动安装钩子",
         ):
             assert token in content, f"{relative}: missing commit-check token {token}"
+
+
+def test_python_gate_issue24_placeholder_literals_and_bare_names(tmp_path: Path) -> None:
+    positives = {
+        "quoted_literal_placeholders": (
+            _assignment("service_secret", '"placeholder"')
+            + _assignment("service_password", "'password'")
+            + _assignment("service_token", '"dummy"')
+            + _assignment("service_api_key", '"fake"')
+            + _assignment("service_secret_prefixed", 'r"placeholder"')
+            + _typed_assign("typed_secret", "str", '"example"')
+            + "\n"
+            + _py_call(
+                "configure", _py_kwarg("service_secret", '"<synthetic-template-placeholder>"')
+            )
+            + "\n"
+        ),
+        "compliant_bare_bindings": (
+            _assignment("placeholder", '"placeholder"')
+            + _assignment("password", "'password'")
+            + _assignment("service_secret", "placeholder")
+            + _assignment("service_password", "password")
+            + _py_call("configure", _py_kwarg("service_secret", "placeholder"))
+            + "\n"
+            + _typed_assign("typed_secret", "str", "placeholder")
+            + "\n"
+            + _typed_assign("service_token", "str", "None")
+            + "\n"
+        ),
+    }
+    for name, content in positives.items():
+        returncode, output = _run_python_gate_case(tmp_path, name, content)
+        assert returncode == 0, (name, output)
+        assert "敏感信息检测：PASS" in output, (name, output)
+        assert "assignment-secret" not in output, (name, output)
+
+    bad_binding = '"not-a-synthetic-placeholder"'
+    negatives: dict[str, tuple[str, int]] = {
+        "unknown_bare_placeholder": (_assignment("service_secret", "placeholder"), 1),
+        "unknown_bare_password": (_assignment("service_password", "password"), 1),
+        "unknown_bare_fake": (_assignment("service_secret", "fake"), 1),
+        "unknown_bare_example": (_assignment("service_secret", "example"), 1),
+        "unknown_bare_keyword": (
+            _py_call("configure", _py_kwarg("service_secret", "placeholder")) + "\n",
+            1,
+        ),
+        "unknown_bare_typed": (
+            _typed_assign("typed_secret", "str", "placeholder") + "\n",
+            1,
+        ),
+        "nonplaceholder_binding": (
+            _assignment("placeholder", bad_binding) + _assignment("service_secret", "placeholder"),
+            2,
+        ),
+        "rebound_binding": (
+            _assignment("placeholder", '"placeholder"')
+            + _assignment("placeholder", bad_binding)
+            + _assignment("service_secret", "placeholder"),
+            3,
+        ),
+        "rebind_after_use": (
+            _assignment("placeholder", '"placeholder"')
+            + _assignment("service_secret", "placeholder")
+            + _assignment("placeholder", bad_binding),
+            2,
+        ),
+        "same_name_parameter_shadow": (
+            _assignment("placeholder", '"placeholder"')
+            + "def setup(placeholder):\n    "
+            + _assignment("service_secret", "placeholder"),
+            3,
+        ),
+        "quoted_then_later_assignment": (
+            _env_line("service_secret", '"placeholder"')
+            + "; "
+            + _env_line("service_password", bad_binding)
+            + "\n",
+            1,
+        ),
+        "quoted_expression_not_exact": (
+            _assignment("service_secret", '"placeholder" + "suffix"'),
+            1,
+        ),
+    }
+    for name, (content, expected_line) in negatives.items():
+        returncode, output = _run_python_gate_case(tmp_path, name, content)
+        assert returncode == 1, (name, output)
+        assert "敏感信息检测：FAIL" in output, (name, output)
+        assert "assignment-secret" in output, (name, output)
+        assert f"probe.py:{expected_line} " in output, (name, output)
+        assert "not-a-synthetic-placeholder" not in output, (name, output)
+        assert "suffix" not in output, (name, output)
