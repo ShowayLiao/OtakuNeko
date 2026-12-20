@@ -3416,7 +3416,7 @@ export default function ChatPage() {
                       }
                     : null
                 }
-                submitting={decidingApproval}
+                submitting={decidingApproval || working}
                 onApprove={() => {
                   if (currentRun) void handleApproval("approve", currentRun);
                 }}

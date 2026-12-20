@@ -414,6 +414,19 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+async function waitForEnabledButton(
+  name: string | RegExp,
+): Promise<HTMLButtonElement> {
+  return waitFor(() => {
+    const button = screen.getByRole("button", {
+      name,
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.classList.contains("ant-btn-loading")).toBe(false);
+    return button;
+  });
+}
+
 let idSequence = 0;
 const modelCredential = "synthetic-chat-model-key";
 const selectedModel = {
@@ -555,7 +568,7 @@ function toolEvent(
 
 describe("ChatPage identity lifecycle", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     seedModelSelection();
     idSequence = 0;
     vi.stubGlobal("crypto", {
@@ -696,7 +709,7 @@ describe("ChatPage identity lifecycle", () => {
       vi.mocked(agentClient.watchRun).mockReturnValue(new Promise(() => {}));
 
       render(<ChatPage />);
-      fireEvent.click(await screen.findByRole("button", { name: "继续执行" }));
+      fireEvent.click(await waitForEnabledButton("继续执行"));
 
       expect(
         await screen.findByText(
@@ -1764,7 +1777,7 @@ describe("ChatPage identity lifecycle", () => {
           expect.any(AbortSignal),
         ),
       );
-      fireEvent.click(screen.getByRole("button", { name: button }));
+      fireEvent.click(await waitForEnabledButton(button));
       await waitFor(() =>
         expect(agentClient.getRunStatus).toHaveBeenCalledTimes(2),
       );
@@ -1970,7 +1983,7 @@ describe("ChatPage identity lifecycle", () => {
 
     render(<ChatPage />);
     await screen.findByRole("region", { name: "待审批操作" });
-    fireEvent.click(screen.getByRole("button", { name: "允许本次操作" }));
+    fireEvent.click(await waitForEnabledButton("允许本次操作"));
 
     await waitFor(() =>
       expect(screen.getByRole("alert").textContent).toContain("审批状态已变化"),
@@ -2005,7 +2018,7 @@ describe("ChatPage identity lifecycle", () => {
 
     render(<ChatPage />);
     await screen.findByRole("region", { name: "待审批操作" });
-    fireEvent.click(screen.getByRole("button", { name: "拒绝" }));
+    fireEvent.click(await waitForEnabledButton("拒绝"));
 
     await waitFor(() => expect(agentClient.resumeRun).toHaveBeenCalledOnce());
     expect(agentClient.resumeRun).toHaveBeenCalledWith(
@@ -2074,10 +2087,10 @@ describe("ChatPage identity lifecycle", () => {
 
     render(<ChatPage />);
     await screen.findByRole("region", { name: "待审批操作" });
-    fireEvent.click(screen.getByRole("button", { name: "允许本次操作" }));
+    fireEvent.click(await waitForEnabledButton("允许本次操作"));
     await waitFor(() => expect(agentClient.watchRun).toHaveBeenCalledOnce());
 
-    const secondApproval = await screen.findByRole("button", { name: "允许本次操作" });
+    const secondApproval = await waitForEnabledButton("允许本次操作");
     expect((secondApproval as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(secondApproval);
 
@@ -2125,7 +2138,7 @@ describe("ChatPage identity lifecycle", () => {
 
     render(<ChatPage />);
     await screen.findByRole("region", { name: "待审批操作" });
-    fireEvent.click(screen.getByRole("button", { name: "允许本次操作" }));
+    fireEvent.click(await waitForEnabledButton("允许本次操作"));
 
     await waitFor(() =>
       expect(screen.getByTestId("composer-placeholder").textContent).toBe(
@@ -2262,7 +2275,7 @@ describe("ChatPage identity lifecycle", () => {
       expect(screen.getByRole("region", { name: "待审批操作" })).toBeTruthy(),
     );
     await waitFor(() => expect(watchOptions).toBeDefined());
-    fireEvent.click(screen.getByRole("button", { name: "允许本次操作" }));
+    fireEvent.click(await waitForEnabledButton("允许本次操作"));
     await waitFor(() => expect(agentClient.approveRun).toHaveBeenCalledOnce());
     expect(agentClient.getRunStatus).toHaveBeenCalledTimes(2);
 
@@ -3500,7 +3513,7 @@ describe("ChatPage multi-session concurrency", () => {
   }
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     seedModelSelection();
     idSequence = 0;
     vi.stubGlobal("crypto", {
