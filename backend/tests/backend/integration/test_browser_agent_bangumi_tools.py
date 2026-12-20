@@ -302,6 +302,10 @@ _FORBIDDEN_PUBLIC_BUSINESS_KEYS = frozenset(
         "query",
     }
 )
+# These two metadata fields are runtime counters/metrics, so the integer 253
+# can legitimately appear as their whole value. Everywhere else it is the
+# business subject id and must not leak into public tool events.
+_NUMERIC_METADATA_FIELDS_ALLOWING_253 = frozenset({"sequence", "latency_ms"})
 
 
 def _assert_no_business_data_in_public_tool_events(events: list[dict[str, Any]]) -> None:
@@ -311,16 +315,24 @@ def _assert_no_business_data_in_public_tool_events(events: list[dict[str, Any]])
     assert "soundtrack" not in serialized
     assert '"endpoint"' not in serialized
 
-    def _walk(value: Any) -> None:
+    def _walk(value: Any, *, field: str | None = None) -> None:
         if isinstance(value, dict):
             for key, item in value.items():
                 assert key not in _FORBIDDEN_PUBLIC_BUSINESS_KEYS, (
                     f"public tool event leaked business field {key!r}"
                 )
-                _walk(item)
+                if key in _NUMERIC_METADATA_FIELDS_ALLOWING_253:
+                    assert type(item) is int, f"metadata field {key!r} must be an integer"
+                _walk(item, field=key)
         elif isinstance(value, list):
             for item in value:
                 _walk(item)
+        elif value == "253" or (
+            type(value) in (int, float)
+            and value == 253
+            and field not in _NUMERIC_METADATA_FIELDS_ALLOWING_253
+        ):
+            raise AssertionError(f"public tool event leaked sensitive subject id 253 in {field!r}")
 
     for event in events:
         assert isinstance(event, dict)
@@ -760,13 +772,14 @@ def test_public_tool_events_allow_253_inside_unrelated_metadata() -> None:
             model_call_id="model-d67253e143ea47c8a96b9dd34379a83c",
             invocation_id=intent_invocation,
             occurred_at="2026-12-19T13:13:41.425310Z",
+            sequence=253,
         ),
         _synthetic_public_tool_event(
             "tool.completed",
             {
                 "invocation_id": completed_invocation,
                 "status": "succeeded",
-                "latency_ms": 35,
+                "latency_ms": 253,
                 "output_digest": (
                     "sha256:1859811ba2ef68fa18af4940823fa2859a3b46a61b4cf328f8a7a7fc5e717253"
                 ),
@@ -821,6 +834,25 @@ def test_public_tool_events_reject_business_fields_and_values() -> None:
             "tool.completed", {**completed_payload, "web_facts": {"subject_id": 253}}
         ),
         _synthetic_public_tool_event("tool.completed", completed_payload, subject_id=253),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "output_digest": "253"}
+        ),
+        _synthetic_public_tool_event("tool.completed", {**completed_payload, "output_digest": 253}),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "output_digest": [253]}
+        ),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "capability_id": "253"}
+        ),
+        _synthetic_public_tool_event("tool.completed", {**completed_payload, "error_code": "253"}),
+        _synthetic_public_tool_event("tool.completed", {**completed_payload, "latency_ms": [253]}),
+        _synthetic_public_tool_event(
+            "tool.completed", {**completed_payload, "latency_ms": {"latency_ms": 253}}
+        ),
+        _synthetic_public_tool_event("tool.completed", {**completed_payload, "latency_ms": "253"}),
+        _synthetic_public_tool_event("tool.completed", completed_payload, event_id="253"),
+        _synthetic_public_tool_event("tool.completed", completed_payload, occurred_at=253),
+        _synthetic_public_tool_event("tool.completed", completed_payload, sequence=[253]),
     ]
     for event in leaked_events:
         with pytest.raises(AssertionError):
