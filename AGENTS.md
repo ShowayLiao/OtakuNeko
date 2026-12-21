@@ -10,6 +10,10 @@
 - 委派边界用 `$model-router-luna`（不得递归委派，协调者保留验收责任）。
 - TickTick 项目/周复盘仅在明确授权时用 `$ticktick-project-system`。
 
+## 执行成本与续接
+
+按 `$engineering-workflow` 分别判定任务规模（L0–L3）与风险。默认单负责人执行，优先读取相关差异，复用仍有效的证据。遇到审批阻塞时按该技能的回传格式记录恢复条件，完成独立工作后停止，等待明确答复。不得用任务规模减免授权、独立复核或必需检查。
+
 ## 架构与安全硬约束
 
 - `backend/src/harness_core/` 不导入 Web 框架、ORM、厂商模型 SDK、MCP Transport SDK、`adapters/` 或 OtakuNeko 业务包；依赖由外向内。
