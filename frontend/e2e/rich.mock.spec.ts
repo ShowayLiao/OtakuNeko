@@ -264,6 +264,10 @@ async function bootUi(
       await json(route, { mode: "local_single_user", owner_initialized: true });
       return;
     }
+    if (method === "GET" && ["/api/v2/library/items", "/api/v2/plans"].includes(path)) {
+      await json(route, { items: [], next_cursor: null });
+      return;
+    }
     if (method === "GET" && path === "/api/v2/me") {
       await json(route, {
         user_id: "owner-1",

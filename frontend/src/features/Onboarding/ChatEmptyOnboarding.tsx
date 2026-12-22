@@ -67,7 +67,7 @@ export function ChatEmptyOnboarding({
         ))}
       </div>
 
-      {disclosure.needsAck && (
+      {disclosure.needsAck && !disclosure.promptVisible && (
         <div className="w-full max-w-[560px] text-left">
           <ChatDisclosureInlineCard
             capabilities={disclosure.capabilities}
