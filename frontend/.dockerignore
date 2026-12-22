@@ -1,0 +1,15 @@
+# Keep the frontend build context small; dependencies are installed in-image.
+node_modules
+.next
+.next-playwright
+.git
+.gitignore
+.env
+.env.*
+coverage
+playwright-report
+test-results
+*.log
+*.tsbuildinfo
+.DS_Store
+*.pem

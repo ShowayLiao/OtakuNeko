@@ -1,0 +1,140 @@
+# OtakuNeko Cloud edge configuration.
+# Rendered by deploy/nginx/entrypoint.sh only when TLS material is available.
+# Substituted by envsubst: ${OTAKUNEKO_UPSTREAM_HOST}, ${OTAKUNEKO_REVERSE_PROXY_SECRET}.
+# Every other $... token is an Nginx runtime variable.
+
+# Per-client-address entry limits. The key is the TCP peer Nginx sees; browser
+# supplied forwarding headers are never consulted (see snippets/proxy_headers.conf).
+limit_req_zone $binary_remote_addr zone=auth_zone:10m rate=5r/m;
+limit_req_zone $binary_remote_addr zone=trial_redeem_zone:10m rate=5r/m;
+# Includes the SSE locations, which are long-lived, not request bursts.
+limit_req_zone $binary_remote_addr zone=probe_zone:10m rate=2r/s;
+limit_req_zone $binary_remote_addr zone=api_zone:20m rate=30r/s;
+
+server {
+    listen 80 default_server;
+    server_tokens off;
+
+    # Let's Encrypt webroot challenges (initial issuance and renewal).
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://${OTAKUNEKO_UPSTREAM_HOST}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl default_server;
+    http2 on;
+    server_tokens off;
+
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    # Trusted-proxy headers are built only from these env-rendered values.
+    set $otakuneko_upstream_host "${OTAKUNEKO_UPSTREAM_HOST}";
+    set $otakuneko_proxy_secret "${OTAKUNEKO_REVERSE_PROXY_SECRET}";
+
+    # Re-resolve compose service names so recreated backend/frontend containers
+    # (release / rollback) are picked up without restarting Nginx.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $otakuneko_backend "http://backend:8000";
+    set $otakuneko_frontend "http://frontend:3000";
+
+    limit_req_status 429;
+    limit_req_log_level warn;
+
+    # 5 MiB attachment ceiling plus JSON/multipart envelope.
+    client_max_body_size 8m;
+
+    # --- strict entry limits: auth (register / login / recover) -----------
+    location = /api/v2/auth/register {
+        limit_req zone=auth_zone burst=5 nodelay;
+        include /etc/nginx/snippets/proxy_headers.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    location = /api/v2/auth/login {
+        limit_req zone=auth_zone burst=5 nodelay;
+        include /etc/nginx/snippets/proxy_headers.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    location = /api/v2/auth/password/recover {
+        limit_req zone=auth_zone burst=5 nodelay;
+        include /etc/nginx/snippets/proxy_headers.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    # --- trial invite redemption -----------------------------------------
+    location = /api/v2/trial/redeem {
+        limit_req zone=trial_redeem_zone burst=3 nodelay;
+        include /etc/nginx/snippets/proxy_headers.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    # --- anonymous backend probes (used by release/rollback smoke only) ---
+    location = /healthz {
+        limit_req zone=probe_zone burst=4 nodelay;
+        include /etc/nginx/snippets/proxy_headers.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    location = /readyz {
+        limit_req zone=probe_zone burst=4 nodelay;
+        include /etc/nginx/snippets/proxy_headers.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    # --- SSE streams: /api/v2/agent/events + Run event streams -----------
+    location = /api/v2/agent/events {
+        include /etc/nginx/snippets/sse_proxy.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    location ~ ^/api/v2/agent/sessions/[^/]+/runs/[^/]+/events$ {
+        include /etc/nginx/snippets/sse_proxy.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    location ~ ^/api/v2/agent/sessions/[^/]+/runs/[^/]+/inspector/events$ {
+        include /etc/nginx/snippets/sse_proxy.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    # --- all remaining API traffic goes straight to the business backend --
+    location /api/v2/ {
+        limit_req zone=api_zone burst=60 nodelay;
+        include /etc/nginx/snippets/proxy_headers.conf;
+        proxy_pass $otakuneko_backend;
+    }
+
+    # --- everything else is the same-origin Next.js frontend -------------
+    location / {
+        proxy_pass $otakuneko_frontend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $otakuneko_upstream_host;
+        proxy_set_header X-Real-IP "";
+        proxy_set_header X-Client-IP "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header X-Forwarded-Proto "";
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Otakuneko-Proxy-Secret "";
+        proxy_set_header X-Otakuneko-Client-Ip "";
+        proxy_set_header X-Otakuneko-Client-Address "";
+        proxy_set_header X-Otakuneko-Frontend-Proxy-Secret "";
+        proxy_set_header X-Otakuneko-Forwarded-By "";
+        proxy_read_timeout 300s;
+    }
+}

@@ -1,0 +1,237 @@
+# OtakuNeko Cloud single-host production stack (RFC-06).
+#
+# Usage:
+#   docker compose --env-file .env.cloud -f compose.cloud.yml up -d
+#   docker compose --env-file .env.cloud -f compose.cloud.yml ps
+#
+# Only nginx publishes host ports. postgres, backend, frontend and every
+# first-party MCP sidecar stay on the private compose network. All secrets
+# come from the external 0600 .env.cloud file; none are committed here.
+name: otakuneko-cloud
+
+x-backend-cloud-env: &backend-cloud-env
+  OTAKUNEKO_DB_BACKEND: postgresql
+  OTAKUNEKO_HARNESS_DB_BACKEND: postgresql
+  OTAKUNEKO_POSTGRES_DSN: ${OTAKUNEKO_POSTGRES_DSN:?Set OTAKUNEKO_POSTGRES_DSN in .env.cloud}
+  OTAKUNEKO_DEPLOYMENT_MODE: server_multi_user
+  OTAKUNEKO_ALLOW_REMOTE_REGISTRATION: ${OTAKUNEKO_ALLOW_REMOTE_REGISTRATION:-true}
+  OTAKUNEKO_PUBLIC_ORIGIN: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
+  OTAKUNEKO_HTTP_HOST: 0.0.0.0
+  OTAKUNEKO_HTTP_PORT: "8000"
+  OTAKUNEKO_ATTACHMENT_DATA_DIR: /data/attachments
+  OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-true}
+  OTAKUNEKO_SHUTDOWN_DRAIN_SECONDS: "20"
+  OTAKUNEKO_HTTP_CURSOR_SECRET: ${OTAKUNEKO_HTTP_CURSOR_SECRET:?Set OTAKUNEKO_HTTP_CURSOR_SECRET in .env.cloud}
+  OTAKUNEKO_REVERSE_PROXY_SECRET: ${OTAKUNEKO_REVERSE_PROXY_SECRET:?Set OTAKUNEKO_REVERSE_PROXY_SECRET in .env.cloud}
+  OTAKUNEKO_MCP_INTERNAL_SECRET: ${OTAKUNEKO_MCP_INTERNAL_SECRET:?Set OTAKUNEKO_MCP_INTERNAL_SECRET in .env.cloud}
+  OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY: ${OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY:?Set OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY in .env.cloud}
+  OTAKUNEKO_SOURCE_CREDENTIAL_KEY: ${OTAKUNEKO_SOURCE_CREDENTIAL_KEY:-}
+  OTAKUNEKO_WEB_RETRIEVAL_KEY: ${OTAKUNEKO_WEB_RETRIEVAL_KEY:-}
+  OTAKUNEKO_INVITE_TOKEN_SECRET: ${OTAKUNEKO_INVITE_TOKEN_SECRET:-}
+  OTAKUNEKO_TRIAL_MODEL_API_KEY: ${OTAKUNEKO_TRIAL_MODEL_API_KEY:-}
+  OTAKUNEKO_TRIAL_ENABLED: ${OTAKUNEKO_TRIAL_ENABLED:-true}
+  OTAKUNEKO_TRIAL_PROFILES_JSON: ${OTAKUNEKO_TRIAL_PROFILES_JSON:-}
+  OTAKUNEKO_MCP_INTERNAL_URL: ${OTAKUNEKO_MCP_INTERNAL_URL:-http://mcp-media:8001/mcp}
+  OTAKUNEKO_MCP_BANGUMI_URL: ${OTAKUNEKO_MCP_BANGUMI_URL:-http://mcp-bangumi:8002/mcp}
+  OTAKUNEKO_MCP_PERSONAL_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://mcp-personal:8004/mcp}
+  OTAKUNEKO_MCP_TMDB_URL: ${OTAKUNEKO_MCP_TMDB_URL:-http://mcp-tmdb:8003/mcp}
+  OTAKUNEKO_TMDB_READ_ALLOWED: ${OTAKUNEKO_TMDB_READ_ALLOWED:-false}
+  OTAKUNEKO_TMDB_AGENT_ALLOWED: ${OTAKUNEKO_TMDB_AGENT_ALLOWED:-false}
+  OTAKUNEKO_TMDB_READ_ACCESS_TOKEN: ${OTAKUNEKO_TMDB_READ_ACCESS_TOKEN:-}
+  OTAKUNEKO_BANGUMI_ENABLED: ${OTAKUNEKO_BANGUMI_ENABLED:-false}
+  OTAKUNEKO_BANGUMI_CLIENT_ID: ${OTAKUNEKO_BANGUMI_CLIENT_ID:-}
+  OTAKUNEKO_BANGUMI_CLIENT_SECRET: ${OTAKUNEKO_BANGUMI_CLIENT_SECRET:-}
+  OTAKUNEKO_BANGUMI_REDIRECT_URI: ${OTAKUNEKO_BANGUMI_REDIRECT_URI:-}
+
+# First-party Media / Bangumi / TMDB sidecars only need the internal service
+# channel; Personal composes services locally and uses an explicit allowlist below.
+x-mcp-sidecar-env: &mcp-sidecar-env
+  OTAKUNEKO_DEPLOYMENT_MODE: server_multi_user
+  OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-true}
+  OTAKUNEKO_MCP_INTERNAL_SECRET: ${OTAKUNEKO_MCP_INTERNAL_SECRET:?Set OTAKUNEKO_MCP_INTERNAL_SECRET in .env.cloud}
+  OTAKUNEKO_MCP_ISSUER_URL: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
+  # The sidecar reaches the business internal API over the private compose network.
+  OTAKUNEKO_HTTP_HOST: backend
+  OTAKUNEKO_HTTP_PORT: "8000"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${OTAKUNEKO_POSTGRES_USER:-otakuneko}
+      POSTGRES_PASSWORD: ${OTAKUNEKO_POSTGRES_PASSWORD:?Set OTAKUNEKO_POSTGRES_PASSWORD in .env.cloud}
+      POSTGRES_DB: ${OTAKUNEKO_POSTGRES_DB:-otakuneko}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    # No ports: reachable only on the private compose network.
+
+  backend:
+    image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *backend-cloud-env
+    volumes:
+      - attachments:/data/attachments
+    # SIGTERM starts the 20s DrainAwareServer window; allow uvicorn's 45s graceful stop.
+    stop_grace_period: 50s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request; host = os.environ["OTAKUNEKO_PUBLIC_ORIGIN"].split("://", 1)[1].rstrip("/");
+          request = urllib.request.Request("http://127.0.0.1:8000/readyz", headers={"Host": host});
+          urllib.request.urlopen(request, timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    # No ports: nginx and the internal sidecars are the only callers.
+
+  frontend:
+    image: ${OTAKUNEKO_FRONTEND_IMAGE:?Set OTAKUNEKO_FRONTEND_IMAGE to the ghcr.io sha-tagged frontend image}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      API_PROXY_URL: http://backend:8000
+      # Plain HTTP is only allowed inside the private compose network; nginx terminates TLS.
+      OTAKUNEKO_FRONTEND_PLAIN_HTTP_BEHIND_PROXY: "true"
+    # No ports and no local TLS files: nginx is the only public listener.
+
+  mcp-media:
+    image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    command: ["otakuneko-mcp"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *mcp-sidecar-env
+      OTAKUNEKO_MCP_CATALOG: business
+      OTAKUNEKO_MCP_HOST: 0.0.0.0
+      OTAKUNEKO_MCP_PORT: "8001"
+      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_INTERNAL_URL:-http://mcp-media:8001/mcp}
+
+  mcp-bangumi:
+    image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    command: ["otakuneko-mcp"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *mcp-sidecar-env
+      OTAKUNEKO_MCP_CATALOG: bangumi
+      OTAKUNEKO_MCP_HOST: 0.0.0.0
+      OTAKUNEKO_MCP_PORT: "8002"
+      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_BANGUMI_URL:-http://mcp-bangumi:8002/mcp}
+
+  mcp-tmdb:
+    image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    command: ["otakuneko-mcp"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *mcp-sidecar-env
+      OTAKUNEKO_MCP_CATALOG: tmdb
+      OTAKUNEKO_MCP_HOST: 0.0.0.0
+      OTAKUNEKO_MCP_PORT: "8003"
+      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_TMDB_URL:-http://mcp-tmdb:8003/mcp}
+
+  mcp-personal:
+    image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    command: ["otakuneko-mcp"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      OTAKUNEKO_DB_BACKEND: postgresql
+      OTAKUNEKO_HARNESS_DB_BACKEND: postgresql
+      OTAKUNEKO_POSTGRES_DSN: ${OTAKUNEKO_POSTGRES_DSN:?Set OTAKUNEKO_POSTGRES_DSN in .env.cloud}
+      OTAKUNEKO_DEPLOYMENT_MODE: server_multi_user
+      OTAKUNEKO_PUBLIC_ORIGIN: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
+      OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-true}
+      OTAKUNEKO_MCP_INTERNAL_SECRET: ${OTAKUNEKO_MCP_INTERNAL_SECRET:?Set OTAKUNEKO_MCP_INTERNAL_SECRET in .env.cloud}
+      OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY: ${OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY:?Set OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY in .env.cloud}
+      OTAKUNEKO_MCP_PERSONAL_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://mcp-personal:8004/mcp}
+      OTAKUNEKO_TRIAL_ENABLED: "false"
+      # Personal composes the read-only services itself; it has no attachment volume.
+      OTAKUNEKO_ATTACHMENT_DATA_DIR: ""
+      OTAKUNEKO_MCP_CATALOG: personal
+      OTAKUNEKO_MCP_HOST: 0.0.0.0
+      OTAKUNEKO_MCP_PORT: "8004"
+      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://mcp-personal:8004/mcp}
+      OTAKUNEKO_MCP_ISSUER_URL: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    environment:
+      OTAKUNEKO_PUBLIC_ORIGIN: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
+      OTAKUNEKO_REVERSE_PROXY_SECRET: ${OTAKUNEKO_REVERSE_PROXY_SECRET:?Set OTAKUNEKO_REVERSE_PROXY_SECRET in .env.cloud}
+      OTAKUNEKO_CERT_NAME: ${OTAKUNEKO_CERT_NAME:-otakuneko}
+    ports:
+      - "${OTAKUNEKO_NGINX_HTTP_BIND:-0.0.0.0}:${OTAKUNEKO_NGINX_HTTP_PORT:-80}:80"
+      - "${OTAKUNEKO_NGINX_HTTPS_BIND:-0.0.0.0}:${OTAKUNEKO_NGINX_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/nginx/entrypoint.sh:/etc/nginx/cloud/entrypoint.sh:ro
+      - ./deploy/nginx/templates:/etc/nginx/cloud/templates:ro
+      - ./deploy/nginx/snippets:/etc/nginx/snippets:ro
+      - certbot-letsencrypt:/etc/letsencrypt:ro
+      - certbot-webroot:/var/www/certbot:ro
+    entrypoint: ["/bin/sh", "/etc/nginx/cloud/entrypoint.sh"]
+
+  certbot:
+    image: certbot/certbot:v3.1.0
+    restart: unless-stopped
+    volumes:
+      - certbot-letsencrypt:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+      - ./deploy/certbot/renew-loop.sh:/opt/certbot/renew-loop.sh:ro
+    entrypoint: ["/bin/sh", "/opt/certbot/renew-loop.sh"]
+
+volumes:
+  # Production state stays at the two documented host directories (RFC-06 §3).
+  # The preview override replaces both with isolated named volumes.
+  pgdata:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${OTAKUNEKO_PGDATA_DIR:-/srv/otakuneko/pgdata}
+  attachments:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${OTAKUNEKO_ATTACHMENTS_DIR:-/srv/otakuneko/attachments}
+  certbot-letsencrypt:
+  certbot-webroot:

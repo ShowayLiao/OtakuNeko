@@ -1,0 +1,25 @@
+# Keep the backend build context small and free of local state/secrets.
+.venv
+business/.venv
+**/__pycache__
+**/*.py[cod]
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.artifacts
+.git
+tests
+benchmarks
+benchmark
+evals
+scripts
+tmp*
+pytest-of-*
+otakuneko-agent-e2e-*
+otakuneko-inspector-browser-*
+**/.env
+**/.env.*
+**/*.sqlite3
+**/*.db
+**/*.pem
+**/*.key

@@ -1,0 +1,18 @@
+# HTTP-only fallback while no trusted TLS certificate exists yet.
+# Used only for initial Let's Encrypt webroot issuance; all other traffic waits.
+server {
+    listen 80 default_server;
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        default_type text/plain;
+        add_header Retry-After 120 always;
+        return 503 "TLS certificate is not configured yet. Run: sh deploy/certbot/issue-initial.sh.";
+    }
+}
