@@ -113,6 +113,22 @@ class RunCatalogStore:
         finally:
             connection.close()
 
+    def delete_runs(self, run_ids: tuple[str, ...] | list[str]) -> int:
+        if not run_ids:
+            return 0
+        placeholders = ", ".join("?" for _ in run_ids)
+        connection = sqlite3.connect(self._path)
+        try:
+            connection.execute(_CATALOG_RUNS_SCHEMA)
+            deleted = connection.execute(
+                f"DELETE FROM tool_catalog_runs WHERE run_id IN ({placeholders})",
+                tuple(run_ids),
+            ).rowcount
+            connection.commit()
+            return int(deleted)
+        finally:
+            connection.close()
+
 
 def verify_catalog_against_hashes(
     catalog: ToolCatalogSnapshot,

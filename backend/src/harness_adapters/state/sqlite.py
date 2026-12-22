@@ -1605,6 +1605,92 @@ class SQLiteRunJournal(TaskQueryQueuePort):
             connection.rollback()
             raise
 
+    async def purge_session_runs(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+    ) -> tuple[str, ...]:
+        return await self._store.run(
+            partial(
+                self._sync_purge_session_runs,
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                session_id=session_id,
+            )
+        )
+
+    def _sync_purge_session_runs(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+    ) -> tuple[str, ...]:
+        """Remove terminal Runs and derived rows for one deleted/expired Session."""
+
+        connection = self._connection
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            owner_rows = connection.execute(
+                """SELECT ro.run_id, r.status
+                   FROM run_owners AS ro
+                   LEFT JOIN runs AS r ON r.run_id = ro.run_id
+                   WHERE ro.tenant_id = ? AND ro.principal_id = ? AND ro.session_id = ?""",
+                (tenant_id, principal_id, session_id),
+            ).fetchall()
+            if not owner_rows:
+                connection.commit()
+                return ()
+            for row in owner_rows:
+                status = row["status"]
+                if status is not None and str(status) not in _TERMINAL_STATUS_VALUES:
+                    connection.rollback()
+                    return ()
+            run_ids = tuple(str(row["run_id"]) for row in owner_rows)
+            placeholders = ", ".join("?" for _ in run_ids)
+            connection.execute(
+                f"DELETE FROM tool_result_artifacts WHERE run_id IN ({placeholders})",
+                run_ids,
+            )
+            connection.execute(
+                f"DELETE FROM task_queries WHERE run_id IN ({placeholders})",
+                run_ids,
+            )
+            connection.execute(
+                "DELETE FROM session_slots WHERE tenant_id = ? AND principal_id = ? "
+                "AND session_id = ?",
+                (tenant_id, principal_id, session_id),
+            )
+            connection.execute(
+                "DELETE FROM run_admissions WHERE tenant_id = ? AND principal_id = ? "
+                "AND session_id = ?",
+                (tenant_id, principal_id, session_id),
+            )
+            connection.execute(
+                f"DELETE FROM session_admissions_v2 WHERE run_id IN ({placeholders})",
+                run_ids,
+            )
+            connection.execute(
+                "DELETE FROM run_state_outbox WHERE tenant_id = ? AND principal_id = ? "
+                "AND session_id = ?",
+                (tenant_id, principal_id, session_id),
+            )
+            connection.execute(
+                f"DELETE FROM runs WHERE run_id IN ({placeholders})",
+                run_ids,
+            )
+            connection.execute(
+                f"DELETE FROM run_owners WHERE run_id IN ({placeholders})",
+                run_ids,
+            )
+            connection.commit()
+            return run_ids
+        except BaseException:
+            connection.rollback()
+            raise
+
     async def prune_orphans(self, *, older_than_seconds: float = 86_400.0) -> int:
         return await self._store.run(
             lambda: self._sync_prune_orphans(older_than_seconds=older_than_seconds)

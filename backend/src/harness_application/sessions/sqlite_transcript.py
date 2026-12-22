@@ -460,6 +460,38 @@ class SQLiteTranscript:
         return None if row is None else (row["principal_id"], row["tenant_id"])
 
     @serialized
+    def last_activity_at(self, session_id: str) -> str | None:
+        """Return GREATEST(created_at, last committed message) as UTC ISO text.
+
+        The outbox records every committed conversation entry, so retention does
+        not need to scan or rewrite raw messages. Missing history degrades to the
+        session creation timestamp; a missing session returns None.
+        """
+
+        row = self._connection.execute(
+            """SELECT session.created_at AS created_at,
+                      (SELECT MAX(outbox.committed_at) FROM transcript_outbox AS outbox
+                        WHERE outbox.session_id = session.session_id
+                          AND outbox.event_type = 'conversation.message_committed') AS last_at
+               FROM application_sessions AS session WHERE session.session_id = ?""",
+            (session_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        candidates: list[datetime] = []
+        for raw in (row["created_at"], row["last_at"]):
+            if raw is None:
+                continue
+            try:
+                parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=UTC)
+            candidates.append(parsed.astimezone(UTC))
+        return max(candidates).isoformat() if candidates else None
+
+    @serialized
     def session_ids(self) -> tuple[str, ...]:
         rows = self._connection.execute(
             "SELECT session_id FROM application_sessions ORDER BY session_id"
@@ -467,6 +499,35 @@ class SQLiteTranscript:
         return tuple(row["session_id"] for row in rows)
 
     @serialized
+    def list_expired_sessions(
+        self, before_iso: str, *, limit: int = 100
+    ) -> tuple[tuple[str, str, str], ...]:
+        """Return ``(session_id, tenant_id, principal_id)`` whose last activity <= cutoff."""
+
+        rows = self._connection.execute(
+            """SELECT session.session_id, session.tenant_id, session.principal_id,
+                      session.created_at,
+                      (SELECT MAX(outbox.committed_at) FROM transcript_outbox AS outbox
+                        WHERE outbox.session_id = session.session_id
+                          AND outbox.event_type = 'conversation.message_committed')
+                          AS last_committed_at
+               FROM application_sessions AS session
+               WHERE session.created_at IS NOT NULL
+                 AND COALESCE(
+                     (SELECT MAX(outbox.committed_at) FROM transcript_outbox AS outbox
+                       WHERE outbox.session_id = session.session_id
+                         AND outbox.event_type = 'conversation.message_committed'),
+                     session.created_at
+                 ) <= ?
+               ORDER BY session.created_at ASC
+               LIMIT ?""",
+            (before_iso, max(1, int(limit))),
+        ).fetchall()
+        return tuple(
+            (str(row["session_id"]), str(row["tenant_id"]), str(row["principal_id"]))
+            for row in rows
+        )
+
     def list_sessions(
         self, *, owner_ref: str, tenant_id: str
     ) -> tuple[TranscriptSessionSummary, ...]:

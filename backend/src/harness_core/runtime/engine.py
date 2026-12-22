@@ -269,7 +269,7 @@ from harness_core.ports.context_contributor import ContextSourceUnavailable
 from harness_core.ports.debug_capture import DebugPayloadCapture
 from harness_core.ports.journal import RunJournalPort
 from harness_core.ports.memory import MemoryReader
-from harness_core.ports.models import ModelCapabilityError, ModelGateway
+from harness_core.ports.models import ModelCapabilityError, ModelGateway, ModelRejectedError
 from harness_core.ports.profiles import ProfileReader
 from harness_core.ports.session_history import SessionHistoryAccess
 from harness_core.ports.task_input import TaskInputReader
@@ -7234,6 +7234,25 @@ class AgentRuntime:
                 error_code=error_code,
                 pre_events=(failed,),
             )
+        except ModelRejectedError as rejected:
+            self._end_step(session, step_id=step_id, status=StepStatus.FAILED)
+            session.budget.finish_model(usage=None)
+            failed = self._model_failed_event(
+                session,
+                model_call_id=model_call_id,
+                step_id=step_id,
+                error_code=rejected.safe_error_code,
+                context_snapshot_ref=snapshot.snapshot_id,
+                call_kind=call_kind,
+                attempt=attempt,
+                retried_from_model_call_id=retried_from_model_call_id,
+            )
+            return await self._finish(
+                session,
+                status=RunStatus.FAILED,
+                error_code=rejected.safe_error_code,
+                pre_events=(failed,),
+            )
         except ModelCapabilityError:
             self._end_step(session, step_id=step_id, status=StepStatus.FAILED)
             session.budget.finish_model(usage=None)
@@ -8154,6 +8173,8 @@ class AgentRuntime:
                     await queue.put(("fact", fact))
             except _ModelStreamFailure as failure:
                 await queue.put(("failure", failure))
+            except ModelRejectedError as rejected:
+                await queue.put(("failure", _ModelStreamFailure(rejected.safe_error_code)))
             except ModelCapabilityError:
                 await queue.put(("failure", _ModelStreamFailure("model_capability_unsupported")))
             except _RunInterrupted as interruption:
