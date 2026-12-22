@@ -103,6 +103,8 @@ jobs:
         run: uv sync --locked
 
       - name: Run deterministic benchmark suites (no live models)
+        env:
+          PYTHONPATH: .
         run: >-
           uv run --locked python scripts/evaluate.py
           --suite scenarios-v2 --suite contracts-v1
@@ -161,7 +163,7 @@ jobs:
       - name: Compare against the published offline baseline
         run: |
           set -euo pipefail
-          BASELINE=evals/harness/baselines/context-v1/33124dd8390b1bae24414158aa90fdb7e33fe95cd2424648615ccb64bea4856e
+          BASELINE=evals/harness/baselines/context-v1/952f064eeb9cdda08290820ceea612421273eb630bdc7bcf7209d12c7d7f3e82
           if [ ! -d "$BASELINE" ]; then
             echo "::error::published offline context baseline is missing: $BASELINE"
             exit 1

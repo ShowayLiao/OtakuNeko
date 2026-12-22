@@ -343,8 +343,8 @@ def test_backend_environment_matches_cloud_contract(
     assert env["OTAKUNEKO_MCP_BANGUMI_URL"] == "http://127.0.0.1:8002/mcp"
     assert env["OTAKUNEKO_MCP_PERSONAL_URL"] == "http://127.0.0.1:8004/mcp"
     assert env["OTAKUNEKO_MCP_TMDB_URL"] == "http://127.0.0.1:8003/mcp"
-    assert env["OTAKUNEKO_TMDB_READ_ALLOWED"] == "false"
-    assert env["OTAKUNEKO_TMDB_AGENT_ALLOWED"] == "false"
+    assert env["OTAKUNEKO_TMDB_READ_ALLOWED"] == "true"
+    assert env["OTAKUNEKO_TMDB_AGENT_ALLOWED"] == "true"
     profiles = json.loads(env["OTAKUNEKO_TRIAL_PROFILES_JSON"])
     assert set(profiles) == {"deepseek_chat"}
     assert all("upstream_api_key" not in profile for profile in profiles.values())
