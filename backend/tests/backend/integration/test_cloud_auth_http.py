@@ -6,6 +6,7 @@ from pathlib import Path
 from starlette.testclient import TestClient
 from tests.backend.integration.test_http_media import _config
 
+from otakuneko_backend.composition import build_services
 from otakuneko_backend.http_api import create_app
 
 _ORIGIN = "https://app.example.com"
@@ -28,6 +29,20 @@ def _proxy_client(app: TestClient | object, *, secret: str | None = _PROXY_SECRE
     if secret is not None:
         headers["X-Otakuneko-Proxy-Secret"] = secret
     return TestClient(app, base_url="http://app.example.com", headers=headers)
+
+
+def test_cloud_public_readiness_only_reports_status(tmp_path: Path):
+    config = _cloud_config(tmp_path)
+    # Keep the transaction offline while simulating the PostgreSQL deployment.
+    app = create_app(
+        config=replace(config, database_backend="postgresql"),
+        services=build_services(config),
+    )
+    with _proxy_client(app) as client:
+        response = client.get("/readyz")
+        assert response.status_code == 200
+        assert response.json() == {"status": "ok"}
+        assert response.headers["cache-control"] == "no-store"
 
 
 def _register(

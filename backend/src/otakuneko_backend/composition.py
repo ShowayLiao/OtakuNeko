@@ -650,7 +650,17 @@ def build_services(
                     "managed trial requires OTAKUNEKO_INVITE_TOKEN_SECRET and "
                     "OTAKUNEKO_TRIAL_PROFILES_JSON"
                 )
-            profiles = dict(load_trial_profiles(config.trial_profiles_json))
+            profiles = dict(
+                load_trial_profiles(
+                    config.trial_profiles_json,
+                    default_upstream_api_key=config.trial_model_api_key,
+                )
+            )
+            if config.trial_model_api_key is not None:
+                profiles = {
+                    profile_id: replace(profile, upstream_api_key=config.trial_model_api_key)
+                    for profile_id, profile in profiles.items()
+                }
             verifier = AeadInviteCodeVerifier(config.invite_token_secret)
         trial = TrialService(
             repositories,

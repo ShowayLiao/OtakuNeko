@@ -220,7 +220,12 @@ _PROFILE_REQUIRED_FIELDS = (
 _PROFILE_FIELDS = frozenset(_PROFILE_REQUIRED_FIELDS) | {"reasoning_policy"}
 
 
-def _profile_from_mapping(data: Any, *, profile_id: str | None = None) -> TrialProfile:
+def _profile_from_mapping(
+    data: Any,
+    *,
+    profile_id: str | None = None,
+    default_upstream_api_key: str | None = None,
+) -> TrialProfile:
     if not isinstance(data, Mapping):
         raise ValueError("each trial profile must be a JSON object")
     unknown = sorted(set(data) - _PROFILE_FIELDS)
@@ -233,11 +238,21 @@ def _profile_from_mapping(data: Any, *, profile_id: str | None = None) -> TrialP
     if not isinstance(resolved_id, str) or not resolved_id.strip():
         raise ValueError("trial profile requires a non-empty profile_id")
     missing = [
-        name for name in _PROFILE_REQUIRED_FIELDS if name != "profile_id" and name not in data
+        name
+        for name in _PROFILE_REQUIRED_FIELDS
+        if name != "profile_id"
+        and name not in data
+        and not (name == "upstream_api_key" and default_upstream_api_key is not None)
     ]
     if missing:
         raise ValueError(f"trial profile {resolved_id!r} is missing field(s): {', '.join(missing)}")
-    values = {name: data[name] for name in _PROFILE_REQUIRED_FIELDS if name != "profile_id"}
+    values = {
+        name: data[name]
+        for name in _PROFILE_REQUIRED_FIELDS
+        if name != "profile_id" and name in data
+    }
+    if "upstream_api_key" not in values and default_upstream_api_key is not None:
+        values["upstream_api_key"] = default_upstream_api_key
     if "reasoning_policy" in data:
         values["reasoning_policy"] = data["reasoning_policy"]
     try:
@@ -249,6 +264,8 @@ def _profile_from_mapping(data: Any, *, profile_id: str | None = None) -> TrialP
 
 def load_trial_profiles(
     raw: str | bytes | Mapping[str, Any] | Iterable[Any],
+    *,
+    default_upstream_api_key: str | None = None,
 ) -> dict[str, TrialProfile]:
     """Load registered profiles from the JSON stored in OTAKUNEKO_TRIAL_PROFILES_JSON.
 
@@ -285,11 +302,17 @@ def load_trial_profiles(
         for profile_id, config in value.items():
             if not isinstance(profile_id, str) or not profile_id.strip():
                 raise ValueError("trial profile ids must be non-empty strings")
-            profile = _profile_from_mapping(config, profile_id=profile_id)
+            profile = _profile_from_mapping(
+                config,
+                profile_id=profile_id,
+                default_upstream_api_key=default_upstream_api_key,
+            )
             profiles[profile.profile_id] = profile
     elif isinstance(value, (list, tuple)):
         for config in value:
-            profile = _profile_from_mapping(config)
+            profile = _profile_from_mapping(
+                config, default_upstream_api_key=default_upstream_api_key
+            )
             if profile.profile_id in profiles:
                 raise ValueError(f"duplicate trial profile {profile.profile_id!r}")
             profiles[profile.profile_id] = profile
@@ -309,7 +332,8 @@ def load_trial_profiles_from_env(
     if raw is None or not raw.strip():
         raise ValueError("OTAKUNEKO_TRIAL_PROFILES_JSON is not configured")
     try:
-        return load_trial_profiles(raw)
+        default_key = (source.get("OTAKUNEKO_TRIAL_MODEL_API_KEY") or "").strip() or None
+        return load_trial_profiles(raw, default_upstream_api_key=default_key)
     except ValueError as exc:
         raise ValueError(f"OTAKUNEKO_TRIAL_PROFILES_JSON is invalid: {exc}") from None
 

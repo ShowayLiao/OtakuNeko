@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -123,6 +124,21 @@ def test_cloud_config_defaults_preserve_local_and_fail_closed_server(monkeypatch
     with pytest.raises(ValueError, match="HTTPS"):
         BackendConfig.from_env()
     monkeypatch.setenv("OTAKUNEKO_PUBLIC_ORIGIN", "https://app.example.com")
+    with pytest.raises(ValueError, match="OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY"):
+        BackendConfig.from_env()
+    key = base64.urlsafe_b64encode(b"k" * 32).decode("ascii")
+    for name, value in (
+        ("OTAKUNEKO_HTTP_CURSOR_SECRET", "c" * 40),
+        ("OTAKUNEKO_MCP_INTERNAL_SECRET", "m" * 40),
+        ("OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP", "true"),
+        ("OTAKUNEKO_MCP_INTERNAL_URL", "http://mcp-media:8001/mcp"),
+        ("OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY", key),
+        ("OTAKUNEKO_SOURCE_CREDENTIAL_KEY", key),
+        ("OTAKUNEKO_WEB_RETRIEVAL_KEY", key),
+        ("OTAKUNEKO_INVITE_TOKEN_SECRET", "i" * 40),
+        ("OTAKUNEKO_TRIAL_MODEL_API_KEY", "sk-cloud-trial-key"),
+    ):
+        monkeypatch.setenv(name, value)
     cloud = BackendConfig.from_env()
     assert cloud.deployment_mode == "server_multi_user"
     assert cloud.agent_budget_mode == "bounded"
@@ -138,12 +154,128 @@ def test_cloud_config_defaults_preserve_local_and_fail_closed_server(monkeypatch
     assert cloud.debug_capture_allowed is False
     assert cloud.reverse_proxy_secret == "r" * 32
     assert cloud.trial_enabled is False
+    assert cloud.trial_model_api_key == "sk-cloud-trial-key"
+    assert "sk-cloud-trial-key" not in repr(cloud)
     assert "r" * 32 not in repr(cloud)
+    monkeypatch.setenv("OTAKUNEKO_TRIAL_ENABLED", "false")
+    for name in ("INVITE_TOKEN_SECRET", "TRIAL_MODEL_API_KEY", "WEB_RETRIEVAL_KEY"):
+        monkeypatch.delenv("OTAKUNEKO_" + name)
+    assert BackendConfig.from_env().trial_enabled is False
+    with monkeypatch.context() as scoped:
+        scoped.setenv("OTAKUNEKO_WEB_RETRIEVAL_KEY", "invalid")
+        with pytest.raises(ValueError, match="WEB_RETRIEVAL_KEY"):
+            BackendConfig.from_env()
+    with monkeypatch.context() as scoped:
+        scoped.delenv("OTAKUNEKO_REVERSE_PROXY_SECRET")
+        scoped.delenv("OTAKUNEKO_HTTP_CURSOR_SECRET")
+        scoped.delenv("OTAKUNEKO_HTTP_HOST", raising=False)
+        assert BackendConfig.from_env(personal_sidecar=True).trial_enabled is False
+        with pytest.raises(ValueError, match="REVERSE_PROXY_SECRET"):
+            BackendConfig.from_env()
     monkeypatch.setenv("OTAKUNEKO_MAX_CONCURRENT_RUNS_GLOBAL", "7")
     assert BackendConfig.from_env().max_concurrent_runs_global == 7
     monkeypatch.setenv("OTAKUNEKO_HARNESS_DB_BACKEND", "postgresql")
     with pytest.raises(ValueError, match="HARNESS_POSTGRES_DSN"):
         BackendConfig.from_env()
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "OTAKUNEKO_HTTP_CURSOR_SECRET",
+        "OTAKUNEKO_MCP_INTERNAL_SECRET",
+        "OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY",
+        "OTAKUNEKO_INVITE_TOKEN_SECRET",
+        "OTAKUNEKO_TRIAL_MODEL_API_KEY",
+        "OTAKUNEKO_POSTGRES_DSN",
+    ],
+)
+def test_cloud_config_fails_closed_when_any_required_secret_is_missing(
+    monkeypatch, tmp_path, missing
+):
+    import os
+
+    for key in list(os.environ):
+        if key.startswith("OTAKUNEKO_") or key.startswith("HARNESS_MODEL_"):
+            monkeypatch.delenv(key, raising=False)
+    key = base64.urlsafe_b64encode(b"k" * 32).decode("ascii")
+    environment = {
+        "OTAKUNEKO_DB_BACKEND": "postgresql",
+        "OTAKUNEKO_POSTGRES_DSN": "postgresql://user:pass@db:5432/otakuneko",
+        "OTAKUNEKO_DEPLOYMENT_MODE": "server_multi_user",
+        "OTAKUNEKO_PUBLIC_ORIGIN": "https://app.example.com",
+        "OTAKUNEKO_REVERSE_PROXY_SECRET": "r" * 32,
+        "OTAKUNEKO_HTTP_CURSOR_SECRET": "c" * 40,
+        "OTAKUNEKO_MCP_INTERNAL_SECRET": "m" * 40,
+        "OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP": "true",
+        "OTAKUNEKO_MCP_INTERNAL_URL": "http://mcp-media:8001/mcp",
+        "OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY": key,
+        "OTAKUNEKO_WEB_RETRIEVAL_KEY": key,
+        "OTAKUNEKO_INVITE_TOKEN_SECRET": "i" * 40,
+        "OTAKUNEKO_TRIAL_MODEL_API_KEY": "sk-cloud-trial-key",
+        "OTAKUNEKO_AGENT_DATA_DIR": str(tmp_path / "agent"),
+        "OTAKUNEKO_ATTACHMENT_DATA_DIR": str(tmp_path / "attachments"),
+    }
+    environment["OTAKUNEKO_TRIAL_ENABLED"] = "true"
+    environment.pop(missing)
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError):
+        BackendConfig.from_env()
+
+
+def test_cloud_preview_allows_only_explicit_loopback_https(monkeypatch, tmp_path):
+    import os
+
+    for key in list(os.environ):
+        if key.startswith("OTAKUNEKO_") or key.startswith("HARNESS_MODEL_"):
+            monkeypatch.delenv(key, raising=False)
+    key = base64.urlsafe_b64encode(b"k" * 32).decode("ascii")
+    for name, value in {
+        "OTAKUNEKO_DB_BACKEND": "postgresql",
+        "OTAKUNEKO_POSTGRES_DSN": "postgresql://user:pass@postgres:5432/otakuneko",
+        "OTAKUNEKO_DEPLOYMENT_MODE": "server_multi_user",
+        "OTAKUNEKO_CLOUD_PREVIEW": "true",
+        "OTAKUNEKO_PUBLIC_ORIGIN": "https://localhost:8443",
+        "OTAKUNEKO_REVERSE_PROXY_SECRET": "r" * 32,
+        "OTAKUNEKO_HTTP_CURSOR_SECRET": "c" * 40,
+        "OTAKUNEKO_MCP_INTERNAL_SECRET": "m" * 40,
+        "OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP": "true",
+        "OTAKUNEKO_MCP_INTERNAL_URL": "http://mcp-media:8001/mcp",
+        "OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY": key,
+        "OTAKUNEKO_WEB_RETRIEVAL_KEY": key,
+        "OTAKUNEKO_INVITE_TOKEN_SECRET": "i" * 40,
+        "OTAKUNEKO_TRIAL_MODEL_API_KEY": "sk-cloud-trial-key",
+    }.items():
+        monkeypatch.setenv(name, value)
+    preview = BackendConfig.from_env()
+    assert preview.cloud_preview_enabled is True
+    assert preview.deployment_mode == "server_multi_user"
+    assert preview.allow_local_auth_via_proxy is False
+    monkeypatch.setenv("OTAKUNEKO_PUBLIC_ORIGIN", "https://cloud.example.com")
+    with pytest.raises(ValueError, match="CLOUD_PREVIEW"):
+        BackendConfig.from_env()
+
+
+def test_trial_profiles_accept_external_upstream_key_injection():
+    from otakuneko_services.trial import load_trial_profiles
+
+    raw = {
+        "deepseek_chat": {
+            "display_name": "Trial",
+            "model_name": "deepseek-chat",
+            "endpoint": "https://api.deepseek.com/chat/completions",
+            "cache_hit_micro_per_1m": 1,
+            "cache_miss_micro_per_1m": 2,
+            "output_micro_per_1m": 3,
+            "max_output_tokens": 100,
+        }
+    }
+    profiles = load_trial_profiles(raw, default_upstream_api_key="sk-external-only")
+    assert profiles["deepseek_chat"].upstream_api_key == "sk-external-only"
+    assert "sk-external-only" not in repr(profiles["deepseek_chat"])
+    with pytest.raises(ValueError, match="upstream_api_key"):
+        load_trial_profiles(raw)
 
 
 def test_rate_limiter_isolated_buckets_and_retry_after():

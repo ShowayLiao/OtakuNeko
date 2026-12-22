@@ -9,6 +9,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, MutableMapping
 from contextlib import asynccontextmanager, contextmanager, suppress
@@ -28,6 +29,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from otakuneko_backend.attachment_http_api import AttachmentOwner, create_attachment_routes
 from otakuneko_backend.cloud_guard import DEFAULT_CLOUD_BUCKETS, RateLimiter, RunConcurrencyGuard
+from otakuneko_backend.cloud_runtime import DrainAwareServer, DrainGate
 from otakuneko_backend.composition import (
     BackendServices,
     PersonalServiceDependencies,
@@ -891,6 +893,8 @@ def _error_status(code: str) -> int:
         return 402
     if code in {"trial_service_paused", "trial_ledger_unavailable"}:
         return 503
+    if code == "service_draining":
+        return 503
     if code in {
         "trial_profile_mismatch",
         "trial_ledger_pending_reconciliation",
@@ -1041,6 +1045,37 @@ class _SafeErrorMiddleware:
                 raise
             response = _json_response({"error": {"code": "internal_error"}}, status_code=500)
             await response(scope, receive, send)
+
+
+_DRAIN_ADMISSION_PATH = re.compile(
+    r"^/api/v2/agent/"
+    r"(?:(?:sessions/[^/]+/runs(?:$|/[^/]+/(?:resume|questions/[^/]+/answer)$))"
+    r"|(?:infer|tasks)$)"
+)
+
+
+class _DrainAdmissionMiddleware:
+    """Reject new Run/model-task admission while a Cloud process drains."""
+
+    def __init__(self, app: ASGIApp, *, drain_gate: DrainGate) -> None:
+        self.app = app
+        self.drain_gate = drain_gate
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope.get("method") == "POST"
+            and self.drain_gate.draining
+            and _DRAIN_ADMISSION_PATH.fullmatch(str(scope.get("path", "")))
+        ):
+            response = _json_response(
+                {"error": {"code": "service_draining"}},
+                status_code=503,
+                headers={"Retry-After": "20", "Cache-Control": "no-store"},
+            )
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
 
 def _normalized_host_name(authority: str) -> str | None:
@@ -2020,8 +2055,10 @@ def create_app(
     agent_model_tool_probe: ModelToolProbeCallable | None = None,
     agent_capability_resolver: Callable[[ServiceRequestContext], frozenset[str]] | None = None,
     task_sessions: SessionService | None = None,
+    drain_gate: DrainGate | None = None,
 ) -> Starlette:
     runtime_config = config or BackendConfig.from_env()
+    runtime_drain_gate = drain_gate or DrainGate()
     if agent_debug_capture_enabled is None:
         # Local operator switch: capture payloads only for explicitly enabled
         # debugging sessions.  Default stays off so normal runs persist nothing.
@@ -2595,9 +2632,19 @@ def create_app(
         return _json_response(user)
 
     async def ready(request: Request) -> Response:
-        del request
+        if request.app.state.drain_gate.draining:
+            return _json_response(
+                {"error": {"code": "service_draining"}},
+                status_code=503,
+                headers={"Retry-After": "20", "Cache-Control": "no-store"},
+            )
         with runtime_services.repositories.transaction() as tx:
             tx.execute("SELECT 1").fetchone()
+        if _reverse_proxy_is_trusted(request, runtime_config):
+            # Cloud probes must never report a fallback SQLite deployment as ready.
+            if runtime_config.database_backend != "postgresql":
+                return _json_response({"status": "unavailable"}, status_code=503)
+            return _json_response({"status": "ok"}, headers={"Cache-Control": "no-store"})
         body: dict[str, Any] = {
             "local": {"status": "ready", "database_backend": runtime_config.database_backend},
             "external_source_configuration": {
@@ -5495,6 +5542,7 @@ def create_app(
         lifespan=lifespan,
         middleware=[
             Middleware(_SafeErrorMiddleware),
+            Middleware(_DrainAdmissionMiddleware, drain_gate=runtime_drain_gate),
             Middleware(
                 _TrustedHostMiddleware,
                 configured_host=runtime_config.http_host,
@@ -5511,6 +5559,7 @@ def create_app(
         },
     )
     app.state.backend_config = runtime_config
+    app.state.drain_gate = runtime_drain_gate
     app.state.backend_services = runtime_services
     app.state.instance_id = instance_id
     app.state.rate_limiter = rate_limiter
@@ -5655,6 +5704,28 @@ def main() -> None:
             ),
             Path(__file__).resolve().parents[1],
         )
+        return
+
+    if getattr(config, "deployment_mode", "local_single_user") == "server_multi_user":
+        drain_seconds = float(os.environ.get("OTAKUNEKO_SHUTDOWN_DRAIN_SECONDS", "20"))
+        if drain_seconds < 0:
+            raise ValueError("OTAKUNEKO_SHUTDOWN_DRAIN_SECONDS must be non-negative")
+        drain_gate = DrainGate()
+        app = create_app(config=config, drain_gate=drain_gate)
+        server = DrainAwareServer(
+            uvicorn.Config(
+                app,
+                host=config.http_host,
+                port=config.http_port,
+                ssl_certfile=certfile,
+                ssl_keyfile=keyfile,
+                access_log=False,
+                timeout_graceful_shutdown=int(drain_seconds) + 25,
+            ),
+            drain_gate=drain_gate,
+            drain_seconds=drain_seconds,
+        )
+        server.run()
         return
 
     uvicorn.run(

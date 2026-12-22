@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import contextlib
 import ipaddress
 import os
@@ -163,9 +165,13 @@ class BackendConfig:
     invite_token_secret: str | None = field(default=None, repr=False)
     trial_disconnect_grace_seconds: float = 30.0
     trial_max_codes_per_user: int = 1
+    trial_model_api_key: str | None = field(default=None, repr=False)
+    # Localhost-only HTTPS development preview of Cloud policy. Never enabled
+    # by the production compose file; local auth remains forbidden either way.
+    cloud_preview_enabled: bool = False
 
     @classmethod
-    def from_env(cls) -> BackendConfig:
+    def from_env(cls, *, personal_sidecar: bool = False) -> BackendConfig:
         backend = os.environ.get("OTAKUNEKO_DB_BACKEND")
         if backend not in {"sqlite", "postgresql"}:
             raise ValueError("OTAKUNEKO_DB_BACKEND must explicitly be sqlite or postgresql")
@@ -194,6 +200,22 @@ class BackendConfig:
             if value <= 0:
                 raise ValueError(f"{name} must be a positive integer")
             return value
+
+        def _decode_cloud_key(name: str, value: str) -> None:
+            cleaned = value.strip()
+            try:
+                raw = base64.urlsafe_b64decode(cleaned + "=" * (-len(cleaned) % 4))
+            except (binascii.Error, ValueError):
+                raise ValueError(f"{name} must be urlsafe base64") from None
+            if len(raw) != 32:
+                raise ValueError(f"{name} must decode to exactly 32 bytes")
+
+        cloud_preview_enabled = _env_bool("OTAKUNEKO_CLOUD_PREVIEW", False)
+        if cloud_preview_enabled and not server_mode:
+            raise ValueError("OTAKUNEKO_CLOUD_PREVIEW requires server_multi_user mode")
+        allow_internal_mcp_http = _env_bool("OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP", False)
+        if allow_internal_mcp_http and not server_mode:
+            raise ValueError("OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP requires server_multi_user mode")
 
         setup_secret = os.environ.get("OTAKUNEKO_LOCAL_SETUP_SECRET")
         issuers = frozenset(
@@ -240,7 +262,7 @@ class BackendConfig:
                 raise ValueError("OTAKUNEKO_REVERSE_PROXY_SECRET must be ASCII") from error
             if len(reverse_proxy_bytes) < 32:
                 raise ValueError("OTAKUNEKO_REVERSE_PROXY_SECRET must contain at least 32 bytes")
-        if server_mode and reverse_proxy_secret is None:
+        if server_mode and not personal_sidecar and reverse_proxy_secret is None:
             raise ValueError("OTAKUNEKO_REVERSE_PROXY_SECRET is required in server_multi_user mode")
         raw_public_origin = os.environ.get("OTAKUNEKO_PUBLIC_ORIGIN")
         public_origin: str | None = None
@@ -277,9 +299,16 @@ class BackendConfig:
                 )
             if parsed_origin.scheme == "http" and not public_origin_is_loopback:
                 raise ValueError("non-loopback public origin requires HTTPS")
-            if server_mode and (parsed_origin.scheme != "https" or public_origin_is_loopback):
+            if server_mode and (
+                parsed_origin.scheme != "https"
+                or (public_origin_is_loopback and not cloud_preview_enabled)
+            ):
                 raise ValueError(
                     "server_multi_user requires a non-loopback HTTPS OTAKUNEKO_PUBLIC_ORIGIN"
+                )
+            if server_mode and cloud_preview_enabled and not public_origin_is_loopback:
+                raise ValueError(
+                    "OTAKUNEKO_CLOUD_PREVIEW requires a loopback HTTPS OTAKUNEKO_PUBLIC_ORIGIN"
                 )
         elif server_mode:
             raise ValueError("OTAKUNEKO_PUBLIC_ORIGIN is required in server_multi_user mode")
@@ -421,10 +450,41 @@ class BackendConfig:
 
         trial_profiles_json = os.environ.get("OTAKUNEKO_TRIAL_PROFILES_JSON") or None
         invite_token_secret = os.environ.get("OTAKUNEKO_INVITE_TOKEN_SECRET") or None
+        account_credential_key = os.environ.get("OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY") or None
+        source_credential_key = os.environ.get("OTAKUNEKO_SOURCE_CREDENTIAL_KEY") or None
+        web_retrieval_key = os.environ.get("OTAKUNEKO_WEB_RETRIEVAL_KEY") or None
+        trial_model_api_key = os.environ.get("OTAKUNEKO_TRIAL_MODEL_API_KEY") or None
         trial_enabled = _env_bool(
             "OTAKUNEKO_TRIAL_ENABLED",
             server_mode and trial_profiles_json is not None and invite_token_secret is not None,
         )
+        if server_mode:
+            required_cloud_secrets = {
+                "OTAKUNEKO_MCP_INTERNAL_SECRET": os.environ.get("OTAKUNEKO_MCP_INTERNAL_SECRET")
+                or None,
+                "OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY": account_credential_key,
+            }
+            if not personal_sidecar:
+                required_cloud_secrets["OTAKUNEKO_HTTP_CURSOR_SECRET"] = http_cursor_secret
+            if trial_enabled:
+                required_cloud_secrets["OTAKUNEKO_INVITE_TOKEN_SECRET"] = invite_token_secret
+                required_cloud_secrets["OTAKUNEKO_TRIAL_MODEL_API_KEY"] = trial_model_api_key
+            missing_cloud_secrets = [
+                name
+                for name, value in required_cloud_secrets.items()
+                if not value or not value.strip()
+            ]
+            if missing_cloud_secrets:
+                raise ValueError(
+                    "server_multi_user requires external secrets: "
+                    + ", ".join(missing_cloud_secrets)
+                )
+            if account_credential_key is not None:
+                _decode_cloud_key("OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY", account_credential_key)
+            if source_credential_key is not None:
+                _decode_cloud_key("OTAKUNEKO_SOURCE_CREDENTIAL_KEY", source_credential_key)
+            if web_retrieval_key is not None:
+                _decode_cloud_key("OTAKUNEKO_WEB_RETRIEVAL_KEY", web_retrieval_key)
         try:
             trial_disconnect_grace_seconds = float(
                 os.environ.get("OTAKUNEKO_TRIAL_DISCONNECT_GRACE_SECONDS", "30")
@@ -480,7 +540,10 @@ class BackendConfig:
                 or not parsed_mcp.path.endswith("/mcp")
             ):
                 raise ValueError(f"{env_name} must be an HTTP(S) MCP endpoint ending in /mcp")
-            if parsed_mcp.scheme != "https" and mcp_host not in {"127.0.0.1", "::1", "localhost"}:
+            if parsed_mcp.scheme != "https" and not (
+                mcp_host in {"127.0.0.1", "::1", "localhost"}
+                or (server_mode and allow_internal_mcp_http)
+            ):
                 raise ValueError(f"non-loopback {env_name} URLs require HTTPS")
         if mcp_internal_secret is not None:
             if mcp_internal_secret != mcp_internal_secret.strip():
@@ -709,6 +772,8 @@ class BackendConfig:
                 invite_token_secret=invite_token_secret,
                 trial_disconnect_grace_seconds=trial_disconnect_grace_seconds,
                 trial_max_codes_per_user=trial_max_codes_per_user,
+                trial_model_api_key=trial_model_api_key,
+                cloud_preview_enabled=cloud_preview_enabled,
             )
         dsn = os.environ.get("OTAKUNEKO_POSTGRES_DSN")
         if not dsn:
@@ -796,4 +861,6 @@ class BackendConfig:
             invite_token_secret=invite_token_secret,
             trial_disconnect_grace_seconds=trial_disconnect_grace_seconds,
             trial_max_codes_per_user=trial_max_codes_per_user,
+            trial_model_api_key=trial_model_api_key,
+            cloud_preview_enabled=cloud_preview_enabled,
         )
