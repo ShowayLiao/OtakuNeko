@@ -87,7 +87,7 @@ function deltaStream(runId: string) {
   return `event: run.event\ndata: ${JSON.stringify(envelope)}\n\n`;
 }
 
-async function bootUi(page: Page, mode: MockMode = "pending") {
+async function bootUi(page: Page, mode: MockMode = "pending", guest = false) {
   const state: MockState = {
     mode,
     sessions: [{ session_id: "session-mock-1", created_at: null }],
@@ -118,6 +118,10 @@ async function bootUi(page: Page, mode: MockMode = "pending") {
       return;
     }
     if (method === "GET" && path === "/api/v2/me") {
+      if (guest) {
+        await json(route, { error: { code: "unauthenticated" } }, 401);
+        return;
+      }
       await json(route, {
         user_id: "owner-1",
         tenant_id: "local",
@@ -407,7 +411,11 @@ async function bootUi(page: Page, mode: MockMode = "pending") {
   await page.addStyleTag({
     content: "nextjs-portal { pointer-events: none !important; }",
   });
-  await expect(page.getByTestId("chat-composer")).toBeVisible();
+  if (guest) {
+    await expect(page.getByRole("button", { name: "进入本机工作区" })).toBeVisible();
+  } else {
+    await expect(page.getByTestId("chat-composer")).toBeVisible();
+  }
   expect(state.unexpectedApiRequests).toEqual([]);
 }
 
@@ -610,7 +618,7 @@ test("unknown POST outcome is not resubmitted", async ({ page }) => {
 test("model management opens from the account menu inside the settings shell", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1024, "Desktop account menu");
   await bootUi(page);
-  await page.getByRole("button", { name: "尚未登录" }).click();
+  await page.getByRole("button", { name: "Owner · 账户与设置" }).click();
   await page.getByText("模型管理", { exact: true }).click();
 
   // 旧设置弹窗中的 API Key 管理已迁移到独立的模型管理页。
@@ -625,15 +633,14 @@ test("model management opens from the account menu inside the settings shell", a
 
 test("local login falls back to setup when the backend has no local owner", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1024, "Desktop account menu");
-  await bootUi(page);
+  await bootUi(page, "pending", true);
   await page.route("**/api/v2/auth/sessions/local", (route) =>
     json(route, { error: { code: "local_owner_not_initialized" } }, 404),
   );
   await page.route("**/api/v2/auth/setup", (route) =>
     json(route, { error: { code: "authentication_required" } }, 401),
   );
-  await page.getByRole("button", { name: "尚未登录" }).click();
-  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.getByRole("button", { name: "进入本机工作区" }).click();
   const dialog = page.locator('[role="dialog"][aria-modal="true"]');
   await expect(dialog.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   await expect(dialog).not.toContainText("HttpOnly Cookie");
@@ -655,8 +662,7 @@ test("local login falls back to setup when the backend has no local owner", asyn
   // 关闭后弹窗消失，再次打开回到登录状态。
   await dialog.getByRole("button", { name: "关闭" }).click();
   await expect(page.locator('[role="dialog"][aria-modal="true"]')).toBeHidden();
-  await page.getByRole("button", { name: "尚未登录" }).click();
-  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.getByRole("button", { name: "进入本机工作区" }).click();
   await expect(
     page.locator('[role="dialog"][aria-modal="true"]').getByRole("heading", { name: "欢迎回来" }),
   ).toBeVisible();
