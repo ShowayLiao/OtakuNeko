@@ -29,12 +29,16 @@ const srOnly: CSSProperties = {
   border: 0,
 };
 
+export type LoginModalInitialMode = 'login' | 'setup' | 'register';
+
 interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLoginSuccess: () => void;
   /** Optional pre-fetched deployment bootstrap; otherwise fetched on open. */
   bootstrap?: AuthBootstrap;
+  /** Optional initial mode hint when opened from the guest welcome screen. */
+  initialMode?: LoginModalInitialMode;
 }
 
 type Mode = 'login' | 'setup' | 'register' | 'recover' | 'recovery_code';
@@ -113,9 +117,13 @@ export default function LoginModal({
   onClose,
   onLoginSuccess,
   bootstrap: bootstrapProp,
+  initialMode,
 }: LoginModalProps) {
   const { token } = theme.useToken();
   const [mode, setMode] = useState<Mode>('login');
+  const initialModeRef = useRef(initialMode);
+  initialModeRef.current = initialMode;
+  const [copiedRecovery, setCopiedRecovery] = useState(false);
   const [bootstrap, setBootstrap] = useState<AuthBootstrap | null>(null);
   const [bootstrapLoading, setBootstrapLoading] = useState(false);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
@@ -164,6 +172,7 @@ export default function LoginModal({
     setRecoveryInput('');
     setNewPassword('');
     setRecoveryCode(null);
+    setCopiedRecovery(false);
     setRecoveryOrigin('register');
     setError(null);
     setNotice(null);
@@ -171,10 +180,21 @@ export default function LoginModal({
     setBootstrap(null);
     setBootstrapError(null);
 
+    const applyInitialMode = (result: AuthBootstrap) => {
+      const requested = initialModeRef.current;
+      if (!requested) return;
+      if (result.mode === 'server_multi_user' && requested === 'register' && result.registration_open) {
+        setMode('register');
+      } else if (result.mode === 'local_single_user' && requested === 'setup') {
+        setMode('setup');
+      }
+    };
+
     const provided = providedBootstrap.current;
     if (provided) {
       setBootstrap(provided);
       setBootstrapLoading(false);
+      applyInitialMode(provided);
       useAuthStore.getState().applyBootstrap(provided);
       return () => {
         cancelled = true;
@@ -187,6 +207,7 @@ export default function LoginModal({
       .then((result) => {
         if (cancelled) return;
         setBootstrap(result);
+        applyInitialMode(result);
         useAuthStore.getState().applyBootstrap(result);
       })
       .catch(() => {
@@ -213,6 +234,7 @@ export default function LoginModal({
     setRecoveryInput('');
     setNewPassword('');
     setRecoveryCode(null);
+    setCopiedRecovery(false);
     setRecoveryOrigin('register');
     setError(null);
     setNotice(null);
@@ -535,6 +557,9 @@ export default function LoginModal({
           }}
         />
       </label>
+      <p style={{ margin: '8px 0 0', fontSize: 12, lineHeight: 1.5, color: token.colorTextSecondary }}>
+        不知道 Setup Secret？查看应用启动终端或本地 <code>.env.local</code> 中的 <code>OTAKUNEKO_LOCAL_SETUP_SECRET</code>。
+      </p>
       <Button
         block
         disabled={!displayName.trim() || !setupSecret}
@@ -792,13 +817,32 @@ export default function LoginModal({
           marginTop: 6,
           padding: '10px 12px',
           borderRadius: 10,
+          border: `1px dashed ${token.colorSplit}`,
           background: token.colorFillTertiary,
           color: token.colorText,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
         }}
       >
-        <code data-testid="recovery-code" style={{ fontSize: 14, wordBreak: 'break-all', userSelect: 'all' }}>
+        <code data-testid="recovery-code" style={{ fontSize: 14, wordBreak: 'break-all', userSelect: 'all', flex: 1 }}>
           {recoveryCode}
         </code>
+        <Button
+          size="small"
+          type="text"
+          onClick={() => {
+            if (typeof navigator !== 'undefined' && navigator.clipboard) {
+              void navigator.clipboard.writeText(recoveryCode).then(() => {
+                setCopiedRecovery(true);
+                setTimeout(() => setCopiedRecovery(false), 1800);
+              });
+            }
+          }}
+        >
+          {copiedRecovery ? '已复制' : '复制'}
+        </Button>
       </div>
       <Button block loading={loading} style={primaryButtonStyle} type="primary" onClick={handleRecoveryAcknowledged}>
         {recoveryOrigin === 'register' ? '我已保存，进入 OtakuNeko' : '我已保存，返回登录'}

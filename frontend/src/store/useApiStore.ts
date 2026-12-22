@@ -29,7 +29,7 @@ export interface ApiStoreState {
     azure: ProviderConfig;
     google: ProviderConfig;    // Gemini
     anthropic: ProviderConfig; // Claude
-    
+
     // === 国产模型 (全部支持 OpenAI 兼容协议) ===
     deepseek: ProviderConfig;  // 深度求索
     moonshot: ProviderConfig;  // Kimi / 月之暗面
@@ -38,7 +38,7 @@ export interface ApiStoreState {
     minimax: ProviderConfig;   // 海螺 (MiniMax)
     yi: ProviderConfig;        // 零一万物 (01.AI)
     stepfun: ProviderConfig;   // 阶跃星辰
-    
+
     // === 其他 & 本地 ===
     ollama: ProviderConfig;    // 本地模型
     groq: ProviderConfig;      // 极速推理
@@ -59,87 +59,87 @@ export type ProviderKey = keyof ApiStoreState['config'];
 
 export const DEFAULT_PROVIDER_CONFIG: ApiStoreState['config'] = {
   // === 国际 ===
-  openai: { 
-    enabled: true, 
-    apiKey: '', 
+  openai: {
+    enabled: true,
+    apiKey: '',
     endpoint: 'https://api.openai.com/v1',
     proxyUrl: ''
   },
-  azure: { 
-    enabled: false, 
-    apiKey: '', 
+  azure: {
+    enabled: false,
+    apiKey: '',
     endpoint: '', // 格式通常为 https://{resource-name}.openai.azure.com
-    deploymentName: '', 
-    apiVersion: '2024-02-15-preview' 
+    deploymentName: '',
+    apiVersion: '2024-02-15-preview'
   },
-  google: { 
-    enabled: false, 
-    apiKey: '', 
+  google: {
+    enabled: false,
+    apiKey: '',
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/' // Gemini 的 OpenAI 兼容地址
   },
-  anthropic: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.anthropic.com' 
+  anthropic: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.anthropic.com'
   },
 
   // === 国产 (Endpoint 均为官方兼容接口) ===
-  deepseek: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.deepseek.com' 
+  deepseek: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.deepseek.com'
   },
-  moonshot: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.moonshot.cn/v1' 
+  moonshot: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.moonshot.cn/v1'
   },
-  qwen: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1' 
+  qwen: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1'
   },
-  zhipu: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://open.bigmodel.cn/api/paas/v4' 
+  zhipu: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://open.bigmodel.cn/api/paas/v4'
   },
-  minimax: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.minimax.chat/v1' 
+  minimax: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.minimax.chat/v1'
   },
-  yi: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.lingyiwanwu.com/v1' 
+  yi: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.lingyiwanwu.com/v1'
   },
   stepfun: {
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.stepfun.com/v1' 
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.stepfun.com/v1'
   },
 
   // === 其他 ===
-  ollama: { 
-    enabled: false, 
+  ollama: {
+    enabled: false,
     apiKey: 'ollama', // Ollama 通常不需要 Key，但某些客户端库可能需要非空值
     endpoint: 'http://localhost:11434/v1' // 注意：加上 /v1 以适配 OpenAI SDK
   },
-  groq: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.groq.com/openai/v1' 
+  groq: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.groq.com/openai/v1'
   },
-  perplexity: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.perplexity.ai' 
+  perplexity: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.perplexity.ai'
   },
-  mistral: { 
-    enabled: false, 
-    apiKey: '', 
-    endpoint: 'https://api.mistral.ai/v1' 
+  mistral: {
+    enabled: false,
+    apiKey: '',
+    endpoint: 'https://api.mistral.ai/v1'
   },
 };
 

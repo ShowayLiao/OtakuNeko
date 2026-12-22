@@ -40,14 +40,14 @@ export const DesktopSidebar = () => {
           <ActionIcon
             active={activeKey === '/collections'}
             color={activeKey === '/collections' ? token.colorPrimary : undefined}
-            icon={Grid}
+            icon={Grid} data-guide="library" aria-label="我的收藏"
             onClick={() => handleSelect('/collections')}
             size="large"
           />
           <ActionIcon
             active={activeKey === '/Timetable'}
             color={activeKey === '/Timetable' ? token.colorPrimary : undefined}
-            icon={CalendarDays}
+            icon={CalendarDays} data-guide="plan" aria-label="周计划"
             onClick={() => handleSelect('/Timetable')}
             size="large"
           />

@@ -33,6 +33,7 @@ export interface WebRetrievalCapability {
 }
 
 export interface DeploymentCapabilities {
+  personal_tmdb?: boolean;
   deployment_mode: DeploymentMode;
   trial_model: TrialModelCapability;
   bangumi_sync: SimpleToggleCapability;

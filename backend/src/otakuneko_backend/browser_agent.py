@@ -179,6 +179,11 @@ from otakuneko_backend.mcp.bangumi_capabilities import (
 )
 from otakuneko_backend.mcp.internal_identity import InternalHarnessTokenProvider
 from otakuneko_backend.message_references import ManagedAttachmentReferenceResolver
+from otakuneko_backend.trial_model import (
+    ManagedTrialModelGateway,
+    clear_trial_context,
+    current_trial_context,
+)
 from otakuneko_backend.web_retrieval_access import (
     make_web_retrieval_read_guard,
     make_web_retrieval_run_scope_resolver,
@@ -190,11 +195,6 @@ from otakuneko_backend.web_retrieval_access import (
     web_retrieval_runtime_options,
 )
 from otakuneko_backend.web_retrieval_deployment import WebRetrievalDeploymentService
-from otakuneko_backend.trial_model import (
-    ManagedTrialModelGateway,
-    clear_trial_context,
-    current_trial_context,
-)
 from otakuneko_personal.types import TrustedPersonalTypeDefinition
 
 logger = logging.getLogger(__name__)

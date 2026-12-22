@@ -80,6 +80,51 @@ export function CostSourceBadge({ selectedProvider }: { selectedProvider: string
   );
 }
 
+export function ChatDisclosureInlineCard({
+  capabilities,
+  selectedProvider,
+  onAcknowledge,
+}: {
+  capabilities: DeploymentCapabilities | null;
+  selectedProvider: string;
+  onAcknowledge: () => void;
+}) {
+  const { token } = theme.useToken();
+  const info = getCostSourceInfo(capabilities, selectedProvider);
+  if (!info) return null;
+
+  return (
+    <div
+      role="status"
+      data-testid="chat-disclosure-inline"
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 10,
+        padding: "10px 14px",
+        borderRadius: 12,
+        fontSize: 12.5,
+        lineHeight: 1.5,
+        color: token.colorTextSecondary,
+        background: "var(--ds-surface-sunken)",
+        border: "1px solid var(--ds-border-subtle)",
+      }}
+    >
+      <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+        <strong style={{ color: token.colorText }}>
+          费用与记录说明（{info.badge}）
+        </strong>
+        ：{info.detail}
+      </div>
+      <Button size="small" type="primary" onClick={onAcknowledge}>
+        我已知晓
+      </Button>
+    </div>
+  );
+}
+
 export function useChatDisclosure() {
   const authStatus = useAuthStore((s) => s.status);
   const identityEpoch = useAuthStore((s) => s.identityEpoch);
@@ -141,6 +186,7 @@ export function useChatDisclosure() {
 
   return {
     capabilities,
+    needsAck,
     promptVisible: needsAck && promptVisible,
     gateSend,
     acknowledge,

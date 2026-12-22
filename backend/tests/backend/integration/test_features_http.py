@@ -166,7 +166,7 @@ def test_features_api_exposes_local_deployment_capabilities(tmp_path: Path) -> N
         assert payload["personal_background_learning"] == {"available": True}
         assert payload["mcp_dynamic_registration"] == {"available": True}
         assert payload["web_retrieval"] == {
-            "available": False,
+            "available": True,
             "billing_mode": "user_self_billed",
         }
         assert payload["conversation_retention_days"] == 0

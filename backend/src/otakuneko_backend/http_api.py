@@ -35,6 +35,7 @@ from otakuneko_backend.composition import (
     PersonalServiceDependencies,
     apply_personal_dependencies,
     build_services,
+    tmdb_owner,
 )
 from otakuneko_backend.config import BackendConfig
 from otakuneko_backend.dataset_api import create_dataset_routes
@@ -1221,7 +1222,11 @@ class _TrustedFrontendMiddleware:
                 )
                 await response(scope, receive, send)
                 return
-        await self.app(scope, receive, send)
+        marker = tmdb_owner.set(None)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            tmdb_owner.reset(marker)
 
 
 def _is_loopback(request: Request) -> bool:
@@ -1529,6 +1534,7 @@ def _context(request: Request, services: BackendServices) -> ServiceRequestConte
     delegation_ref = request.headers.get("x-delegation-ref")
     context = services.identity.context_from_session(token, delegation_ref=delegation_ref)
     _apply_business_rate_limit(request, context)
+    tmdb_owner.set(context.authorization_subject_ref)
     return context
 
 
@@ -2027,7 +2033,9 @@ def _build_internal_routes(
             scope_grants = {write_scope: WRITE_SCOPE_GRANTS[write_scope]}
         else:
             scope_grants = None
-        return identity_mapper.context_for(token, scope_grants=scope_grants)
+        verified = identity_mapper.context_for(token, scope_grants=scope_grants)
+        tmdb_owner.set(verified.authorization_subject_ref)
+        return verified
 
     return (
         create_internal_routes(
@@ -2224,6 +2232,12 @@ def create_app(
         return _agent_mcp_service_settings(runtime_services, context).get(server_id, False)
 
     def agent_credential_channel(request: Request) -> bool:
+        if runtime_config.deployment_mode == "server_multi_user":
+            try:
+                _require_secure_credential_channel(request, runtime_config)
+            except ServiceError:
+                return False
+            return True
         configured_scheme = (
             urlsplit(runtime_config.public_origin).scheme
             if runtime_config.public_origin is not None
@@ -2506,6 +2520,39 @@ def create_app(
         response = Response(status_code=204, headers={"Cache-Control": "no-store"})
         _clear_session_cookie(response, request)
         return response
+
+    async def personal_tmdb(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        context = _context(request, runtime_services)
+        if (
+            context.delegation_ref
+            or context.principal_kind != "user"
+            or context.authorization_subject_ref != context.principal_id
+        ):
+            raise ServiceError("permission_denied")
+        store = runtime_services.source_credentials
+        if not runtime_config.tmdb_read_allowed or store is None:
+            raise ServiceError("feature_disabled")
+        key = "tmdb." + context.principal_id
+        if request.method == "PUT":
+            data = await _payload(request)
+            _only_keys(data, {"token"})
+            token = _required_string(data, "token").strip()
+            if (
+                not token
+                or len(token) > 4096
+                or not token.isascii()
+                or not token.isprintable()
+                or " " in token
+            ):
+                raise ServiceError("invalid_arguments")
+            await asyncio.to_thread(store.save, key, token)
+        elif request.method == "DELETE":
+            await asyncio.to_thread(store.delete, key)
+        return _json_response(
+            {"configured": await asyncio.to_thread(store.configured, key)},
+            headers={"Cache-Control": "no-store"},
+        )
 
     async def managed_trial_status(request: Request) -> Response:
         _require_cloud_auth_mode()
@@ -4448,6 +4495,7 @@ def create_app(
             bangumi_subject_detail,
             methods=["GET"],
         ),
+        Route("/api/v2/tmdb/credential", personal_tmdb, methods=["GET", "PUT", "DELETE"]),
         Route("/api/v2/tmdb/search", tmdb_search, methods=["GET"]),
         Route(
             "/api/v2/tmdb/discover",
@@ -4708,6 +4756,9 @@ def create_app(
                 trial_paused = True
         return {
             "deployment_mode": runtime_config.deployment_mode,
+            "personal_tmdb": runtime_config.deployment_mode == "server_multi_user"
+            and runtime_config.tmdb_read_allowed
+            and runtime_services.source_credentials is not None,
             "trial_model": {
                 "available": trial_available,
                 "paused": trial_paused,
@@ -4720,7 +4771,7 @@ def create_app(
                 "available": bool(runtime_config.mcp_dynamic_registration_enabled)
             },
             "web_retrieval": {
-                "available": False,
+                "available": runtime_config.web_retrieval_allowed,
                 "billing_mode": "user_self_billed",
             },
             "conversation_retention_days": int(runtime_config.conversation_retention_days),

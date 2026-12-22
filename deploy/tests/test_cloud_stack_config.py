@@ -250,7 +250,7 @@ def test_env_example_lists_all_contract_values_with_placeholders_only() -> None:
     assert example["OTAKUNEKO_SOURCE_CREDENTIAL_KEY"] == (
         "REPLACE_WITH_URLSAFE_BASE64_32_BYTE_KEY"
     )
-    assert example["OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP"] == "true"
+    assert example["OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP"] == "false"
     assert example["OTAKUNEKO_ALLOW_REMOTE_REGISTRATION"] == "true"
     assert "OTAKUNEKO_ALLOW_LOCAL_AUTH_VIA_PROXY" not in example
     assert "OTAKUNEKO_CLOUD_PREVIEW" not in example
@@ -324,13 +324,14 @@ def test_backend_environment_matches_cloud_contract(
     assert env["OTAKUNEKO_DB_BACKEND"] == "postgresql"
     assert env["OTAKUNEKO_HARNESS_DB_BACKEND"] == "postgresql"
     assert env["OTAKUNEKO_DEPLOYMENT_MODE"] == "server_multi_user"
+    assert env["OTAKUNEKO_WEB_RETRIEVAL_ALLOWED"] == "false"
     assert env["OTAKUNEKO_ALLOW_REMOTE_REGISTRATION"] == "true"
     assert "OTAKUNEKO_ALLOW_LOCAL_AUTH_VIA_PROXY" not in env
     assert env["OTAKUNEKO_PUBLIC_ORIGIN"] == synthetic_env["OTAKUNEKO_PUBLIC_ORIGIN"]
     assert env["OTAKUNEKO_HTTP_HOST"] == "0.0.0.0"
     assert env["OTAKUNEKO_HTTP_PORT"] == "8000"
     assert env["OTAKUNEKO_ATTACHMENT_DATA_DIR"] == "/data/attachments"
-    assert env["OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP"] == "true"
+    assert env["OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP"] == "false"
     assert env["OTAKUNEKO_SHUTDOWN_DRAIN_SECONDS"] == "20"
     assert "OTAKUNEKO_CLOUD_PREVIEW" not in env
     for key in REQUIRED_BACKEND_SECRETS:
@@ -338,10 +339,10 @@ def test_backend_environment_matches_cloud_contract(
     assert (
         env["OTAKUNEKO_SOURCE_CREDENTIAL_KEY"] == synthetic_env["OTAKUNEKO_SOURCE_CREDENTIAL_KEY"]
     )
-    assert env["OTAKUNEKO_MCP_INTERNAL_URL"] == "http://mcp-media:8001/mcp"
-    assert env["OTAKUNEKO_MCP_BANGUMI_URL"] == "http://mcp-bangumi:8002/mcp"
-    assert env["OTAKUNEKO_MCP_PERSONAL_URL"] == "http://mcp-personal:8004/mcp"
-    assert env["OTAKUNEKO_MCP_TMDB_URL"] == "http://mcp-tmdb:8003/mcp"
+    assert env["OTAKUNEKO_MCP_INTERNAL_URL"] == "http://127.0.0.1:8001/mcp"
+    assert env["OTAKUNEKO_MCP_BANGUMI_URL"] == "http://127.0.0.1:8002/mcp"
+    assert env["OTAKUNEKO_MCP_PERSONAL_URL"] == "http://127.0.0.1:8004/mcp"
+    assert env["OTAKUNEKO_MCP_TMDB_URL"] == "http://127.0.0.1:8003/mcp"
     assert env["OTAKUNEKO_TMDB_READ_ALLOWED"] == "false"
     assert env["OTAKUNEKO_TMDB_AGENT_ALLOWED"] == "false"
     profiles = json.loads(env["OTAKUNEKO_TRIAL_PROFILES_JSON"])
@@ -371,23 +372,24 @@ def test_sidecars_are_internal_and_use_expected_catalogs(
 ) -> None:
     services = prod_config["services"]
     expected = {
-        "mcp-media": ("business", "8001", "http://mcp-media:8001/mcp"),
-        "mcp-bangumi": ("bangumi", "8002", "http://mcp-bangumi:8002/mcp"),
-        "mcp-tmdb": ("tmdb", "8003", "http://mcp-tmdb:8003/mcp"),
-        "mcp-personal": ("personal", "8004", "http://mcp-personal:8004/mcp"),
+        "mcp-media": ("business", "8001", "http://127.0.0.1:8001/mcp"),
+        "mcp-bangumi": ("bangumi", "8002", "http://127.0.0.1:8002/mcp"),
+        "mcp-tmdb": ("tmdb", "8003", "http://127.0.0.1:8003/mcp"),
+        "mcp-personal": ("personal", "8004", "http://127.0.0.1:8004/mcp"),
     }
     for name, (catalog, port, resource_url) in expected.items():
         service = services[name]
         env = _env(prod_config, name)
         assert env["OTAKUNEKO_MCP_CATALOG"] == catalog, name
-        assert env["OTAKUNEKO_MCP_HOST"] == "0.0.0.0", name
+        assert service["network_mode"] == "service:backend", name
+        assert env["OTAKUNEKO_MCP_HOST"] == "127.0.0.1", name
         assert env["OTAKUNEKO_MCP_PORT"] == port, name
         assert env["OTAKUNEKO_MCP_RESOURCE_URL"] == resource_url, name
         assert env["OTAKUNEKO_DEPLOYMENT_MODE"] == "server_multi_user", name
-        assert env["OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP"] == "true", name
+        assert env["OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP"] == "false", name
         if name != "mcp-personal":
-            # Media/Bangumi/TMDB call the business internal API as `backend`.
-            assert env["OTAKUNEKO_HTTP_HOST"] == "backend", name
+            # Media/Bangumi/TMDB call the business internal API via shared loopback.
+            assert env["OTAKUNEKO_HTTP_HOST"] == "127.0.0.1", name
             assert env["OTAKUNEKO_HTTP_PORT"] == "8000", name
         assert not service.get("ports"), name
         assert "OTAKUNEKO_CLOUD_PREVIEW" not in env, name

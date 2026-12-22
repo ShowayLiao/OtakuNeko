@@ -445,7 +445,7 @@ postgresql = [
 [package.metadata]
 requires-dist = [
     { name = "argon2-cffi", specifier = ">=23.1,<26" },
-    { name = "cryptography", specifier = ">=42" },
+    { name = "cryptography", specifier = ">=43,<51" },
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = "==2.3.0" },
     { name = "psycopg", extras = ["binary", "pool"], marker = "extra == 'postgresql'", specifier = ">=3.2,<4" },

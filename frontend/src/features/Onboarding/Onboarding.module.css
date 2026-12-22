@@ -1,0 +1,818 @@
+/*
+ * OtakuNeko 新手指引统一视觉层：
+ * - 100% 消费全站 --ds-* 语义令牌（明暗模式与自定义主题色自动联动）
+ * - 废除旧版硬编码 #1677ff、全屏悬浮遮挡与生硬 blue outline
+ */
+
+/* ---- A. S0 未登录欢迎页 & S2 新手起点卡 ---- */
+.guestScreen {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ds-space-8) var(--ds-space-4);
+  background:
+    radial-gradient(640px 280px at 50% 0%, var(--ds-accent-bg), transparent 72%),
+    var(--ds-surface-main);
+}
+
+.guestCard {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--ds-space-6);
+}
+
+.guestBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.guestTitle {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--ds-text-primary);
+}
+
+.guestSubtitle {
+  margin: 0;
+  max-width: 500px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ds-text-secondary);
+}
+
+.featureGrid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-3);
+  text-align: left;
+}
+
+.featureCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--ds-space-4);
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  box-shadow: var(--ds-shadow-card);
+  transition: var(--ds-transition-control);
+}
+
+.featureCard:hover {
+  border-color: var(--ds-accent-border);
+}
+
+.featureIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent);
+}
+
+.featureCard h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-primary);
+}
+
+.featureCard p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ds-text-secondary);
+}
+
+.guestActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-3);
+}
+
+.guestPrimaryBtn {
+  height: 44px !important;
+  padding-inline: 28px !important;
+  border-radius: var(--ds-radius-pill) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+
+.guestFootnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-top: var(--ds-space-3);
+  width: 100%;
+  border-top: 1px solid var(--ds-border-subtle);
+  font-size: 12.5px;
+  color: var(--ds-text-tertiary);
+}
+
+.welcomeBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ds-z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ds-space-4);
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(4px);
+}
+
+.welcomeSheet {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border-radius: var(--ds-radius-card);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-overlay);
+  color: var(--ds-text-primary);
+  box-shadow: var(--ds-shadow-popover);
+  padding: var(--ds-space-5) var(--ds-space-6) var(--ds-space-6);
+}
+
+.welcomeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-3);
+}
+
+.welcomeKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ds-accent);
+}
+
+.iconCloseBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--ds-radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--ds-text-tertiary);
+  cursor: pointer;
+  transition: var(--ds-transition-control);
+}
+
+.iconCloseBtn:hover {
+  background: var(--ds-surface-hover);
+  color: var(--ds-text-primary);
+}
+
+.welcomeTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ds-text-primary);
+}
+
+.welcomeDesc {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ds-text-secondary);
+}
+
+.roadmapList {
+  margin-top: var(--ds-space-4);
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  overflow: hidden;
+}
+
+.roadmapRow {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-bottom: 1px solid var(--ds-border-subtle);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--ds-transition-control);
+}
+
+.roadmapRow:last-child {
+  border-bottom: none;
+}
+
+.roadmapRow:hover {
+  background: var(--ds-surface-hover);
+}
+
+.stepIndex {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-border-default);
+  background: var(--ds-surface-main);
+  color: var(--ds-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepIndexDone {
+  border-color: var(--ds-success-border);
+  background: var(--ds-success-bg);
+  color: var(--ds-success);
+}
+
+.stepIndexActive {
+  border-color: var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent);
+}
+
+.roadmapCopy {
+  flex: 1;
+  min-width: 0;
+}
+
+.roadmapTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ds-text-primary);
+}
+
+.roadmapSub {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ds-text-secondary);
+}
+
+.roadmapAction {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ds-accent);
+  white-space: nowrap;
+}
+
+.infoCallout {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: var(--ds-space-3);
+  padding: 10px 12px;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-sunken);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ds-text-secondary);
+}
+
+.infoCalloutIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ds-text-tertiary);
+}
+
+.welcomeFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-4);
+}
+
+/* ---- B. 右下角 Onboarding Dock（胶囊 + 任务抽屉） ---- */
+.dockAnchor {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 960;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+}
+
+.dockAnchorChat {
+  bottom: 104px;
+}
+
+.dockPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-overlay);
+  color: var(--ds-text-primary);
+  box-shadow: var(--ds-shadow-raised);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: var(--ds-transition-control);
+}
+
+.dockPill:hover {
+  border-color: var(--ds-accent-border);
+  background: var(--ds-surface-raised);
+}
+
+.dockRing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--ds-accent);
+}
+
+.dockPanel {
+  width: min(352px, calc(100vw - 32px));
+  max-height: min(72dvh, 560px);
+  overflow-y: auto;
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-overlay);
+  color: var(--ds-text-primary);
+  box-shadow: var(--ds-shadow-popover);
+  padding: var(--ds-space-4);
+}
+
+.dockHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dockTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ds-text-primary);
+}
+
+.progressTrack {
+  height: 4px;
+  width: 100%;
+  margin-top: 10px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface-hover);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent);
+  transition: width var(--ds-motion-panel) var(--ds-ease-out);
+}
+
+.dockSectionLabel {
+  margin: 14px 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ds-text-tertiary);
+}
+
+.dockItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--ds-transition-control);
+}
+
+.dockItem:hover {
+  background: var(--ds-surface-hover);
+}
+
+.dockItemActive {
+  background: var(--ds-accent-bg);
+  border-color: var(--ds-accent-border);
+}
+
+.dockItemBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.dockItemTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ds-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dockItemDesc {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ds-text-secondary);
+}
+
+.statusBadge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface-hover);
+  color: var(--ds-text-secondary);
+}
+
+.statusBadgeDone {
+  background: var(--ds-success-bg);
+  color: var(--ds-success);
+}
+
+.dockFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: var(--ds-space-3);
+  padding-top: var(--ds-space-3);
+  border-top: 1px solid var(--ds-border-subtle);
+}
+
+/* ---- C. 页内语境引导条（Inline Context Banner） ---- */
+.contextBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: var(--ds-space-4);
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+  color: var(--ds-text-primary);
+}
+
+.contextBannerCompact {
+  padding: 9px 12px;
+  margin-bottom: var(--ds-space-3);
+  border-radius: var(--ds-radius-md);
+}
+
+.contextBannerSuccess {
+  border-color: var(--ds-success-border);
+  background: var(--ds-success-bg);
+}
+
+.contextBannerWarning {
+  border-color: var(--ds-warning-border);
+  background: var(--ds-warning-bg);
+}
+
+.contextBannerMain {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.contextBannerIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ds-accent);
+}
+
+.contextBannerSuccess .contextBannerIcon {
+  color: var(--ds-success);
+}
+
+.contextBannerWarning .contextBannerIcon {
+  color: var(--ds-warning);
+}
+
+.contextBannerCopy {
+  min-width: 0;
+  flex: 1;
+}
+
+.contextBannerTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ds-text-primary);
+}
+
+.contextStepTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-accent-border);
+  background: var(--ds-surface-main);
+  color: var(--ds-accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.contextBannerText {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ds-text-secondary);
+}
+
+.contextBannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.exampleChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-main);
+  color: var(--ds-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: var(--ds-transition-control);
+}
+
+.exampleChip:hover {
+  border-color: var(--ds-accent-border);
+  color: var(--ds-accent);
+}
+
+/* ---- 双通道对比卡（Step 3 Cloud） ---- */
+.dualChoiceGrid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.choiceCard {
+  padding: 10px 12px;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-main);
+}
+
+.choiceCardTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ds-text-primary);
+}
+
+.choiceCardText {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ds-text-secondary);
+}
+
+/* ---- TMDB 配置教程卡片 ---- */
+.tutorialBox {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-sunken);
+  color: var(--ds-text-primary);
+}
+
+.tutorialHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tutorialTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ds-text-primary);
+}
+
+.tutorialSteps {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ds-text-secondary);
+}
+
+.tutorialSteps strong {
+  color: var(--ds-text-primary);
+  font-weight: 600;
+}
+
+.tutorialLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ds-accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tutorialLink:hover {
+  text-decoration: underline;
+}
+
+/* ---- S6 聊天空态破冰卡片 ---- */
+.chatEmptyGuide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--ds-space-4);
+  padding: clamp(28px, 6vh, 64px) var(--ds-space-2) var(--ds-space-4);
+}
+
+.chatEmptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ds-radius-xl);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent);
+}
+
+.chatEmptyTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--ds-text-primary);
+}
+
+.chatEmptyDesc {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ds-text-secondary);
+}
+
+.promptGrid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 620px;
+}
+
+.promptChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  color: var(--ds-text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: var(--ds-transition-control);
+}
+
+.promptChip:hover {
+  border-color: var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent);
+}
+
+/* ---- 轻微主题脉冲环（替代旧蓝框 outline） ---- */
+:global([data-onboarding-pulse="true"]) {
+  box-shadow: 0 0 0 3px var(--ds-accent-bg) !important;
+  border-color: var(--ds-accent) !important;
+}
+
+@media (max-width: 767px) {
+  .featureGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .dualChoiceGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .dockAnchor {
+    right: 12px;
+    left: 12px;
+    bottom: 12px;
+    align-items: flex-end;
+  }
+
+  .dockAnchorChat {
+    bottom: 92px;
+  }
+
+  .dockPanel {
+    width: 100%;
+    max-height: 62dvh;
+  }
+
+  .contextBanner {
+    padding: 10px 12px;
+  }
+
+  .contextBannerActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressFill,
+  .featureCard,
+  .dockPill,
+  .dockItem,
+  .exampleChip,
+  .promptChip {
+    transition: none;
+  }
+}

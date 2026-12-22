@@ -2,12 +2,17 @@
 
 import Image from "next/image";
 import { Header } from "./Header";
+import { CostSourceBadge } from "@/components/chat/ChatDisclosure";
 import { useAppTheme } from "@/components/providers/LobeProvider";
 import { useChatNavigation } from "@/features/ChatNavigation";
+import { useChatModelStore } from "@/store/useChatModelStore";
+import { useAuthStore } from "@/stores/useAuthStore";
 
 export default function ChatHeader() {
   const { primaryColor } = useAppTheme();
   const { openHistory, createNewChat } = useChatNavigation();
+  const authStatus = useAuthStore((s) => s.status);
+  const selectedProvider = useChatModelStore((s) => s.selection?.provider ?? "");
 
   return (
     <Header
@@ -26,6 +31,9 @@ export default function ChatHeader() {
           >
             OtakuNeko
           </span>
+          {authStatus === "authenticated" && (
+            <CostSourceBadge selectedProvider={selectedProvider} />
+          )}
         </div>
       }
       onOpenChatHistory={openHistory}

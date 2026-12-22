@@ -7,6 +7,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FindWorksPanel } from '@/components/collection/FindWorksPanel';
 import CollectionHeader from '@/components/header/CollectionHeader';
 import { MediaListView, MediaPosterGrid, type MediaDensity, type MediaViewMode } from '@/components/media/MediaPosterGrid';
+import { OnboardingContextBanner } from '@/features/Onboarding/OnboardingContextBanner';
+import { GUIDE_EVENTS } from '@/features/Onboarding/useOnboardingStore';
 import { mediaFromLibraryItem } from '@/services/media/displayModel';
 import { openMediaDetail, readDeepLinkedMediaId } from '@/services/media/detailController';
 import {
@@ -101,6 +103,9 @@ export default function CollectionPage() {
     setViewMode(readStoredValue<MediaViewMode>(VIEW_KEY, 'poster', ['poster', 'list']));
     const deepLinked = readDeepLinkedMediaId();
     if (deepLinked) openMediaDetail(deepLinked);
+    const openAddWork = () => setAddOpen(true);
+    window.addEventListener(GUIDE_EVENTS.OPEN_ADD_WORK, openAddWork);
+    return () => window.removeEventListener(GUIDE_EVENTS.OPEN_ADD_WORK, openAddWork);
   }, []);
 
   const changeDensity = (value: MediaDensity) => {
@@ -300,6 +305,7 @@ export default function CollectionPage() {
 
       <div className="collection-body">
         <div className="collection-inner">
+          <OnboardingContextBanner slot="collections" />
           <div className="collection-toolbar">
             {countLabel ? <span className="collection-count">{countLabel}</span> : null}
             {selectionMode ? (
@@ -401,6 +407,11 @@ export default function CollectionPage() {
           }}
           onCollected={(item) => {
             useMediaLibraryStore.getState().track([item]);
+            window.dispatchEvent(
+              new CustomEvent(GUIDE_EVENTS.COLLECTED, {
+                detail: { title: item.custom_title ?? item.media_title ?? undefined },
+              }),
+            );
             setAddOpen(false);
             void fetchItems();
           }}

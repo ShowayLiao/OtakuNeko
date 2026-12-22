@@ -19,6 +19,8 @@ import { ApiError } from '@/services/v2/http';
 import { libraryService } from '@/services/v2/library';
 import { planService, WATCH_PLAN_KIND } from '@/services/v2/plans';
 import type { LibraryItem, MediaPlan } from '@/services/v2/types';
+import { OnboardingContextBanner } from '@/features/Onboarding/OnboardingContextBanner';
+import { GUIDE_EVENTS } from '@/features/Onboarding/useOnboardingStore';
 
 import type { DraggedItem } from './dnd';
 import { LibraryPanel } from './LibraryPanel';
@@ -232,6 +234,16 @@ export default function WeeklyPlanPage() {
       plansRequestId.current += 1;
     };
   }, [loadPlans]);
+
+  useEffect(() => {
+    const openTodayPicker = () => {
+      const today = new Date();
+      const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      setPickerDate(dateKey);
+    };
+    window.addEventListener(GUIDE_EVENTS.OPEN_PLAN_PICKER, openTodayPicker);
+    return () => window.removeEventListener(GUIDE_EVENTS.OPEN_PLAN_PICKER, openTodayPicker);
+  }, []);
 
   const visibleItems = useMemo(() => {
     const keyword = searchText.trim().toLowerCase();
@@ -574,6 +586,7 @@ export default function WeeklyPlanPage() {
           )}
 
           <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--surface-main)]">
+            <OnboardingContextBanner slot="weekly-plan" />
             <WeekToolbar
               rangeLabel={rangeLabel}
               dayCount={dayCount}

@@ -96,14 +96,14 @@ sh deploy/certbot/issue-initial.sh .env.cloud
    - `business-offline`：真实 `postgres:16` service，`uv sync --locked --extra postgresql`，`OTAKUNEKO_TEST_POSTGRES_DSN` + `scripts/check_backend.py --work-package Batch11-B --require-postgres`；
    - `frontend-quality`：`pnpm install --frozen-lockfile`、`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build`；
    - `deploy-config`：离线运行 `deploy/tests` 静态契约断言（不需要 Docker daemon）。
-2. 发布（`publish-images`）仅在以下条件成立时运行：`workflow_dispatch`，或受保护的 `main` 分支 push（`github.ref == 'refs/heads/main' && github.ref_protected == true`）。作业使用受保护环境 `cloud-release`（Owner 在 GitHub 配置 Required reviewers / 仅允许 main 部署，即正式对外发布的 Owner 授权闸门），权限为 `contents: read`、`packages: write`、`id-token: write`。
+2. 发布（`publish-images`）仅在以下条件成立时运行：仓库变量 `CLOUD_RELEASE_ENABLED=true` 且在受保护的 `main` 上手动触发或 push（`github.ref == 'refs/heads/main' && github.ref_protected == true`）。作业使用受保护环境 `cloud-release`（Owner 在 GitHub 配置 Required reviewers / 仅允许 main 部署，即正式对外发布的 Owner 授权闸门），权限为 `contents: read`、`packages: write`、`id-token: write`。
 3. 发布作业通过 `docker/login-action@v3` 登录 `ghcr.io`，用 `docker/build-push-action@v6` 构建并推送：
    - `ghcr.io/<owner>/otakuneko-backend:sha-<github.sha>`
    - `ghcr.io/<owner>/otakuneko-frontend:sha-<github.sha>`
 
    `provenance: mode=max`、`sbom: true`、`platforms: linux/amd64`；不推送 `:latest` 或可变标签。`<owner>` 由 `GITHUB_REPOSITORY_OWNER` 转小写得到，与 `.env.cloud` 的仓库前缀一致。
 4. PR 只运行 `validate-images`：`push: false`、不登录 registry、不授予 `packages: write`，只验证两个 Dockerfile 可构建。
-5. 一次性 GitHub 配置（Owner 在仓库 Settings 完成，本次未执行）：为 `main` 启用分支保护（必需检查）；创建 `cloud-release` Environment 并配置 Required reviewers（至少 Owner）与部署分支限制；确认 Actions 的默认 `GITHUB_TOKEN` 可写 packages；按需设置 GHCR 包可见性。CI 不负责部署，生产发布由第 7 节人工 SOP 执行。
+5. 一次性 GitHub 配置（Owner 在仓库 Settings 完成，本次未执行）：为 `main` 启用分支保护（必需检查）；创建 `cloud-release` Environment 并配置 Required reviewers（至少 Owner）与部署分支限制；确认 Actions 的默认 `GITHUB_TOKEN` 可写 packages；按需设置 GHCR 包可见性。完成审批配置后再将仓库变量 `CLOUD_RELEASE_ENABLED` 设为 `true`。发布作业生成含提交 SHA、镜像名和摘要的 `cloud-images.json`。CI 不负责部署，生产发布由第 7 节人工 SOP 执行。
 
 ## 6. 隔离预发布、冒烟与端到端验证
 

@@ -23,7 +23,6 @@ import { Button, Input, Popover } from "antd";
 import type { PermissionMode } from "@/services/agent/client";
 import type { RunUsageSummary as RunUsageSummaryData } from "@/lib/agentRunUsage";
 import { ModelSelector } from "./ModelSelector";
-import { ChatDisclosureBanner, CostSourceBadge, useChatDisclosure } from "./ChatDisclosure";
 import { MANAGED_TRIAL_PROVIDER } from "@/stores/useTrialStore";
 import { PermissionSelector } from "./PermissionSelector";
 import { ReasoningSelector } from "./ReasoningSelector";
@@ -445,12 +444,10 @@ export const ChatInput = ({
   const handleChipEnterAnimationEnd = (id: string) => {
     setEnteringChipIds((current) => current.filter((entry) => entry !== id));
   };
-  const disclosure = useChatDisclosure();
 
   const handleSend = () => {
     if (!ready || loading || cancelling || sendPaused) return;
     if (!text.trim() && references.length === 0) return;
-    if (!disclosure.gateSend()) return;
     // 不可变快照：发送后清空 Composer 不会改变在途请求的输入。
     const snapshot = JSON.parse(
       JSON.stringify(references),
@@ -559,14 +556,6 @@ export const ChatInput = ({
       )}
       {/* 生成/停止状态不再额外占用一行：占位文案与执行按钮共同表达运行状态，
           输入框高度在等待输入与生成中保持一致，避免布局跳动。 */}
-      {disclosure.promptVisible && (
-        <ChatDisclosureBanner
-          capabilities={disclosure.capabilities}
-          selectedProvider={selectedProvider}
-          onAcknowledge={() => void disclosure.acknowledge()}
-          onDismiss={disclosure.dismissPrompt}
-        />
-      )}
       <div data-testid="composer-card" className={styles.card}>
         {!agentMode && (
           <div data-testid="composer-config" className={styles.config}>
@@ -577,7 +566,6 @@ export const ChatInput = ({
                 onChange={onModelChange}
                 onOpenSettings={onOpenSettings}
               />
-              <CostSourceBadge selectedProvider={selectedProvider} />
             </div>
             <div className={styles.roleSlot}>
               <RoleSelector
@@ -784,7 +772,6 @@ export const ChatInput = ({
                   onChange={onModelChange}
                   onOpenSettings={onOpenSettings}
                 />
-                <CostSourceBadge selectedProvider={selectedProvider} />
                 {selectedProvider !== MANAGED_TRIAL_PROVIDER && (
                   <span className={styles.secondaryTool}>
                     <ReasoningSelector />

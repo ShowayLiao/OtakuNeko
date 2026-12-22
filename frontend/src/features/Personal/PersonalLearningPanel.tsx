@@ -1,5 +1,6 @@
 "use client";
 
+import { useFeatureStore } from "@/stores/useFeatureStore";
 import { Button, Modal, Spin, Tag, theme } from "antd";
 
 import {
@@ -18,6 +19,7 @@ export function PersonalLearningPanel({
 }: {
   controller: PersonalSettingsController;
 }) {
+  const restricted = useFeatureStore(s=>s.snapshot?.capabilities?.personal_background_learning.available === false);
   const { token } = theme.useToken();
   const {
     settings,
@@ -45,7 +47,7 @@ export function PersonalLearningPanel({
       control={
         <SettingsSwitch
           checked={settings?.[toggle.key] ?? false}
-          disabled={!settings || savingKey !== null}
+          disabled={!settings || savingKey !== null || (restricted && ["incremental_enabled","dreaming_enabled","external_sources_enabled"].includes(toggle.key))}
           loading={savingKey === toggle.key}
           aria-label={toggle.label}
           onChange={() => void handleToggle(toggle.key)}
@@ -207,7 +209,7 @@ export function PersonalLearningPanel({
           </div>
         </Modal>
       </SettingsSection>
-      <PersonalBackgroundPanel controller={controller} />
+      {!restricted && <PersonalBackgroundPanel controller={controller} />}
     </div>
   );
 }

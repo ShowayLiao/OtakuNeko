@@ -596,7 +596,7 @@ class PostgresTranscript:
     ) -> TranscriptEntry | None:
         with self._pool.transaction() as conn:
             row = conn.execute(
-                f"""SELECT {_entry_columns('entry.')}
+                f"""SELECT {_entry_columns("entry.")}
                     FROM {_S}.transcript_entries AS entry
                     JOIN {_S}.application_sessions AS session
                       ON session.session_id = entry.session_id
@@ -611,7 +611,7 @@ class PostgresTranscript:
     ) -> tuple[str, TranscriptEntry] | None:
         with self._pool.transaction() as conn:
             row = conn.execute(
-                f"""SELECT entry.session_id, {_entry_columns('entry.')}
+                f"""SELECT entry.session_id, {_entry_columns("entry.")}
                     FROM {_S}.transcript_entries AS entry
                     JOIN {_S}.application_sessions AS session
                       ON session.session_id = entry.session_id
@@ -1140,8 +1140,7 @@ class PostgresTranscript:
             with self._pool.transaction() as conn:
                 if (
                     conn.execute(
-                        f"SELECT 1 FROM {_S}.application_sessions "
-                        "WHERE session_id = %s FOR UPDATE",
+                        f"SELECT 1 FROM {_S}.application_sessions WHERE session_id = %s FOR UPDATE",
                         (session_id,),
                     ).fetchone()
                     is None

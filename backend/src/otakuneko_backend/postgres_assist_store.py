@@ -168,8 +168,7 @@ class PostgresAssistStore:
                     ),
                 )
                 row = conn.execute(
-                    f"SELECT * FROM {ASSIST_PG_SCHEMA}.assist_invocations "
-                    "WHERE scope_key = %s",
+                    f"SELECT * FROM {ASSIST_PG_SCHEMA}.assist_invocations WHERE scope_key = %s",
                     (scope_key,),
                 ).fetchone()
                 if row is None:
@@ -207,8 +206,7 @@ class PostgresAssistStore:
                     ),
                 )
                 row = conn.execute(
-                    f"SELECT * FROM {ASSIST_PG_SCHEMA}.assist_invocations "
-                    "WHERE invocation_id = %s",
+                    f"SELECT * FROM {ASSIST_PG_SCHEMA}.assist_invocations WHERE invocation_id = %s",
                     (invocation_id,),
                 ).fetchone()
                 if row is None:
@@ -221,8 +219,7 @@ class PostgresAssistStore:
         def _op() -> AssistInvocationRecord | None:
             with self._pool.transaction() as conn:
                 row = conn.execute(
-                    f"SELECT * FROM {ASSIST_PG_SCHEMA}.assist_invocations "
-                    "WHERE invocation_id = %s",
+                    f"SELECT * FROM {ASSIST_PG_SCHEMA}.assist_invocations WHERE invocation_id = %s",
                     (invocation_id,),
                 ).fetchone()
                 return None if row is None else _invocation_record(row)
@@ -233,8 +230,7 @@ class PostgresAssistStore:
         def _op() -> AssistInvocationRecord | None:
             with self._pool.transaction() as conn:
                 row = conn.execute(
-                    f"SELECT * FROM {ASSIST_PG_SCHEMA}.assist_invocations "
-                    "WHERE scope_key = %s",
+                    f"SELECT * FROM {ASSIST_PG_SCHEMA}.assist_invocations WHERE scope_key = %s",
                     (scope_key,),
                 ).fetchone()
                 return None if row is None else _invocation_record(row)
@@ -359,8 +355,7 @@ class PostgresAssistStore:
         def _op() -> int:
             with self._pool.transaction() as conn:
                 cursor = conn.execute(
-                    f"DELETE FROM {ASSIST_PG_SCHEMA}.assist_tasks "
-                    f"WHERE run_id IN ({placeholders})",
+                    f"DELETE FROM {ASSIST_PG_SCHEMA}.assist_tasks WHERE run_id IN ({placeholders})",
                     tuple(run_ids),
                 )
                 return int(cursor.rowcount)

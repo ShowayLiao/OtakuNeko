@@ -117,6 +117,7 @@ export function TrialModelCard() {
       const response = await redeemTrial(trimmed);
       setCode("");
       const modelId = response.model_name || response.profile || MANAGED_TRIAL_PROVIDER;
+      window.dispatchEvent(new Event("guide:redeemed"));
       if (!hasAnyConfiguredByok() || !selection) {
         setSelection(modelId, MANAGED_TRIAL_PROVIDER);
         setNotice("兑换成功，已自动设为当前聊天模型（锁定无思考模式）。");

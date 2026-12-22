@@ -14,7 +14,8 @@ COPY migrations /app/migrations
 
 # Locked runtime install for both the main backend and the first-party MCP
 # sidecars: PostgreSQL pool driver, MCP SDK/transport and argon2id hashing.
-RUN uv sync --locked --no-dev --no-cache --no-editable --extra postgresql --extra mcp
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-editable --refresh-package otakuneko-backend --extra postgresql --extra mcp
 
 FROM python:3.12-slim-bookworm AS runtime
 

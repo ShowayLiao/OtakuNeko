@@ -178,9 +178,7 @@ class RunConcurrencyGuard:
             if bound is not None:
                 self._release_locked(bound.lease_id)
 
-    def reconcile_user_runs(
-        self, user_id: str, active_run_ids: set[str] | frozenset[str]
-    ) -> int:
+    def reconcile_user_runs(self, user_id: str, active_run_ids: set[str] | frozenset[str]) -> int:
         """Release one user's run-bound leases whose runs are no longer active."""
 
         released = 0

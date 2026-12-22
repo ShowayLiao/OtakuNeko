@@ -41,6 +41,7 @@ def purge_account_rows(executor: Any, *, tenant_id: str, user_id: str) -> None:
         "(SELECT credential_ref FROM account_bindings WHERE tenant_id=? AND owner_id=?)",
         (tenant_id, uid),
     )
+    run("DELETE FROM source_credentials WHERE credential_id=?", ("srccred_tmdb." + user_id,))
     owned("account_bindings")
     owned("calendar_entries")
     owned("consumption_activities")

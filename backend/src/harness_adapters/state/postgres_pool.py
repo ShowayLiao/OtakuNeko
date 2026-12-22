@@ -82,13 +82,9 @@ def ensure_schema_baseline(
     if row is not None:
         stored = row["checksum"] if isinstance(row, dict) else row[0]
         if str(stored) != checksum:
-            raise RuntimeError(
-                f"schema {schema_name!r} version {version} checksum mismatch"
-            )
+            raise RuntimeError(f"schema {schema_name!r} version {version} checksum mismatch")
         return
-    max_row = connection.execute(
-        f"SELECT MAX(version) AS max_version FROM {qualified}"
-    ).fetchone()
+    max_row = connection.execute(f"SELECT MAX(version) AS max_version FROM {qualified}").fetchone()
     max_version = (
         max_row["max_version"] if isinstance(max_row, dict) else (max_row[0] if max_row else None)
     )

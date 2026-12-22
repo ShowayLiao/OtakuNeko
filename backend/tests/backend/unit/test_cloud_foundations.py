@@ -139,7 +139,12 @@ def test_cloud_config_defaults_preserve_local_and_fail_closed_server(monkeypatch
         ("OTAKUNEKO_TRIAL_MODEL_API_KEY", "sk-cloud-trial-key"),
     ):
         monkeypatch.setenv(name, value)
+    for suffix in ("CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI"):
+        monkeypatch.setenv(f"OTAKUNEKO_BANGUMI_{suffix}", "")
     cloud = BackendConfig.from_env()
+    assert cloud.bangumi_oauth_client_id is None
+    assert cloud.bangumi_oauth_client_secret is None
+    assert cloud.bangumi_oauth_redirect_uri is None
     assert cloud.deployment_mode == "server_multi_user"
     assert cloud.agent_budget_mode == "bounded"
     assert cloud.conversation_retention_days == 14

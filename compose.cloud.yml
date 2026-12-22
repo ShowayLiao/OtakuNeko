@@ -14,12 +14,13 @@ x-backend-cloud-env: &backend-cloud-env
   OTAKUNEKO_HARNESS_DB_BACKEND: postgresql
   OTAKUNEKO_POSTGRES_DSN: ${OTAKUNEKO_POSTGRES_DSN:?Set OTAKUNEKO_POSTGRES_DSN in .env.cloud}
   OTAKUNEKO_DEPLOYMENT_MODE: server_multi_user
+  OTAKUNEKO_WEB_RETRIEVAL_ALLOWED: "false"
   OTAKUNEKO_ALLOW_REMOTE_REGISTRATION: ${OTAKUNEKO_ALLOW_REMOTE_REGISTRATION:-true}
   OTAKUNEKO_PUBLIC_ORIGIN: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
   OTAKUNEKO_HTTP_HOST: 0.0.0.0
   OTAKUNEKO_HTTP_PORT: "8000"
   OTAKUNEKO_ATTACHMENT_DATA_DIR: /data/attachments
-  OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-true}
+  OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-false}
   OTAKUNEKO_SHUTDOWN_DRAIN_SECONDS: "20"
   OTAKUNEKO_HTTP_CURSOR_SECRET: ${OTAKUNEKO_HTTP_CURSOR_SECRET:?Set OTAKUNEKO_HTTP_CURSOR_SECRET in .env.cloud}
   OTAKUNEKO_REVERSE_PROXY_SECRET: ${OTAKUNEKO_REVERSE_PROXY_SECRET:?Set OTAKUNEKO_REVERSE_PROXY_SECRET in .env.cloud}
@@ -31,10 +32,10 @@ x-backend-cloud-env: &backend-cloud-env
   OTAKUNEKO_TRIAL_MODEL_API_KEY: ${OTAKUNEKO_TRIAL_MODEL_API_KEY:-}
   OTAKUNEKO_TRIAL_ENABLED: ${OTAKUNEKO_TRIAL_ENABLED:-true}
   OTAKUNEKO_TRIAL_PROFILES_JSON: ${OTAKUNEKO_TRIAL_PROFILES_JSON:-}
-  OTAKUNEKO_MCP_INTERNAL_URL: ${OTAKUNEKO_MCP_INTERNAL_URL:-http://mcp-media:8001/mcp}
-  OTAKUNEKO_MCP_BANGUMI_URL: ${OTAKUNEKO_MCP_BANGUMI_URL:-http://mcp-bangumi:8002/mcp}
-  OTAKUNEKO_MCP_PERSONAL_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://mcp-personal:8004/mcp}
-  OTAKUNEKO_MCP_TMDB_URL: ${OTAKUNEKO_MCP_TMDB_URL:-http://mcp-tmdb:8003/mcp}
+  OTAKUNEKO_MCP_INTERNAL_URL: ${OTAKUNEKO_MCP_INTERNAL_URL:-http://127.0.0.1:8001/mcp}
+  OTAKUNEKO_MCP_BANGUMI_URL: ${OTAKUNEKO_MCP_BANGUMI_URL:-http://127.0.0.1:8002/mcp}
+  OTAKUNEKO_MCP_PERSONAL_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://127.0.0.1:8004/mcp}
+  OTAKUNEKO_MCP_TMDB_URL: ${OTAKUNEKO_MCP_TMDB_URL:-http://127.0.0.1:8003/mcp}
   OTAKUNEKO_TMDB_READ_ALLOWED: ${OTAKUNEKO_TMDB_READ_ALLOWED:-false}
   OTAKUNEKO_TMDB_AGENT_ALLOWED: ${OTAKUNEKO_TMDB_AGENT_ALLOWED:-false}
   OTAKUNEKO_TMDB_READ_ACCESS_TOKEN: ${OTAKUNEKO_TMDB_READ_ACCESS_TOKEN:-}
@@ -47,11 +48,11 @@ x-backend-cloud-env: &backend-cloud-env
 # channel; Personal composes services locally and uses an explicit allowlist below.
 x-mcp-sidecar-env: &mcp-sidecar-env
   OTAKUNEKO_DEPLOYMENT_MODE: server_multi_user
-  OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-true}
+  OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-false}
   OTAKUNEKO_MCP_INTERNAL_SECRET: ${OTAKUNEKO_MCP_INTERNAL_SECRET:?Set OTAKUNEKO_MCP_INTERNAL_SECRET in .env.cloud}
   OTAKUNEKO_MCP_ISSUER_URL: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
-  # The sidecar reaches the business internal API over the private compose network.
-  OTAKUNEKO_HTTP_HOST: backend
+  # The sidecar reaches the business internal API over shared loopback.
+  OTAKUNEKO_HTTP_HOST: 127.0.0.1
   OTAKUNEKO_HTTP_PORT: "8000"
 
 services:
@@ -118,6 +119,7 @@ services:
 
   mcp-media:
     image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    network_mode: "service:backend"
     command: ["otakuneko-mcp"]
     restart: unless-stopped
     depends_on:
@@ -126,12 +128,13 @@ services:
     environment:
       <<: *mcp-sidecar-env
       OTAKUNEKO_MCP_CATALOG: business
-      OTAKUNEKO_MCP_HOST: 0.0.0.0
+      OTAKUNEKO_MCP_HOST: 127.0.0.1
       OTAKUNEKO_MCP_PORT: "8001"
-      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_INTERNAL_URL:-http://mcp-media:8001/mcp}
+      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_INTERNAL_URL:-http://127.0.0.1:8001/mcp}
 
   mcp-bangumi:
     image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    network_mode: "service:backend"
     command: ["otakuneko-mcp"]
     restart: unless-stopped
     depends_on:
@@ -140,12 +143,13 @@ services:
     environment:
       <<: *mcp-sidecar-env
       OTAKUNEKO_MCP_CATALOG: bangumi
-      OTAKUNEKO_MCP_HOST: 0.0.0.0
+      OTAKUNEKO_MCP_HOST: 127.0.0.1
       OTAKUNEKO_MCP_PORT: "8002"
-      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_BANGUMI_URL:-http://mcp-bangumi:8002/mcp}
+      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_BANGUMI_URL:-http://127.0.0.1:8002/mcp}
 
   mcp-tmdb:
     image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    network_mode: "service:backend"
     command: ["otakuneko-mcp"]
     restart: unless-stopped
     depends_on:
@@ -154,12 +158,13 @@ services:
     environment:
       <<: *mcp-sidecar-env
       OTAKUNEKO_MCP_CATALOG: tmdb
-      OTAKUNEKO_MCP_HOST: 0.0.0.0
+      OTAKUNEKO_MCP_HOST: 127.0.0.1
       OTAKUNEKO_MCP_PORT: "8003"
-      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_TMDB_URL:-http://mcp-tmdb:8003/mcp}
+      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_TMDB_URL:-http://127.0.0.1:8003/mcp}
 
   mcp-personal:
     image: ${OTAKUNEKO_BACKEND_IMAGE:?Set OTAKUNEKO_BACKEND_IMAGE to the ghcr.io sha-tagged backend image}
+    network_mode: "service:backend"
     command: ["otakuneko-mcp"]
     restart: unless-stopped
     depends_on:
@@ -173,17 +178,18 @@ services:
       OTAKUNEKO_POSTGRES_DSN: ${OTAKUNEKO_POSTGRES_DSN:?Set OTAKUNEKO_POSTGRES_DSN in .env.cloud}
       OTAKUNEKO_DEPLOYMENT_MODE: server_multi_user
       OTAKUNEKO_PUBLIC_ORIGIN: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
-      OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-true}
+      OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP: ${OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP:-false}
       OTAKUNEKO_MCP_INTERNAL_SECRET: ${OTAKUNEKO_MCP_INTERNAL_SECRET:?Set OTAKUNEKO_MCP_INTERNAL_SECRET in .env.cloud}
       OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY: ${OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY:?Set OTAKUNEKO_ACCOUNT_CREDENTIAL_KEY in .env.cloud}
-      OTAKUNEKO_MCP_PERSONAL_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://mcp-personal:8004/mcp}
+      OTAKUNEKO_MCP_PERSONAL_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://127.0.0.1:8004/mcp}
       OTAKUNEKO_TRIAL_ENABLED: "false"
+      OTAKUNEKO_WEB_RETRIEVAL_ALLOWED: "false"
       # Personal composes the read-only services itself; it has no attachment volume.
       OTAKUNEKO_ATTACHMENT_DATA_DIR: ""
       OTAKUNEKO_MCP_CATALOG: personal
-      OTAKUNEKO_MCP_HOST: 0.0.0.0
+      OTAKUNEKO_MCP_HOST: 127.0.0.1
       OTAKUNEKO_MCP_PORT: "8004"
-      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://mcp-personal:8004/mcp}
+      OTAKUNEKO_MCP_RESOURCE_URL: ${OTAKUNEKO_MCP_PERSONAL_URL:-http://127.0.0.1:8004/mcp}
       OTAKUNEKO_MCP_ISSUER_URL: ${OTAKUNEKO_PUBLIC_ORIGIN:?Set OTAKUNEKO_PUBLIC_ORIGIN in .env.cloud}
 
   nginx:

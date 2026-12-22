@@ -43,8 +43,14 @@ def _trial_config(tmp_path: Path):
 
 
 def _client(app) -> TestClient:
+    async def proxy(scope, receive, send):
+        # The browser sends Secure cookies over HTTPS, then Nginx uses HTTP.
+        if scope["type"] == "http":
+            scope = {**scope, "scheme": "http"}
+        await app(scope, receive, send)
+
     return TestClient(
-        app,
+        proxy,
         base_url=ORIGIN,
         headers={"Origin": ORIGIN, "X-Otakuneko-Proxy-Secret": PROXY_SECRET},
     )

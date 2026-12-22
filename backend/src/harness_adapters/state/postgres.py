@@ -1327,9 +1327,7 @@ class PostgresRunJournal(TaskQueryQueuePort):
                 (invocation_id,),
             ).fetchone()
             return (
-                None
-                if row is None
-                else ToolInvocation.from_dict(_object(str(row["intent_json"])))
+                None if row is None else ToolInvocation.from_dict(_object(str(row["intent_json"])))
             )
 
     async def load_result(self, invocation_id: str) -> ToolResult | None:
@@ -1426,9 +1424,7 @@ class PostgresRunJournal(TaskQueryQueuePort):
             )
             return int(cursor.rowcount)
 
-    async def purge_session(
-        self, *, tenant_id: str, principal_id: str, session_id: str
-    ) -> int:
+    async def purge_session(self, *, tenant_id: str, principal_id: str, session_id: str) -> int:
         return await self._run(
             self._purge_session_sync,
             tenant_id=tenant_id,
@@ -1675,14 +1671,10 @@ class PostgresRunJournal(TaskQueryQueuePort):
                 raise JournalError(f"resume command {receipt.command_id!r} digest conflict")
             return ResumeCommandReceipt.from_dict(_object(str(row["receipt_json"]))), bool(inserted)
 
-    async def complete_resume_receipt(
-        self, receipt: ResumeCommandReceipt
-    ) -> ResumeCommandReceipt:
+    async def complete_resume_receipt(self, receipt: ResumeCommandReceipt) -> ResumeCommandReceipt:
         return await self._run(self._complete_resume_receipt_sync, receipt)
 
-    def _complete_resume_receipt_sync(
-        self, receipt: ResumeCommandReceipt
-    ) -> ResumeCommandReceipt:
+    def _complete_resume_receipt_sync(self, receipt: ResumeCommandReceipt) -> ResumeCommandReceipt:
         with self._pool.transaction() as conn:
             conn.execute(
                 f"""UPDATE {_S}.resume_command_receipts
@@ -1876,9 +1868,7 @@ class PostgresRunJournal(TaskQueryQueuePort):
 
     # -- RunAdmissionPort ---------------------------------------------------
 
-    async def reserve(
-        self, command: CreateRunCommand, *, run_id: str
-    ) -> AdmissionReservation:
+    async def reserve(self, command: CreateRunCommand, *, run_id: str) -> AdmissionReservation:
         return await self._run(self._reserve_admission_sync, command, run_id=run_id)
 
     def _reserve_admission_sync(
@@ -1974,9 +1964,7 @@ class PostgresRunJournal(TaskQueryQueuePort):
                 (actor.tenant_id, actor.principal_id, actor.session_id),
             ).fetchone()
             if slot is not None:
-                raise SessionBusy(
-                    f"session {actor.session_id!r} already has active run"
-                )
+                raise SessionBusy(f"session {actor.session_id!r} already has active run")
             conn.execute(
                 f"""INSERT INTO {_S}.session_deletions(tenant_id, principal_id, session_id)
                     VALUES (%s, %s, %s)

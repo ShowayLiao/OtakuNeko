@@ -2,7 +2,7 @@ name: cloud-release
 
 # RFC-06 delivery pipeline: offline gates first, then immutable sha-<commit>
 # GHCR images. Pull requests only validate the image build; nothing is pushed.
-# Publishing requires a protected push to main or an explicit workflow_dispatch
+# Both push and manual publishing require protected main and repository opt-in
 # and passes through the protected `cloud-release` environment (Owner approval).
 
 on:
@@ -375,6 +375,7 @@ jobs:
           file: ./backend/business/Dockerfile
           platforms: linux/amd64
           push: false
+          load: true
           tags: ${{ steps.images.outputs.backend }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -390,6 +391,7 @@ jobs:
           file: ./frontend/dockerfile
           platforms: linux/amd64
           push: false
+          load: true
           tags: ${{ steps.images.outputs.frontend }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -398,15 +400,26 @@ jobs:
           cache-from: type=gha,scope=cloud-frontend
           cache-to: type=gha,mode=max,scope=cloud-frontend
 
-  # ---------------------------------------------------------------------------
-  # Publish: protected main push or explicit workflow_dispatch only.
+      - name: Verify both images without registry credentials
+        env:
+          BACKEND: ${{ steps.images.outputs.backend }}
+          FRONTEND: ${{ steps.images.outputs.frontend }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network none "$BACKEND" otakuneko-trial-admin --help >/dev/null
+          docker run --rm --network none "$BACKEND" python -c 'from otakuneko_backend.mcp.server import MCPHTTPSettings; assert callable(MCPHTTPSettings.transport_security)'
+          docker run --rm --network none "$FRONTEND" node --check server.mjs
+          docker image inspect --format '{{.Id}} {{.RepoTags}}' "$BACKEND" "$FRONTEND" >> "$GITHUB_STEP_SUMMARY"
+
+  # Publish only after the owner configures the protected release environment.
   # Requires packages:write and produces BuildKit provenance + SBOM attestations.
   # ---------------------------------------------------------------------------
   publish-images:
     name: publish-images (ghcr sha-${{ github.sha }})
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected == true)
+      vars.CLOUD_RELEASE_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' && github.ref_protected == true &&
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     needs:
       - harness-offline
       - harness-benchmark
@@ -422,7 +435,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -494,3 +506,24 @@ jobs:
             echo ""
             echo "Deploy production only after Owner authorization; the release scripts never publish or deploy from CI."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare deployment inputs without accessing a host
+        env:
+          BACKEND: ${{ steps.images.outputs.backend }}
+          FRONTEND: ${{ steps.images.outputs.frontend }}
+          BACKEND_DIGEST: ${{ steps.build-backend.outputs.digest }}
+          FRONTEND_DIGEST: ${{ steps.build-frontend.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$BACKEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$FRONTEND_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          jq -n --arg sha "$GITHUB_SHA" --arg backend "$BACKEND@$BACKEND_DIGEST" \
+            --arg frontend "$FRONTEND@$FRONTEND_DIGEST" \
+            '{sha: $sha, backend: $backend, frontend: $frontend}' > cloud-images.json
+
+      - name: Save immutable deployment inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-images-${{ github.sha }}
+          path: cloud-images.json
+          if-no-files-found: error

@@ -364,9 +364,7 @@ def test_session_retention_cleaner_purges_expired_and_preserves_business_and_tri
             model_endpoint="https://api.deepseek.com/chat/completions",
             now=old_ts,
         )
-        await assist.complete(
-            "ai-old", status="succeeded", output={"summary": "old"}, now=old_ts
-        )
+        await assist.complete("ai-old", status="succeeded", output={"summary": "old"}, now=old_ts)
 
         class _FakeSessions:
             async def delete_session(self, _actor: Any, session_id: str) -> None:
@@ -458,7 +456,5 @@ def test_managed_trial_task_rejects_mixed_key_and_unbound_user(tmp_path: Path) -
         ctx = app.state.backend_services.identity.context_from_session(
             client.cookies.get("otakuneko_session")
         )
-        page = asyncio.run(
-            LibraryService(app.state.backend_services.repositories).list_items(ctx)
-        )
+        page = asyncio.run(LibraryService(app.state.backend_services.repositories).list_items(ctx))
         assert page.items == ()

@@ -11,6 +11,7 @@ import {
   ConsoleSectionHeader,
 } from "@/features/AIConsole/ConsolePage";
 import { useApiStore } from "@/store/useApiStore";
+import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContextBanner";
 import { isProviderAdded, PROVIDER_LIST, type ProviderMeta } from "./providers";
 import { TrialModelCard } from "./TrialModelCard";
 
@@ -129,6 +130,7 @@ export function ModelManagementPage() {
         subtitle="配置和管理你使用的 AI 模型服务商。"
       />
 
+      <OnboardingContextBanner slot="models" />
       <TrialModelCard />
 
       <section className="mb-8">

@@ -205,9 +205,7 @@ class SessionRetentionCleaner:
         cutoff_iso = cutoff.isoformat().replace("+00:00", "Z")
         totals = [0, 0, 0, 0, 0, 0, 0, 0, 0]
         if self._transcript is not None and hasattr(self._transcript, "list_expired_sessions"):
-            expired = self._transcript.list_expired_sessions(
-                cutoff_iso, limit=self._batch_size
-            )
+            expired = self._transcript.list_expired_sessions(cutoff_iso, limit=self._batch_size)
             for session_id, tenant_id, principal_id in expired:
                 result = await purge_session_storage(
                     tenant_id=tenant_id,

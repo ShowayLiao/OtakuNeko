@@ -299,3 +299,27 @@ def test_cloud_single_device_logout_and_disabled_user_immediate_rejection(tmp_pa
             ).status_code
             == 401
         )
+
+
+def test_cloud_tmdb_personal_token_isolation(tmp_path: Path) -> None:
+    from tests.backend.integration.test_http_tmdb import _Upstream
+
+    config = replace(_cloud_config(tmp_path), tmdb_read_allowed=True)
+    upstream = _Upstream()
+    services = build_services(config, provider_http_client=upstream.client())
+    app = create_app(config=config, services=services)
+    path = "/api/v2/tmdb/credential"
+    with _proxy_client(app) as client:
+        session, _ = _register(client, "firstviewer")
+        client.headers["Cookie"] = f"otakuneko_session={session}"
+        assert client.put(path, json={"token": "synthetic-first"}).json() == {"configured": True}
+        assert client.get("/api/v2/tmdb/search?query=Dune").status_code == 200
+        assert upstream.requests[-1].headers["authorization"] == "Bearer synthetic-first"
+        before = len(upstream.requests)
+        client.cookies.clear()
+        del client.headers["Cookie"]
+        session, _ = _register(client, "secondviewer")
+        client.headers["Cookie"] = f"otakuneko_session={session}"
+        assert client.get(path).json() == {"configured": False}
+        assert client.get("/api/v2/tmdb/search?query=Dune").status_code != 200
+        assert len(upstream.requests) == before

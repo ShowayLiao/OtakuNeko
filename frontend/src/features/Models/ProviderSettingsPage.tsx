@@ -17,6 +17,7 @@ import {
   ConsolePageHeader,
   ConsoleScrollPage,
 } from "@/features/AIConsole/ConsolePage";
+import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContextBanner";
 import { checkModelConnection } from "@/services/agent/modelCheck";
 import {
   DEFAULT_PROVIDER_CONFIG,
@@ -286,6 +287,7 @@ function ProviderSettingsContent({
         }
       />
 
+      <OnboardingContextBanner slot="provider-detail" />
       <ConsoleCard>
         <h2
           className="m-0 text-base font-semibold"

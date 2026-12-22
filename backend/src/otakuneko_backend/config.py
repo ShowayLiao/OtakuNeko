@@ -617,9 +617,9 @@ class BackendConfig:
         }
         http_tls_certfile = Path(raw_cert) if raw_cert else None
         http_tls_keyfile = Path(raw_key) if raw_key else None
-        oauth_client_id = os.environ.get("OTAKUNEKO_BANGUMI_CLIENT_ID")
-        oauth_client_secret = os.environ.get("OTAKUNEKO_BANGUMI_CLIENT_SECRET")
-        oauth_redirect_uri = os.environ.get("OTAKUNEKO_BANGUMI_REDIRECT_URI")
+        oauth_client_id = os.environ.get("OTAKUNEKO_BANGUMI_CLIENT_ID") or None
+        oauth_client_secret = os.environ.get("OTAKUNEKO_BANGUMI_CLIENT_SECRET") or None
+        oauth_redirect_uri = os.environ.get("OTAKUNEKO_BANGUMI_REDIRECT_URI") or None
         oauth_values = (oauth_client_id, oauth_client_secret, oauth_redirect_uri)
         if any(oauth_values) and not all(oauth_values):
             raise ValueError("Bangumi OAuth client ID, secret and redirect URI must be configured")

@@ -85,6 +85,9 @@ def test_release_workflow_is_gated_and_immutable() -> None:
     assert "registry: ghcr.io" in publish
     assert "docker/build-push-action@v6" in publish
     assert publish.count("provenance: mode=max") == 2
+    assert "vars.CLOUD_RELEASE_ENABLED == 'true' &&" in publish
+    assert "github.ref_protected == true &&" in publish
+    assert "cloud-images.json" in publish
     assert publish.count("push: true") == 2
     assert publish.count("sbom: true") == 2
     assert 'tag="sha-${GITHUB_SHA}"' in publish
@@ -105,6 +108,8 @@ def test_release_workflow_is_gated_and_immutable() -> None:
 
     validate = job_block(text, "validate-images")
     assert "github.event_name == 'pull_request'" in validate
+    assert validate.count("load: true") == 2
+    assert "docker run --rm --network none" in validate
     assert validate.count("push: false") == 2
     assert "docker/login-action" not in validate
     assert "packages: write" not in validate

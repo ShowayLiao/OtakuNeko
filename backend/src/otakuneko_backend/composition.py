@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 import httpx
 
@@ -36,7 +37,11 @@ from otakuneko_infrastructure.provider_registry import (
     ProviderRegistryHolder,
     build_registry,
 )
-from otakuneko_infrastructure.repository_sets import PostgresRepositorySet, SqliteRepositorySet
+from otakuneko_infrastructure.repository_sets import (
+    BaseRepositorySet,
+    PostgresRepositorySet,
+    SqliteRepositorySet,
+)
 from otakuneko_infrastructure.source_connection_test_repository import (
     RepositorySourceConnectionTestStore,
 )
@@ -95,6 +100,7 @@ from otakuneko_services.settings import SettingsService
 from otakuneko_services.tmdb import TmdbLookupPort, TmdbService, TmdbSourceState
 from otakuneko_services.trial import (
     AeadInviteCodeVerifier,
+    TrialProfile,
     TrialService,
     TrialSettings,
     load_trial_profiles,
@@ -131,7 +137,7 @@ def __getattr__(name: str) -> object:
 
 @dataclass(frozen=True, slots=True)
 class BackendServices:
-    repositories: RepositorySet
+    repositories: BaseRepositorySet
     identity: IdentityService
     library: LibraryService
     progress: ProgressService
@@ -355,6 +361,9 @@ def _archive_source_registrations(
     )
 
 
+tmdb_owner: ContextVar[str | None] = ContextVar("tmdb_owner", default=None)
+
+
 def build_services(
     config: BackendConfig,
     *,
@@ -370,7 +379,7 @@ def build_services(
         if config.sqlite_path is None:
             raise ValueError("SQLite database path is required")
         database = SqliteDatabase(config.sqlite_path)
-        repositories: RepositorySet = SqliteRepositorySet(database)
+        repositories: BaseRepositorySet = SqliteRepositorySet(database)
     elif config.database_backend == "postgresql":
         if config.postgres_dsn is None:
             raise ValueError("PostgreSQL DSN is required")
@@ -472,7 +481,10 @@ def build_services(
         # TMDB read access is opt-in: the deployment confirms the upstream terms
         # with OTAKUNEKO_TMDB_READ_ALLOWED, and the owner supplies the API Read
         # Access Token on the data-source settings page.
-        SourceSettings("tmdb.api", enabled=False),
+        SourceSettings(
+            "tmdb.api",
+            enabled=config.deployment_mode == "server_multi_user" and config.tmdb_read_allowed,
+        ),
     )
     forced_disabled_sources = frozenset(
         source_id
@@ -506,6 +518,11 @@ def build_services(
     def _tmdb_token() -> str | None:
         """Read the current TMDB token: encrypted settings store first, then deployment."""
 
+        if config.deployment_mode == "server_multi_user":
+            owner = tmdb_owner.get()
+            return (
+                source_credentials.token("tmdb." + owner) if owner and source_credentials else None
+            )
         stored = source_credentials.token("tmdb.api") if source_credentials is not None else None
         return stored or config.tmdb_read_access_token
 
@@ -514,6 +531,8 @@ def build_services(
 
         if source_id != "tmdb.api":
             return False
+        if config.deployment_mode == "server_multi_user":
+            return bool(_tmdb_token())
         if source_credentials is not None and source_credentials.configured("tmdb.api"):
             return True
         return bool(config.tmdb_read_access_token)
@@ -642,7 +661,7 @@ def build_services(
     )
     trial: TrialService | None = None
     if config.deployment_mode == "server_multi_user":
-        profiles: dict[str, object] = {}
+        profiles: dict[str, TrialProfile] = {}
         verifier: AeadInviteCodeVerifier | None = None
         if config.trial_enabled:
             if config.invite_token_secret is None or config.trial_profiles_json is None:
@@ -666,7 +685,7 @@ def build_services(
             repositories,
             TrialRepository,
             verifier=verifier,
-            profiles=cast(dict[str, Any], profiles),
+            profiles=profiles,
             settings=TrialSettings(
                 max_codes_per_user=config.trial_max_codes_per_user,
                 disconnect_grace_seconds=config.trial_disconnect_grace_seconds,

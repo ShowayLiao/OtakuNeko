@@ -156,7 +156,7 @@ OTAKUNEKO_PUBLIC_ORIGIN=https://localhost:8443
 
 # Cloud preview policy: registration open, local passwordless login disabled.
 OTAKUNEKO_ALLOW_REMOTE_REGISTRATION=true
-OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP=true
+OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP=false
 
 # PostgreSQL inside the isolated preview compose project (no host port).
 OTAKUNEKO_POSTGRES_USER=otakuneko
@@ -179,14 +179,14 @@ OTAKUNEKO_TRIAL_MODEL_API_KEY=${trial_key}
 OTAKUNEKO_TRIAL_PROFILES_JSON='${trial_json}'
 
 # Internal MCP sidecars on the private compose network.
-OTAKUNEKO_MCP_INTERNAL_URL=http://mcp-media:8001/mcp
-OTAKUNEKO_MCP_BANGUMI_URL=http://mcp-bangumi:8002/mcp
-OTAKUNEKO_MCP_PERSONAL_URL=http://mcp-personal:8004/mcp
-OTAKUNEKO_MCP_TMDB_URL=http://mcp-tmdb:8003/mcp
+OTAKUNEKO_MCP_INTERNAL_URL=http://127.0.0.1:8001/mcp
+OTAKUNEKO_MCP_BANGUMI_URL=http://127.0.0.1:8002/mcp
+OTAKUNEKO_MCP_PERSONAL_URL=http://127.0.0.1:8004/mcp
+OTAKUNEKO_MCP_TMDB_URL=http://127.0.0.1:8003/mcp
 
 # Optional external sources disabled in local preview.
-OTAKUNEKO_TMDB_READ_ALLOWED=false
-OTAKUNEKO_TMDB_AGENT_ALLOWED=false
+OTAKUNEKO_TMDB_READ_ALLOWED=true
+OTAKUNEKO_TMDB_AGENT_ALLOWED=true
 OTAKUNEKO_TMDB_READ_ACCESS_TOKEN=
 OTAKUNEKO_BANGUMI_ENABLED=false
 OTAKUNEKO_BANGUMI_CLIENT_ID=
