@@ -16,7 +16,33 @@ export interface FeatureDescriptor {
   access: FeatureAccess;
 }
 
-export interface FeatureListResponse {
+export type DeploymentMode = "local_single_user" | "server_multi_user";
+
+export interface TrialModelCapability {
+  available: boolean;
+  paused: boolean;
+}
+
+export interface SimpleToggleCapability {
+  available: boolean;
+}
+
+export interface WebRetrievalCapability {
+  available: boolean;
+  billing_mode: "deployment_owner" | "user_self_billed";
+}
+
+export interface DeploymentCapabilities {
+  deployment_mode: DeploymentMode;
+  trial_model: TrialModelCapability;
+  bangumi_sync: SimpleToggleCapability;
+  personal_background_learning: SimpleToggleCapability;
+  mcp_dynamic_registration: SimpleToggleCapability;
+  web_retrieval: WebRetrievalCapability;
+  conversation_retention_days: number;
+}
+
+export interface FeatureListResponse extends Partial<DeploymentCapabilities> {
   features: FeatureDescriptor[];
 }
 

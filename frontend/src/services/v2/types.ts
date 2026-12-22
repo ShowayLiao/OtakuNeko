@@ -576,8 +576,19 @@ export const SETTING_KEYS = [
   "provider_preferences",
   "privacy",
   "web_retrieval",
+  "onboarding",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
+
+export const ONBOARDING_STEPS = ["bangumi", "library", "plan", "model"] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+export interface OnboardingSettings {
+  dismissed: boolean;
+  completed_at: string | null;
+  skipped_steps: OnboardingStep[];
+  chat_disclosure_ack_version: string | null;
+}
 
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -603,6 +614,7 @@ export interface Settings {
   provider_preferences: Record<string, boolean>;
   privacy: PrivacySettings;
   web_retrieval: WebRetrievalSettings;
+  onboarding?: OnboardingSettings;
 }
 
 /** `null` means the setting still has its built-in default. */
