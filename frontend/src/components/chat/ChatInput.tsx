@@ -24,6 +24,7 @@ import type { PermissionMode } from "@/services/agent/client";
 import type { RunUsageSummary as RunUsageSummaryData } from "@/lib/agentRunUsage";
 import { ModelSelector } from "./ModelSelector";
 import { ChatDisclosureBanner, CostSourceBadge, useChatDisclosure } from "./ChatDisclosure";
+import { MANAGED_TRIAL_PROVIDER } from "@/stores/useTrialStore";
 import { PermissionSelector } from "./PermissionSelector";
 import { ReasoningSelector } from "./ReasoningSelector";
 import { RoleSelector } from "./RoleSelector";
@@ -572,6 +573,7 @@ export const ChatInput = ({
             <div className={styles.modelSlot}>
               <ModelSelector
                 value={selectedModel}
+                selectedProvider={selectedProvider}
                 onChange={onModelChange}
                 onOpenSettings={onOpenSettings}
               />
@@ -778,13 +780,16 @@ export const ChatInput = ({
                 />
                 <ModelSelector
                   value={selectedModel}
+                  selectedProvider={selectedProvider}
                   onChange={onModelChange}
                   onOpenSettings={onOpenSettings}
                 />
                 <CostSourceBadge selectedProvider={selectedProvider} />
-                <span className={styles.secondaryTool}>
-                  <ReasoningSelector />
-                </span>
+                {selectedProvider !== MANAGED_TRIAL_PROVIDER && (
+                  <span className={styles.secondaryTool}>
+                    <ReasoningSelector />
+                  </span>
+                )}
               </>
             )}
             <Button

@@ -19,6 +19,12 @@ import {
 } from "@/features/GlobalEvents";
 import { consumeNewChatIntent } from "@/features/MediaAssist/chatReference";
 import { IDENTITY_CHANGED_EVENT } from "@/services/agent/identity";
+import {
+  agentModelTargetErrorMessage,
+  resolveAgentModelTarget,
+} from "@/services/agent/modelTarget";
+import { useFeatureStore } from "@/stores/useFeatureStore";
+import { MANAGED_TRIAL_PROVIDER, useTrialStore } from "@/stores/useTrialStore";
 import { useApiStore } from "@/store/useApiStore";
 import {
   useChatModelStore,
@@ -404,7 +410,7 @@ function isTerminal(status: string): boolean {
 }
 
 type ModelCommandTarget = {
-  modelCredential: string;
+  modelCredential: string | null;
   model: AgentModelTarget;
 };
 
@@ -445,6 +451,18 @@ function resolveModelCommandTarget():
   const selection = state.selection;
   if (!selection) {
     return { error: "请先在 API 设置中选择聊天模型。" };
+  }
+  if (selection.provider === MANAGED_TRIAL_PROVIDER) {
+    const resolved = resolveAgentModelTarget();
+    if (!resolved.ok) {
+      return { error: agentModelTargetErrorMessage(resolved.error) };
+    }
+    return {
+      target: {
+        modelCredential: resolved.target.credential,
+        model: resolved.target.model,
+      },
+    };
   }
   const config = useApiStore.getState().config;
   const providerConfig = config[selection.provider as keyof typeof config];
@@ -836,6 +854,10 @@ export default function ChatPage() {
   const selection = useChatModelStore((state) => state.selection);
   const setChatSelection = useChatModelStore((state) => state.setSelection);
   const apiConfig = useApiStore((state) => state.config);
+  const trialCap = useFeatureStore(
+    (state) => state.snapshot?.capabilities?.trial_model ?? null,
+  );
+  const trialData = useTrialStore((state) => state.data);
   const {
     isHistoryOpen,
     closeHistory,
@@ -846,17 +868,27 @@ export default function ChatPage() {
   const selectedProviderConfig = selection
     ? apiConfig[selection.provider as keyof typeof apiConfig]
     : undefined;
-  const selectionUsable = Boolean(
-    selection &&
-      selectedProviderConfig?.enabled &&
-      (selectedProviderConfig.apiKey || selection.provider === "ollama") &&
-      selectedProviderConfig.endpoint,
+  const trialSelectionUsable = Boolean(
+    selection?.provider === MANAGED_TRIAL_PROVIDER &&
+      trialCap?.available &&
+      !trialCap.paused &&
+      trialData?.bound &&
+      !trialData.paused &&
+      trialData.status === "active",
   );
+  const selectionUsable =
+    trialSelectionUsable ||
+    Boolean(
+      selection &&
+        selectedProviderConfig?.enabled &&
+        (selectedProviderConfig.apiKey || selection.provider === "ollama") &&
+        selectedProviderConfig.endpoint,
+    );
   // Resuming a parked Run sends a model command, so the action is only offered
   // when the same credential/model resolution the resume path uses succeeds.
   const reconcileModelTarget = useMemo(
     () => resolveModelCommandTarget(),
-    [selection, apiConfig],
+    [selection, apiConfig, trialCap, trialData],
   );
   const reconcileBlockedReason =
     "error" in reconcileModelTarget ? reconcileModelTarget.error : null;
@@ -873,7 +905,12 @@ export default function ChatPage() {
     const providerConfig = selection
       ? apiConfig[selection.provider as keyof typeof apiConfig]
       : undefined;
-    if (!selection || !providerConfig) return;
+    if (
+      !selection ||
+      (selection.provider !== MANAGED_TRIAL_PROVIDER && !providerConfig)
+    ) {
+      return;
+    }
     const modelCommand = resolveModelCommandTarget();
     if ("error" in modelCommand) return;
     void resolveGenuiSupport(modelCommand.target.model, { force: true }).then(
@@ -885,7 +922,7 @@ export default function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeSessionId, selection, apiConfig]);
+  }, [activeSessionId, selection, apiConfig, trialCap, trialData]);
 
   const handleModelChange = useCallback(
     (modelId: string, provider: string) => {
@@ -911,6 +948,15 @@ export default function ChatPage() {
         activities: runActivitiesRef.current.get(status.run_id) ?? [],
         durableSequence: status.last_durable_sequence ?? 0,
       });
+      if (
+        (status.status === "completed" ||
+          status.status === "failed" ||
+          status.status === "cancelled" ||
+          status.status === "timed_out") &&
+        useChatModelStore.getState().selection?.provider === MANAGED_TRIAL_PROVIDER
+      ) {
+        void useTrialStore.getState().refresh();
+      }
     },
     [],
   );

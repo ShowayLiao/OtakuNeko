@@ -9,6 +9,7 @@ import {
   type ReasoningSelection,
 } from "@/store/useChatModelStore";
 import { getModelReasoningCapabilities } from "@/services/agent/modelCheck";
+import { MANAGED_TRIAL_PROVIDER } from "@/stores/useTrialStore";
 import styles from "./ReasoningSelector.module.css";
 
 const LABELS: Record<ReasoningSelection, string> = {
@@ -53,6 +54,10 @@ export const ReasoningSelector = () => {
     : "";
 
   useEffect(() => {
+    if (provider === MANAGED_TRIAL_PROVIDER) {
+      setReasoningCapabilities(["off"], "unsupported");
+      return;
+    }
     if (!modelId || !endpoint) {
       setReasoningCapabilities(["auto"], "unsupported");
       return;
@@ -76,7 +81,7 @@ export const ReasoningSelector = () => {
       active = false;
       controller.abort();
     };
-  }, [modelId, endpoint, setReasoningCapabilities]);
+  }, [modelId, provider, endpoint, setReasoningCapabilities]);
 
   // Switching models re-validates the local choice. The stored value stays as
   // the user's preference, but a level the selected model cannot honour is
