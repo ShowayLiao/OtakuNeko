@@ -1,0 +1,12 @@
+[Unit]
+Description=Weekly OtakuNeko Cloud restore verification (Sunday 04:30 UTC)
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+AccuracySec=1min
+Unit=otakuneko-restore-verify.service
+
+[Install]
+WantedBy=timers.target

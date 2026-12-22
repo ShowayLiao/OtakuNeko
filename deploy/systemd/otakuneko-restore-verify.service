@@ -1,0 +1,23 @@
+[Unit]
+Description=OtakuNeko Cloud weekly isolated restore verification
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+ConditionPathExists=/opt/otakuneko/deploy/cloud/verify-restore.sh
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/otakuneko
+Environment=OTAKUNEKO_BACKUP_ROOT=/srv/otakuneko/backups
+# Optional operator settings: OTAKUNEKO_ALERT_WEBHOOK_URL and report directory.
+EnvironmentFile=-/etc/otakuneko/backup.env
+ExecStart=/usr/bin/env bash /opt/otakuneko/deploy/cloud/verify-restore.sh
+SyslogIdentifier=otakuneko-restore-verify
+TimeoutStartSec=60min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+UMask=0077
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
