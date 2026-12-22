@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import httpx
 
@@ -46,6 +46,7 @@ from otakuneko_infrastructure.source_credential_store import (
     source_credential_key_configured,
 )
 from otakuneko_infrastructure.source_settings_repository import RepositorySourceSettingsStore
+from otakuneko_infrastructure.trial_repository import TrialRepository
 from otakuneko_personal.account_snapshot_evidence import (
     AccountSnapshotEvidenceClient,
     AccountSnapshotItem,
@@ -92,6 +93,12 @@ from otakuneko_services.provider_settings import (
 )
 from otakuneko_services.settings import SettingsService
 from otakuneko_services.tmdb import TmdbLookupPort, TmdbService, TmdbSourceState
+from otakuneko_services.trial import (
+    AeadInviteCodeVerifier,
+    TrialService,
+    TrialSettings,
+    load_trial_profiles,
+)
 from otakuneko_services.users import UserService
 
 if TYPE_CHECKING:
@@ -162,6 +169,7 @@ class BackendServices:
     source_credentials: SourceCredentialStore | None = None
     web_retrieval_deployments: WebRetrievalDeploymentService | None = None
     tmdb: TmdbService | None = None
+    trial: TrialService | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -366,7 +374,15 @@ def build_services(
     elif config.database_backend == "postgresql":
         if config.postgres_dsn is None:
             raise ValueError("PostgreSQL DSN is required")
-        database = PostgresDatabase(config.postgres_dsn)
+        database = PostgresDatabase(
+            config.postgres_dsn,
+            min_connections=config.pg_business_pool_min,
+            max_connections=config.pg_business_pool_max,
+            pool_timeout_seconds=config.pg_pool_timeout_seconds,
+            statement_timeout_ms=config.pg_statement_timeout_ms,
+            transaction_timeout_ms=config.pg_idle_transaction_timeout_ms,
+            pool_name="otakuneko-business",
+        )
         repositories = PostgresRepositorySet(database)
     else:
         raise ValueError("unsupported database backend")
@@ -379,6 +395,7 @@ def build_services(
         identity_verifier=identity_verifier,
         local_setup_secret=config.local_setup_secret,
         allow_remote_registration=config.allow_remote_registration,
+        deployment_mode=config.deployment_mode,
     )
     if provider_configs is None:
         # Registration is always available so the account connector keeps working
@@ -618,10 +635,34 @@ def build_services(
             config.attachment_data_dir,
             max_bytes=config.attachment_max_bytes,
             quota_bytes=config.attachment_quota_bytes,
+            global_quota_bytes=config.attachment_global_quota_bytes,
         )
         if config.attachment_data_dir is not None
         else None
     )
+    trial: TrialService | None = None
+    if config.deployment_mode == "server_multi_user":
+        profiles: dict[str, object] = {}
+        verifier: AeadInviteCodeVerifier | None = None
+        if config.trial_enabled:
+            if config.invite_token_secret is None or config.trial_profiles_json is None:
+                raise ValueError(
+                    "managed trial requires OTAKUNEKO_INVITE_TOKEN_SECRET and "
+                    "OTAKUNEKO_TRIAL_PROFILES_JSON"
+                )
+            profiles = dict(load_trial_profiles(config.trial_profiles_json))
+            verifier = AeadInviteCodeVerifier(config.invite_token_secret)
+        trial = TrialService(
+            repositories,
+            TrialRepository,
+            verifier=verifier,
+            profiles=cast(dict[str, Any], profiles),
+            settings=TrialSettings(
+                max_codes_per_user=config.trial_max_codes_per_user,
+                disconnect_grace_seconds=config.trial_disconnect_grace_seconds,
+            ),
+            enabled=config.trial_enabled,
+        )
     return BackendServices(
         repositories=repositories,
         identity=identity,
@@ -665,4 +706,5 @@ def build_services(
         personal_source_authority=personal_source_authority,
         personal_transcript=personal_transcript,
         attachments=attachments,
+        trial=trial,
     )

@@ -5,7 +5,7 @@ import ipaddress
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 from urllib.parse import urlsplit
 
 DEFAULT_AGENT_MODEL_ENDPOINTS = (
@@ -30,6 +30,10 @@ DEFAULT_ARCHIVE_TRUSTED_HOSTS = frozenset(
 
 DEFAULT_ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024
 DEFAULT_ATTACHMENT_QUOTA_BYTES = 200 * 1024 * 1024
+DEFAULT_CLOUD_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024
+DEFAULT_CLOUD_ATTACHMENT_QUOTA_BYTES = 20 * 1024 * 1024
+DEFAULT_CLOUD_ATTACHMENT_GLOBAL_QUOTA_BYTES = 5 * 1024 * 1024 * 1024
+DEPLOYMENT_MODES = frozenset({"local_single_user", "server_multi_user"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,12 +132,69 @@ class BackendConfig:
     # state its own currency/unit without the backend inventing a money type.
     web_retrieval_billed_principal: str = "deployment_owner"
     web_retrieval_estimated_unit_price: str | None = None
+    # RFC-01 Cloud deployment authority and trusted reverse-proxy channel.
+    # ``server_multi_user`` is fail-closed and only accepts credentials through a
+    # secret-authenticated HTTPS proxy or a direct TLS endpoint.
+    deployment_mode: Literal["local_single_user", "server_multi_user"] = "local_single_user"
+    reverse_proxy_secret: str | None = field(default=None, repr=False)
+    # RFC-02 connection pools and Harness persistence selection.
+    pg_business_pool_min: int = 2
+    pg_business_pool_max: int = 12
+    pg_harness_pool_min: int = 2
+    pg_harness_pool_max: int = 16
+    pg_pool_timeout_seconds: float = 5.0
+    pg_statement_timeout_ms: int = 10_000
+    pg_idle_transaction_timeout_ms: int = 30_000
+    harness_db_backend: Literal["sqlite", "postgresql"] = "sqlite"
+    harness_postgres_dsn: str | None = field(default=None, repr=False)
+    # RFC-03 deployment policy switches. Local defaults preserve unlimited use.
+    mcp_dynamic_registration_enabled: bool = True
+    personal_background_learning_enabled: bool = True
+    conversation_retention_days: int = 0
+    max_concurrent_runs_per_user: int | None = None
+    max_concurrent_runs_global: int | None = None
+    rate_limits_enabled: bool = False
+    attachment_global_quota_bytes: int | None = None
+    debug_capture_allowed: bool = True
+    # RFC-04 managed trial provider. Raw configuration stays repr-hidden because
+    # it may contain the upstream sub-key and encryption secret.
+    trial_enabled: bool = False
+    trial_profiles_json: str | None = field(default=None, repr=False)
+    invite_token_secret: str | None = field(default=None, repr=False)
+    trial_disconnect_grace_seconds: float = 30.0
+    trial_max_codes_per_user: int = 1
 
     @classmethod
     def from_env(cls) -> BackendConfig:
         backend = os.environ.get("OTAKUNEKO_DB_BACKEND")
         if backend not in {"sqlite", "postgresql"}:
             raise ValueError("OTAKUNEKO_DB_BACKEND must explicitly be sqlite or postgresql")
+        deployment_mode = os.environ.get("OTAKUNEKO_DEPLOYMENT_MODE", "local_single_user").strip()
+        if deployment_mode not in DEPLOYMENT_MODES:
+            raise ValueError(
+                "OTAKUNEKO_DEPLOYMENT_MODE must be local_single_user or server_multi_user"
+            )
+        deployment_literal = cast(
+            Literal["local_single_user", "server_multi_user"], deployment_mode
+        )
+        server_mode = deployment_mode == "server_multi_user"
+
+        def _env_bool(name: str, default: bool) -> bool:
+            raw = os.environ.get(name)
+            if raw is None:
+                return default
+            return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+        def _env_positive_int(name: str, default: int) -> int:
+            raw = os.environ.get(name)
+            try:
+                value = default if raw is None or not raw.strip() else int(raw)
+            except ValueError as error:
+                raise ValueError(f"{name} must be a positive integer") from error
+            if value <= 0:
+                raise ValueError(f"{name} must be a positive integer")
+            return value
+
         setup_secret = os.environ.get("OTAKUNEKO_LOCAL_SETUP_SECRET")
         issuers = frozenset(
             item.strip()
@@ -171,6 +232,16 @@ class BackendConfig:
                 raise ValueError("OTAKUNEKO_FRONTEND_PROXY_SECRET must be ASCII") from error
             if len(frontend_proxy_secret_bytes) < 32:
                 raise ValueError("OTAKUNEKO_FRONTEND_PROXY_SECRET must contain at least 32 bytes")
+        reverse_proxy_secret = os.environ.get("OTAKUNEKO_REVERSE_PROXY_SECRET") or None
+        if reverse_proxy_secret is not None:
+            try:
+                reverse_proxy_bytes = reverse_proxy_secret.encode("ascii")
+            except UnicodeEncodeError as error:
+                raise ValueError("OTAKUNEKO_REVERSE_PROXY_SECRET must be ASCII") from error
+            if len(reverse_proxy_bytes) < 32:
+                raise ValueError("OTAKUNEKO_REVERSE_PROXY_SECRET must contain at least 32 bytes")
+        if server_mode and reverse_proxy_secret is None:
+            raise ValueError("OTAKUNEKO_REVERSE_PROXY_SECRET is required in server_multi_user mode")
         raw_public_origin = os.environ.get("OTAKUNEKO_PUBLIC_ORIGIN")
         public_origin: str | None = None
         public_origin_is_loopback = False
@@ -206,6 +277,12 @@ class BackendConfig:
                 )
             if parsed_origin.scheme == "http" and not public_origin_is_loopback:
                 raise ValueError("non-loopback public origin requires HTTPS")
+            if server_mode and (parsed_origin.scheme != "https" or public_origin_is_loopback):
+                raise ValueError(
+                    "server_multi_user requires a non-loopback HTTPS OTAKUNEKO_PUBLIC_ORIGIN"
+                )
+        elif server_mode:
+            raise ValueError("OTAKUNEKO_PUBLIC_ORIGIN is required in server_multi_user mode")
         if frontend_proxy_secret is not None and public_origin is None:
             raise ValueError("OTAKUNEKO_PUBLIC_ORIGIN is required with frontend proxy trust")
         if frontend_proxy_secret is not None and not public_origin_is_loopback:
@@ -215,26 +292,156 @@ class BackendConfig:
         )
         if allow_local_auth_via_proxy and frontend_proxy_secret is None:
             raise ValueError("OTAKUNEKO_ALLOW_LOCAL_AUTH_VIA_PROXY requires frontend proxy trust")
+        if server_mode and allow_local_auth_via_proxy:
+            raise ValueError(
+                "OTAKUNEKO_ALLOW_LOCAL_AUTH_VIA_PROXY is not permitted in server_multi_user mode"
+            )
         loopback_host = http_host.lower() == "localhost"
         with contextlib.suppress(ValueError):
             loopback_host = loopback_host or ipaddress.ip_address(http_host).is_loopback
-        if not loopback_host and not raw_cert and frontend_proxy_secret is None:
+        if (
+            not loopback_host
+            and not raw_cert
+            and frontend_proxy_secret is None
+            and reverse_proxy_secret is None
+        ):
             raise ValueError("non-loopback HTTP binding requires a TLS certificate and key")
         raw_agent_data_dir = os.environ.get("OTAKUNEKO_AGENT_DATA_DIR", "").strip()
         raw_attachment_data_dir = os.environ.get("OTAKUNEKO_ATTACHMENT_DATA_DIR", "").strip()
+        default_attachment_max = (
+            DEFAULT_CLOUD_ATTACHMENT_MAX_BYTES if server_mode else DEFAULT_ATTACHMENT_MAX_BYTES
+        )
+        default_attachment_quota = (
+            DEFAULT_CLOUD_ATTACHMENT_QUOTA_BYTES if server_mode else DEFAULT_ATTACHMENT_QUOTA_BYTES
+        )
         try:
             attachment_max_bytes = int(
-                os.environ.get("OTAKUNEKO_ATTACHMENT_MAX_BYTES", str(DEFAULT_ATTACHMENT_MAX_BYTES))
+                os.environ.get("OTAKUNEKO_ATTACHMENT_MAX_BYTES", str(default_attachment_max))
             )
             attachment_quota_bytes = int(
-                os.environ.get(
-                    "OTAKUNEKO_ATTACHMENT_QUOTA_BYTES", str(DEFAULT_ATTACHMENT_QUOTA_BYTES)
-                )
+                os.environ.get("OTAKUNEKO_ATTACHMENT_QUOTA_BYTES", str(default_attachment_quota))
             )
+            raw_attachment_global = os.environ.get("OTAKUNEKO_ATTACHMENT_GLOBAL_QUOTA_BYTES")
+            if raw_attachment_global is not None and raw_attachment_global.strip():
+                attachment_global_quota_bytes: int | None = int(raw_attachment_global)
+            elif server_mode:
+                attachment_global_quota_bytes = DEFAULT_CLOUD_ATTACHMENT_GLOBAL_QUOTA_BYTES
+            else:
+                attachment_global_quota_bytes = None
         except ValueError as error:
             raise ValueError("attachment byte limits must be integers") from error
-        if attachment_max_bytes <= 0 or attachment_quota_bytes <= 0:
+        if (
+            attachment_max_bytes <= 0
+            or attachment_quota_bytes <= 0
+            or (attachment_global_quota_bytes is not None and attachment_global_quota_bytes <= 0)
+        ):
             raise ValueError("attachment byte limits must be positive")
+        if attachment_max_bytes > attachment_quota_bytes:
+            raise ValueError("attachment per-file limit cannot exceed per-owner quota")
+        # RFC-03 Cloud defaults; every value can be explicitly overridden by the
+        # deployment except local-auth paths and forced-off debug capture.
+        mcp_dynamic_registration_enabled = _env_bool(
+            "OTAKUNEKO_MCP_DYNAMIC_REGISTRATION_ENABLED", not server_mode
+        )
+        personal_background_learning_enabled = _env_bool(
+            "OTAKUNEKO_PERSONAL_BACKGROUND_LEARNING_ENABLED", not server_mode
+        )
+        rate_limits_enabled = _env_bool("OTAKUNEKO_RATE_LIMITS_ENABLED", server_mode)
+        raw_retention = os.environ.get("OTAKUNEKO_CONVERSATION_RETENTION_DAYS")
+        try:
+            conversation_retention_days = int(
+                raw_retention if raw_retention is not None else ("14" if server_mode else "0")
+            )
+        except ValueError as error:
+            raise ValueError(
+                "OTAKUNEKO_CONVERSATION_RETENTION_DAYS must be a non-negative integer"
+            ) from error
+        if conversation_retention_days < 0:
+            raise ValueError("OTAKUNEKO_CONVERSATION_RETENTION_DAYS must be non-negative")
+        raw_per_user = os.environ.get("OTAKUNEKO_MAX_CONCURRENT_RUNS_PER_USER")
+        if raw_per_user is None:
+            max_concurrent_runs_per_user: int | None = 1 if server_mode else None
+        elif not raw_per_user.strip():
+            max_concurrent_runs_per_user = None
+        else:
+            try:
+                max_concurrent_runs_per_user = int(raw_per_user)
+            except ValueError as error:
+                raise ValueError(
+                    "OTAKUNEKO_MAX_CONCURRENT_RUNS_PER_USER must be positive"
+                ) from error
+            if max_concurrent_runs_per_user <= 0:
+                raise ValueError("OTAKUNEKO_MAX_CONCURRENT_RUNS_PER_USER must be positive")
+        raw_global_runs = os.environ.get("OTAKUNEKO_MAX_CONCURRENT_RUNS_GLOBAL")
+        if raw_global_runs is None:
+            max_concurrent_runs_global: int | None = 30 if server_mode else None
+        elif not raw_global_runs.strip():
+            max_concurrent_runs_global = None
+        else:
+            try:
+                max_concurrent_runs_global = int(raw_global_runs)
+            except ValueError as error:
+                raise ValueError("OTAKUNEKO_MAX_CONCURRENT_RUNS_GLOBAL must be positive") from error
+            if max_concurrent_runs_global <= 0:
+                raise ValueError("OTAKUNEKO_MAX_CONCURRENT_RUNS_GLOBAL must be positive")
+
+        raw_harness_backend = os.environ.get("OTAKUNEKO_HARNESS_DB_BACKEND")
+        harness_db_backend = raw_harness_backend.strip() if raw_harness_backend else backend
+        if harness_db_backend not in {"sqlite", "postgresql"}:
+            raise ValueError("OTAKUNEKO_HARNESS_DB_BACKEND must be sqlite or postgresql")
+        harness_backend_literal = cast(Literal["sqlite", "postgresql"], harness_db_backend)
+        harness_postgres_dsn = os.environ.get("OTAKUNEKO_HARNESS_POSTGRES_DSN") or None
+        if harness_db_backend == "postgresql" and backend == "postgresql":
+            harness_postgres_dsn = harness_postgres_dsn or os.environ.get("OTAKUNEKO_POSTGRES_DSN")
+        if harness_db_backend == "postgresql" and not harness_postgres_dsn:
+            raise ValueError(
+                "OTAKUNEKO_HARNESS_POSTGRES_DSN or OTAKUNEKO_POSTGRES_DSN is required "
+                "for the PostgreSQL Harness backend"
+            )
+        pg_business_pool_min = _env_positive_int("OTAKUNEKO_PG_BUSINESS_POOL_MIN", 2)
+        pg_business_pool_max = _env_positive_int("OTAKUNEKO_PG_BUSINESS_POOL_MAX", 12)
+        pg_harness_pool_min = _env_positive_int("OTAKUNEKO_PG_HARNESS_POOL_MIN", 2)
+        pg_harness_pool_max = _env_positive_int("OTAKUNEKO_PG_HARNESS_POOL_MAX", 16)
+        if pg_business_pool_min > pg_business_pool_max:
+            raise ValueError("OTAKUNEKO_PG_BUSINESS_POOL_MIN cannot exceed max")
+        if pg_harness_pool_min > pg_harness_pool_max:
+            raise ValueError("OTAKUNEKO_PG_HARNESS_POOL_MIN cannot exceed max")
+        try:
+            pg_pool_timeout_seconds = float(
+                os.environ.get("OTAKUNEKO_PG_POOL_TIMEOUT_SECONDS", "5.0")
+            )
+            pg_statement_timeout_ms = _env_positive_int("OTAKUNEKO_PG_STATEMENT_TIMEOUT_MS", 10_000)
+            pg_idle_transaction_timeout_ms = _env_positive_int(
+                "OTAKUNEKO_PG_IDLE_TRANSACTION_TIMEOUT_MS", 30_000
+            )
+        except ValueError as error:
+            raise ValueError("PostgreSQL pool timeout settings must be numeric") from error
+        if pg_pool_timeout_seconds <= 0:
+            raise ValueError("OTAKUNEKO_PG_POOL_TIMEOUT_SECONDS must be positive")
+
+        trial_profiles_json = os.environ.get("OTAKUNEKO_TRIAL_PROFILES_JSON") or None
+        invite_token_secret = os.environ.get("OTAKUNEKO_INVITE_TOKEN_SECRET") or None
+        trial_enabled = _env_bool(
+            "OTAKUNEKO_TRIAL_ENABLED",
+            server_mode and trial_profiles_json is not None and invite_token_secret is not None,
+        )
+        try:
+            trial_disconnect_grace_seconds = float(
+                os.environ.get("OTAKUNEKO_TRIAL_DISCONNECT_GRACE_SECONDS", "30")
+            )
+        except ValueError as error:
+            raise ValueError("OTAKUNEKO_TRIAL_DISCONNECT_GRACE_SECONDS must be numeric") from error
+        if trial_disconnect_grace_seconds < 0:
+            raise ValueError("OTAKUNEKO_TRIAL_DISCONNECT_GRACE_SECONDS must be non-negative")
+        raw_max_codes = os.environ.get("OTAKUNEKO_TRIAL_MAX_CODES_PER_USER", "1")
+        try:
+            trial_max_codes_per_user = int(raw_max_codes)
+        except ValueError as error:
+            raise ValueError(
+                "OTAKUNEKO_TRIAL_MAX_CODES_PER_USER must be a non-negative integer"
+            ) from error
+        if trial_max_codes_per_user < 0:
+            raise ValueError("OTAKUNEKO_TRIAL_MAX_CODES_PER_USER must be non-negative")
         raw_agent_model_endpoints = os.environ.get("OTAKUNEKO_AGENT_MODEL_ENDPOINTS")
         agent_model_endpoints = (
             tuple(item.strip() for item in raw_agent_model_endpoints.split(",") if item.strip())
@@ -332,7 +539,9 @@ class BackendConfig:
         agent_environment = os.environ.get("OTAKUNEKO_AGENT_ENV", "production").strip()
         if agent_environment not in {"production", "development", "test"}:
             raise ValueError("OTAKUNEKO_AGENT_ENV must be production, development or test")
-        agent_budget_mode = os.environ.get("OTAKUNEKO_AGENT_BUDGET_MODE", "unbounded").strip()
+        agent_budget_mode = os.environ.get(
+            "OTAKUNEKO_AGENT_BUDGET_MODE", "bounded" if server_mode else "unbounded"
+        ).strip()
         if agent_budget_mode not in {"bounded", "unbounded"}:
             raise ValueError("OTAKUNEKO_AGENT_BUDGET_MODE must be bounded or unbounded")
         # Deployment switch for the interactive GenUI output contract (ADR-0048).
@@ -476,6 +685,30 @@ class BackendConfig:
                 web_retrieval_max_calls_per_run=web_retrieval_max_calls_per_run,
                 web_retrieval_billed_principal=web_retrieval_billed_principal,
                 web_retrieval_estimated_unit_price=web_retrieval_estimated_unit_price,
+                deployment_mode=deployment_literal,
+                reverse_proxy_secret=reverse_proxy_secret,
+                pg_business_pool_min=pg_business_pool_min,
+                pg_business_pool_max=pg_business_pool_max,
+                pg_harness_pool_min=pg_harness_pool_min,
+                pg_harness_pool_max=pg_harness_pool_max,
+                pg_pool_timeout_seconds=pg_pool_timeout_seconds,
+                pg_statement_timeout_ms=pg_statement_timeout_ms,
+                pg_idle_transaction_timeout_ms=pg_idle_transaction_timeout_ms,
+                harness_db_backend=harness_backend_literal,
+                harness_postgres_dsn=harness_postgres_dsn,
+                mcp_dynamic_registration_enabled=mcp_dynamic_registration_enabled,
+                personal_background_learning_enabled=personal_background_learning_enabled,
+                conversation_retention_days=conversation_retention_days,
+                max_concurrent_runs_per_user=max_concurrent_runs_per_user,
+                max_concurrent_runs_global=max_concurrent_runs_global,
+                rate_limits_enabled=rate_limits_enabled,
+                attachment_global_quota_bytes=attachment_global_quota_bytes,
+                debug_capture_allowed=not server_mode,
+                trial_enabled=trial_enabled,
+                trial_profiles_json=trial_profiles_json,
+                invite_token_secret=invite_token_secret,
+                trial_disconnect_grace_seconds=trial_disconnect_grace_seconds,
+                trial_max_codes_per_user=trial_max_codes_per_user,
             )
         dsn = os.environ.get("OTAKUNEKO_POSTGRES_DSN")
         if not dsn:
@@ -539,4 +772,28 @@ class BackendConfig:
             web_retrieval_max_calls_per_run=web_retrieval_max_calls_per_run,
             web_retrieval_billed_principal=web_retrieval_billed_principal,
             web_retrieval_estimated_unit_price=web_retrieval_estimated_unit_price,
+            deployment_mode=deployment_literal,
+            reverse_proxy_secret=reverse_proxy_secret,
+            pg_business_pool_min=pg_business_pool_min,
+            pg_business_pool_max=pg_business_pool_max,
+            pg_harness_pool_min=pg_harness_pool_min,
+            pg_harness_pool_max=pg_harness_pool_max,
+            pg_pool_timeout_seconds=pg_pool_timeout_seconds,
+            pg_statement_timeout_ms=pg_statement_timeout_ms,
+            pg_idle_transaction_timeout_ms=pg_idle_transaction_timeout_ms,
+            harness_db_backend=harness_backend_literal,
+            harness_postgres_dsn=harness_postgres_dsn,
+            mcp_dynamic_registration_enabled=mcp_dynamic_registration_enabled,
+            personal_background_learning_enabled=personal_background_learning_enabled,
+            conversation_retention_days=conversation_retention_days,
+            max_concurrent_runs_per_user=max_concurrent_runs_per_user,
+            max_concurrent_runs_global=max_concurrent_runs_global,
+            rate_limits_enabled=rate_limits_enabled,
+            attachment_global_quota_bytes=attachment_global_quota_bytes,
+            debug_capture_allowed=not server_mode,
+            trial_enabled=trial_enabled,
+            trial_profiles_json=trial_profiles_json,
+            invite_token_secret=invite_token_secret,
+            trial_disconnect_grace_seconds=trial_disconnect_grace_seconds,
+            trial_max_codes_per_user=trial_max_codes_per_user,
         )

@@ -61,6 +61,7 @@ from otakuneko_backend.assist_purposes import (
     ASSIST_TASK_PROFILE_ID,
     ASSIST_TASK_PROFILE_VERSION,
 )
+from otakuneko_backend.trial_model import TrialCallContext, use_trial_context
 
 
 class AssistJournal(RunJournalPort, TaskQueryQueuePort, Protocol):
@@ -88,6 +89,7 @@ class AssistTaskAuthorization:
     reasoning: ReasoningSelection | None
     deadline: str
     generation: int
+    trial_context: TrialCallContext | None = None
 
 
 class AssistTaskAuthorizations:
@@ -105,6 +107,7 @@ class AssistTaskAuthorizations:
         target: ModelTarget,
         credential: str,
         reasoning: ReasoningSelection | None,
+        trial_context: TrialCallContext | None = None,
     ) -> AssistTaskAuthorization:
         self._generation += 1
         authorization = AssistTaskAuthorization(
@@ -117,6 +120,7 @@ class AssistTaskAuthorizations:
             reasoning=reasoning,
             deadline=task.deadline,
             generation=self._generation,
+            trial_context=trial_context,
         )
         self._entries[task.task_id] = authorization
         return authorization
@@ -188,6 +192,7 @@ class AssistTaskService:
         credential: str,
         reasoning: ReasoningSelection | None,
         idempotency_key: str,
+        trial_context: TrialCallContext | None = None,
     ) -> AssistTaskSubmission:
         if purpose.entry != "tasks":
             raise AssistError("purpose_unavailable", 503)
@@ -238,7 +243,11 @@ class AssistTaskService:
             # A previous submit reserved the frozen input but lost the admission
             # acknowledgement; retry the original submission key and deadline.
             self._authorizations.authorize(
-                task=stored, target=target, credential=credential, reasoning=reasoning
+                task=stored,
+                target=target,
+                credential=credential,
+                reasoning=reasoning,
+                trial_context=trial_context,
             )
             record = await self._admit(stored)
             await self._store.attach_query(stored.task_id, query_id=record.query_id)
@@ -249,7 +258,11 @@ class AssistTaskService:
             )
 
         self._authorizations.authorize(
-            task=stored, target=target, credential=credential, reasoning=reasoning
+            task=stored,
+            target=target,
+            credential=credential,
+            reasoning=reasoning,
+            trial_context=trial_context,
         )
         record = await self._admit(stored)
         await self._store.attach_query(stored.task_id, query_id=record.query_id)
@@ -468,6 +481,9 @@ class AssistTaskRunScope:
                 with (
                     use_model_target(None if authorization is None else authorization.target),
                     use_model_credential(_credential),
+                    use_trial_context(
+                        None if authorization is None else authorization.trial_context
+                    ),
                 ):
                     yield
             finally:

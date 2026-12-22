@@ -60,6 +60,8 @@ from harness_core.contracts.reasoning import (
 from harness_core.ports.models import ModelGateway
 from otakuneko_backend.agent_http_api import _error, _exception_response
 from otakuneko_backend.assist_tasks import AssistTaskService
+from otakuneko_backend.trial_model import trial_preflight, use_trial_context
+from otakuneko_services.contracts import ServiceError
 
 logger = logging.getLogger(__name__)
 
@@ -182,6 +184,7 @@ def create_assist_routes(
     purposes: AssistPurposeRegistry,
     sources: SourceAssembler,
     unavailable_code: str = "agent_unavailable",
+    trial_service: Any | None = None,
 ) -> list[Route]:
     authorized_endpoints = frozenset(
         ModelTarget(endpoint_url=endpoint, model="authorized-endpoint").endpoint_url
@@ -197,6 +200,41 @@ def create_assist_routes(
     def _require_writes() -> None:
         if not writes_enabled:
             raise AssistError("agent_writes_unavailable", 503)
+
+    def _model_mode(payload: dict[str, Any]) -> str:
+        model = payload.get("model")
+        if not isinstance(model, dict) or "mode" not in model:
+            return "byok"
+        if model.get("mode") == "managed_trial" and set(model) == {"mode"}:
+            return "managed_trial"
+        raise AssistError("invalid_request", 400)
+
+    def _enforce_rate(
+        request: Request, actor: AuthenticatedIdentity, bucket: str, limit: int
+    ) -> None:
+        limiter = getattr(request.app.state, "rate_limiter", None)
+        if limiter is None:
+            return
+        decision = limiter.check(bucket, actor.principal_id, limit=limit)
+        if not decision.allowed:
+            raise ServiceError("rate_limited", retry_after_seconds=decision.retry_after_seconds)
+
+    async def _managed_context(
+        request: Request, actor: AuthenticatedIdentity
+    ) -> tuple[Any, ModelTarget]:
+        if not credential_channel(request):
+            raise AssistError("secure_transport_required", 403)
+        if request.headers.get("x-model-credential", "").strip():
+            raise AssistError("invalid_request", 400)
+        _enforce_rate(request, actor, "agent_trial", 6)
+        context = await trial_preflight(trial_service, actor.principal_id)
+        target = ModelTarget(
+            endpoint_url=context.profile.endpoint,
+            model=context.profile.model_name,
+            max_context_tokens=128_000,
+            max_output_tokens=context.profile.max_output_tokens,
+        )
+        return context, target
 
     async def _infer(request: Request) -> Response:
         try:
@@ -219,22 +257,39 @@ def create_assist_routes(
             style = optional_style(raw_input.get("style"))
             if style is not None and not purpose.allows_style:
                 return _error("invalid_request", 400)
-            target = _request_model_target(payload, authorized_endpoints)
-            credential = _request_model_credential(request, credential_channel)
-            selection = _reasoning(payload, _services().model, target)
             key = _idempotency_key(request)
-            with use_model_target(target), use_model_credential(credential):
-                outcome = await _services().inference.infer(
-                    identity=actor,
-                    purpose=purpose,
-                    media_id=media_id,
-                    style=style,
-                    model_name=target.model,
-                    model_endpoint=target.endpoint_url,
-                    reasoning=selection,
-                    idempotency_key=key,
-                    source_loader=lambda selected, media: sources(request, selected, media),
-                )
+            if _model_mode(payload) == "managed_trial":
+                trial_context, target = await _managed_context(request, actor)
+                with use_trial_context(trial_context), use_model_target(target):
+                    selection = _reasoning(payload, _services().model, target)
+                    outcome = await _services().inference.infer(
+                        identity=actor,
+                        purpose=purpose,
+                        media_id=media_id,
+                        style=style,
+                        model_name=target.model,
+                        model_endpoint=target.endpoint_url,
+                        reasoning=selection,
+                        idempotency_key=key,
+                        source_loader=lambda selected, media: sources(request, selected, media),
+                    )
+            else:
+                target = _request_model_target(payload, authorized_endpoints)
+                _enforce_rate(request, actor, "agent_byok", 20)
+                credential = _request_model_credential(request, credential_channel)
+                selection = _reasoning(payload, _services().model, target)
+                with use_model_target(target), use_model_credential(credential):
+                    outcome = await _services().inference.infer(
+                        identity=actor,
+                        purpose=purpose,
+                        media_id=media_id,
+                        style=style,
+                        model_name=target.model,
+                        model_endpoint=target.endpoint_url,
+                        reasoning=selection,
+                        idempotency_key=key,
+                        source_loader=lambda selected, media: sources(request, selected, media),
+                    )
             body: dict[str, Any] = {
                 "schema_version": ASSIST_SCHEMA_VERSION,
                 "invocation_id": outcome.invocation_id,
@@ -266,20 +321,37 @@ def create_assist_routes(
                 return _error("invalid_request", 400)
             media_id = require_media_id(raw_input.get("media_id"))
             tool_capability_ids = require_tool_capabilities(payload.get("tool_capability_ids"))
-            target = _request_model_target(payload, authorized_endpoints)
-            credential = _request_model_credential(request, credential_channel)
-            selection = _reasoning(payload, _services().model, target)
             key = _idempotency_key(request)
-            submission = await _services().tasks.submit(
-                identity=actor,
-                purpose=purpose,
-                media_id=media_id,
-                tool_capability_ids=tool_capability_ids,
-                target=target,
-                credential=credential,
-                reasoning=selection,
-                idempotency_key=key,
-            )
+            if _model_mode(payload) == "managed_trial":
+                trial_context, target = await _managed_context(request, actor)
+                with use_trial_context(trial_context), use_model_target(target):
+                    selection = _reasoning(payload, _services().model, target)
+                    submission = await _services().tasks.submit(
+                        identity=actor,
+                        purpose=purpose,
+                        media_id=media_id,
+                        tool_capability_ids=tool_capability_ids,
+                        target=target,
+                        credential="",
+                        reasoning=selection,
+                        idempotency_key=key,
+                        trial_context=trial_context,
+                    )
+            else:
+                target = _request_model_target(payload, authorized_endpoints)
+                _enforce_rate(request, actor, "agent_byok", 20)
+                credential = _request_model_credential(request, credential_channel)
+                selection = _reasoning(payload, _services().model, target)
+                submission = await _services().tasks.submit(
+                    identity=actor,
+                    purpose=purpose,
+                    media_id=media_id,
+                    tool_capability_ids=tool_capability_ids,
+                    target=target,
+                    credential=credential,
+                    reasoning=selection,
+                    idempotency_key=key,
+                )
             body = {
                 "schema_version": ASSIST_SCHEMA_VERSION,
                 "task_id": submission.task_id,

@@ -190,6 +190,11 @@ from otakuneko_backend.web_retrieval_access import (
     web_retrieval_runtime_options,
 )
 from otakuneko_backend.web_retrieval_deployment import WebRetrievalDeploymentService
+from otakuneko_backend.trial_model import (
+    ManagedTrialModelGateway,
+    clear_trial_context,
+    current_trial_context,
+)
 from otakuneko_personal.types import TrustedPersonalTypeDefinition
 
 logger = logging.getLogger(__name__)
@@ -644,6 +649,7 @@ def _clear_run_scoped_context() -> None:
 
     clear_model_credential()
     clear_model_target()
+    clear_trial_context()
 
 
 class _DispatchingTaskInputReader:
@@ -684,10 +690,10 @@ def _combine_task_context_factories(
 
 @dataclass(slots=True)
 class BrowserAgentComposition:
-    data_dir: Path
+    data_dir: Path | None
     model: ModelGateway
-    journal: SQLiteRunJournal
-    transcript: SQLiteTranscript
+    journal: Any
+    transcript: Any
     sessions: SessionService
     runtime: AgentRuntime
     tools: ComposedTools
@@ -697,6 +703,9 @@ class BrowserAgentComposition:
     debug_capture: DebugCaptureStore | None = None
     lifecycle: LifecycleKernel | None = None
     web_retrieval_executor: WebRetrievalToolExecutor | None = None
+    catalog_store: Any | None = None
+    harness_pool: Any | None = None
+    _owns_harness_pool: bool = True
 
     async def startup(self) -> None:
         await self.sessions.repair_all_transcripts()
@@ -758,6 +767,8 @@ class BrowserAgentComposition:
     def close(self) -> None:
         self.transcript.close()
         self.journal.close()
+        if self.harness_pool is not None and self._owns_harness_pool:
+            self.harness_pool.close()
 
     async def aclose(self) -> None:
         try:
@@ -805,20 +816,30 @@ def build_browser_agent(
     web_retrieval_client: WebRetrievalClient | None = None,
     web_retrieval_deployments: WebRetrievalDeploymentService | None = None,
     debug_capture_enabled: bool = False,
+    trial: Any | None = None,
+    harness_pool: Any | None = None,
 ) -> BrowserAgentComposition | None:
-    """Build an isolated browser Agent when a server-side data directory is available.
+    """Build an isolated browser Agent when storage is configured.
 
     ``mcp_catalog`` is the shared discovery cache. Each Agent call that revalidates the MCP
     directory refreshes it, so the UI and Agent observe the same tool listing. ``mcp_tools`` adds
     user-registered remote MCP servers; when unset, composition is the static one.
     """
 
+    use_postgres_harness = config.harness_db_backend == "postgresql"
     data_dir = config.agent_data_dir
-    if data_dir is None:
-        if config.sqlite_path is None:
-            return None
+    if data_dir is None and config.sqlite_path is not None:
         data_dir = config.sqlite_path.parent / "browser-agent"
-    data_dir.mkdir(parents=True, exist_ok=True)
+    if use_postgres_harness:
+        harness_dsn = config.harness_postgres_dsn or config.postgres_dsn
+        if not harness_dsn and harness_pool is None:
+            return None
+        if data_dir is not None:
+            data_dir.mkdir(parents=True, exist_ok=True)
+    else:
+        if data_dir is None:
+            return None
+        data_dir.mkdir(parents=True, exist_ok=True)
 
     # The conversation search/expand and tool-result read adapters need the
     # SessionService and Journal built below, so their executors are deferred
@@ -962,16 +983,44 @@ def build_browser_agent(
     # list without touching this text.
     system_instruction = _BROWSER_AGENT_SYSTEM_INSTRUCTION
 
-    journal = SQLiteRunJournal(data_dir / "run-journal.sqlite3")
+    owns_harness_pool = False
+    active_harness_pool: Any | None = harness_pool
+    journal: Any
+    transcript: Any
+    if use_postgres_harness:
+        from harness_adapters.state.postgres import PostgresRunJournal
+        from harness_adapters.state.postgres_pool import HarnessPostgresPool
+        from harness_application.sessions.postgres_transcript import PostgresTranscript
+
+        if active_harness_pool is None:
+            harness_dsn = config.harness_postgres_dsn or config.postgres_dsn
+            assert harness_dsn is not None
+            active_harness_pool = HarnessPostgresPool(
+                harness_dsn,
+                min_connections=config.pg_harness_pool_min,
+                max_connections=config.pg_harness_pool_max,
+                pool_timeout_seconds=config.pg_pool_timeout_seconds,
+                statement_timeout_ms=config.pg_statement_timeout_ms,
+                idle_transaction_timeout_ms=config.pg_idle_transaction_timeout_ms,
+            )
+            owns_harness_pool = True
+        journal = PostgresRunJournal(active_harness_pool)
+        try:
+            transcript = PostgresTranscript(active_harness_pool)
+        except BaseException:
+            if owns_harness_pool:
+                active_harness_pool.close()
+            raise
+    else:
+        assert data_dir is not None
+        journal = SQLiteRunJournal(data_dir / "run-journal.sqlite3")
+        try:
+            transcript = SQLiteTranscript(data_dir / "session-transcript.sqlite3")
+        except BaseException:
+            journal.close()
+            raise
     if web_retrieval_executor is not None:
-        # WEB-P4: truncated page originals are captured before the Journal exists
-        # in composition order, so the derived store is bound only now.
         web_retrieval_executor.bind_artifact_store(journal)
-    try:
-        transcript = SQLiteTranscript(data_dir / "session-transcript.sqlite3")
-    except BaseException:
-        journal.close()
-        raise
     debug_capture_holder: dict[str, DebugCaptureStore | None] = {"store": None}
 
     async def _capture_transport_boundary(observation: Any) -> None:
@@ -1041,6 +1090,8 @@ def build_browser_agent(
                 observer=_capture_transport_boundary if debug_capture_enabled else None,
             )
         )
+        if trial is not None and config.trial_enabled:
+            selected_model = ManagedTrialModelGateway(selected_model, trial=trial)
     except BaseException:
         transcript.close()
         journal.close()
@@ -1207,7 +1258,15 @@ def build_browser_agent(
         task_context_factory,
         assist_task_context_factory,
     )
-    catalog_store = RunCatalogStore(data_dir / "tool-catalog.sqlite3")
+    catalog_store: Any
+    if use_postgres_harness:
+        from harness_host.postgres_catalog_store import PostgresRunCatalogStore
+
+        assert active_harness_pool is not None
+        catalog_store = PostgresRunCatalogStore(active_harness_pool)
+    else:
+        assert data_dir is not None
+        catalog_store = RunCatalogStore(data_dir / "tool-catalog.sqlite3")
     catalog_store.open()
     guarded_port = CatalogBoundToolExecutor(
         tools.executor,
@@ -1289,7 +1348,7 @@ def build_browser_agent(
         )
     debug_capture_store: DebugCaptureStore | None = None
     debug_capture_port: SafeDebugCapturePort | None = None
-    if debug_capture_enabled:
+    if debug_capture_enabled and data_dir is not None:
         debug_capture_store = DebugCaptureStore(
             policy=DebugCapturePolicy(enabled=True),
         )
@@ -1365,6 +1424,12 @@ def build_browser_agent(
         attachment_linker=message_attachment_resolver,
         run_scope_resolver=make_web_retrieval_run_scope_resolver(config, web_retrieval_deployments),
         tool_result_read_guard=make_web_retrieval_read_guard(config, web_retrieval_deployments),
+        conversation_retention_days=config.conversation_retention_days,
+        rule_based_title_when=(
+            (lambda: current_trial_context() is not None)
+            if trial is not None and config.trial_enabled
+            else None
+        ),
     )
     if task_input_reader_factory is not None:
         if deferred_task_input_reader is None:
@@ -1410,6 +1475,9 @@ def build_browser_agent(
         debug_capture=debug_capture_store,
         lifecycle=lifecycle,
         web_retrieval_executor=web_retrieval_executor,
+        catalog_store=catalog_store,
+        harness_pool=active_harness_pool,
+        _owns_harness_pool=owns_harness_pool,
     )
 
 
