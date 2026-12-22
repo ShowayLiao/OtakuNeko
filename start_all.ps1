@@ -228,6 +228,10 @@ function Initialize-LocalOwnerIfNeeded([int]$BackendPort = 18000, [int]$Frontend
     $request.Host = "localhost:$FrontendPort"
     $request.Headers.Add('Origin', "https://localhost:$FrontendPort")
     $request.Headers.Add('X-Local-Setup-Secret', $setupSecret)
+    $proxySecret = Get-EnvValue 'OTAKUNEKO_FRONTEND_PROXY_SECRET'
+    if (-not [string]::IsNullOrWhiteSpace($proxySecret)) {
+        $request.Headers.Add('X-OtakuNeko-Frontend-Proxy-Secret', $proxySecret)
+    }
     $request.ContentType = 'application/json; charset=utf-8'
     $request.ContentLength = $payload.Length
 
