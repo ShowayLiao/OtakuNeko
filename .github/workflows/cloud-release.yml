@@ -1,0 +1,496 @@
+name: cloud-release
+
+# RFC-06 delivery pipeline: offline gates first, then immutable sha-<commit>
+# GHCR images. Pull requests only validate the image build; nothing is pushed.
+# Publishing requires a protected push to main or an explicit workflow_dispatch
+# and passes through the protected `cloud-release` environment (Owner approval).
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "deploy/**"
+      - "compose.cloud.yml"
+      - "compose.cloud-preview.yml"
+      - ".env.cloud.example"
+      - ".github/workflows/cloud-release.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "deploy/**"
+      - "compose.cloud.yml"
+      - "compose.cloud-preview.yml"
+      - ".env.cloud.example"
+      - ".github/workflows/cloud-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Gate 1: harness-offline (same steps as .github/workflows/harness-offline.yml)
+  # ---------------------------------------------------------------------------
+  harness-offline:
+    name: harness-offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain
+        run: uv sync --locked
+
+      - name: Run Batch10 gate
+        run: uv run --locked python scripts/check.py --batch Batch10
+
+      - name: Run standalone Host smoke
+        run: uv run --locked python scripts/core_smoke.py --scenario full --workdir .artifacts/core-smoke
+
+      - name: Run offline evaluation suite
+        run: >-
+          uv run --locked python scripts/evaluate.py --suite offline
+          --baseline evals/harness/baselines/offline-v1.json
+          --output .artifacts/evals/offline
+          --diff .artifacts/evals/offline-diff.json
+          --fail-on-regression
+
+      - name: Summarize offline gate
+        if: always()
+        env:
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          echo "Harness Batch10 offline gate: $GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+  harness-benchmark:
+    name: harness-benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain
+        run: uv sync --locked
+
+      - name: Run deterministic benchmark suites (no live models)
+        run: >-
+          uv run --locked python scripts/evaluate.py
+          --suite scenarios-v2 --suite contracts-v1
+          --artifacts-dir .artifacts/evals/benchmark
+          --report-json .artifacts/evals/benchmark/report.json
+          --report-md .artifacts/evals/benchmark/report.md
+          --fail-on-regression
+
+      - name: Summarize benchmark gate
+        if: always()
+        env:
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          echo "Deterministic benchmark gate: $GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+  harness-context-benchmark:
+    name: harness-context-benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain
+        run: uv sync --locked
+
+      - name: Run Full Offline context benchmark (no live models)
+        id: context-run
+        run: |
+          set -euo pipefail
+          mkdir -p .artifacts/context-benchmark
+          uv run --locked python scripts/evaluate.py context run \
+            --suite context-v1 \
+            --profile full \
+            --output-dir .artifacts/context-benchmark/offline \
+            | tee .artifacts/context-benchmark/offline-run.json
+          REPORT=$(tail -n1 .artifacts/context-benchmark/offline-run.json \
+            | python -c "import json,sys; print(json.load(sys.stdin)['context_report_json'])")
+          echo "report=$REPORT" >> "$GITHUB_OUTPUT"
+
+      - name: Enforce correctness/completion/coverage thresholds
+        run: |
+          uv run --locked python scripts/evaluate.py context evaluate \
+            --report "${{ steps.context-run.outputs.report }}"
+
+      - name: Compare against the published offline baseline
+        run: |
+          set -euo pipefail
+          BASELINE=evals/harness/baselines/context-v1/33124dd8390b1bae24414158aa90fdb7e33fe95cd2424648615ccb64bea4856e
+          if [ ! -d "$BASELINE" ]; then
+            echo "::error::published offline context baseline is missing: $BASELINE"
+            exit 1
+          fi
+          uv run --locked python scripts/evaluate.py context compare \
+            --baseline "$BASELINE" \
+            --candidate "${{ steps.context-run.outputs.report }}" \
+            --vary dataset.path \
+            --output-dir .artifacts/context-benchmark/comparison
+
+      - name: Re-run Full Offline in Replay mode (recorded exchanges)
+        id: context-replay
+        run: |
+          set -euo pipefail
+          uv run --locked python scripts/evaluate.py context run \
+            --suite context-v1 \
+            --profile full \
+            --mode replay \
+            --output-dir .artifacts/context-benchmark/replay \
+            | tee .artifacts/context-benchmark/replay-run.json
+          REPLAY_REPORT=$(tail -n1 .artifacts/context-benchmark/replay-run.json \
+            | python -c "import json,sys; print(json.load(sys.stdin)['context_report_json'])")
+          python - "$REPLAY_REPORT" <<'PY'
+          import json
+          import sys
+
+          report = json.load(open(sys.argv[1], encoding="utf-8"))
+          cases = [case for case in report.get("cases", ()) if isinstance(case.get("replay"), dict)]
+          assert cases, "replay report contains no replay cases"
+          bad = [
+              case.get("id")
+              for case in cases
+              if not (
+                  case["replay"].get("request_fingerprints_identical") is True
+                  and case["replay"].get("replay_matches_record_status") is True
+                  and not case["replay"].get("differences")
+              )
+          ]
+          assert not bad, f"replay determinism failed: {bad}"
+          print(f"replay determinism OK: {len(cases)} cases")
+          PY
+
+      - name: Summarize context benchmark gate
+        if: always()
+        env:
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          echo "Context benchmark deterministic gate: $GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Gate 2: business-offline with a real PostgreSQL service
+  # ---------------------------------------------------------------------------
+  business-offline:
+    name: business-offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: otakuneko_test
+          POSTGRES_USER: otakuneko_test
+          POSTGRES_PASSWORD: otakuneko_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U otakuneko_test -d otakuneko_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain with PostgreSQL extra
+        run: uv sync --locked --extra postgresql
+
+      - name: Run independent business gate with required PostgreSQL tests
+        env:
+          OTAKUNEKO_TEST_POSTGRES_DSN: postgresql://otakuneko_test:otakuneko_test_only@localhost:5432/otakuneko_test
+        run: >-
+          uv run --locked python scripts/check_backend.py
+          --work-package Batch11-B
+          --require-postgres
+
+      - name: Summarize business gate
+        if: always()
+        env:
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          echo "Batch11-B business gate: $GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Gate 3: frontend-quality (lint, typecheck, unit tests, production build)
+  # ---------------------------------------------------------------------------
+  frontend-quality:
+    name: frontend-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.0
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint frontend
+        run: pnpm lint
+
+      - name: Typecheck frontend
+        run: pnpm typecheck
+
+      - name: Test frontend
+        run: pnpm test
+
+      - name: Build frontend
+        run: pnpm build
+
+  # ---------------------------------------------------------------------------
+  # Gate 4: static delivery/ops configuration assertions (no Docker daemon)
+  # ---------------------------------------------------------------------------
+  deploy-config:
+    name: deploy-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up locked Python and uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.10"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync locked toolchain
+        run: uv sync --locked
+
+      - name: Run deploy static assertions
+        run: uv run --locked python -m pytest ../deploy/tests -q -p no:cacheprovider
+
+  # ---------------------------------------------------------------------------
+  # Pull request validation: build both images, never log in, never push.
+  # ---------------------------------------------------------------------------
+  validate-images:
+    name: validate-images (PR build only)
+    if: github.event_name == 'pull_request'
+    needs:
+      - harness-offline
+      - harness-benchmark
+      - harness-context-benchmark
+      - business-offline
+      - frontend-quality
+      - deploy-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Compute immutable image references
+        id: images
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          tag="sha-${GITHUB_SHA}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "backend=ghcr.io/${owner}/otakuneko-backend:${tag}" >> "$GITHUB_OUTPUT"
+          echo "frontend=ghcr.io/${owner}/otakuneko-frontend:${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Build backend image without pushing
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/business/Dockerfile
+          platforms: linux/amd64
+          push: false
+          tags: ${{ steps.images.outputs.backend }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=sha-${{ github.sha }}
+          cache-from: type=gha,scope=cloud-backend
+          cache-to: type=gha,mode=max,scope=cloud-backend
+
+      - name: Build frontend image without pushing
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/dockerfile
+          platforms: linux/amd64
+          push: false
+          tags: ${{ steps.images.outputs.frontend }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=sha-${{ github.sha }}
+          cache-from: type=gha,scope=cloud-frontend
+          cache-to: type=gha,mode=max,scope=cloud-frontend
+
+  # ---------------------------------------------------------------------------
+  # Publish: protected main push or explicit workflow_dispatch only.
+  # Requires packages:write and produces BuildKit provenance + SBOM attestations.
+  # ---------------------------------------------------------------------------
+  publish-images:
+    name: publish-images (ghcr sha-${{ github.sha }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected == true)
+    needs:
+      - harness-offline
+      - harness-benchmark
+      - harness-context-benchmark
+      - business-offline
+      - frontend-quality
+      - deploy-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: cloud-release
+      url: https://github.com/${{ github.repository }}/releases
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Compute immutable image references
+        id: images
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          tag="sha-${GITHUB_SHA}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "backend=ghcr.io/${owner}/otakuneko-backend:${tag}" >> "$GITHUB_OUTPUT"
+          echo "frontend=ghcr.io/${owner}/otakuneko-frontend:${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push immutable backend image
+        id: build-backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/business/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.images.outputs.backend }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=sha-${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=cloud-backend
+          cache-to: type=gha,mode=max,scope=cloud-backend
+
+      - name: Build and push immutable frontend image
+        id: build-frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.images.outputs.frontend }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=sha-${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=cloud-frontend
+          cache-to: type=gha,mode=max,scope=cloud-frontend
+
+      - name: Record published immutable references
+        run: |
+          {
+            echo "### Cloud images published"
+            echo ""
+            echo "- backend: \`${{ steps.images.outputs.backend }}\` (digest \`${{ steps.build-backend.outputs.digest }}\`)"
+            echo "- frontend: \`${{ steps.images.outputs.frontend }}\` (digest \`${{ steps.build-frontend.outputs.digest }}\`)"
+            echo ""
+            echo "Deploy production only after Owner authorization; the release scripts never publish or deploy from CI."
+          } >> "$GITHUB_STEP_SUMMARY"
