@@ -12,6 +12,7 @@ import { UNAUTHORIZED_EVENT } from "@/services/v2/http";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useConnectionStore } from "@/stores/useConnectionStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
+import { useTrialStore } from "@/stores/useTrialStore";
 import { theme } from "antd";
 import { ToastHost } from "@lobehub/ui";
 
@@ -71,6 +72,7 @@ export const APPLayout = ({
       // Never call capability endpoints before `/auth/bootstrap` confirmed the mode.
       if (!disposed && useAuthStore.getState().identityMode !== null) {
         await useFeatureStore.getState().load();
+        void useTrialStore.getState().load();
       }
     };
     void initialize();
@@ -83,6 +85,7 @@ export const APPLayout = ({
       }
       if (!disposed && useAuthStore.getState().identityMode !== null) {
         await useFeatureStore.getState().refresh();
+        void useTrialStore.getState().refresh();
       }
     };
 
@@ -111,7 +114,11 @@ export const APPLayout = ({
     const unsubscribeAuth = useAuthStore.subscribe((state, previous) => {
       if (state.identityEpoch === previous.identityEpoch) return;
       useFeatureStore.getState().reset();
-      void useFeatureStore.getState().load();
+      useTrialStore.getState().reset();
+      void useFeatureStore
+        .getState()
+        .load()
+        .then(() => useTrialStore.getState().load());
     });
 
     // 应用级 401：确认会话失效后统一失效身份与能力快照；旧身份的迟到 401

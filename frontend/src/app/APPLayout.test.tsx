@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   featureRefresh: vi.fn(),
   featureReset: vi.fn(),
   featureMarkStale: vi.fn(),
+  trialLoad: vi.fn(),
+  trialRefresh: vi.fn(),
+  trialReset: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings" }));
@@ -57,6 +60,15 @@ vi.mock("@/stores/useFeatureStore", () => ({
       refresh: mocks.featureRefresh,
       reset: mocks.featureReset,
       markStale: mocks.featureMarkStale,
+    }),
+  },
+}));
+vi.mock("@/stores/useTrialStore", () => ({
+  useTrialStore: {
+    getState: () => ({
+      load: mocks.trialLoad,
+      refresh: mocks.trialRefresh,
+      reset: mocks.trialReset,
     }),
   },
 }));
