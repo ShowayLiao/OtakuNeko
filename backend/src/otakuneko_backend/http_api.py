@@ -4646,11 +4646,45 @@ def create_app(
             lambda context: _data_sources_access(context, runtime_services),
         )
 
+    def _deployment_capabilities() -> dict[str, object]:
+        trial_service = runtime_services.trial
+        trial_available = bool(
+            runtime_config.deployment_mode == "server_multi_user"
+            and runtime_config.trial_enabled
+            and trial_service is not None
+        )
+        trial_paused = False
+        if trial_available and trial_service is not None:
+            try:
+                trial_paused = bool(trial_service.is_paused())
+            except Exception:
+                trial_paused = True
+        return {
+            "deployment_mode": runtime_config.deployment_mode,
+            "trial_model": {
+                "available": trial_available,
+                "paused": trial_paused,
+            },
+            "bangumi_sync": {"available": bool(runtime_config.bangumi_enabled)},
+            "personal_background_learning": {
+                "available": bool(runtime_config.personal_background_learning_enabled)
+            },
+            "mcp_dynamic_registration": {
+                "available": bool(runtime_config.mcp_dynamic_registration_enabled)
+            },
+            "web_retrieval": {
+                "available": False,
+                "billing_mode": "user_self_billed",
+            },
+            "conversation_retention_days": int(runtime_config.conversation_retention_days),
+        }
+
     routes.extend(
         create_feature_routes(
             features,
             access_policy=access_policy,
             context_factory=lambda request: _optional_context(request, runtime_services),
+            deployment_capabilities=_deployment_capabilities,
         )
     )
     internal_routes, internal_http_client = _build_internal_routes(runtime_config, runtime_services)

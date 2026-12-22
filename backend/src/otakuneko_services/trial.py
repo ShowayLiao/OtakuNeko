@@ -775,6 +775,13 @@ class TrialService:
         }
 
     # -- public status / redemption ---------------------------------------
+    def is_paused(self) -> bool:
+        if not self._enabled:
+            return False
+        with self._repositories.transaction() as tx:
+            control = self._repo(tx).get_control(for_update=False)
+        return bool(control["paused"]) if control is not None else False
+
     def status(self, user_id: str) -> dict[str, Any]:
         if not isinstance(user_id, str) or not user_id.strip():
             raise ServiceError("authentication_required")
