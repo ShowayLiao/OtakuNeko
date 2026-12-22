@@ -210,6 +210,66 @@ function Test-BackendHealth([int]$Port = 18000, [int]$FrontendPort = 0) {
     return ($LASTEXITCODE -eq 0)
 }
 
+function Initialize-LocalOwnerIfNeeded([int]$BackendPort = 18000, [int]$FrontendPort = 0) {
+    if (-not $FrontendPort) { $FrontendPort = [int]$env:OTAKUNEKO_FRONTEND_PORT }
+    $setupSecret = Get-EnvValue 'OTAKUNEKO_LOCAL_SETUP_SECRET'
+    if ([string]::IsNullOrWhiteSpace($setupSecret)) {
+        Write-Warn '未找到 OTAKUNEKO_LOCAL_SETUP_SECRET，跳过自动初始化本机账户。'
+        return
+    }
+    $displayName = Get-EnvValue 'OTAKUNEKO_LOCAL_OWNER_NAME'
+    if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = 'Local Owner' }
+    $payload = [System.Text.Encoding]::UTF8.GetBytes((@{ display_name = $displayName } | ConvertTo-Json -Compress))
+    $uri = "http://127.0.0.1:$BackendPort/api/v2/auth/setup"
+    $request = [System.Net.HttpWebRequest]::Create($uri)
+    $request.Method = 'POST'
+    $request.Proxy = $null
+    $request.Timeout = 10000
+    $request.Host = "localhost:$FrontendPort"
+    $request.Headers.Add('Origin', "https://localhost:$FrontendPort")
+    $request.Headers.Add('X-Local-Setup-Secret', $setupSecret)
+    $request.ContentType = 'application/json; charset=utf-8'
+    $request.ContentLength = $payload.Length
+
+    $reqStream = $null
+    $response = $null
+    try {
+        $reqStream = $request.GetRequestStream()
+        $reqStream.Write($payload, 0, $payload.Length)
+        $reqStream.Close()
+        $reqStream = $null
+        $response = $request.GetResponse()
+        Write-Ok '已自动初始化本机账户，打开页面后可直接点击本地登录。'
+    } catch [System.Net.WebException] {
+        $errResp = $_.Exception.Response
+        if ($null -eq $errResp) {
+            Write-Warn '自动初始化本机账户未收到响应，可稍后在登录弹窗中使用 .env.local 中的密钥完成初始化。'
+            return
+        }
+        try {
+            $statusCode = [int]$errResp.StatusCode
+            $reader = New-Object System.IO.StreamReader($errResp.GetResponseStream(), [System.Text.Encoding]::UTF8)
+            try {
+                $body = $reader.ReadToEnd()
+            } finally {
+                $reader.Dispose()
+            }
+            if ($statusCode -eq 409 -and $body -match 'setup_already_completed') {
+                Write-Info '本机账户已初始化，跳过自动初始化。'
+                return
+            }
+            Write-Warn "自动初始化本机账户失败（HTTP $statusCode），可稍后在登录弹窗中使用 .env.local 中的密钥完成初始化。"
+        } finally {
+            $errResp.Dispose()
+        }
+    } catch {
+        Write-Warn '自动初始化本机账户失败，可稍后在登录弹窗中使用 .env.local 中的密钥完成初始化。'
+    } finally {
+        if ($null -ne $reqStream) { $reqStream.Dispose() }
+        if ($null -ne $response) { $response.Dispose() }
+    }
+}
+
 function Test-FrontendHealth([int]$Port = 0) {
     # mkcert 本地 CA 没有吊销列表，仍校验证书信任与主机名。
     if (-not $Port) { $Port = [int]$env:OTAKUNEKO_FRONTEND_PORT }
@@ -868,6 +928,8 @@ function Start-Local {
         }
         Write-Ok '后端已就绪。'
     }
+
+    Initialize-LocalOwnerIfNeeded -BackendPort $plan.BackendPort -FrontendPort $plan.FrontendPort
 
     if ($script:McpEnabled) {
         if ($reused) {
