@@ -1,0 +1,25 @@
+[Unit]
+Description=OtakuNeko Cloud daily consistent backup (PostgreSQL + attachments)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+ConditionPathExists=/opt/otakuneko/deploy/cloud/backup.sh
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/otakuneko
+Environment=OTAKUNEKO_BACKUP_ROOT=/srv/otakuneko/backups
+Environment=OTAKUNEKO_BACKUP_ATTACHMENTS_SOURCE=/srv/otakuneko/attachments
+# Optional operator settings: OTAKUNEKO_ALERT_WEBHOOK_URL, hook commands,
+# retention overrides and remote directory. Keep this file mode 0600.
+EnvironmentFile=-/etc/otakuneko/backup.env
+ExecStart=/usr/bin/env bash /opt/otakuneko/deploy/cloud/backup.sh
+SyslogIdentifier=otakuneko-backup
+TimeoutStartSec=45min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+UMask=0077
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

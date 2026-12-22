@@ -1,4 +1,9 @@
-import { ApiError, request, type RequestOptions } from "@/services/v2/http";
+import {
+  ApiError,
+  UNAUTHORIZED_EVENT,
+  request,
+  type RequestOptions,
+} from "@/services/v2/http";
 import type { ReasoningSelection } from "@/store/useChatModelStore";
 import { parseSSEStream } from "./sse";
 
@@ -544,15 +549,18 @@ interface Page<T> {
   next_cursor: string | null;
 }
 
-export interface AgentModelTarget {
-  name: string;
-  endpoint: string;
-  max_context_tokens?: number;
-  max_output_tokens?: number;
-}
+import {
+  isManagedTrialModelTarget,
+  type AgentModelTarget,
+  type ByokAgentModelTarget,
+  type ManagedTrialModelTarget,
+} from "./modelCheck";
+
+export { isManagedTrialModelTarget };
+export type { AgentModelTarget, ByokAgentModelTarget, ManagedTrialModelTarget };
 
 interface ModelCommandOptions {
-  modelCredential: string;
+  modelCredential: string | null;
   model: AgentModelTarget;
   reasoning?: ReasoningSelection;
   signal?: AbortSignal;
@@ -582,6 +590,13 @@ const SAFE_MODEL_COMMAND_ERROR_CODES = new Set([
   "title_generation_failed",
   "title_generation_in_progress",
   "title_not_ready",
+  "trial_account_suspended",
+  "trial_ledger_unavailable",
+  "trial_not_bound",
+  "trial_profile_unavailable",
+  "trial_quota_exhausted",
+  "trial_service_disabled",
+  "trial_service_paused",
   "unauthenticated",
 ]);
 
@@ -598,29 +613,35 @@ function modelPathSegment(value: string): string {
 
 async function postModelCommand<T>(
   path: string,
-  modelCredential: string,
+  model: AgentModelTarget,
+  modelCredential: string | null,
   options: Pick<RequestOptions, "body" | "idempotencyKey" | "signal">,
 ): Promise<T> {
-  const credential = modelCredential.trim();
-  if (!credential) {
-    throw new ApiError(401, "authentication_required", "Agent model command");
-  }
-  if (globalThis.location?.protocol !== "https:") {
-    throw new ApiError(403, "secure_transport_required", "Agent model command");
-  }
-  if (!/^[!-~]+$/.test(credential)) {
-    throw new ApiError(
-      400,
-      "provider_authentication_failed",
-      "Agent model command",
-    );
+  const managedTrial = isManagedTrialModelTarget(model);
+  let headers: Record<string, string> | undefined;
+  if (!managedTrial) {
+    const credential = (modelCredential ?? "").trim();
+    if (!credential) {
+      throw new ApiError(401, "authentication_required", "Agent model command");
+    }
+    if (globalThis.location?.protocol !== "https:") {
+      throw new ApiError(403, "secure_transport_required", "Agent model command");
+    }
+    if (!/^[!-~]+$/.test(credential)) {
+      throw new ApiError(
+        400,
+        "provider_authentication_failed",
+        "Agent model command",
+      );
+    }
+    headers = { "X-Model-Credential": credential };
   }
 
   try {
     return await request<T>(path, {
       ...options,
       method: "POST",
-      headers: { "X-Model-Credential": credential },
+      headers,
       redirect: "error",
     });
   } catch (error) {
@@ -739,6 +760,11 @@ async function eventStreamError(
   } catch {
     // Keep a generic code for non-JSON gateway failures.
   }
+  if (response.status === 401 && typeof window !== "undefined") {
+    // Direct SSE fetches bypass `request()`; publish the same session-expiry
+    // signal so the app can confirm the 401 and isolate the old identity.
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
   return new ApiError(response.status, code, label);
 }
 
@@ -835,6 +861,7 @@ export const agentClient = {
   ): Promise<{ schema_version: "1.0"; title: string }> {
     return postModelCommand(
       `/agent/sessions/${modelPathSegment(sessionId)}/title`,
+      model,
       modelCredential,
       {
         body: { schema_version: "1.0", model },
@@ -890,6 +917,7 @@ export const agentClient = {
       references && references.length > 0 ? { text, references } : { text };
     return postModelCommand(
       `/agent/sessions/${modelPathSegment(sessionId)}/runs`,
+      model,
       modelCredential,
       {
         idempotencyKey: clientRequestId,
@@ -899,7 +927,7 @@ export const agentClient = {
           input: structuredInput,
           model,
           permission_mode: permissionMode,
-          ...(reasoning ? { reasoning } : {}),
+          ...(!isManagedTrialModelTarget(model) && reasoning ? { reasoning } : {}),
           ...(retryOfRunId ? { retry_of_run_id: retryOfRunId } : {}),
           ...(webRetrieval ? { web_retrieval: { enabled: true } } : {}),
           ...(genuiSpecVersion
@@ -1082,6 +1110,7 @@ export const agentClient = {
   ): Promise<AgentRunStatus> {
     return postModelCommand(
       `/agent/sessions/${modelPathSegment(sessionId)}/runs/${modelPathSegment(runId)}/resume`,
+      model,
       modelCredential,
       {
         idempotencyKey: commandId,
@@ -1107,6 +1136,7 @@ export const agentClient = {
   ): Promise<AgentQuestionAnswerResponse> {
     return postModelCommand(
       `/agent/sessions/${modelPathSegment(sessionId)}/runs/${modelPathSegment(runId)}/questions/${modelPathSegment(question.question_id)}/answer`,
+      model,
       modelCredential,
       {
         idempotencyKey: commandId,

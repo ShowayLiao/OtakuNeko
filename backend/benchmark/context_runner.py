@@ -80,6 +80,8 @@ from benchmark.contracts import (
     to_jsonable,
 )
 from benchmark.datasets import (
+    BACKEND_ROOT,
+    DATASETS_ROOT,
     ContextDataset,
     ScenarioCase,
     SuiteManifest,
@@ -850,7 +852,12 @@ def _manifest_payload(
             "version": dataset.version,
             "sha256": dataset.sha256,
             "schema_version": dataset.schema_version,
-            "path": str(dataset.path),
+            # The published v1 report identifies the bundled dataset relative to backend.
+            "path": (
+                dataset.path.relative_to(BACKEND_ROOT).as_posix()
+                if dataset.path == DATASETS_ROOT / "context-v1.json"
+                else str(dataset.path)
+            ),
             "fixture_catalog_version": CONTEXT_FIXTURE_CATALOG_VERSION,
             "fixture_sha256": dict(dataset.fixture_sha256),
             "case_count": len(cases),

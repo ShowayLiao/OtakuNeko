@@ -16,12 +16,14 @@ import {
   useChatModelStore,
   type ReasoningSelection,
 } from "@/store/useChatModelStore";
+import { useFeatureStore } from "@/stores/useFeatureStore";
+import { MANAGED_TRIAL_PROVIDER, useTrialStore } from "@/stores/useTrialStore";
 import type { AgentModelTarget } from "./client";
 
 export interface ResolvedAgentModelTarget {
   model: AgentModelTarget;
-  credential: string;
-  reasoning: ReasoningSelection;
+  credential: string | null;
+  reasoning?: ReasoningSelection;
 }
 
 export type AgentModelTargetResult =
@@ -89,6 +91,47 @@ export function resolveAgentModelTarget(): AgentModelTargetResult {
       error: new ApiError(401, "authentication_required", MODEL_TARGET_LABEL),
     };
   }
+  if (selection.provider === MANAGED_TRIAL_PROVIDER) {
+    const trialCap = useFeatureStore.getState().getCapabilities()?.trial_model;
+    const trialData = useTrialStore.getState().data;
+    if (!trialCap?.available) {
+      return {
+        ok: false,
+        error: new ApiError(403, "trial_service_disabled", MODEL_TARGET_LABEL),
+      };
+    }
+    if (trialCap.paused || trialData?.paused) {
+      return {
+        ok: false,
+        error: new ApiError(503, "trial_service_paused", MODEL_TARGET_LABEL),
+      };
+    }
+    if (!trialData?.bound) {
+      return {
+        ok: false,
+        error: new ApiError(403, "trial_not_bound", MODEL_TARGET_LABEL),
+      };
+    }
+    if (trialData.status === "suspended") {
+      return {
+        ok: false,
+        error: new ApiError(403, "trial_account_suspended", MODEL_TARGET_LABEL),
+      };
+    }
+    if (trialData.status !== "active") {
+      return {
+        ok: false,
+        error: new ApiError(402, "trial_quota_exhausted", MODEL_TARGET_LABEL),
+      };
+    }
+    return {
+      ok: true,
+      target: {
+        model: { mode: "managed_trial" },
+        credential: null,
+      },
+    };
+  }
   const config = useApiStore.getState().config;
   const providerConfig = config[selection.provider as keyof typeof config];
   const apiKey = providerConfig?.apiKey.trim() ?? "";
@@ -133,6 +176,21 @@ export function agentModelTargetErrorMessage(error: ApiError): string {
   }
   if (error.code === "provider_authentication_failed") {
     return "请先在 API 设置中填写该服务商的 Endpoint。";
+  }
+  if (error.code === "trial_quota_exhausted") {
+    return "体验额度已用完，请前往模型管理配置个人模型 (BYOK) 后手动切换。";
+  }
+  if (error.code === "trial_service_paused") {
+    return "官方体验服务已暂停，可手动切换为个人模型继续使用。";
+  }
+  if (error.code === "trial_not_bound") {
+    return "尚未绑定体验邀请码，请前往模型管理兑换或配置个人模型。";
+  }
+  if (error.code === "trial_account_suspended") {
+    return "体验账号已停用，可手动切换为个人模型继续使用。";
+  }
+  if (error.code === "trial_service_disabled") {
+    return "当前部署未开启官方体验通道，请配置个人模型。";
   }
   return "模型配置不可用，请到 API 设置中检查。";
 }

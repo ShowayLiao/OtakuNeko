@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,7 +37,11 @@ from otakuneko_infrastructure.provider_registry import (
     ProviderRegistryHolder,
     build_registry,
 )
-from otakuneko_infrastructure.repository_sets import PostgresRepositorySet, SqliteRepositorySet
+from otakuneko_infrastructure.repository_sets import (
+    BaseRepositorySet,
+    PostgresRepositorySet,
+    SqliteRepositorySet,
+)
 from otakuneko_infrastructure.source_connection_test_repository import (
     RepositorySourceConnectionTestStore,
 )
@@ -46,6 +51,7 @@ from otakuneko_infrastructure.source_credential_store import (
     source_credential_key_configured,
 )
 from otakuneko_infrastructure.source_settings_repository import RepositorySourceSettingsStore
+from otakuneko_infrastructure.trial_repository import TrialRepository
 from otakuneko_personal.account_snapshot_evidence import (
     AccountSnapshotEvidenceClient,
     AccountSnapshotItem,
@@ -92,6 +98,13 @@ from otakuneko_services.provider_settings import (
 )
 from otakuneko_services.settings import SettingsService
 from otakuneko_services.tmdb import TmdbLookupPort, TmdbService, TmdbSourceState
+from otakuneko_services.trial import (
+    AeadInviteCodeVerifier,
+    TrialProfile,
+    TrialService,
+    TrialSettings,
+    load_trial_profiles,
+)
 from otakuneko_services.users import UserService
 
 if TYPE_CHECKING:
@@ -124,7 +137,7 @@ def __getattr__(name: str) -> object:
 
 @dataclass(frozen=True, slots=True)
 class BackendServices:
-    repositories: RepositorySet
+    repositories: BaseRepositorySet
     identity: IdentityService
     library: LibraryService
     progress: ProgressService
@@ -162,6 +175,7 @@ class BackendServices:
     source_credentials: SourceCredentialStore | None = None
     web_retrieval_deployments: WebRetrievalDeploymentService | None = None
     tmdb: TmdbService | None = None
+    trial: TrialService | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -347,6 +361,9 @@ def _archive_source_registrations(
     )
 
 
+tmdb_owner: ContextVar[str | None] = ContextVar("tmdb_owner", default=None)
+
+
 def build_services(
     config: BackendConfig,
     *,
@@ -362,11 +379,19 @@ def build_services(
         if config.sqlite_path is None:
             raise ValueError("SQLite database path is required")
         database = SqliteDatabase(config.sqlite_path)
-        repositories: RepositorySet = SqliteRepositorySet(database)
+        repositories: BaseRepositorySet = SqliteRepositorySet(database)
     elif config.database_backend == "postgresql":
         if config.postgres_dsn is None:
             raise ValueError("PostgreSQL DSN is required")
-        database = PostgresDatabase(config.postgres_dsn)
+        database = PostgresDatabase(
+            config.postgres_dsn,
+            min_connections=config.pg_business_pool_min,
+            max_connections=config.pg_business_pool_max,
+            pool_timeout_seconds=config.pg_pool_timeout_seconds,
+            statement_timeout_ms=config.pg_statement_timeout_ms,
+            transaction_timeout_ms=config.pg_idle_transaction_timeout_ms,
+            pool_name="otakuneko-business",
+        )
         repositories = PostgresRepositorySet(database)
     else:
         raise ValueError("unsupported database backend")
@@ -379,6 +404,7 @@ def build_services(
         identity_verifier=identity_verifier,
         local_setup_secret=config.local_setup_secret,
         allow_remote_registration=config.allow_remote_registration,
+        deployment_mode=config.deployment_mode,
     )
     if provider_configs is None:
         # Registration is always available so the account connector keeps working
@@ -455,7 +481,10 @@ def build_services(
         # TMDB read access is opt-in: the deployment confirms the upstream terms
         # with OTAKUNEKO_TMDB_READ_ALLOWED, and the owner supplies the API Read
         # Access Token on the data-source settings page.
-        SourceSettings("tmdb.api", enabled=False),
+        SourceSettings(
+            "tmdb.api",
+            enabled=config.deployment_mode == "server_multi_user" and config.tmdb_read_allowed,
+        ),
     )
     forced_disabled_sources = frozenset(
         source_id
@@ -489,6 +518,11 @@ def build_services(
     def _tmdb_token() -> str | None:
         """Read the current TMDB token: encrypted settings store first, then deployment."""
 
+        if config.deployment_mode == "server_multi_user":
+            owner = tmdb_owner.get()
+            return (
+                source_credentials.token("tmdb." + owner) if owner and source_credentials else None
+            )
         stored = source_credentials.token("tmdb.api") if source_credentials is not None else None
         return stored or config.tmdb_read_access_token
 
@@ -497,6 +531,8 @@ def build_services(
 
         if source_id != "tmdb.api":
             return False
+        if config.deployment_mode == "server_multi_user":
+            return bool(_tmdb_token())
         if source_credentials is not None and source_credentials.configured("tmdb.api"):
             return True
         return bool(config.tmdb_read_access_token)
@@ -618,10 +654,44 @@ def build_services(
             config.attachment_data_dir,
             max_bytes=config.attachment_max_bytes,
             quota_bytes=config.attachment_quota_bytes,
+            global_quota_bytes=config.attachment_global_quota_bytes,
         )
         if config.attachment_data_dir is not None
         else None
     )
+    trial: TrialService | None = None
+    if config.deployment_mode == "server_multi_user":
+        profiles: dict[str, TrialProfile] = {}
+        verifier: AeadInviteCodeVerifier | None = None
+        if config.trial_enabled:
+            if config.invite_token_secret is None or config.trial_profiles_json is None:
+                raise ValueError(
+                    "managed trial requires OTAKUNEKO_INVITE_TOKEN_SECRET and "
+                    "OTAKUNEKO_TRIAL_PROFILES_JSON"
+                )
+            profiles = dict(
+                load_trial_profiles(
+                    config.trial_profiles_json,
+                    default_upstream_api_key=config.trial_model_api_key,
+                )
+            )
+            if config.trial_model_api_key is not None:
+                profiles = {
+                    profile_id: replace(profile, upstream_api_key=config.trial_model_api_key)
+                    for profile_id, profile in profiles.items()
+                }
+            verifier = AeadInviteCodeVerifier(config.invite_token_secret)
+        trial = TrialService(
+            repositories,
+            TrialRepository,
+            verifier=verifier,
+            profiles=profiles,
+            settings=TrialSettings(
+                max_codes_per_user=config.trial_max_codes_per_user,
+                disconnect_grace_seconds=config.trial_disconnect_grace_seconds,
+            ),
+            enabled=config.trial_enabled,
+        )
     return BackendServices(
         repositories=repositories,
         identity=identity,
@@ -665,4 +735,5 @@ def build_services(
         personal_source_authority=personal_source_authority,
         personal_transcript=personal_transcript,
         attachments=attachments,
+        trial=trial,
     )

@@ -5,6 +5,8 @@ import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { cn } from '@/lib/utils';
+import { OnboardingContextBanner } from '@/features/Onboarding/OnboardingContextBanner';
+import { GUIDE_EVENTS } from '@/features/Onboarding/useOnboardingStore';
 import type { LibraryItem } from '@/services/v2/types';
 
 import { MediaCover } from './MediaCover';
@@ -75,6 +77,7 @@ export function PlanPickerDialog({
     try {
       const created = await onConfirm(selectedItem, period);
       if (created) {
+        window.dispatchEvent(new Event(GUIDE_EVENTS.PLANNED));
         onClose();
       }
     } finally {
@@ -94,6 +97,7 @@ export function PlanPickerDialog({
       okButtonProps={{ loading: saving, disabled: selectedItem === null }}
       onOk={() => void submit()}
     >
+      <OnboardingContextBanner slot={selectedItem ? 'plan-picker-confirm' : 'plan-picker-pick'} />
       <div className="flex flex-col gap-3 pt-1">
         <div className="flex h-[38px] items-center gap-2 rounded-xl border border-transparent bg-[var(--wp-surface-field)] px-3 transition-colors focus-within:border-[var(--wp-accent-border)] focus-within:bg-[var(--surface-main)] focus-within:ring-2 focus-within:ring-[var(--wp-accent)]/10">
           <Search size={16} className="flex-none text-[var(--wp-text-faint)]" aria-hidden="true" />

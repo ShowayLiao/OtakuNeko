@@ -124,24 +124,96 @@ class PostgresDatabase:
         dsn: str,
         *,
         max_connections: int = 5,
+        min_connections: int = 1,
+        pool_timeout_seconds: float = 5.0,
         statement_timeout_ms: int = 10_000,
         transaction_timeout_ms: int = 30_000,
+        pool_name: str = "otakuneko-business",
     ) -> None:
         if not dsn:
             raise ValueError("PostgreSQL DSN must be explicitly configured")
+        if min_connections < 1 or max_connections < min_connections:
+            raise ValueError("PostgreSQL pool bounds must satisfy 1 <= min <= max")
+        if pool_timeout_seconds <= 0:
+            raise ValueError("PostgreSQL pool timeout must be positive")
         self.dsn = dsn
+        self.min_connections = min_connections
+        self.max_connections = max_connections
+        self.pool_timeout_seconds = pool_timeout_seconds
         self.statement_timeout_ms = statement_timeout_ms
         self.transaction_timeout_ms = transaction_timeout_ms
-        self._connection_limit = threading.BoundedSemaphore(max_connections)
+        self._pool_name = pool_name
+        self._pool: Any | None = None
+        self._pool_lock = threading.Lock()
+        self._closed = False
+
+    def _get_pool(self) -> Any:
+        if self._closed:
+            raise RuntimeError("PostgreSQL connection pool is closed")
+        if self._pool is not None:
+            return self._pool
+        with self._pool_lock:
+            if self._closed:
+                raise RuntimeError("PostgreSQL connection pool is closed")
+            if self._pool is None:
+                from importlib import import_module
+
+                dict_row = import_module("psycopg.rows").dict_row
+                connection_pool = import_module("psycopg_pool").ConnectionPool
+                self._pool = connection_pool(
+                    conninfo=self.dsn,
+                    kwargs={"row_factory": dict_row},
+                    min_size=self.min_connections,
+                    max_size=self.max_connections,
+                    timeout=self.pool_timeout_seconds,
+                    name=self._pool_name,
+                    open=True,
+                )
+        return self._pool
+
+    def close(self) -> None:
+        """Close the lifecycle-owned pool and release all pooled connections."""
+
+        with self._pool_lock:
+            self._closed = True
+            pool, self._pool = self._pool, None
+        if pool is not None:
+            pool.close()
+
+    def pool_metrics(self) -> dict[str, int]:
+        """Expose pool saturation counters without opening a new pool."""
+
+        pool = self._pool
+        if pool is None:
+            return {
+                "pool_min": self.min_connections,
+                "pool_max": self.max_connections,
+                "pool_size": 0,
+                "pool_available": 0,
+                "requests_waiting": 0,
+                "wait_timeouts": 0,
+            }
+        stats = pool.get_stats()
+
+        def _stat(key: str, default: int = 0) -> int:
+            raw = stats.get(key) if isinstance(stats, dict) else getattr(stats, key, None)
+            return default if raw is None else int(raw)
+
+        return {
+            "pool_min": _stat("pool_min", self.min_connections),
+            "pool_max": _stat("pool_max", self.max_connections),
+            "pool_size": _stat("pool_size"),
+            "pool_available": _stat("pool_available"),
+            "requests_waiting": _stat("requests_waiting"),
+            "wait_timeouts": _stat("wait_timeouts", _stat("requests_wait_timeouts")),
+        }
 
     @contextmanager
     def transaction(self) -> Iterator[SqlExecutor]:
-        with self._connection_limit:
-            from importlib import import_module
-
-            psycopg = import_module("psycopg")
-            dict_row = import_module("psycopg.rows").dict_row
-            with psycopg.connect(self.dsn, row_factory=dict_row) as connection:
+        pool = self._get_pool()
+        try:
+            connection_context = pool.connection(self.pool_timeout_seconds)
+            with connection_context as connection:
                 executor = SqlExecutor(connection, self.dialect)
                 executor.execute(f"SET LOCAL statement_timeout = {int(self.statement_timeout_ms)}")
                 executor.execute(
@@ -157,3 +229,11 @@ class PostgresDatabase:
                 except BaseException:
                     connection.rollback()
                     raise
+        except TimeoutError:
+            raise
+        except Exception as error:
+            # psycopg_pool raises PoolTimeout (a TimeoutError subclass). Keep the
+            # pool's timeout semantics visible to HTTP/readiness callers.
+            if type(error).__name__ == "PoolTimeout":
+                raise TimeoutError("PostgreSQL connection pool timeout") from error
+            raise

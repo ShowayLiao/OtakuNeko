@@ -206,7 +206,12 @@ def internal_api_base_url_from_env() -> str:
     if not 1 <= port <= 65535:
         raise ValueError("OTAKUNEKO_HTTP_PORT must be an integer from 1 to 65535")
     tls_certfile = os.environ.get("OTAKUNEKO_HTTP_TLS_CERTFILE", "").strip() or None
-    if tls_certfile is None and host.lower() not in _LOOPBACK_HOSTS:
+    cloud_internal_http = os.environ.get(
+        "OTAKUNEKO_DEPLOYMENT_MODE", ""
+    ).strip() == "server_multi_user" and os.environ.get(
+        "OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP", ""
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if tls_certfile is None and host.lower() not in _LOOPBACK_HOSTS and not cloud_internal_http:
         raise ValueError("internal business API must use HTTPS outside loopback")
     bound = "127.0.0.1" if host.lower() in {"0.0.0.0", "::"} else host
     if ":" in bound and not bound.startswith("["):

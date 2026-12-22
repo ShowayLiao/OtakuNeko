@@ -121,9 +121,13 @@ def postgres_repository_set() -> Iterator[PostgresRepositorySet]:
     dsn = _postgres_dsn()
     if not dsn:
         pytest.skip("OTAKUNEKO_TEST_POSTGRES_DSN is not configured; real PostgreSQL is unavailable")
-    repositories = PostgresRepositorySet(PostgresDatabase(dsn))
+    database = PostgresDatabase(dsn)
+    repositories = PostgresRepositorySet(database)
     repositories.migrate()
-    yield repositories
+    try:
+        yield repositories
+    finally:
+        database.close()
 
 
 @pytest.fixture
@@ -148,6 +152,10 @@ def isolated_postgres_dsn() -> Iterator[str]:
 
 @pytest.fixture
 def isolated_postgres_repository_set(isolated_postgres_dsn: str) -> Iterator[PostgresRepositorySet]:
-    repositories = PostgresRepositorySet(PostgresDatabase(isolated_postgres_dsn))
+    database = PostgresDatabase(isolated_postgres_dsn)
+    repositories = PostgresRepositorySet(database)
     repositories.migrate()
-    yield repositories
+    try:
+        yield repositories
+    finally:
+        database.close()

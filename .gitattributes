@@ -1,3 +1,6 @@
 # Context benchmark baselines are byte-for-byte evidence: their manifests record
 # raw (CRLF) SHA-256 digests, so Git must store and check out the exact bytes.
 backend/evals/harness/baselines/context-v1/** -text
+
+# Linux container entrypoints are bind-mounted from Windows checkouts.
+deploy/**/*.sh text eol=lf

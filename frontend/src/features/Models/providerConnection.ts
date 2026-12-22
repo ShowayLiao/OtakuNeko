@@ -1,4 +1,4 @@
-import type { AgentModelTarget } from "@/services/agent/modelCheck";
+import type { ByokAgentModelTarget } from "@/services/agent/modelCheck";
 import { MODEL_LIST } from "@/store/models";
 import type { ProviderConfig, ProviderKey } from "@/store/useApiStore";
 
@@ -15,7 +15,7 @@ export function resolveCheckModel(
   provider: ProviderKey,
   config: ProviderConfig,
   chatSelection: ChatModelSelection | null,
-): AgentModelTarget {
+): ByokAgentModelTarget {
   const preferred =
     chatSelection?.provider === provider ? chatSelection.modelId : undefined;
   const fallback =

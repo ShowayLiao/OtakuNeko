@@ -155,3 +155,71 @@ def test_data_sources_assembly_is_independent_of_other_business_routes(
         _setup_owner(client)
         assert client.get("/api/v2/me").status_code == 200
         assert _features(client) == []
+
+
+def test_features_api_exposes_local_deployment_capabilities(tmp_path: Path) -> None:
+    with _client(_app(tmp_path)) as client:
+        payload = client.get(FEATURE_API_PATH).json()
+        assert payload["deployment_mode"] == "local_single_user"
+        assert payload["trial_model"] == {"available": False, "paused": False}
+        assert payload["bangumi_sync"] == {"available": False}
+        assert payload["personal_background_learning"] == {"available": True}
+        assert payload["mcp_dynamic_registration"] == {"available": True}
+        assert payload["web_retrieval"] == {
+            "available": True,
+            "billing_mode": "user_self_billed",
+        }
+        assert payload["conversation_retention_days"] == 0
+
+
+def test_features_api_exposes_cloud_capabilities_and_trial_pause(tmp_path: Path) -> None:
+    import json
+    from dataclasses import replace
+
+    origin = "https://app.example.com"
+    proxy_secret = "synthetic-cloud-proxy-secret-with-at-least-32-bytes"
+    invite_secret = "0123456789abcdef0123456789abcdef"
+    profile = {
+        "profile_id": "deepseek_chat",
+        "display_name": "Trial DeepSeek",
+        "model_name": "deepseek-chat",
+        "endpoint": "https://api.deepseek.com/chat/completions",
+        "upstream_api_key": "sk-features-test-canary",
+        "cache_hit_micro_per_1m": 100000,
+        "cache_miss_micro_per_1m": 200000,
+        "output_micro_per_1m": 300000,
+        "max_output_tokens": 4096,
+    }
+    config = replace(
+        _config(tmp_path / "cloud.sqlite3"),
+        deployment_mode="server_multi_user",
+        allow_remote_registration=True,
+        public_origin=origin,
+        reverse_proxy_secret=proxy_secret,
+        local_setup_secret=None,
+        bangumi_enabled=True,
+        personal_background_learning_enabled=False,
+        mcp_dynamic_registration_enabled=False,
+        conversation_retention_days=14,
+        trial_enabled=True,
+        trial_profiles_json=json.dumps({"deepseek_chat": profile}),
+        invite_token_secret=invite_secret,
+    )
+    app = create_app(config=config)
+    with TestClient(
+        app,
+        base_url=origin,
+        headers={"Origin": origin, "X-Otakuneko-Proxy-Secret": proxy_secret},
+    ) as client:
+        payload = client.get(FEATURE_API_PATH).json()
+        assert payload["deployment_mode"] == "server_multi_user"
+        assert payload["trial_model"] == {"available": True, "paused": False}
+        assert payload["bangumi_sync"] == {"available": True}
+        assert payload["personal_background_learning"] == {"available": False}
+        assert payload["mcp_dynamic_registration"] == {"available": False}
+        assert payload["conversation_retention_days"] == 14
+        assert "sk-features-test-canary" not in json.dumps(payload)
+
+        app.state.backend_services.trial.pause()
+        paused = client.get(FEATURE_API_PATH).json()
+        assert paused["trial_model"] == {"available": True, "paused": True}

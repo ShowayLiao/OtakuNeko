@@ -153,6 +153,7 @@ function DayColumn({
 
         <button
           type="button"
+          data-guide="day"
           onClick={() => onAddPlan(day.dateKey)}
           className="flex h-[38px] w-full flex-none items-center justify-center gap-1 rounded-[10px] border border-dashed border-[var(--wp-border-strong)] text-[12.5px] text-[var(--wp-text-muted)] transition-colors hover:border-[var(--wp-border-hover)] hover:bg-[var(--wp-surface-sunken)] hover:text-[var(--wp-text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wp-accent)]/40"
         >

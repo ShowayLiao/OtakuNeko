@@ -3,11 +3,23 @@
 import { ApiError, request } from "@/services/v2/http";
 import type { ReasoningSelection } from "@/store/useChatModelStore";
 
-export interface AgentModelTarget {
+export interface ByokAgentModelTarget {
   name: string;
   endpoint: string;
   max_context_tokens?: number;
   max_output_tokens?: number;
+}
+
+export interface ManagedTrialModelTarget {
+  mode: "managed_trial";
+}
+
+export type AgentModelTarget = ByokAgentModelTarget | ManagedTrialModelTarget;
+
+export function isManagedTrialModelTarget(
+  model: AgentModelTarget,
+): model is ManagedTrialModelTarget {
+  return "mode" in model && model.mode === "managed_trial";
 }
 
 interface ModelCheckResponse {
@@ -42,6 +54,13 @@ const SAFE_MODEL_CHECK_ERROR_CODES = new Set([
   "provider_unavailable",
   "secure_transport_required",
   "authentication_required",
+  "trial_service_disabled",
+  "trial_service_paused",
+  "trial_not_bound",
+  "trial_quota_exhausted",
+  "trial_account_suspended",
+  "trial_profile_unavailable",
+  "trial_ledger_unavailable",
 ]);
 
 /**
@@ -54,28 +73,33 @@ const SAFE_MODEL_CHECK_ERROR_CODES = new Set([
  */
 export async function checkModelConnection(
   model: AgentModelTarget,
-  modelCredential: string,
+  modelCredential: string | null,
   signal?: AbortSignal,
 ): Promise<ModelCheckResponse> {
-  const credential = modelCredential.trim();
-  if (!credential) {
-    throw new ApiError(401, "authentication_required", "Agent model check");
-  }
-  if (globalThis.location?.protocol !== "https:") {
-    throw new ApiError(403, "secure_transport_required", "Agent model check");
-  }
-  if (!/^[!-~]+$/.test(credential)) {
-    throw new ApiError(
-      400,
-      "provider_authentication_failed",
-      "Agent model check",
-    );
+  const managedTrial = isManagedTrialModelTarget(model);
+  let headers: Record<string, string> | undefined;
+  if (!managedTrial) {
+    const credential = (modelCredential ?? "").trim();
+    if (!credential) {
+      throw new ApiError(401, "authentication_required", "Agent model check");
+    }
+    if (globalThis.location?.protocol !== "https:") {
+      throw new ApiError(403, "secure_transport_required", "Agent model check");
+    }
+    if (!/^[!-~]+$/.test(credential)) {
+      throw new ApiError(
+        400,
+        "provider_authentication_failed",
+        "Agent model check",
+      );
+    }
+    headers = { "X-Model-Credential": credential };
   }
 
   try {
     return await request<ModelCheckResponse>("/agent/models/check", {
       method: "POST",
-      headers: { "X-Model-Credential": credential },
+      headers,
       body: { schema_version: "1.0", model },
       redirect: "error",
       signal,

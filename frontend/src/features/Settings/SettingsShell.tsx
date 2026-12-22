@@ -139,7 +139,11 @@ export function SettingsShell({ children }: { children: ReactNode }) {
   const featureAccess = requiredFeature
     ? (snapshot?.byId.get(requiredFeature)?.access ?? null)
     : null;
-  const navigationGroups = visibleSettingsGroups(settingsGroups, getFeatureAccess);
+  const webOff = snapshot?.capabilities?.web_retrieval.available === false;
+  const navigationGroups = visibleSettingsGroups(settingsGroups, getFeatureAccess).map(group=>({
+    ...group, sections: group.sections.map(section=>webOff && section.id==="web-retrieval" ? {...section, availability:"unavailable" as const} : section)
+  }));
+  const blocked = webOff && pathname === "/console/settings/web-retrieval";
 
   // Feature Guard：能力/身份确认前不挂载页面；确认不可发现或无权访问时安全回退。
   const isOptionalRoute = requiredFeature !== null;
@@ -152,14 +156,14 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     isOptionalRoute && confirmedSnapshot && featureAccess === null;
   const confirmedForbidden =
     isOptionalRoute && confirmedSnapshot && featureAccess === "forbidden";
-  const shouldLeave = confirmedAbsent || confirmedForbidden;
+  const shouldLeave = blocked || confirmedAbsent || confirmedForbidden;
   const snapshotStale = snapshot?.stale === true;
 
   useEffect(() => {
     if (shouldLeave) router.replace(SETTINGS_ROOT);
   }, [shouldLeave, router]);
 
-  let content = children;
+  let content = blocked ? null : children;
   if (isOptionalRoute) {
     if (featureAccess === "available") {
       // 能力快照可用仍不等于身份已确认：先等 Auth Store 完成本机会话确认，

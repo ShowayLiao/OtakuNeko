@@ -16,7 +16,8 @@ FROM node:20-alpine AS runner
 
 WORKDIR /app
 
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    OTAKUNEKO_FRONTEND_PLAIN_HTTP_BEHIND_PROXY=false
 
 # The custom TLS server loads Next's app build, dependencies and TypeScript config.
 COPY --from=builder /app/package.json /app/next.config.ts /app/tsconfig.json /app/server.mjs ./
@@ -26,5 +27,7 @@ COPY --from=builder /app/public ./public
 
 EXPOSE 3000
 
-# TLS files are provided at runtime. This server also strips spoofed forwarding headers.
+# TLS files are provided at runtime for local HTTPS. Cloud enables the
+# plain-HTTP-behind-proxy flag in compose.cloud.yml so this private-network
+# container listens on plain HTTP behind the TLS-terminating Nginx only.
 CMD ["node", "server.mjs", "--hostname", "0.0.0.0", "--port", "3000"]

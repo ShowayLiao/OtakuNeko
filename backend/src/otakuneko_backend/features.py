@@ -114,6 +114,7 @@ def create_feature_routes(
     *,
     access_policy: FeatureAccessPolicy,
     context_factory: Callable[[Request], object | None],
+    deployment_capabilities: Callable[[], dict[str, object]] | None = None,
 ) -> list[Route]:
     """Build capability discovery for one assembled application.
 
@@ -132,8 +133,11 @@ def create_feature_routes(
                 # Not discoverable for this identity: omit instead of leaking existence.
                 continue
             features.append({"id": feature.id, "version": feature.version, "access": access})
+        payload: dict[str, object] = {"features": features}
+        if deployment_capabilities is not None:
+            payload.update(deployment_capabilities())
         return JSONResponse(
-            {"features": features},
+            payload,
             headers={"Cache-Control": "no-store"},
         )
 

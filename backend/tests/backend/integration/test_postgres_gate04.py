@@ -398,15 +398,42 @@ def test_postgresql_upgrade_preserves_populated_v4_title_and_library_rows(
     for migration in prior_migrations:
         shutil.copyfile(migration, v4_root / migration.name)
 
-    version_four = PostgresRepositorySet(PostgresDatabase(isolated_postgres_dsn))
+    v4_db = PostgresDatabase(isolated_postgres_dsn)
+    version_four = PostgresRepositorySet(v4_db)
     version_four._migration_root = v4_root
     version_four.migrate()
 
-    user_id, context = _user_context(version_four)
+    user_id = str(uuid4())
+    tenant_id = f"tenant-{uuid4()}"
+    session_id = str(uuid4())
+    now = datetime.now(UTC)
+    with version_four.transaction() as tx:
+        tx.create_user(user_id, tenant_id, "Gate04 Owner", now.isoformat())
+        tx.execute(
+            "INSERT INTO auth_sessions(session_id,user_id,token_digest,auth_method,"
+            "issued_at,expires_at) VALUES(?,?,?,?,?,?)",
+            (
+                UUID(session_id),
+                UUID(user_id),
+                hashlib.sha256(session_id.encode()).hexdigest(),
+                "test",
+                now,
+                now + timedelta(hours=1),
+            ),
+        )
+    context = ServiceRequestContext(
+        principal_id=user_id,
+        principal_kind="user",
+        tenant_id=tenant_id,
+        scopes=frozenset({"library.read", "library.write"}),
+        auth_method="test",
+        session_ref=session_id,
+        authorization_subject_ref=user_id,
+        request_id=f"request-{uuid4()}",
+    )
     media_id = UUID(str(uuid4()))
     media_title_id = UUID(str(uuid4()))
     library_item_id = UUID(str(uuid4()))
-    now = datetime.now(UTC)
     canonical_title = "Existing PostgreSQL Work"
     with version_four.transaction() as tx:
         tx.execute(
@@ -429,21 +456,27 @@ def test_postgresql_upgrade_preserves_populated_v4_title_and_library_rows(
             (library_item_id, context.tenant_id, UUID(user_id), media_id, now, now),
         )
 
-    PostgresRepositorySet(PostgresDatabase(isolated_postgres_dsn)).migrate()
-    with version_four.transaction() as tx:
-        media = tx.execute(
-            "SELECT canonical_title,canonical_title_source FROM media_items WHERE media_id=?",
-            (media_id,),
-        ).fetchone()
-        title = tx.execute(
-            "SELECT title,source,source_updated_at FROM media_titles WHERE media_title_id=?",
-            (media_title_id,),
-        ).fetchone()
-        library_item = tx.execute(
-            "SELECT status,rating,notes,custom_title FROM library_items WHERE library_item_id=?",
-            (library_item_id,),
-        ).fetchone()
-        applied = tx.execute("SELECT MAX(version) AS version FROM schema_migrations").fetchone()
+    upgraded_db = PostgresDatabase(isolated_postgres_dsn)
+    try:
+        PostgresRepositorySet(upgraded_db).migrate()
+        with version_four.transaction() as tx:
+            media = tx.execute(
+                "SELECT canonical_title,canonical_title_source FROM media_items WHERE media_id=?",
+                (media_id,),
+            ).fetchone()
+            title = tx.execute(
+                "SELECT title,source,source_updated_at FROM media_titles WHERE media_title_id=?",
+                (media_title_id,),
+            ).fetchone()
+            library_item = tx.execute(
+                "SELECT status,rating,notes,custom_title FROM library_items "
+                "WHERE library_item_id=?",
+                (library_item_id,),
+            ).fetchone()
+            applied = tx.execute("SELECT MAX(version) AS version FROM schema_migrations").fetchone()
+    finally:
+        upgraded_db.close()
+        v4_db.close()
 
     assert media == {"canonical_title": canonical_title, "canonical_title_source": "fake"}
     assert title["title"] == canonical_title

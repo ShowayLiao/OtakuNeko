@@ -9,10 +9,20 @@
 
 import { create } from "zustand";
 
-import { notifyIdentityChanged } from "@/services/agent/identity";
+import {
+  getIdentityMode,
+  isCloudIdentityMode,
+  notifyIdentityChanged,
+  setIdentityMode,
+} from "@/services/agent/identity";
 import { authService } from "@/services/v2/auth";
 import { ApiError } from "@/services/v2/http";
-import type { User } from "@/services/v2/types";
+import type { AuthBootstrap, AuthMode, User } from "@/services/v2/types";
+import {
+  activateCloudModelCredentials,
+  clearCloudModelCredentials,
+  enterCloudModelCredentialMode,
+} from "@/store/useApiStore";
 
 export type AuthStatus =
   | "idle"
@@ -25,6 +35,9 @@ export type AuthStatus =
 export interface AuthStore {
   status: AuthStatus;
   user: User | null;
+  /** Deployment mode confirmed by `/auth/bootstrap`; null until known. */
+  identityMode: AuthMode | null;
+  bootstrap: AuthBootstrap | null;
   /**
    * Increases whenever the effective application identity changes (login,
    * logout, expiry).  Capability snapshots key on it, so a snapshot created for
@@ -32,6 +45,10 @@ export interface AuthStore {
    */
   identityEpoch: number;
   error: string | null;
+  /** Fetch `/auth/bootstrap` once and publish the deployment mode. */
+  ensureBootstrap: () => Promise<AuthBootstrap>;
+  /** Publish a bootstrap result (e.g. also fetched by the login modal). */
+  applyBootstrap: (bootstrap: AuthBootstrap) => void;
   /** Load the identity once; repeated calls share the in-flight request. */
   ensureLoaded: () => Promise<void>;
   /** Force a fresh `/me` check (reconnect, manual retry). */
@@ -46,6 +63,7 @@ export interface AuthStore {
 let generation = 0;
 let inFlight: Promise<void> | null = null;
 let unauthorizedInFlight: Promise<void> | null = null;
+let bootstrapInFlight: Promise<AuthBootstrap> | null = null;
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : "身份状态确认失败";
@@ -62,6 +80,9 @@ interface LoadOptions {
 }
 
 export const useAuthStore = create<AuthStore>((set, get) => {
+  const cloudIdentity = (): boolean =>
+    isCloudIdentityMode() || get().identityMode === "server_multi_user";
+
   const runLoad = async (options: LoadOptions = {}): Promise<void> => {
     const requestGeneration = ++generation;
     const previous = get();
@@ -69,19 +90,30 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     set({ status: wasIdle ? "checking" : previous.status, error: null });
 
     try {
+      await get().ensureBootstrap();
       const user = await authService.me();
       if (requestGeneration !== generation) return;
 
       const current = get();
+      const previousUserId = current.user?.user_id ?? null;
       const identityChanged =
         options.announceSignIn === true ||
         current.user?.user_id !== user.user_id ||
         current.status !== "authenticated";
+      if (isCloudIdentityMode()) {
+        // A different account must never inherit the previous account's BYOK.
+        if (previousUserId !== null && previousUserId !== user.user_id) {
+          clearCloudModelCredentials();
+        }
+        await activateCloudModelCredentials(user.user_id);
+        if (requestGeneration !== generation) return;
+      }
+      const latest = get();
       set({
         status: "authenticated",
         user,
         error: null,
-        identityEpoch: current.identityEpoch + (identityChanged ? 1 : 0),
+        identityEpoch: latest.identityEpoch + (identityChanged ? 1 : 0),
       });
       // Initial identity establishment must not look like a switch: chat and
       // other subscribers already initialize on mount.
@@ -91,6 +123,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       if (error instanceof ApiError && error.status === 401) {
         const current = get();
         const wasAuthenticated = current.status === "authenticated" || current.user !== null;
+        if (wasAuthenticated && cloudIdentity()) clearCloudModelCredentials();
         set({
           status: wasAuthenticated ? "expired" : "unauthenticated",
           user: null,
@@ -117,8 +150,43 @@ export const useAuthStore = create<AuthStore>((set, get) => {
   return {
     status: "idle",
     user: null,
+    identityMode: null,
+    bootstrap: null,
     identityEpoch: 0,
     error: null,
+
+    applyBootstrap: (bootstrap) => {
+      const previousMode = get().identityMode;
+      if (previousMode !== bootstrap.mode) {
+        setIdentityMode(bootstrap.mode);
+        if (bootstrap.mode === "server_multi_user") {
+          // Entering Cloud drops legacy shared/local BYOK and in-memory keys.
+          enterCloudModelCredentialMode();
+        } else if (previousMode === "server_multi_user") {
+          clearCloudModelCredentials();
+        }
+      } else if (getIdentityMode() !== bootstrap.mode) {
+        setIdentityMode(bootstrap.mode);
+      }
+      set({ bootstrap, identityMode: bootstrap.mode, error: null });
+    },
+
+    ensureBootstrap: () => {
+      const cached = get().bootstrap;
+      if (cached !== null) return Promise.resolve(cached);
+      if (bootstrapInFlight) return bootstrapInFlight;
+      const pending = (async () => {
+        try {
+          const bootstrap = await authService.bootstrap();
+          get().applyBootstrap(bootstrap);
+          return bootstrap;
+        } finally {
+          bootstrapInFlight = null;
+        }
+      })();
+      bootstrapInFlight = pending;
+      return pending;
+    },
 
     ensureLoaded: () => {
       const status = get().status;
@@ -132,6 +200,8 @@ export const useAuthStore = create<AuthStore>((set, get) => {
 
     logout: async () => {
       const requestGeneration = ++generation;
+      // Explicit logout must drop Cloud BYOK even when the network call fails.
+      if (cloudIdentity()) clearCloudModelCredentials();
       try {
         await authService.logout();
       } catch (error) {
@@ -157,6 +227,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
       const identityEpochAtStart = get().identityEpoch;
       const pending = (async () => {
         try {
+          await get().ensureBootstrap();
           // A confirmed-valid session means the 401 came from a stale request of
           // an older identity; keep the current session untouched.
           await authService.me();
@@ -165,6 +236,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             const current = get();
             if (current.identityEpoch !== identityEpochAtStart) return;
             if (current.status === "authenticated" || current.user !== null) {
+              if (cloudIdentity()) clearCloudModelCredentials();
               set({
                 status: "expired",
                 user: null,

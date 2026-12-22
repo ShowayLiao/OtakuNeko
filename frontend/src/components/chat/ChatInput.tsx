@@ -23,6 +23,7 @@ import { Button, Input, Popover } from "antd";
 import type { PermissionMode } from "@/services/agent/client";
 import type { RunUsageSummary as RunUsageSummaryData } from "@/lib/agentRunUsage";
 import { ModelSelector } from "./ModelSelector";
+import { MANAGED_TRIAL_PROVIDER } from "@/stores/useTrialStore";
 import { PermissionSelector } from "./PermissionSelector";
 import { ReasoningSelector } from "./ReasoningSelector";
 import { RoleSelector } from "./RoleSelector";
@@ -232,6 +233,7 @@ export const ChatInput = ({
   ready = true,
   cancelling = false,
   selectedModel,
+  selectedProvider,
   onModelChange,
   onOpenSettings,
   selectedRole,
@@ -560,6 +562,7 @@ export const ChatInput = ({
             <div className={styles.modelSlot}>
               <ModelSelector
                 value={selectedModel}
+                selectedProvider={selectedProvider}
                 onChange={onModelChange}
                 onOpenSettings={onOpenSettings}
               />
@@ -765,12 +768,15 @@ export const ChatInput = ({
                 />
                 <ModelSelector
                   value={selectedModel}
+                  selectedProvider={selectedProvider}
                   onChange={onModelChange}
                   onOpenSettings={onOpenSettings}
                 />
-                <span className={styles.secondaryTool}>
-                  <ReasoningSelector />
-                </span>
+                {selectedProvider !== MANAGED_TRIAL_PROVIDER && (
+                  <span className={styles.secondaryTool}>
+                    <ReasoningSelector />
+                  </span>
+                )}
               </>
             )}
             <Button

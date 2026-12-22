@@ -159,6 +159,115 @@ class BusinessRepositories:
             "DELETE FROM external_identities WHERE identity_id=?", (self._id(identity_id),)
         )
 
+    def create_password_credential(
+        self,
+        credential_id: str,
+        user_id: str,
+        username: str,
+        normalized_username: str,
+        password_hash: str,
+        recovery_code_hash: str | None,
+        now: str,
+    ) -> None:
+        self.execute(
+            "INSERT INTO password_credentials(credential_id,user_id,username,"
+            "normalized_username,password_hash,recovery_code_hash,failed_attempts,"
+            "locked_until,created_at,updated_at) VALUES(?,?,?,?,?,?,0,NULL,?,?)",
+            (
+                self._id(credential_id),
+                self._id(user_id),
+                username,
+                normalized_username,
+                password_hash,
+                recovery_code_hash,
+                self._date(now),
+                self._date(now),
+            ),
+        )
+
+    def _password_credential_row(self, row: Any | None) -> dict[str, Any] | None:
+        credential = _dict(row)
+        if credential:
+            credential["credential_id"] = str(credential["credential_id"])
+            credential["user_id"] = str(credential["user_id"])
+        return credential
+
+    def get_password_credential_by_username(
+        self, normalized_username: str
+    ) -> dict[str, Any] | None:
+        return self._password_credential_row(
+            self.execute(
+                "SELECT p.*,u.tenant_id,u.status AS user_status,u.display_name FROM "
+                "password_credentials p JOIN users u ON u.user_id=p.user_id "
+                "WHERE p.normalized_username=?",
+                (normalized_username,),
+            ).fetchone()
+        )
+
+    def get_password_credential_by_user_id(self, user_id: str) -> dict[str, Any] | None:
+        return self._password_credential_row(
+            self.execute(
+                "SELECT p.*,u.tenant_id,u.status AS user_status,u.display_name FROM "
+                "password_credentials p JOIN users u ON u.user_id=p.user_id "
+                "WHERE p.user_id=?",
+                (self._id(user_id),),
+            ).fetchone()
+        )
+
+    def record_password_login_failure(
+        self,
+        credential_id: str,
+        failed_attempts: int,
+        locked_until: str | None,
+        now: str,
+    ) -> None:
+        self.execute(
+            "UPDATE password_credentials SET failed_attempts=?,locked_until=?,updated_at=? "
+            "WHERE credential_id=?",
+            (
+                failed_attempts,
+                self._date(locked_until) if locked_until is not None else None,
+                self._date(now),
+                self._id(credential_id),
+            ),
+        )
+
+    def reset_password_login_failures(self, credential_id: str, now: str) -> None:
+        self.execute(
+            "UPDATE password_credentials SET failed_attempts=0,locked_until=NULL,updated_at=? "
+            "WHERE credential_id=?",
+            (self._date(now), self._id(credential_id)),
+        )
+
+    def update_password_hash(self, credential_id: str, password_hash: str, now: str) -> None:
+        self.execute(
+            "UPDATE password_credentials SET password_hash=?,failed_attempts=0,"
+            "locked_until=NULL,updated_at=? WHERE credential_id=?",
+            (password_hash, self._date(now), self._id(credential_id)),
+        )
+
+    def recover_password_credential(
+        self,
+        credential_id: str,
+        expected_recovery_hash: str,
+        password_hash: str,
+        new_recovery_hash: str,
+        now: str,
+    ) -> bool:
+        cursor = self.execute(
+            "UPDATE password_credentials SET password_hash=?,recovery_code_hash=?,"
+            "failed_attempts=0,locked_until=NULL,updated_at=? "
+            "WHERE credential_id=? AND recovery_code_hash=?",
+            (
+                password_hash,
+                new_recovery_hash,
+                self._date(now),
+                self._id(credential_id),
+                expected_recovery_hash,
+            ),
+        )
+        return int(cursor.rowcount) == 1
+
     def create_auth_session(
         self,
         session_id: str,
@@ -167,11 +276,15 @@ class BusinessRepositories:
         auth_method: str,
         issued_at: str,
         expires_at: str,
+        *,
+        absolute_expires_at: str | None = None,
+        last_seen_at: str | None = None,
     ) -> None:
+        absolute = absolute_expires_at if absolute_expires_at is not None else expires_at
         self.execute(
-            "INSERT INTO "
-            "auth_sessions(session_id,user_id,token_digest,auth_method,issued_at,expires_at) "
-            "VALUES(?,?,?,?,?,?)",
+            "INSERT INTO auth_sessions(session_id,user_id,token_digest,auth_method,"
+            "issued_at,expires_at,absolute_expires_at,last_seen_at) "
+            "VALUES(?,?,?,?,?,?,?,?)",
             (
                 self._id(session_id),
                 self._id(user_id),
@@ -179,6 +292,8 @@ class BusinessRepositories:
                 auth_method,
                 self._date(issued_at),
                 self._date(expires_at),
+                self._date(absolute),
+                self._date(last_seen_at) if last_seen_at is not None else None,
             ),
         )
 
@@ -220,6 +335,20 @@ class BusinessRepositories:
             (self._date(now), self._id(user_id)),
         )
 
+    def revoke_other_user_sessions(self, user_id: str, keep_session_id: str, now: str) -> None:
+        self.execute(
+            "UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND session_id<>? "
+            "AND revoked_at IS NULL",
+            (self._date(now), self._id(user_id), self._id(keep_session_id)),
+        )
+
+    def touch_auth_session(self, session_id: str, last_seen_at: str, expires_at: str) -> None:
+        self.execute(
+            "UPDATE auth_sessions SET last_seen_at=?,expires_at=? WHERE session_id=? "
+            "AND revoked_at IS NULL",
+            (self._date(last_seen_at), self._date(expires_at), self._id(session_id)),
+        )
+
     def disable_user(self, tenant_id: str, user_id: str, now: str) -> int:
         cursor = self.execute(
             "UPDATE users SET status='disabled',updated_at=? WHERE tenant_id=? "
@@ -227,6 +356,25 @@ class BusinessRepositories:
             (self._date(now), tenant_id, self._id(user_id)),
         )
         return int(cursor.rowcount)
+
+    def delete_user_account(self, tenant_id: str, user_id: str, now: str) -> bool:
+        """Purge one user's business facts and remove the identity atomically.
+
+        Called only after the account service has re-verified the current
+        password and locked the user row inside the same transaction.
+        """
+
+        from otakuneko_infrastructure.account_deletion import purge_account_rows
+
+        purge_account_rows(self.executor, tenant_id=tenant_id, user_id=user_id)
+        # Sessions reference users without cascade; erase them in the same
+        # transaction so deleted-account tokens cannot linger or block deletion.
+        self.execute("DELETE FROM auth_sessions WHERE user_id=?", (self._id(user_id),))
+        cursor = self.execute(
+            "DELETE FROM users WHERE tenant_id=? AND user_id=?",
+            (tenant_id, self._id(user_id)),
+        )
+        return bool(cursor.rowcount)
 
     def create_delegation(
         self,

@@ -9,6 +9,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, MutableMapping
 from contextlib import asynccontextmanager, contextmanager, suppress
@@ -26,12 +27,15 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from otakuneko_backend.attachment_http_api import create_attachment_routes
+from otakuneko_backend.attachment_http_api import AttachmentOwner, create_attachment_routes
+from otakuneko_backend.cloud_guard import DEFAULT_CLOUD_BUCKETS, RateLimiter, RunConcurrencyGuard
+from otakuneko_backend.cloud_runtime import DrainAwareServer, DrainGate
 from otakuneko_backend.composition import (
     BackendServices,
     PersonalServiceDependencies,
     apply_personal_dependencies,
     build_services,
+    tmdb_owner,
 )
 from otakuneko_backend.config import BackendConfig
 from otakuneko_backend.dataset_api import create_dataset_routes
@@ -104,6 +108,8 @@ MAX_REQUEST_BYTES = 256 * 1024
 MAX_RESPONSE_BYTES = 256 * 1024
 SESSION_COOKIE_NAME = "otakuneko_session"
 FRONTEND_PROXY_SECRET_HEADER = "x-otakuneko-frontend-proxy-secret"
+REVERSE_PROXY_SECRET_HEADER = "x-otakuneko-proxy-secret"
+CLIENT_IP_HEADER = "x-otakuneko-client-ip"
 _FORGET_TARGET_KIND_VALUES: frozenset[str] = frozenset(("memory", "evidence", "source", "type"))
 _ForgetTargetKind = Literal["memory", "evidence", "source", "type"]
 
@@ -628,6 +634,7 @@ def _personal_learning_status(
     *,
     background_runtime_available: bool = False,
     background_model_authorized: bool = False,
+    deployment_disabled: bool = False,
 ) -> dict[str, Any]:
     now = datetime.now(UTC)
     utc_date = now.date().isoformat()
@@ -638,8 +645,14 @@ def _personal_learning_status(
     )
     return {
         "background_runtime": {
-            "available": background_runtime_available,
-            "reason_code": None if background_runtime_available else "server_model_not_configured",
+            "available": background_runtime_available and not deployment_disabled,
+            "reason_code": (
+                "deployment_disabled"
+                if deployment_disabled
+                else None
+                if background_runtime_available
+                else "server_model_not_configured"
+            ),
             "model_authorized": background_model_authorized,
             "last_consumed_at": services.personal_learning.latest_source_event_consumed_at(
                 context.tenant_id, context.subject_ref
@@ -857,6 +870,8 @@ def _error_status(code: str) -> int:
         "authentication_required",
         "remote_authentication_disabled",
         "provider_unauthorized",
+        "invalid_credentials",
+        "invalid_recovery_code",
     }:
         return 401
     if code in {
@@ -864,8 +879,32 @@ def _error_status(code: str) -> int:
         "local_setup_loopback_only",
         "secure_transport_required",
         "csrf_rejected",
+        "local_auth_disabled",
+        "feature_disabled",
+        "trial_service_disabled",
+        "trial_not_bound",
+        "trial_profile_unavailable",
+        "trial_account_suspended",
+        "trial_code_revoked",
+        "invite_code_revoked",
+        "registration_disabled",
     }:
         return 403
+    if code in {"trial_quota_exhausted", "trial_global_budget_exhausted"}:
+        return 402
+    if code in {"trial_service_paused", "trial_ledger_unavailable"}:
+        return 503
+    if code == "service_draining":
+        return 503
+    if code in {
+        "trial_profile_mismatch",
+        "trial_ledger_pending_reconciliation",
+        "model_call_already_reserved",
+        "invite_code_limit_reached",
+    }:
+        return 409
+    if code in {"invalid_invite_code", "invite_code_expired", "trial_reasoning_not_allowed"}:
+        return 400
     if code in {"not_found", "local_owner_not_initialized"}:
         return 404
     if code in {
@@ -874,6 +913,8 @@ def _error_status(code: str) -> int:
         "revision_mismatch",
         "duplicate_library_item",
         "external_identity_in_use",
+        "username_already_taken",
+        "invite_code_already_used",
         "request_key_reused",
         "stale_preview",
         "confirmation_invalid",
@@ -921,6 +962,58 @@ def _service_error(_request: Request, error: Exception) -> Response:
     return _json_response({"error": body}, status_code=_error_status(error.code), headers=headers)
 
 
+def _enforce_rate_limit(
+    request: Request, bucket: str, key: str, *, limit: int | None = None
+) -> None:
+    """Consume one Cloud sliding-window slot or raise a Retry-After error."""
+
+    limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+    if limiter is None:
+        return
+    resolved_limit = DEFAULT_CLOUD_BUCKETS.get(bucket, 120) if limit is None else limit
+    decision = limiter.check(bucket, key, limit=resolved_limit)
+    if not decision.allowed:
+        error = ServiceError("rate_limited")
+        error.retry_after_seconds = decision.retry_after_seconds
+        raise error
+
+
+def _apply_business_rate_limit(request: Request, context: ServiceRequestContext) -> None:
+    config: BackendConfig = request.app.state.backend_config
+    if not config.rate_limits_enabled:
+        return
+    checked: set[str] = getattr(request.state, "rate_limit_buckets", set())
+    request.state.rate_limit_buckets = checked
+    path = request.url.path
+    if path.startswith("/api/v2/agent/"):
+        # Agent model calls are accounted in the agent API at their exact
+        # outbound boundary (BYOK vs managed-trial buckets differ). Reads,
+        # polling and SSE must not burn the short-window model budget.
+        return
+    if "external_sync_user" not in checked and any(
+        token in path
+        for token in (
+            "/sync",
+            "/bangumi/",
+            "/tmdb/",
+            "/providers/",
+            "/catalog/lookup",
+            "/catalog/local-search",
+            "/account-bindings",
+            "/auth/bangumi/",
+        )
+    ):
+        checked.add("external_sync_user")
+        _enforce_rate_limit(request, "external_sync_user", context.principal_id)
+        if "external_sync_global" not in checked:
+            checked.add("external_sync_global")
+            _enforce_rate_limit(request, "external_sync_global", "global")
+        return
+    if "business_crud" not in checked:
+        checked.add("business_crud")
+        _enforce_rate_limit(request, "business_crud", context.principal_id)
+
+
 def _http_error(_request: Request, error: Exception) -> Response:
     if not isinstance(error, HTTPException):
         return _json_response({"error": {"code": "internal_error"}}, status_code=500)
@@ -953,6 +1046,37 @@ class _SafeErrorMiddleware:
                 raise
             response = _json_response({"error": {"code": "internal_error"}}, status_code=500)
             await response(scope, receive, send)
+
+
+_DRAIN_ADMISSION_PATH = re.compile(
+    r"^/api/v2/agent/"
+    r"(?:(?:sessions/[^/]+/runs(?:$|/[^/]+/(?:resume|questions/[^/]+/answer)$))"
+    r"|(?:infer|tasks)$)"
+)
+
+
+class _DrainAdmissionMiddleware:
+    """Reject new Run/model-task admission while a Cloud process drains."""
+
+    def __init__(self, app: ASGIApp, *, drain_gate: DrainGate) -> None:
+        self.app = app
+        self.drain_gate = drain_gate
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope.get("method") == "POST"
+            and self.drain_gate.draining
+            and _DRAIN_ADMISSION_PATH.fullmatch(str(scope.get("path", "")))
+        ):
+            response = _json_response(
+                {"error": {"code": "service_draining"}},
+                status_code=503,
+                headers={"Retry-After": "20", "Cache-Control": "no-store"},
+            )
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
 
 def _normalized_host_name(authority: str) -> str | None:
@@ -1098,7 +1222,11 @@ class _TrustedFrontendMiddleware:
                 )
                 await response(scope, receive, send)
                 return
-        await self.app(scope, receive, send)
+        marker = tmdb_owner.set(None)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            tmdb_owner.reset(marker)
 
 
 def _is_loopback(request: Request) -> bool:
@@ -1121,6 +1249,56 @@ def _frontend_proxy_is_trusted(request: Request, config: BackendConfig) -> bool:
     return hmac.compare_digest(supplied, config.frontend_proxy_secret.encode("ascii"))
 
 
+def _reverse_proxy_is_trusted(request: Request, config: BackendConfig) -> bool:
+    """Validate the Cloud TLS-terminating proxy shared secret and public Host.
+
+    Only this exact channel authorizes reading ``X-Otakuneko-Client-Ip``;
+    arbitrary ``X-Forwarded-For`` / ``X-Real-IP`` headers are never consulted.
+    """
+
+    if (
+        config.deployment_mode != "server_multi_user"
+        or config.reverse_proxy_secret is None
+        or config.public_origin is None
+    ):
+        return False
+    supplied = request.headers.get(REVERSE_PROXY_SECRET_HEADER, "").encode("latin-1")
+    expected = config.reverse_proxy_secret.encode("ascii")
+    if len(supplied) != len(expected) or not hmac.compare_digest(supplied, expected):
+        return False
+    host = (request.headers.get("host") or "").strip().casefold()
+    expected_host = urlsplit(config.public_origin).netloc.casefold()
+    return bool(host) and hmac.compare_digest(host.encode("utf-8"), expected_host.encode("utf-8"))
+
+
+def _trusted_client_ip(request: Request, config: BackendConfig) -> str | None:
+    """Return the proxy-observed client IP, or None when provenance is untrusted."""
+
+    if config.deployment_mode == "server_multi_user":
+        if not _reverse_proxy_is_trusted(request, config):
+            if (
+                request.url.scheme == "https"
+                and request.client is not None
+                and _require_public_host(request, config)
+            ):
+                return request.client.host
+            return None
+        raw = request.headers.get(CLIENT_IP_HEADER, "").strip()
+        try:
+            return str(ipaddress.ip_address(raw))
+        except ValueError:
+            return None
+    return request.client.host if request.client is not None else None
+
+
+def _require_public_host(request: Request, config: BackendConfig) -> bool:
+    if config.public_origin is None:
+        return False
+    host = (request.headers.get("host") or "").strip().casefold()
+    authority = urlsplit(config.public_origin).netloc.casefold()
+    return bool(host) and hmac.compare_digest(host.encode("utf-8"), authority.encode("utf-8"))
+
+
 def _public_origin_is_loopback(config: BackendConfig) -> bool:
     if config.public_origin is None:
         return False
@@ -1141,6 +1319,8 @@ def _public_origin_is_loopback(config: BackendConfig) -> bool:
 
 
 def _require_loopback(request: Request, config: BackendConfig) -> None:
+    if config.deployment_mode == "server_multi_user":
+        raise ServiceError("not_found")
     if _is_loopback(request):
         return
     if (
@@ -1153,6 +1333,18 @@ def _require_loopback(request: Request, config: BackendConfig) -> None:
 
 
 def _require_secure_credential_channel(request: Request, config: BackendConfig) -> None:
+    if config.deployment_mode == "server_multi_user":
+        if config.public_origin is None:
+            raise ServiceError("secure_transport_required")
+        host = (request.headers.get("host") or "").strip().casefold()
+        public_authority = urlsplit(config.public_origin).netloc.casefold()
+        if not host or not hmac.compare_digest(
+            host.encode("utf-8"), public_authority.encode("utf-8")
+        ):
+            raise ServiceError("secure_transport_required")
+        if _reverse_proxy_is_trusted(request, config) or request.url.scheme == "https":
+            return
+        raise ServiceError("secure_transport_required")
     if _is_loopback(request):
         return
     if _frontend_proxy_is_trusted(request, config) and _public_origin_is_loopback(config):
@@ -1197,6 +1389,7 @@ def _session_response(
     *,
     config: BackendConfig,
     status_code: int = 200,
+    max_age: int | None = None,
 ) -> Response:
     response = _json_response(value, status_code=status_code, headers={"Cache-Control": "no-store"})
     response.set_cookie(
@@ -1204,12 +1397,17 @@ def _session_response(
         token,
         httponly=True,
         secure=(
-            urlsplit(config.public_origin).scheme == "https"
-            if config.public_origin is not None
-            else request.url.scheme == "https"
+            True
+            if config.deployment_mode == "server_multi_user"
+            else (
+                urlsplit(config.public_origin).scheme == "https"
+                if config.public_origin is not None
+                else request.url.scheme == "https"
+            )
         ),
         samesite="lax",
         path="/",
+        max_age=max_age,
     )
     return response
 
@@ -1325,13 +1523,19 @@ def _authorization_redirect(origin: str, *, error_code: str | None = None) -> Re
 def _context(request: Request, services: BackendServices) -> ServiceRequestContext:
     if request.headers.get("authorization"):
         raise ServiceError("authentication_required")
+    config = request.app.state.backend_config
+    if config.deployment_mode == "server_multi_user":
+        _require_secure_credential_channel(request, config)
     token = request.cookies.get(SESSION_COOKIE_NAME)
     if not token:
         raise ServiceError("authentication_required")
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         _require_same_origin(request, request.app.state.backend_config)
     delegation_ref = request.headers.get("x-delegation-ref")
-    return services.identity.context_from_session(token, delegation_ref=delegation_ref)
+    context = services.identity.context_from_session(token, delegation_ref=delegation_ref)
+    _apply_business_rate_limit(request, context)
+    tmdb_owner.set(context.authorization_subject_ref)
+    return context
 
 
 def _optional_context(request: Request, services: BackendServices) -> ServiceRequestContext | None:
@@ -1344,6 +1548,12 @@ def _optional_context(request: Request, services: BackendServices) -> ServiceReq
 
     if request.headers.get("authorization"):
         return None
+    config = request.app.state.backend_config
+    if config.deployment_mode == "server_multi_user":
+        try:
+            _require_secure_credential_channel(request, config)
+        except ServiceError:
+            return None
     token = request.cookies.get(SESSION_COOKIE_NAME)
     if not token:
         return None
@@ -1631,6 +1841,8 @@ def _build_mcp_runtime(config: BackendConfig, services: BackendServices) -> Any 
     A missing or corrupt credential key is a configuration error and is raised.
     """
 
+    if not config.mcp_dynamic_registration_enabled:
+        return None
     database = getattr(services.repositories, "database", None)
     if database is None:
         return None
@@ -1821,7 +2033,9 @@ def _build_internal_routes(
             scope_grants = {write_scope: WRITE_SCOPE_GRANTS[write_scope]}
         else:
             scope_grants = None
-        return identity_mapper.context_for(token, scope_grants=scope_grants)
+        verified = identity_mapper.context_for(token, scope_grants=scope_grants)
+        tmdb_owner.set(verified.authorization_subject_ref)
+        return verified
 
     return (
         create_internal_routes(
@@ -1849,13 +2063,20 @@ def create_app(
     agent_model_tool_probe: ModelToolProbeCallable | None = None,
     agent_capability_resolver: Callable[[ServiceRequestContext], frozenset[str]] | None = None,
     task_sessions: SessionService | None = None,
+    drain_gate: DrainGate | None = None,
 ) -> Starlette:
     runtime_config = config or BackendConfig.from_env()
+    runtime_drain_gate = drain_gate or DrainGate()
     if agent_debug_capture_enabled is None:
         # Local operator switch: capture payloads only for explicitly enabled
         # debugging sessions.  Default stays off so normal runs persist nothing.
         enabled_flag = os.environ.get("OTAKUNEKO_DEBUG_CAPTURE", "").strip().lower()
-        agent_debug_capture_enabled = enabled_flag in {"1", "true", "yes", "on"}
+        agent_debug_capture_enabled = runtime_config.debug_capture_allowed and enabled_flag in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
     if runtime_config.http_cursor_secret is None:
         raise ValueError("OTAKUNEKO_HTTP_CURSOR_SECRET must be configured for HTTP pagination")
     cursor_signing_key = _cursor_signing_key(runtime_config.http_cursor_secret)
@@ -1866,6 +2087,18 @@ def create_app(
     # multi-worker deployments would each expose a different value and must use a
     # deployment-level identifier instead.
     instance_id = uuid4().hex
+    rate_limiter = RateLimiter() if runtime_config.rate_limits_enabled else None
+    run_guard = RunConcurrencyGuard(
+        max_per_user=runtime_config.max_concurrent_runs_per_user,
+        max_global=runtime_config.max_concurrent_runs_global,
+    )
+    trial_disconnect_watcher = None
+    if runtime_config.trial_enabled:
+        from otakuneko_backend.trial_model import TrialDisconnectWatcher
+
+        trial_disconnect_watcher = TrialDisconnectWatcher(
+            grace_seconds=runtime_config.trial_disconnect_grace_seconds
+        )
     # One pooled client shared by every provider adapter in this process.  The
     # connection reuse is what keeps parallel catalog refreshes inside provider
     # timeouts; the client is owned by this app and closed by its lifespan.
@@ -1999,6 +2232,12 @@ def create_app(
         return _agent_mcp_service_settings(runtime_services, context).get(server_id, False)
 
     def agent_credential_channel(request: Request) -> bool:
+        if runtime_config.deployment_mode == "server_multi_user":
+            try:
+                _require_secure_credential_channel(request, runtime_config)
+            except ServiceError:
+                return False
+            return True
         configured_scheme = (
             urlsplit(runtime_config.public_origin).scheme
             if runtime_config.public_origin is not None
@@ -2145,6 +2384,279 @@ def create_app(
         token = runtime_services.identity.issue_local_session()
         return _session_response(request, {"authenticated": True}, token, config=runtime_config)
 
+    def _require_cloud_auth_mode() -> None:
+        if runtime_config.deployment_mode != "server_multi_user":
+            raise ServiceError("not_found")
+
+    def _clear_session_cookie(response: Response, request: Request) -> None:
+        response.delete_cookie(
+            SESSION_COOKIE_NAME,
+            path="/",
+            httponly=True,
+            secure=(
+                True
+                if runtime_config.deployment_mode == "server_multi_user"
+                else (
+                    urlsplit(runtime_config.public_origin).scheme == "https"
+                    if runtime_config.public_origin is not None
+                    else request.url.scheme == "https"
+                )
+            ),
+            samesite="lax",
+        )
+
+    def _auth_rate_limit(request: Request, username: object = None) -> None:
+        client = _trusted_client_ip(request, runtime_config) or "unknown"
+        _enforce_rate_limit(request, "auth_ip", client)
+        if isinstance(username, str) and username.strip():
+            _enforce_rate_limit(request, "auth_account", username.strip().casefold())
+
+    async def auth_bootstrap(request: Request) -> Response:
+        del request
+        if runtime_config.deployment_mode == "server_multi_user":
+            body: dict[str, Any] = {
+                "mode": "server_multi_user",
+                "registration_open": runtime_config.allow_remote_registration,
+                "auth_methods": ["password"],
+                "password_policy": {"min_length": 8, "max_bytes": 128},
+                "recovery_code_supported": True,
+            }
+        else:
+            owner_initialized = True
+            try:
+                runtime_services.identity.get_local_owner()
+            except ServiceError as error:
+                if error.code != "local_owner_not_initialized":
+                    raise
+                owner_initialized = False
+            body = {"mode": "local_single_user", "owner_initialized": owner_initialized}
+        return _json_response(body, headers={"Cache-Control": "no-store"})
+
+    async def password_register(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        data = await _payload(request)
+        _only_keys(data, {"username", "password", "display_name"})
+        username = _required_string(data, "username")
+        password = _required_string(data, "password")
+        _auth_rate_limit(request, username)
+        display_name = data.get("display_name")
+        if display_name is not None and not isinstance(display_name, str):
+            raise ServiceError("invalid_arguments")
+        user, token, recovery_code = runtime_services.identity.register_with_password(
+            username, password, display_name
+        )
+        return _session_response(
+            request,
+            {"user": _json_value(user), "recovery_code": recovery_code},
+            token,
+            config=runtime_config,
+            status_code=201,
+            max_age=7 * 24 * 60 * 60,
+        )
+
+    async def password_login(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        data = await _payload(request)
+        _only_keys(data, {"username", "password"})
+        username = _required_string(data, "username")
+        password = _required_string(data, "password")
+        _auth_rate_limit(request, username)
+        token = runtime_services.identity.login_with_password(username, password)
+        user = await runtime_services.users.get_me(
+            runtime_services.identity.context_from_session(token)
+        )
+        return _session_response(
+            request,
+            {"authenticated": True, "user": _json_value(user)},
+            token,
+            config=runtime_config,
+            max_age=7 * 24 * 60 * 60,
+        )
+
+    async def password_change(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        context = _context(request, runtime_services)
+        data = await _payload(request)
+        _only_keys(data, {"current_password", "new_password"})
+        runtime_services.identity.change_password(
+            context,
+            _required_string(data, "current_password"),
+            _required_string(data, "new_password"),
+        )
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+    async def password_recover(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        data = await _payload(request)
+        _only_keys(data, {"username", "recovery_code", "new_password"})
+        username = _required_string(data, "username")
+        _auth_rate_limit(request, username)
+        new_recovery_code = runtime_services.identity.recover_with_password(
+            username,
+            _required_string(data, "recovery_code"),
+            _required_string(data, "new_password"),
+        )
+        response = _json_response(
+            {"recovery_code": new_recovery_code},
+            headers={"Cache-Control": "no-store"},
+        )
+        _clear_session_cookie(response, request)
+        return response
+
+    async def password_logout_all(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        context = _context(request, runtime_services)
+        runtime_services.identity.logout_all_sessions(context)
+        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+        _clear_session_cookie(response, request)
+        return response
+
+    async def personal_tmdb(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        context = _context(request, runtime_services)
+        if (
+            context.delegation_ref
+            or context.principal_kind != "user"
+            or context.authorization_subject_ref != context.principal_id
+        ):
+            raise ServiceError("permission_denied")
+        store = runtime_services.source_credentials
+        if not runtime_config.tmdb_read_allowed or store is None:
+            raise ServiceError("feature_disabled")
+        key = "tmdb." + context.principal_id
+        if request.method == "PUT":
+            data = await _payload(request)
+            _only_keys(data, {"token"})
+            token = _required_string(data, "token").strip()
+            if (
+                not token
+                or len(token) > 4096
+                or not token.isascii()
+                or not token.isprintable()
+                or " " in token
+            ):
+                raise ServiceError("invalid_arguments")
+            await asyncio.to_thread(store.save, key, token)
+        elif request.method == "DELETE":
+            await asyncio.to_thread(store.delete, key)
+        return _json_response(
+            {"configured": await asyncio.to_thread(store.configured, key)},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    async def managed_trial_status(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        context = _context(request, runtime_services)
+        service = runtime_services.trial
+        if service is None:
+            raise ServiceError("not_found")
+        payload = await asyncio.to_thread(service.status, context.principal_id)
+        return _json_response(payload, headers={"Cache-Control": "no-store"})
+
+    async def managed_trial_redeem(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        context = _context(request, runtime_services)
+        service = runtime_services.trial
+        if service is None or not runtime_config.trial_enabled:
+            raise ServiceError("trial_service_disabled")
+        _enforce_rate_limit(request, "trial_redeem", context.principal_id)
+        data = await _payload(request)
+        _only_keys(data, {"code"})
+        code = _required_string(data, "code")
+        payload = await asyncio.to_thread(service.redeem, context.principal_id, code)
+        return _json_response(payload, headers={"Cache-Control": "no-store"})
+
+    async def account_delete(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        context = _context(request, runtime_services)
+        data = await _payload(request)
+        _only_keys(data, {"current_password"})
+        current_password = _required_string(data, "current_password")
+        actor_owner = context.authorization_subject_ref or context.principal_id
+        await asyncio.to_thread(runtime_services.identity.delete_account, context, current_password)
+        if runtime_services.attachments is not None:
+            try:
+                runtime_services.attachments.purge_owner(
+                    AttachmentOwner(owner_ref=actor_owner, tenant_id=context.tenant_id)
+                )
+            except Exception:
+                _logger.warning("account attachment purge failed", exc_info=True)
+        if agent_composition is not None:
+            try:
+                from harness_application.identity import AuthenticatedIdentity
+                from harness_core.contracts.execution import TERMINAL_RUN_STATUSES
+                from otakuneko_backend.retention_cleanup import purge_session_storage
+
+                actor = AuthenticatedIdentity(
+                    principal_id=context.principal_id,
+                    principal_kind="user",
+                    tenant_id=context.tenant_id,
+                    roles=frozenset(),
+                    scopes=context.scopes,
+                    capability_allowlist=frozenset(),
+                    policy_version="account-deletion",
+                )
+                # Best-effort cancel any active Runs for this user before erasing data.
+                for active in await agent_composition.sessions.list_active_runs(actor, limit=100):
+                    if (
+                        active.state is not None
+                        and active.state.status not in TERMINAL_RUN_STATUSES
+                    ):
+                        with suppress(Exception):
+                            await agent_composition.sessions.cancel_run(
+                                actor,
+                                active.run_id,
+                                session_id=active.session_id,
+                                command_id=f"account-delete-{active.run_id}",
+                                expected_state_version=active.state.state_version,
+                            )
+                        run_guard.release_run(active.run_id)
+                        if trial_disconnect_watcher is not None:
+                            trial_disconnect_watcher.unregister(active.run_id)
+                for session in await agent_composition.sessions.list_sessions(actor):
+                    try:
+                        await purge_session_storage(
+                            tenant_id=context.tenant_id,
+                            principal_id=context.principal_id,
+                            session_id=session.session_id,
+                            sessions=agent_composition.sessions,
+                            journal=agent_composition.journal,
+                            catalog_store=getattr(agent_composition, "catalog_store", None),
+                            assist_store=getattr(request.app.state, "assist_store", None),
+                            business_database=runtime_services.repositories.database,
+                            attachments=runtime_services.attachments,
+                        )
+                    except Exception:
+                        _logger.warning(
+                            "account session cleanup deferred for %s", session.session_id
+                        )
+                active_assist = getattr(request.app.state, "assist_store", None)
+                if active_assist is not None and hasattr(active_assist, "purge_owner"):
+                    with suppress(Exception):
+                        await active_assist.purge_owner(
+                            tenant_id=context.tenant_id,
+                            principal_id=context.principal_id,
+                        )
+            except Exception:
+                _logger.warning("account harness cleanup failed", exc_info=True)
+        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+        _clear_session_cookie(response, request)
+        return response
+
     async def external_session(request: Request) -> Response:
         _require_secure_credential_channel(request, runtime_config)
         _require_same_origin(request, runtime_config)
@@ -2159,17 +2671,7 @@ def create_app(
         context = _context(request, runtime_services)
         runtime_services.identity.revoke_session(context)
         response = Response(status_code=204, headers={"Cache-Control": "no-store"})
-        response.delete_cookie(
-            SESSION_COOKIE_NAME,
-            path="/",
-            httponly=True,
-            secure=(
-                urlsplit(runtime_config.public_origin).scheme == "https"
-                if runtime_config.public_origin is not None
-                else request.url.scheme == "https"
-            ),
-            samesite="lax",
-        )
+        _clear_session_cookie(response, request)
         return response
 
     async def me(request: Request) -> Response:
@@ -2177,17 +2679,33 @@ def create_app(
         return _json_response(user)
 
     async def ready(request: Request) -> Response:
-        del request
+        if request.app.state.drain_gate.draining:
+            return _json_response(
+                {"error": {"code": "service_draining"}},
+                status_code=503,
+                headers={"Retry-After": "20", "Cache-Control": "no-store"},
+            )
         with runtime_services.repositories.transaction() as tx:
             tx.execute("SELECT 1").fetchone()
-        return _json_response(
-            {
-                "local": {"status": "ready", "database_backend": runtime_config.database_backend},
-                "external_source_configuration": {
-                    "bangumi": "enabled" if runtime_config.bangumi_enabled else "disabled"
-                },
-            }
-        )
+        if _reverse_proxy_is_trusted(request, runtime_config):
+            # Cloud probes must never report a fallback SQLite deployment as ready.
+            if runtime_config.database_backend != "postgresql":
+                return _json_response({"status": "unavailable"}, status_code=503)
+            return _json_response({"status": "ok"}, headers={"Cache-Control": "no-store"})
+        body: dict[str, Any] = {
+            "local": {"status": "ready", "database_backend": runtime_config.database_backend},
+            "external_source_configuration": {
+                "bangumi": "enabled" if runtime_config.bangumi_enabled else "disabled"
+            },
+        }
+        pool_metrics = getattr(runtime_services.repositories.database, "pool_metrics", None)
+        if callable(pool_metrics):
+            body["local"]["postgres_pool"] = pool_metrics()
+        harness_pool_obj = getattr(agent_composition, "harness_pool", None)
+        harness_metrics = getattr(harness_pool_obj, "pool_metrics", None)
+        if callable(harness_metrics):
+            body["local"]["harness_postgres_pool"] = harness_metrics()
+        return _json_response(body)
 
     async def oauth_start(request: Request) -> Response:
         context = _context(request, runtime_services)
@@ -3090,8 +3608,10 @@ def create_app(
                 **_personal_learning_status(
                     runtime_services,
                     context,
+                    deployment_disabled=not runtime_config.personal_background_learning_enabled,
                     background_runtime_available=bool(
-                        agent_composition is not None
+                        runtime_config.personal_background_learning_enabled
+                        and agent_composition is not None
                         and agent_composition.background_runtime_available
                     ),
                     background_model_authorized=bool(
@@ -3238,6 +3758,15 @@ def create_app(
             isinstance(key, str) and isinstance(value, bool) for key, value in changes.items()
         ):
             raise ServiceError("invalid_arguments")
+        if not runtime_config.personal_background_learning_enabled and any(
+            changes.get(field) is True
+            for field in (
+                "incremental_enabled",
+                "dreaming_enabled",
+                "external_sources_enabled",
+            )
+        ):
+            raise ServiceError("feature_disabled")
         informed = data.get("informed", False)
         if not isinstance(informed, bool):
             raise ServiceError("invalid_arguments")
@@ -3334,6 +3863,7 @@ def create_app(
                 **_personal_learning_status(
                     runtime_services,
                     context,
+                    deployment_disabled=not runtime_config.personal_background_learning_enabled,
                     background_runtime_available=bool(
                         agent_composition is not None
                         and agent_composition.background_runtime_available
@@ -3935,8 +4465,17 @@ def create_app(
             methods=["GET"],
         ),
         Route("/readyz", ready, methods=["GET"]),
+        Route("/api/v2/auth/bootstrap", auth_bootstrap, methods=["GET"]),
         Route("/api/v2/auth/setup", local_setup, methods=["POST"]),
         Route("/api/v2/auth/sessions/local", local_session, methods=["POST"]),
+        Route("/api/v2/auth/register", password_register, methods=["POST"]),
+        Route("/api/v2/auth/login", password_login, methods=["POST"]),
+        Route("/api/v2/auth/password/change", password_change, methods=["POST"]),
+        Route("/api/v2/auth/password/recover", password_recover, methods=["POST"]),
+        Route("/api/v2/auth/sessions", password_logout_all, methods=["DELETE"]),
+        Route("/api/v2/trial/status", managed_trial_status, methods=["GET"]),
+        Route("/api/v2/trial/redeem", managed_trial_redeem, methods=["POST"]),
+        Route("/api/v2/account", account_delete, methods=["DELETE"]),
         Route("/api/v2/auth/sessions", external_session, methods=["POST"]),
         Route("/api/v2/auth/session", logout, methods=["DELETE"]),
         Route("/api/v2/auth/bangumi/start", oauth_start, methods=["POST"]),
@@ -3956,6 +4495,7 @@ def create_app(
             bangumi_subject_detail,
             methods=["GET"],
         ),
+        Route("/api/v2/tmdb/credential", personal_tmdb, methods=["GET", "PUT", "DELETE"]),
         Route("/api/v2/tmdb/search", tmdb_search, methods=["GET"]),
         Route(
             "/api/v2/tmdb/discover",
@@ -4201,11 +4741,48 @@ def create_app(
             lambda context: _data_sources_access(context, runtime_services),
         )
 
+    def _deployment_capabilities() -> dict[str, object]:
+        trial_service = runtime_services.trial
+        trial_available = bool(
+            runtime_config.deployment_mode == "server_multi_user"
+            and runtime_config.trial_enabled
+            and trial_service is not None
+        )
+        trial_paused = False
+        if trial_available and trial_service is not None:
+            try:
+                trial_paused = bool(trial_service.is_paused())
+            except Exception:
+                trial_paused = True
+        return {
+            "deployment_mode": runtime_config.deployment_mode,
+            "personal_tmdb": runtime_config.deployment_mode == "server_multi_user"
+            and runtime_config.tmdb_read_allowed
+            and runtime_services.source_credentials is not None,
+            "trial_model": {
+                "available": trial_available,
+                "paused": trial_paused,
+            },
+            "bangumi_sync": {"available": bool(runtime_config.bangumi_enabled)},
+            "personal_background_learning": {
+                "available": bool(runtime_config.personal_background_learning_enabled)
+            },
+            "mcp_dynamic_registration": {
+                "available": bool(runtime_config.mcp_dynamic_registration_enabled)
+            },
+            "web_retrieval": {
+                "available": runtime_config.web_retrieval_allowed,
+                "billing_mode": "user_self_billed",
+            },
+            "conversation_retention_days": int(runtime_config.conversation_retention_days),
+        }
+
     routes.extend(
         create_feature_routes(
             features,
             access_policy=access_policy,
             context_factory=lambda request: _optional_context(request, runtime_services),
+            deployment_capabilities=_deployment_capabilities,
         )
     )
     internal_routes, internal_http_client = _build_internal_routes(runtime_config, runtime_services)
@@ -4238,6 +4815,9 @@ def create_app(
                 attachment_references_enabled=runtime_services.attachments is not None,
                 debug_capture_enabled=agent_debug_capture_enabled,
                 genui_enabled=runtime_config.genui_enabled,
+                trial_service=runtime_services.trial,
+                run_guard=run_guard,
+                trial_disconnect_watcher=trial_disconnect_watcher,
                 unavailable_code=agent_unavailable_code,
                 web_retrieval_authorizer=make_web_retrieval_authorizer(
                     runtime_config, runtime_services.web_retrieval_deployments
@@ -4276,6 +4856,7 @@ def create_app(
                 purposes=ASSIST_PURPOSES,
                 sources=assist_sources,
                 unavailable_code=agent_unavailable_code,
+                trial_service=runtime_services.trial,
             )
         )
 
@@ -4287,10 +4868,12 @@ def create_app(
         # invocation's SQLite handles from a different thread would fail.
         composition: BrowserAgentComposition | None = None
         assist_store: Any | None = None
+        harness_pool: Any | None = None
         assist_authorizations: Any | None = None
         assist_services: Any | None = None
         mcp_refresh_task: asyncio.Task[None] | None = None
         personal_learning_task: asyncio.Task[None] | None = None
+        retention_cleanup_task: asyncio.Task[None] | None = None
         try:
             runtime_services.archive_datasets.load_active()
             await runtime_services.archive_datasets.recover()
@@ -4316,10 +4899,28 @@ def create_app(
                     if assist_route_factory is not None
                     else None
                 )
-                if assist_path is not None:
+                use_pg_harness = runtime_config.harness_db_backend == "postgresql"
+                harness_dsn = (
+                    runtime_config.harness_postgres_dsn or runtime_config.postgres_dsn
+                    if use_pg_harness
+                    else None
+                )
+                if use_pg_harness and harness_dsn:
+                    from harness_adapters.state.postgres_pool import HarnessPostgresPool
+
+                    harness_pool = HarnessPostgresPool(
+                        harness_dsn,
+                        min_connections=runtime_config.pg_harness_pool_min,
+                        max_connections=runtime_config.pg_harness_pool_max,
+                        pool_timeout_seconds=runtime_config.pg_pool_timeout_seconds,
+                        statement_timeout_ms=runtime_config.pg_statement_timeout_ms,
+                        idle_transaction_timeout_ms=runtime_config.pg_idle_transaction_timeout_ms,
+                    )
+                if assist_route_factory is not None and (
+                    (use_pg_harness and harness_pool is not None) or assist_path is not None
+                ):
                     from harness_application.assist import AssistInferenceService
                     from otakuneko_backend.agent_assist_api import AssistServices
-                    from otakuneko_backend.assist_store import AssistStore
                     from otakuneko_backend.assist_tasks import (
                         AssistTaskAuthorizations,
                         AssistTaskContextFactory,
@@ -4328,7 +4929,16 @@ def create_app(
                         AssistTaskService,
                     )
 
-                    assist_store = AssistStore(assist_path)
+                    if use_pg_harness and harness_pool is not None:
+                        from otakuneko_backend.postgres_assist_store import PostgresAssistStore
+
+                        assist_store = PostgresAssistStore(harness_pool)
+                    else:
+                        from otakuneko_backend.assist_store import AssistStore
+
+                        assert assist_path is not None
+                        assist_store = AssistStore(assist_path)
+                    _app.state.assist_store = assist_store
                     assist_authorizations = AssistTaskAuthorizations()
                     assist_task_context_factory = AssistTaskContextFactory(
                         store=assist_store, authorizations=assist_authorizations
@@ -4378,6 +4988,8 @@ def create_app(
                     ),
                     debug_capture_enabled=agent_debug_capture_enabled,
                     web_retrieval_deployments=runtime_services.web_retrieval_deployments,
+                    trial=runtime_services.trial,
+                    harness_pool=harness_pool,
                 )
                 agent_composition = composition
                 _app.state.agent_composition = composition
@@ -4412,7 +5024,55 @@ def create_app(
                     assist_state["services"] = assist_services
             if composition is not None:
                 await composition.startup()
-                if composition.background_runtime_available:
+                if trial_disconnect_watcher is not None:
+
+                    async def _cancel_disconnected_trial(
+                        actor: Any, session_id: str, run_id: str
+                    ) -> None:
+                        from harness_core.contracts.execution import TERMINAL_RUN_STATUSES
+
+                        view = await composition.sessions.get_run_view(actor, session_id, run_id)
+                        if (
+                            view.state is not None
+                            and view.state.status not in TERMINAL_RUN_STATUSES
+                        ):
+                            await composition.sessions.cancel_run(
+                                actor,
+                                run_id,
+                                session_id=session_id,
+                                command_id=f"trial-disconnect-{run_id}",
+                                expected_state_version=view.state.state_version,
+                            )
+                            run_guard.release_run(run_id)
+
+                    trial_disconnect_watcher.bind_cancel(_cancel_disconnected_trial)
+                if runtime_config.conversation_retention_days > 0:
+                    from otakuneko_backend.retention_cleanup import SessionRetentionCleaner
+
+                    cleaner = SessionRetentionCleaner(
+                        retention_days=runtime_config.conversation_retention_days,
+                        sessions=composition.sessions,
+                        transcript=composition.transcript,
+                        journal=composition.journal,
+                        catalog_store=getattr(composition, "catalog_store", None),
+                        assist_store=assist_store,
+                        business_database=runtime_services.repositories.database,
+                        attachments=runtime_services.attachments,
+                    )
+
+                    async def _retention_loop() -> None:
+                        while True:
+                            with suppress(Exception):
+                                await cleaner.run_once()
+                            await asyncio.sleep(3600.0)
+
+                    retention_cleanup_task = asyncio.create_task(
+                        _retention_loop(), name="cloud-session-retention-cleaner"
+                    )
+                if (
+                    runtime_config.personal_background_learning_enabled
+                    and composition.background_runtime_available
+                ):
                     personal_learning_task = asyncio.create_task(
                         _serve_personal_incremental(
                             composition=composition,
@@ -4435,6 +5095,12 @@ def create_app(
         finally:
             assist_state.pop("services", None)
             assist_services = None
+            if retention_cleanup_task is not None:
+                retention_cleanup_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await retention_cleanup_task
+            if trial_disconnect_watcher is not None:
+                await trial_disconnect_watcher.aclose()
             if personal_learning_task is not None:
                 personal_learning_task.cancel()
                 with suppress(asyncio.CancelledError):
@@ -4454,6 +5120,11 @@ def create_app(
                 await composition.aclose()
             if assist_store is not None:
                 assist_store.close()
+            if harness_pool is not None:
+                harness_pool.close()
+            close_database = getattr(runtime_services.repositories.database, "close", None)
+            if callable(close_database):
+                close_database()
 
     def build_personal_memory_client(sessions: SessionService) -> Any:
         """Compose Personal reads over the business database and owned Session API."""
@@ -4922,6 +5593,7 @@ def create_app(
         lifespan=lifespan,
         middleware=[
             Middleware(_SafeErrorMiddleware),
+            Middleware(_DrainAdmissionMiddleware, drain_gate=runtime_drain_gate),
             Middleware(
                 _TrustedHostMiddleware,
                 configured_host=runtime_config.http_host,
@@ -4938,8 +5610,11 @@ def create_app(
         },
     )
     app.state.backend_config = runtime_config
+    app.state.drain_gate = runtime_drain_gate
     app.state.backend_services = runtime_services
     app.state.instance_id = instance_id
+    app.state.rate_limiter = rate_limiter
+    app.state.run_guard = run_guard
     app.state.features = features
     app.state.agent_sessions = selected_agent_sessions
     app.state.agent_composition = agent_composition
@@ -5080,6 +5755,28 @@ def main() -> None:
             ),
             Path(__file__).resolve().parents[1],
         )
+        return
+
+    if getattr(config, "deployment_mode", "local_single_user") == "server_multi_user":
+        drain_seconds = float(os.environ.get("OTAKUNEKO_SHUTDOWN_DRAIN_SECONDS", "20"))
+        if drain_seconds < 0:
+            raise ValueError("OTAKUNEKO_SHUTDOWN_DRAIN_SECONDS must be non-negative")
+        drain_gate = DrainGate()
+        app = create_app(config=config, drain_gate=drain_gate)
+        server = DrainAwareServer(
+            uvicorn.Config(
+                app,
+                host=config.http_host,
+                port=config.http_port,
+                ssl_certfile=certfile,
+                ssl_keyfile=keyfile,
+                access_log=False,
+                timeout_graceful_shutdown=int(drain_seconds) + 25,
+            ),
+            drain_gate=drain_gate,
+            drain_seconds=drain_seconds,
+        )
+        server.run()
         return
 
     uvicorn.run(

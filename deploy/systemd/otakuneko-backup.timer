@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily OtakuNeko Cloud backup (03:30 UTC)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+AccuracySec=1min
+Unit=otakuneko-backup.service
+
+[Install]
+WantedBy=timers.target

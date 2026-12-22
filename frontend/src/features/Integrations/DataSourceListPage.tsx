@@ -12,6 +12,7 @@ import {
   ConsolePageHeader,
   ConsoleScrollPage,
 } from "@/features/AIConsole/ConsolePage";
+import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContextBanner";
 import { providerService, type ProviderView } from "@/services/v2/providers";
 import {
   providerErrorMessage,
@@ -144,6 +145,8 @@ export function DataSourceListPage() {
         title="数据源"
         subtitle="管理作品检索、个人收藏及外部数据连接。"
       />
+
+      <OnboardingContextBanner slot="bangumi-sources" />
 
       <div className="flex flex-col gap-3">
         {loading ? (
