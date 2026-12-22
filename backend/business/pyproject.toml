@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "OtakuNeko business services and infrastructure"
 requires-python = ">=3.12"
 dependencies = [
+    "argon2-cffi>=23.1,<26",
     "cryptography>=43,<51",
     "httpx>=0.27,<1",
     "starlette>=0.46,<1",
@@ -18,10 +19,11 @@ dependencies = [
 [project.scripts]
 otakuneko-backend = "otakuneko_backend.http_api:main"
 otakuneko-mcp = "otakuneko_backend.mcp.server:main"
+otakuneko-trial-admin = "otakuneko_backend.trial_admin:main"
 
 [project.optional-dependencies]
 mcp = ["mcp==2.3.0"]
-postgresql = ["psycopg[binary]>=3.2,<4"]
+postgresql = ["psycopg[binary,pool]>=3.2,<4"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "../src/otakuneko_services" = "otakuneko_services"

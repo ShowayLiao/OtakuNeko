@@ -10,14 +10,21 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "OtakuNeko Rebuild" }]
-dependencies = ["httpx>=0.27,<1", "tzdata>=2024.1"]
+dependencies = [
+    "argon2-cffi>=23.1,<26",
+    "httpx>=0.27,<1",
+    "tzdata>=2024.1",
+]
 
 [project.scripts]
 harness-host = "harness_host.cli:main"
+otakuneko-trial-admin = "otakuneko_backend.trial_admin:main"
 
 [project.optional-dependencies]
 business-mcp = ["httpx2==2.16.0", "mcp==2.3.0"]
-postgresql = ["psycopg[binary]>=3.2,<4"]
+postgresql = [
+    "psycopg[binary,pool]>=3.2,<4",
+]
 
 [dependency-groups]
 dev = [
