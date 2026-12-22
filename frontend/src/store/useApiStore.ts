@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
+import {
+  getCloudCredentialScope,
+  isCloudIdentityMode,
+  setCloudCredentialScope,
+} from '@/services/agent/identity';
 
 // --- 1. 定义配置结构 ---
 
@@ -140,6 +145,137 @@ export const DEFAULT_PROVIDER_CONFIG: ApiStoreState['config'] = {
 
 // --- 3. 创建 Store ---
 
+/** Local mode keeps the legacy shared localStorage bucket. */
+export const API_KEYS_STORAGE_KEY = 'lobe-api-keys-storage';
+
+function freshDefaultProviderConfig(): ApiStoreState['config'] {
+  return JSON.parse(JSON.stringify(DEFAULT_PROVIDER_CONFIG)) as ApiStoreState['config'];
+}
+
+/**
+ * Local mode persists provider credentials in localStorage exactly as before.
+ * Cloud mode uses tab-scoped sessionStorage keyed by the signed-in user_id so
+ * another account (or another tab's account) never shares BYOK credentials.
+ */
+function currentApiKeyStorage(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return isCloudIdentityMode() ? window.sessionStorage : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function currentApiKeyStorageKey(name: string): string | null {
+  if (!isCloudIdentityMode()) return name;
+  const scope = getCloudCredentialScope();
+  return scope ? `${name}:${scope}` : null;
+}
+
+function removeLocalApiKeys(name: string = API_KEYS_STORAGE_KEY): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(name);
+  } catch {
+    // Storage may be unavailable (private mode); memory is still cleared.
+  }
+}
+
+function removePersistedApiKeys(name: string = API_KEYS_STORAGE_KEY): void {
+  if (typeof window === 'undefined') return;
+  removeLocalApiKeys(name);
+  try {
+    const session = window.sessionStorage;
+    session.removeItem(name);
+    for (let index = session.length - 1; index >= 0; index -= 1) {
+      const key = session.key(index);
+      if (key?.startsWith(`${name}:`)) session.removeItem(key);
+    }
+  } catch {
+    // Ignore unavailable sessionStorage.
+  }
+}
+
+const persistedApiStorage: PersistStorage<ApiStoreState> = {
+  getItem: (name) => {
+    const storage = currentApiKeyStorage();
+    const key = currentApiKeyStorageKey(name);
+    if (!storage || !key) return null;
+    try {
+      const raw = storage.getItem(key);
+      return raw === null ? null : (JSON.parse(raw) as StorageValue<ApiStoreState>);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    const storage = currentApiKeyStorage();
+    const key = currentApiKeyStorageKey(name);
+    // No confirmed Cloud identity yet: never spill credentials into shared storage.
+    if (!storage || !key) return;
+    try {
+      storage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Quota/privacy failures keep the in-memory configuration only.
+    }
+  },
+  removeItem: (name) => removePersistedApiKeys(name),
+};
+
+/**
+ * Cloud mode just became known: remove any legacy/shared credential store and
+ * reset memory. The signed-in user's tab-scoped bucket is adopted after `/me`.
+ */
+export function enterCloudModelCredentialMode(): void {
+  setCloudCredentialScope(null);
+  useApiStore.setState({ config: freshDefaultProviderConfig() });
+  // Only the shared local bucket is dropped here; tab-scoped Cloud buckets
+  // stay for the confirmed user adoption (other users are pruned there).
+  removeLocalApiKeys();
+}
+
+/**
+ * Bind cloud BYOK persistence to the confirmed user_id. Switching scope drops
+ * every other Cloud user's tab-scoped bucket before restoring this user's own
+ * still-open-tab settings.
+ */
+export async function activateCloudModelCredentials(userId: string): Promise<void> {
+  if (!isCloudIdentityMode()) return;
+  if (getCloudCredentialScope() === userId) return;
+  setCloudCredentialScope(null);
+  useApiStore.setState({ config: freshDefaultProviderConfig() });
+  if (typeof window !== 'undefined') {
+    try {
+      const session = window.sessionStorage;
+      const ownKey = `${API_KEYS_STORAGE_KEY}:${userId}`;
+      for (let index = session.length - 1; index >= 0; index -= 1) {
+        const key = session.key(index);
+        if (
+          key !== null &&
+          (key === API_KEYS_STORAGE_KEY || key.startsWith(`${API_KEYS_STORAGE_KEY}:`)) &&
+          key !== ownKey
+        ) {
+          session.removeItem(key);
+        }
+      }
+    } catch {
+      // Ignore unavailable sessionStorage.
+    }
+  }
+  setCloudCredentialScope(userId);
+  await Promise.resolve(useApiStore.persist.rehydrate());
+}
+
+/**
+ * Explicit logout, auth expiry and Cloud identity changes must make BYOK
+ * credentials unreachable for the next account, even if logout networking fails.
+ */
+export function clearCloudModelCredentials(): void {
+  setCloudCredentialScope(null);
+  useApiStore.setState({ config: freshDefaultProviderConfig() });
+  removePersistedApiKeys();
+}
+
 export const useApiStore = create<ApiStoreState>()(
   persist(
     (set, get) => ({
@@ -161,12 +297,12 @@ export const useApiStore = create<ApiStoreState>()(
       },
 
       clearAllKeys: () => {
-        set({ config: DEFAULT_PROVIDER_CONFIG });
+        set({ config: freshDefaultProviderConfig() });
       }
     }),
     {
-      name: 'lobe-api-keys-storage', // LocalStorage 中的 Key 名称
-      storage: createJSONStorage(() => localStorage),
+      name: API_KEYS_STORAGE_KEY,
+      storage: persistedApiStorage,
       version: 1, // 版本控制，方便后续迁移数据
     }
   )

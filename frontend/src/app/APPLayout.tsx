@@ -58,8 +58,32 @@ export const APPLayout = ({
   useEffect(() => {
     const connection = useConnectionStore.getState();
     connection.start();
-    void useAuthStore.getState().ensureLoaded();
-    void useFeatureStore.getState().load();
+    let disposed = false;
+    // Identity mode comes from `/auth/bootstrap` inside ensureLoaded before
+    // `/me` or any capability snapshot endpoint is requested.
+    const initialize = async () => {
+      try {
+        await useAuthStore.getState().ensureLoaded();
+      } catch {
+        // Auth store publishes its own error state; only a confirmed mode proceeds.
+      }
+      // Never call capability endpoints before `/auth/bootstrap` confirmed the mode.
+      if (!disposed && useAuthStore.getState().identityMode !== null) {
+        await useFeatureStore.getState().load();
+      }
+    };
+    void initialize();
+
+    const refreshAfterReconnect = async () => {
+      try {
+        await useAuthStore.getState().refresh();
+      } catch {
+        // Auth store publishes its own error state; only a confirmed mode refreshes capabilities.
+      }
+      if (!disposed && useAuthStore.getState().identityMode !== null) {
+        await useFeatureStore.getState().refresh();
+      }
+    };
 
     const unsubscribeConnection = useConnectionStore.subscribe((state, previous) => {
       if (state.eventSeq === previous.eventSeq) return;
@@ -73,10 +97,10 @@ export const APPLayout = ({
         case "backend_changed":
         case "backend_restarted":
           // 实例变化/地址切换由快照键自动隔离，refresh 不会继承旧后端结果。
-          void useFeatureStore.getState().refresh();
           // 连接恢复后重新确认身份：后端短暂不可用时 /me 失败留下的 error 状态
           // 不能一直卡住功能页（refresh 会复用进行中的请求，不会重复发）。
-          void useAuthStore.getState().refresh();
+          // Identity is re-confirmed before refreshing capability snapshots.
+          void refreshAfterReconnect();
           break;
         default:
           break;
@@ -97,6 +121,7 @@ export const APPLayout = ({
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
 
     return () => {
+      disposed = true;
       window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
       unsubscribeAuth();
       unsubscribeConnection();

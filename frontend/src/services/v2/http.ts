@@ -60,6 +60,8 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly currentRevision: number | null;
+  /** Parsed Retry-After delay in seconds, when the server supplied one. */
+  readonly retryAfterSeconds: number | null;
   /**
    * Extra safe fields from the `error` object, e.g. `invocation_id` on
    * `idempotency_in_progress`. Never contains credentials or provider payloads.
@@ -72,6 +74,7 @@ export class ApiError extends Error {
     requestLabel: string,
     currentRevision: number | null = null,
     details: Readonly<Record<string, unknown>> | null = null,
+    retryAfterSeconds: number | null = null,
   ) {
     super(`${requestLabel} failed with ${status} ${code}`);
     this.name = "ApiError";
@@ -79,7 +82,20 @@ export class ApiError extends Error {
     this.code = code;
     this.currentRevision = currentRevision;
     this.details = details;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+function parseRetryAfter(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isSafeInteger(seconds) ? seconds : null;
+  }
+  const retryAt = Date.parse(trimmed);
+  if (Number.isNaN(retryAt)) return null;
+  return Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
 }
 
 export function newIdempotencyKey(): string {
@@ -150,7 +166,8 @@ async function parseError(
   } catch {
     // Non-JSON error body (proxy/gateway): keep the generic code.
   }
-  return new ApiError(status, code, requestLabel, currentRevision, details);
+  const retryAfter = parseRetryAfter(response.headers?.get?.("Retry-After"));
+  return new ApiError(status, code, requestLabel, currentRevision, details, retryAfter);
 }
 
 /**

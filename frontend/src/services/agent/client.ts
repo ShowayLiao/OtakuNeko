@@ -1,4 +1,9 @@
-import { ApiError, request, type RequestOptions } from "@/services/v2/http";
+import {
+  ApiError,
+  UNAUTHORIZED_EVENT,
+  request,
+  type RequestOptions,
+} from "@/services/v2/http";
 import type { ReasoningSelection } from "@/store/useChatModelStore";
 import { parseSSEStream } from "./sse";
 
@@ -738,6 +743,11 @@ async function eventStreamError(
     }
   } catch {
     // Keep a generic code for non-JSON gateway failures.
+  }
+  if (response.status === 401 && typeof window !== "undefined") {
+    // Direct SSE fetches bypass `request()`; publish the same session-expiry
+    // signal so the app can confirm the 401 and isolate the old identity.
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
   }
   return new ApiError(response.status, code, label);
 }

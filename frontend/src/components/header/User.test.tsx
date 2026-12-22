@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  bootstrap: vi.fn(),
   me: vi.fn(),
   logout: vi.fn(),
   getStats: vi.fn(),
@@ -49,7 +50,7 @@ vi.mock("@lobehub/ui", async () => {
 });
 
 vi.mock("@/services/v2/auth", () => ({
-  authService: { me: mocks.me, logout: mocks.logout },
+  authService: { bootstrap: mocks.bootstrap, me: mocks.me, logout: mocks.logout },
 }));
 
 vi.mock("@/services/dashboard", () => ({
@@ -72,6 +73,7 @@ describe("User identity changes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.loginModalProps.current = undefined;
+    mocks.bootstrap.mockResolvedValue({ mode: "local_single_user", owner_initialized: true });
     mocks.me.mockResolvedValue({
       user_id: "user-1",
       tenant_id: "tenant-1",

@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ me: vi.fn(), logout: vi.fn() }));
+const mocks = vi.hoisted(() => ({ bootstrap: vi.fn(), me: vi.fn(), logout: vi.fn() }));
 
 vi.mock("@/services/v2/auth", () => ({
-  authService: { me: mocks.me, logout: mocks.logout },
+  authService: { bootstrap: mocks.bootstrap, me: mocks.me, logout: mocks.logout },
 }));
 
 import { ApiError } from "@/services/v2/http";
-import { IDENTITY_CHANGED_EVENT } from "@/services/agent/identity";
+import { IDENTITY_CHANGED_EVENT, setIdentityMode } from "@/services/agent/identity";
+import {
+  API_KEYS_STORAGE_KEY,
+  DEFAULT_PROVIDER_CONFIG,
+  useApiStore,
+} from "@/store/useApiStore";
 import { useAuthStore } from "./useAuthStore";
 
 const user = {
@@ -15,6 +20,16 @@ const user = {
   tenant_id: "tenant-1",
   display_name: "Tester",
   status: "active",
+};
+
+const localBootstrap = { mode: "local_single_user" as const, owner_initialized: true };
+
+const cloudBootstrap = {
+  mode: "server_multi_user" as const,
+  registration_open: true,
+  auth_methods: ["password"],
+  password_policy: { min_length: 8, max_bytes: 128 },
+  recovery_code_supported: true,
 };
 
 const seedAuthenticated = () => {
@@ -33,9 +48,22 @@ const countIdentityEvents = (listener: () => void) => {
 
 describe("useAuthStore", () => {
   beforeEach(() => {
+    mocks.bootstrap.mockReset();
     mocks.me.mockReset();
     mocks.logout.mockReset();
-    useAuthStore.setState({ status: "idle", user: null, identityEpoch: 0, error: null });
+    mocks.bootstrap.mockResolvedValue(localBootstrap);
+    setIdentityMode(null);
+    useAuthStore.setState({
+      status: "idle",
+      user: null,
+      identityMode: null,
+      bootstrap: null,
+      identityEpoch: 0,
+      error: null,
+    });
+    useApiStore.setState({ config: JSON.parse(JSON.stringify(DEFAULT_PROVIDER_CONFIG)) });
+    window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   it("establishes the initial identity without announcing a change", async () => {
@@ -176,7 +204,7 @@ describe("useAuthStore", () => {
 
     const first = useAuthStore.getState().handleUnauthorized();
     const second = useAuthStore.getState().handleUnauthorized();
-    expect(mocks.me).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(mocks.me).toHaveBeenCalledTimes(1));
 
     resolveMe?.(user);
     await Promise.all([first, second]);
@@ -228,5 +256,218 @@ describe("useAuthStore", () => {
     expect(state.status).toBe("authenticated");
     expect(state.user).toEqual(user);
     expect(state.identityEpoch).toBe(2);
+  });
+});
+
+describe("useAuthStore Cloud BYOK isolation", () => {
+  beforeEach(() => {
+    mocks.bootstrap.mockReset();
+    mocks.me.mockReset();
+    mocks.logout.mockReset();
+    mocks.bootstrap.mockResolvedValue(localBootstrap);
+    setIdentityMode(null);
+    useAuthStore.setState({
+      status: "idle",
+      user: null,
+      identityMode: null,
+      bootstrap: null,
+      identityEpoch: 0,
+      error: null,
+    });
+    useApiStore.setState({ config: JSON.parse(JSON.stringify(DEFAULT_PROVIDER_CONFIG)) });
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  const cloudStorageKey = (userId: string) => `${API_KEYS_STORAGE_KEY}:${userId}`;
+  const apiKeyStorageKeys = (storage: Storage) =>
+    Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
+      (key): key is string => key?.startsWith(API_KEYS_STORAGE_KEY) ?? false,
+    );
+  const cloudSignIn = async (account = user) => {
+    mocks.bootstrap.mockResolvedValue(cloudBootstrap);
+    mocks.me.mockResolvedValue(account);
+    await useAuthStore.getState().ensureLoaded();
+    expect(useAuthStore.getState().status).toBe("authenticated");
+    expect(useAuthStore.getState().identityMode).toBe("server_multi_user");
+  };
+  const setSecret = (provider: "openai" | "deepseek", secret: string) => {
+    useApiStore.getState().setProviderConfig(provider, "apiKey", secret);
+  };
+  const expectCloudCredentialsCleared = () => {
+    expect(useApiStore.getState().config.openai.apiKey).toBe("");
+    expect(useApiStore.getState().config.deepseek.apiKey).toBe("");
+    expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toBeNull();
+    expect(apiKeyStorageKeys(window.sessionStorage)).toEqual([]);
+  };
+
+  it("clears Cloud BYOK from memory and storage on explicit logout even if the network fails", async () => {
+    await cloudSignIn();
+    setSecret("openai", "sk-cloud-openai");
+    setSecret("deepseek", "sk-cloud-deepseek");
+    expect(window.sessionStorage.getItem(cloudStorageKey(user.user_id))).toContain("sk-cloud-openai");
+    expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toBeNull();
+    // Even a stale legacy shared bucket must not survive an explicit logout.
+    window.localStorage.setItem(
+      API_KEYS_STORAGE_KEY,
+      JSON.stringify({ state: { config: { openai: { apiKey: "sk-legacy-shared" } } }, version: 1 }),
+    );
+    mocks.logout.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(useAuthStore.getState().logout()).rejects.toThrow("Failed to fetch");
+
+    expect(useAuthStore.getState().status).toBe("authenticated");
+    expect(useAuthStore.getState().error).not.toBeNull();
+    expectCloudCredentialsCleared();
+    // A subsequent configuration write cannot silently inherit the old account.
+    setSecret("openai", "sk-new-after-failed-logout");
+    expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toBeNull();
+    expect(window.sessionStorage.getItem(cloudStorageKey(user.user_id))).toBeNull();
+  });
+
+  it("clears Cloud BYOK on successful explicit logout and announces once", async () => {
+    await cloudSignIn();
+    setSecret("openai", "sk-cloud-openai");
+    mocks.logout.mockResolvedValue(undefined);
+    const listener = vi.fn();
+    const remove = countIdentityEvents(listener);
+    try {
+      await useAuthStore.getState().logout();
+
+      const state = useAuthStore.getState();
+      expect(state.status).toBe("unauthenticated");
+      expect(state.user).toBeNull();
+      expect(listener).toHaveBeenCalledTimes(1);
+      expectCloudCredentialsCleared();
+    } finally {
+      remove();
+    }
+  });
+
+  it("clears Cloud BYOK on auth expiry confirmed by /me refresh", async () => {
+    await cloudSignIn();
+    setSecret("openai", "sk-cloud-openai");
+    mocks.me.mockRejectedValue(
+      new ApiError(401, "authentication_required", "GET /api/v2/me"),
+    );
+    const listener = vi.fn();
+    const remove = countIdentityEvents(listener);
+    try {
+      await useAuthStore.getState().refresh();
+
+      expect(useAuthStore.getState().status).toBe("expired");
+      expect(useAuthStore.getState().user).toBeNull();
+      expect(listener).toHaveBeenCalledTimes(1);
+      expectCloudCredentialsCleared();
+    } finally {
+      remove();
+    }
+  });
+
+  it("clears Cloud BYOK when handleUnauthorized confirms expiry", async () => {
+    await cloudSignIn();
+    setSecret("openai", "sk-cloud-openai");
+    mocks.me.mockRejectedValue(
+      new ApiError(401, "authentication_required", "GET /api/v2/me"),
+    );
+    const listener = vi.fn();
+    const remove = countIdentityEvents(listener);
+    try {
+      await useAuthStore.getState().handleUnauthorized();
+
+      expect(useAuthStore.getState().status).toBe("expired");
+      expect(useAuthStore.getState().user).toBeNull();
+      expect(listener).toHaveBeenCalledTimes(1);
+      expectCloudCredentialsCleared();
+    } finally {
+      remove();
+    }
+  });
+
+  it("never carries Cloud BYOK across an account identity change", async () => {
+    await cloudSignIn();
+    setSecret("openai", "sk-account-a");
+    expect(window.sessionStorage.getItem(cloudStorageKey(user.user_id))).toContain("sk-account-a");
+    const secondUser = { ...user, user_id: "user-2", tenant_id: "tenant-2", display_name: "Second" };
+    mocks.me.mockResolvedValue(secondUser);
+    const listener = vi.fn();
+    const remove = countIdentityEvents(listener);
+    try {
+      await useAuthStore.getState().refreshAfterSignIn();
+
+      expect(useAuthStore.getState().user).toEqual(secondUser);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expectCloudCredentialsCleared();
+      // The next account stores only its own namespaced bucket.
+      setSecret("openai", "sk-account-b");
+      expect(window.sessionStorage.getItem(cloudStorageKey("user-2"))).toContain("sk-account-b");
+      expect(window.sessionStorage.getItem(cloudStorageKey("user-1"))).toBeNull();
+      expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toBeNull();
+    } finally {
+      remove();
+    }
+  });
+
+  it("restores same-tab Cloud BYOK only for the same user and prunes another account after reload", async () => {
+    await cloudSignIn();
+    setSecret("openai", "sk-account-a-tab");
+    expect(window.sessionStorage.getItem(cloudStorageKey("user-1"))).toContain("sk-account-a-tab");
+
+    const simulateReload = () => {
+      setIdentityMode(null);
+      useAuthStore.setState({
+        status: "idle",
+        user: null,
+        identityMode: null,
+        bootstrap: null,
+        identityEpoch: 0,
+        error: null,
+      });
+      useApiStore.setState({ config: JSON.parse(JSON.stringify(DEFAULT_PROVIDER_CONFIG)) });
+      window.localStorage.clear();
+    };
+
+    simulateReload();
+    await cloudSignIn();
+    expect(useApiStore.getState().config.openai.apiKey).toBe("sk-account-a-tab");
+
+    simulateReload();
+    await cloudSignIn({ ...user, user_id: "user-2", tenant_id: "tenant-2", display_name: "Other" });
+    expect(useApiStore.getState().config.openai.apiKey).toBe("");
+    expect(window.sessionStorage.getItem(cloudStorageKey("user-1"))).toBeNull();
+    expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toBeNull();
+  });
+
+  it("drops legacy shared credentials when the deployment is Cloud", async () => {
+    window.localStorage.setItem(
+      API_KEYS_STORAGE_KEY,
+      JSON.stringify({ state: { config: { openai: { apiKey: "sk-legacy-local" } } }, version: 1 }),
+    );
+    mocks.bootstrap.mockResolvedValue(cloudBootstrap);
+    mocks.me.mockRejectedValue(new ApiError(401, "authentication_required", "GET /api/v2/me"));
+
+    await useAuthStore.getState().ensureLoaded();
+
+    expect(useAuthStore.getState().identityMode).toBe("server_multi_user");
+    expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toBeNull();
+    expect(useApiStore.getState().config.openai.apiKey).toBe("");
+  });
+
+  it("keeps local BYOK in memory and localStorage after local logout", async () => {
+    mocks.bootstrap.mockResolvedValue(localBootstrap);
+    mocks.me.mockResolvedValue(user);
+    await useAuthStore.getState().ensureLoaded();
+    expect(useAuthStore.getState().identityMode).toBe("local_single_user");
+    setSecret("openai", "sk-local-owner");
+    expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toContain("sk-local-owner");
+    expect(apiKeyStorageKeys(window.sessionStorage)).toEqual([]);
+    mocks.logout.mockResolvedValue(undefined);
+
+    await useAuthStore.getState().logout();
+
+    expect(useAuthStore.getState().status).toBe("unauthenticated");
+    expect(useApiStore.getState().config.openai.apiKey).toBe("sk-local-owner");
+    expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toContain("sk-local-owner");
+    expect(apiKeyStorageKeys(window.sessionStorage)).toEqual([]);
   });
 });

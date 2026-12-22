@@ -166,6 +166,10 @@ async function bootUi(page: Page) {
     const path = url.pathname;
     const method = request.method();
 
+    if (method === "GET" && path === "/api/v2/auth/bootstrap") {
+      await json(route, { mode: "local_single_user", owner_initialized: true });
+      return;
+    }
     if (method === "GET" && path === "/api/v2/me") {
       await json(route, { error: { code: "unauthenticated" } }, 401);
       return;
