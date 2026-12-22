@@ -12,7 +12,7 @@
 
 import { ApiError, request, type RequestOptions } from "@/services/v2/http";
 import { resolveAgentModelTarget } from "./modelTarget";
-import type { AgentModelTarget } from "./client";
+import { isManagedTrialModelTarget, type AgentModelTarget } from "./client";
 
 export type AssistPurpose =
   | "media.review.generate"
@@ -162,6 +162,13 @@ const SAFE_ASSIST_ERROR_CODES = new Set([
   "reasoning_unsupported",
   "secure_transport_required",
   "tool_scope_invalid",
+  "trial_account_suspended",
+  "trial_ledger_unavailable",
+  "trial_not_bound",
+  "trial_profile_unavailable",
+  "trial_quota_exhausted",
+  "trial_service_disabled",
+  "trial_service_paused",
   "unauthenticated",
   "unexpected_tool_proposal",
 ]);
@@ -232,7 +239,12 @@ function mapAssistError(
 }
 
 /** The contract's model descriptor; unknown client-side extras are not sent. */
-function modelDescriptor(model: AgentModelTarget): { name: string; endpoint: string } {
+function modelDescriptor(
+  model: AgentModelTarget,
+): { mode: "managed_trial" } | { name: string; endpoint: string } {
+  if (isManagedTrialModelTarget(model)) {
+    return { mode: "managed_trial" };
+  }
   return { name: model.name, endpoint: model.endpoint };
 }
 
@@ -240,15 +252,19 @@ function modelDescriptor(model: AgentModelTarget): { name: string; endpoint: str
 async function postAssist(
   path: string,
   label: string,
-  modelCredential: string,
+  model: AgentModelTarget,
+  modelCredential: string | null,
   options: Pick<RequestOptions, "body" | "idempotencyKey" | "signal">,
 ): Promise<unknown> {
-  const credential = requireModelCredential(modelCredential, label);
+  const managedTrial = isManagedTrialModelTarget(model);
+  const headers = managedTrial
+    ? undefined
+    : { "X-Model-Credential": requireModelCredential(modelCredential ?? "", label) };
   try {
     return await request<unknown>(path, {
       ...options,
       method: "POST",
-      headers: { "X-Model-Credential": credential },
+      headers,
       redirect: "error",
     });
   } catch (error) {
@@ -349,17 +365,25 @@ async function inferWithPurpose<P extends AssistPurpose>(
   const label = ASSIST_PURPOSE_LABELS[purpose];
   const resolved = resolveAgentModelTarget();
   if (!resolved.ok) throw resolved.error;
-  const body = await postAssist("/agent/infer", label, resolved.target.credential, {
-    idempotencyKey: assistIdempotencyKey(options.idempotencyKey),
-    signal: options.signal,
-    body: {
-      schema_version: "1.0",
-      purpose,
-      input,
-      model: modelDescriptor(resolved.target.model),
-      reasoning: resolved.target.reasoning,
+  const body = await postAssist(
+    "/agent/infer",
+    label,
+    resolved.target.model,
+    resolved.target.credential,
+    {
+      idempotencyKey: assistIdempotencyKey(options.idempotencyKey),
+      signal: options.signal,
+      body: {
+        schema_version: "1.0",
+        purpose,
+        input,
+        model: modelDescriptor(resolved.target.model),
+        ...(!isManagedTrialModelTarget(resolved.target.model) && resolved.target.reasoning
+          ? { reasoning: resolved.target.reasoning }
+          : {}),
+      },
     },
-  });
+  );
   return parseInferenceEnvelope(body, purpose);
 }
 
@@ -493,6 +517,7 @@ export const mediaAssistClient = {
     const body = await postAssist(
       "/agent/tasks",
       "Agent media summary task",
+      resolved.target.model,
       resolved.target.credential,
       {
         idempotencyKey: assistIdempotencyKey(options.idempotencyKey),
@@ -503,7 +528,7 @@ export const mediaAssistClient = {
           input: { media_id: mediaId },
           tool_capability_ids: [...MEDIA_SUMMARY_TOOL_CAPABILITY_IDS],
           model: modelDescriptor(resolved.target.model),
-          ...(resolved.target.reasoning
+          ...(!isManagedTrialModelTarget(resolved.target.model) && resolved.target.reasoning
             ? { reasoning: resolved.target.reasoning }
             : {}),
         },

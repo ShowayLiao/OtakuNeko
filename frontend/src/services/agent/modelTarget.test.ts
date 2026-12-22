@@ -73,7 +73,7 @@ describe("resolveAgentModelTarget", () => {
     const result = resolveAgentModelTarget();
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok || "mode" in result.target.model) return;
     expect(result.target.model.max_context_tokens).toBeUndefined();
     expect(result.target.model.max_output_tokens).toBeUndefined();
   });
@@ -172,5 +172,92 @@ describe("resolveAgentModelTarget", () => {
     expect(
       agentModelTargetErrorMessage(new ApiError(400, "unexpected", "Agent model target")),
     ).toBe("模型配置不可用，请到 API 设置中检查。");
+    expect(
+      agentModelTargetErrorMessage(
+        new ApiError(402, "trial_quota_exhausted", "Agent model target"),
+      ),
+    ).toContain("体验额度已用完");
+  });
+
+  it("resolves managed_trial without credential or reasoning and never falls back to BYOK", async () => {
+    const { useFeatureStore } = await import("@/stores/useFeatureStore");
+    const { MANAGED_TRIAL_PROVIDER, useTrialStore } = await import(
+      "@/stores/useTrialStore"
+    );
+
+    useApiStore.setState({
+      config: { ...BASE_CONFIG, openai: openai() },
+    });
+    useChatModelStore.setState({
+      selection: { modelId: "deepseek-chat", provider: MANAGED_TRIAL_PROVIDER },
+      reasoning: "high",
+    });
+    useFeatureStore.setState({
+      status: "ready",
+      error: null,
+      snapshot: {
+        entries: [],
+        byId: new Map(),
+        capabilities: {
+          deployment_mode: "server_multi_user",
+          trial_model: { available: true, paused: false },
+          bangumi_sync: { available: false },
+          personal_background_learning: { available: false },
+          mcp_dynamic_registration: { available: false },
+          web_retrieval: { available: false, billing_mode: "user_self_billed" },
+          conversation_retention_days: 14,
+        },
+        backendKey: "https://app.example.com",
+        instanceId: null,
+        identityEpoch: 1,
+        stale: false,
+      },
+    });
+    useTrialStore.setState({
+      status: "ready",
+      identityEpoch: 1,
+      error: null,
+      data: {
+        service_enabled: true,
+        paused: false,
+        bound: true,
+        profile: "deepseek_chat",
+        display_name: "Trial DeepSeek",
+        model_name: "deepseek-chat",
+        granted_micro: 5_000_000,
+        spent_micro: 0,
+        reserved_micro: 0,
+        available_micro: 5_000_000,
+        status: "active",
+        redeemed_at: "2026-12-22T00:00:00Z",
+        updated_at: "2026-12-22T00:00:00Z",
+      },
+    });
+
+    const active = resolveAgentModelTarget();
+    expect(active.ok).toBe(true);
+    if (active.ok) {
+      expect(active.target).toEqual({
+        model: { mode: "managed_trial" },
+        credential: null,
+      });
+    }
+
+    // Exhausted trial must fail closed and NEVER fall back to configured OpenAI BYOK.
+    useTrialStore.setState({
+      data: {
+        ...useTrialStore.getState().data!,
+        status: "exhausted",
+        available_micro: 0,
+      },
+    });
+    const exhausted = resolveAgentModelTarget();
+    expect(exhausted.ok).toBe(false);
+    if (!exhausted.ok) {
+      expect(exhausted.error.code).toBe("trial_quota_exhausted");
+    }
+
+    useTrialStore.getState().reset();
+    useFeatureStore.getState().reset();
   });
 });
