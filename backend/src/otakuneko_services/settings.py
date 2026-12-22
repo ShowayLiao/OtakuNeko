@@ -21,7 +21,13 @@ SETTING_VERSIONS = {
     "agent_mcp_services": "1",
     "web_retrieval": "1",
     "privacy": "1",
+    "onboarding": "1",
 }
+
+_ONBOARDING_ALLOWED_KEYS = frozenset(
+    {"dismissed", "completed_at", "skipped_steps", "chat_disclosure_ack_version"}
+)
+_ONBOARDING_ALLOWED_STEPS = frozenset({"bangumi", "library", "plan", "model"})
 
 SETTING_DEFAULTS = {
     "language": "zh-CN",
@@ -38,6 +44,12 @@ SETTING_DEFAULTS = {
     },
     "privacy": {"memory": False, "activity": False, "analytics": False},
     "web_retrieval": {"allow_paid_calls": False, "confirm_each_call": True},
+    "onboarding": {
+        "dismissed": False,
+        "completed_at": None,
+        "skipped_steps": [],
+        "chat_disclosure_ack_version": None,
+    },
 }
 
 
@@ -96,6 +108,33 @@ def _validate(key: str, value: Any) -> None:
         or any(not isinstance(enabled, bool) for enabled in value.values())
     ):
         raise ServiceError("invalid_setting")
+    if key == "onboarding":
+        if not isinstance(value, dict) or set(value) - _ONBOARDING_ALLOWED_KEYS:
+            raise ServiceError("invalid_setting")
+        if "dismissed" in value and not isinstance(value["dismissed"], bool):
+            raise ServiceError("invalid_setting")
+        if "completed_at" in value and value["completed_at"] is not None:
+            completed_at = value["completed_at"]
+            if not isinstance(completed_at, str) or not 1 <= len(completed_at) <= 64:
+                raise ServiceError("invalid_setting")
+        if "skipped_steps" in value:
+            steps = value["skipped_steps"]
+            if (
+                not isinstance(steps, list)
+                or len(steps) > len(_ONBOARDING_ALLOWED_STEPS)
+                or any(
+                    not isinstance(step, str) or step not in _ONBOARDING_ALLOWED_STEPS
+                    for step in steps
+                )
+                or len(steps) != len(set(steps))
+            ):
+                raise ServiceError("invalid_setting")
+        if "chat_disclosure_ack_version" in value:
+            version = value["chat_disclosure_ack_version"]
+            if version is not None and (
+                not isinstance(version, str) or not 1 <= len(version) <= 32
+            ):
+                raise ServiceError("invalid_setting")
 
 
 class SettingsService:
