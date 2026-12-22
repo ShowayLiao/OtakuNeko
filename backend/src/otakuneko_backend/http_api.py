@@ -2092,13 +2092,13 @@ def create_app(
         max_per_user=runtime_config.max_concurrent_runs_per_user,
         max_global=runtime_config.max_concurrent_runs_global,
     )
-    from otakuneko_backend.trial_model import TrialDisconnectWatcher
+    trial_disconnect_watcher = None
+    if runtime_config.trial_enabled:
+        from otakuneko_backend.trial_model import TrialDisconnectWatcher
 
-    trial_disconnect_watcher = (
-        TrialDisconnectWatcher(grace_seconds=runtime_config.trial_disconnect_grace_seconds)
-        if runtime_config.trial_enabled
-        else None
-    )
+        trial_disconnect_watcher = TrialDisconnectWatcher(
+            grace_seconds=runtime_config.trial_disconnect_grace_seconds
+        )
     # One pooled client shared by every provider adapter in this process.  The
     # connection reuse is what keeps parallel catalog refreshes inside provider
     # timeouts; the client is owned by this app and closed by its lifespan.
