@@ -12,6 +12,7 @@ import {
 } from "@/features/AIConsole/ConsolePage";
 import { useApiStore } from "@/store/useApiStore";
 import { isProviderAdded, PROVIDER_LIST, type ProviderMeta } from "./providers";
+import { TrialModelCard } from "./TrialModelCard";
 
 /** 搜索框前缀图标与辅助文字同色。 */
 const searchIconColor = "var(--text-secondary)";
@@ -127,6 +128,8 @@ export function ModelManagementPage() {
         title="模型管理"
         subtitle="配置和管理你使用的 AI 模型服务商。"
       />
+
+      <TrialModelCard />
 
       <section className="mb-8">
         <ConsoleSectionHeader
