@@ -88,12 +88,10 @@ export function useChatDisclosure() {
   const [loaded, setLoaded] = useState(false);
   const [promptVisible, setPromptVisible] = useState(false);
 
+  const active = authStatus === "authenticated" && capabilities !== null;
+
   useEffect(() => {
-    if (authStatus !== "authenticated" || capabilities === null) {
-      setLoaded(false);
-      setPromptVisible(false);
-      return;
-    }
+    if (!active) return;
     let cancelled = false;
     settingsService
       .get()
@@ -114,11 +112,11 @@ export function useChatDisclosure() {
     return () => {
       cancelled = true;
     };
-  }, [authStatus, identityEpoch, capabilities]);
+  }, [active, identityEpoch]);
 
   const needsAck =
+    active &&
     loaded &&
-    capabilities !== null &&
     stored.chat_disclosure_ack_version !== CHAT_DISCLOSURE_VERSION;
 
   const gateSend = useCallback((): boolean => {
