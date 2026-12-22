@@ -53,6 +53,11 @@ export const seededProviderConfig = {
  * `page.goto()`; the persisted store hydrates on the next document load.
  */
 export async function seedChatModel(page: Page) {
+  // The fake backend creates a new owner. Dismiss the first-run dialog via its UI.
+  const welcome = page.getByRole("dialog", { name: "新手引导", exact: true });
+  await page.addLocatorHandler(welcome, async () => {
+    await welcome.getByRole("button", { name: "稍后再说" }).click();
+  });
   await page.addInitScript(
     (seed) => {
       if (!/^https?:$/.test(window.location.protocol)) return;

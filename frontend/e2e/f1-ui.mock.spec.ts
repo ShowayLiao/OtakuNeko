@@ -114,12 +114,17 @@ async function bootUi(page: Page, mode: MockMode = "pending") {
       return;
     }
     if (method === "GET" && path === "/api/v2/me") {
-      await json(route, { error: { code: "unauthenticated" } }, 401);
+      await json(route, {
+        user_id: "owner-1",
+        tenant_id: "local",
+        display_name: "Owner",
+        status: "active",
+      });
       return;
     }
     if (method === "GET" && path === "/api/v2/settings") {
       await json(route, {
-        settings: { theme: "system" },
+        settings: { onboarding: { dismissed: true }, theme: "system" },
         revisions: { theme: 1 },
       });
       return;
@@ -129,7 +134,7 @@ async function bootUi(page: Page, mode: MockMode = "pending") {
         settings?: { theme?: string };
       } | null;
       await json(route, {
-        settings: { theme: body?.settings?.theme ?? "system" },
+        settings: { onboarding: { dismissed: true }, theme: body?.settings?.theme ?? "system" },
         revisions: { theme: 2 },
       });
       return;
