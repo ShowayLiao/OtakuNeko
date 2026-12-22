@@ -2,6 +2,7 @@ import { Avatar, Button, Flexbox, Popover, Tag, toast } from '@lobehub/ui';
 import { createStaticStyles } from 'antd-style';
 import {
   ChevronDown,
+  Compass,
   Cpu,
   Download,
   LogOut,
@@ -17,6 +18,7 @@ import LoginModal from '../Modal/LoginModal';
 import ImportModal from '../Modal/ImportModal';
 import { dashboardService, type DashboardStats } from '@/services/dashboard';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { openOnboardingChecklist } from '@/features/Onboarding/OnboardingChecklist';
 import { getIdentityPresentation, type IdentityState } from './identityPresentation';
 
 const MenuItem = ({ icon: Icon, children, onClick, loading = false }: { children: string; icon: React.ElementType; onClick?: () => void; loading?: boolean }) => (
@@ -228,6 +230,10 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
                 setIsImportModalOpen(true);
                 setPopoverOpen(false);
               }}>添加媒体</MenuItem>
+              <MenuItem icon={Compass} onClick={() => {
+                openOnboardingChecklist();
+                setPopoverOpen(false);
+              }}>新手引导</MenuItem>
             </Flexbox>
 
             {/* Divider */}

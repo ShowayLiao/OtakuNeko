@@ -29,6 +29,9 @@ vi.mock("@/features/MobileNavigation", () => ({
 }));
 vi.mock("@lobehub/ui", () => ({ ToastHost: () => null }));
 vi.mock("@/components/media/MediaDetailHost", () => ({ MediaDetailHost: () => null }));
+vi.mock("@/features/Onboarding/OnboardingChecklist", () => ({
+  OnboardingChecklist: () => null,
+}));
 vi.mock("antd", () => ({ theme: { useToken: () => ({ token: {} }) } }));
 vi.mock("@/stores/useAuthStore", () => ({
   useAuthStore: {

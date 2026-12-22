@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { DesktopSidebar } from "@/features/Sidebar";
+import { OnboardingChecklist } from "@/features/Onboarding/OnboardingChecklist";
 import { MediaDetailHost } from "@/components/media/MediaDetailHost";
 import { ChatNavigationProvider } from "@/features/ChatNavigation";
 import { GlobalEventsProvider } from "@/features/GlobalEvents";
@@ -224,6 +225,7 @@ export const APPLayout = ({
           </div>
           <ToastHost />
           <MediaDetailHost />
+          <OnboardingChecklist />
         </div>
         </MobileNavigationProvider>
       </GlobalEventsProvider>

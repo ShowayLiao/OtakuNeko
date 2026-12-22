@@ -571,7 +571,7 @@ export default function LoginModal({
       </div>
       <h2 style={{ ...headingStyle, marginTop: 16, color: token.colorText, textAlign: 'center' }}>欢迎回来</h2>
       <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.5, color: token.colorTextSecondary, textAlign: 'center' }}>
-        登录 OtakuNeko 云账户以继续
+        把本周想看的番排进周计划 · 登录 OtakuNeko 云账户以继续
       </p>
       {notice && <StatusNote tone="info">{notice}</StatusNote>}
       {error && <StatusNote tone="error">{error}</StatusNote>}
