@@ -92,7 +92,13 @@ const getStoredPrimaryColor = (): string => {
   return localStorage.getItem(PRIMARY_COLOR_KEY) || DEFAULT_PRIMARY_COLOR;
 };
 
+const subscribeToMount = () => () => {};
+
 export const LobeProvider = ({ children }: { children: ReactNode }) => {
+  // @lobehub/ui 的 ThemeProvider 会在 SSR 内联插入 Emotion <style data-emotion="css-global">，
+  // 导致 App Router 水合时客户端树与服务端 HTML 节点不一致；仅在挂载后渲染 Provider 树，
+  // 挂载前返回不依赖 AntD/Emotion 的轻量主题色骨架，避免白屏与 Hydration mismatch。
+  const isMounted = useSyncExternalStore(subscribeToMount, () => true, () => false);
   // 1. 核心状态：用户偏好 (默认为 auto)
   // 用 useSyncExternalStore 让 SSR 与首轮 hydration 使用同一默认值，
   // 避免必须 `if (!isMounted) return null` 导致整页白屏。
@@ -239,6 +245,26 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
       neutralColor,
       primaryColor: accentHex,
     }), [accentHex, neutralColor]);
+
+  if (!isMounted) {
+    return (
+      <div
+        aria-busy="true"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: '100vw',
+          height: '100dvh',
+          background: 'var(--surface-main)',
+          color: 'var(--text-secondary)',
+          fontSize: 13,
+        }}
+      >
+        NekoMeow
+      </div>
+    );
+  }
 
   return (
     <AppThemeContext.Provider value={{ 
