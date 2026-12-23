@@ -188,6 +188,7 @@ describe("useFeatureStore", () => {
           ],
         ]),
         backendKey: "http://other-backend",
+        capabilities: null,
         instanceId: null,
         identityEpoch: 0,
         stale: false,
@@ -241,5 +242,39 @@ describe("useFeatureStore", () => {
         lastSuccessfulCheckAt: null,
       },
     });
+  });
+
+  it("parses deployment capabilities from /api/v2/features and clears on reset", async () => {
+    mocks.list.mockResolvedValue({
+      features: [{ id: "data_sources", version: 1, access: "available" }],
+      deployment_mode: "server_multi_user",
+      trial_model: { available: true, paused: false },
+      bangumi_sync: { available: true },
+      personal_background_learning: { available: false },
+      mcp_dynamic_registration: { available: false },
+      web_retrieval: { available: false, billing_mode: "user_self_billed" },
+      conversation_retention_days: 14,
+    });
+
+    await useFeatureStore.getState().load();
+
+    expect(useFeatureStore.getState().getCapabilities()).toEqual({
+      deployment_mode: "server_multi_user",
+      trial_model: { available: true, paused: false },
+      bangumi_sync: { available: true },
+      personal_background_learning: { available: false },
+      mcp_dynamic_registration: { available: false },
+      web_retrieval: { available: false, billing_mode: "user_self_billed" },
+      conversation_retention_days: 14,
+    });
+
+    useFeatureStore.getState().reset();
+    expect(useFeatureStore.getState().getCapabilities()).toBeNull();
+  });
+
+  it("keeps capabilities null when server omits deployment_mode", async () => {
+    mocks.list.mockResolvedValue(listOf([{ id: "data_sources" }]));
+    await useFeatureStore.getState().load();
+    expect(useFeatureStore.getState().getCapabilities()).toBeNull();
   });
 });

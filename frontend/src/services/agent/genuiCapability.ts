@@ -11,7 +11,10 @@
  * 避免切换模型后串用旧能力；失败退避一段时间再试，失败期间一律按“不支持”
  * 处理（`otaku-ui` 行会以降级文本显示），绝不猜测。
  */
-import type { AgentModelTarget } from "@/services/agent/modelCheck";
+import {
+  isManagedTrialModelTarget,
+  type AgentModelTarget,
+} from "@/services/agent/modelCheck";
 import { request } from "@/services/v2/http";
 import {
   negotiateRichSpecVersion,
@@ -39,6 +42,7 @@ const inflightByModel = new Map<string, Promise<GenuiSupport>>();
 const failedAtByModel = new Map<string, number>();
 
 function modelKey(model: AgentModelTarget): string {
+  if (isManagedTrialModelTarget(model)) return "managed_trial";
   return `${model.endpoint}\n${model.name}`;
 }
 

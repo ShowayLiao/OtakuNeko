@@ -201,9 +201,10 @@ test("same-origin Fake Agent streams and reconciles a Run without a second POST"
   );
 
   await page.goto("/");
-  await expect(page.getByTestId("chat-composer")).toBeVisible();
   await setupLocalOwner(page);
   await clearFakeAgentSessions(page);
+  await page.reload();
+  await expect(page.getByTestId("chat-composer")).toBeVisible();
   await expect(page.getByRole("button", { name: "配置模型" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
   await seedChatModel(page);

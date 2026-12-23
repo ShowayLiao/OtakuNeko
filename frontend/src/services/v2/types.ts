@@ -61,6 +61,68 @@ export interface LocalSetupResult {
 }
 
 /* ------------------------------------------------------------------ */
+/* Authentication bootstrap & password identity (Cloud / Local)        */
+/* ------------------------------------------------------------------ */
+
+export type AuthMode = "local_single_user" | "server_multi_user";
+
+export interface LocalAuthBootstrap {
+  mode: "local_single_user";
+  owner_initialized: boolean;
+}
+
+export interface PasswordPolicy {
+  min_length: number;
+  max_bytes: number;
+}
+
+export interface CloudAuthBootstrap {
+  mode: "server_multi_user";
+  registration_open: boolean;
+  auth_methods: string[];
+  password_policy: PasswordPolicy;
+  recovery_code_supported: boolean;
+}
+
+export type AuthBootstrap = LocalAuthBootstrap | CloudAuthBootstrap;
+
+export interface PasswordLoginInput {
+  username: string;
+  password: string;
+}
+
+export interface PasswordLoginResult {
+  authenticated: boolean;
+  user: User;
+}
+
+export interface PasswordRegisterInput {
+  username: string;
+  password: string;
+  display_name?: string;
+}
+
+export interface PasswordRegisterResult {
+  user: User;
+  recovery_code: string;
+}
+
+export interface PasswordRecoverInput {
+  username: string;
+  recovery_code: string;
+  new_password: string;
+}
+
+export interface PasswordRecoverResult {
+  recovery_code: string;
+}
+
+export interface PasswordChangeInput {
+  current_password: string;
+  new_password: string;
+}
+
+/* ------------------------------------------------------------------ */
 /* Catalog                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -514,8 +576,19 @@ export const SETTING_KEYS = [
   "provider_preferences",
   "privacy",
   "web_retrieval",
+  "onboarding",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
+
+export const ONBOARDING_STEPS = ["bangumi", "library", "plan", "model"] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+export interface OnboardingSettings {
+  dismissed: boolean;
+  completed_at: string | null;
+  skipped_steps: OnboardingStep[];
+  chat_disclosure_ack_version: string | null;
+}
 
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -541,6 +614,7 @@ export interface Settings {
   provider_preferences: Record<string, boolean>;
   privacy: PrivacySettings;
   web_retrieval: WebRetrievalSettings;
+  onboarding?: OnboardingSettings;
 }
 
 /** `null` means the setting still has its built-in default. */

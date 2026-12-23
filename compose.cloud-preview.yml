@@ -1,0 +1,82 @@
+# OtakuNeko Cloud preview override (RFC-06 §5.3 local cloud-preview mode).
+#
+# Usage:
+#   docker compose --env-file .env.cloud-local -f compose.cloud.yml -f compose.cloud-preview.yml up -d --build
+#
+# Differences from production: separate project name and volumes, local source
+# builds of backend/frontend, loopback-only HTTP/HTTPS ports (8080/8443 by
+# default), localhost HTTPS origin backed by the mkcert pair in .local/tls,
+# and OTAKUNEKO_CLOUD_PREVIEW=true for backend and mcp-personal. It never
+# touches /srv/otakuneko or the production project's volumes.
+name: otakuneko-cloud-preview
+
+services:
+  postgres:
+    volumes: !override
+      - cloud-preview-pgdata:/var/lib/postgresql/data
+
+  backend:
+    image: otakuneko-cloud-preview-backend:local
+    build:
+      context: ./backend
+      dockerfile: business/Dockerfile
+    environment:
+      OTAKUNEKO_CLOUD_PREVIEW: "true"
+      OTAKUNEKO_PUBLIC_ORIGIN: https://localhost:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}
+    volumes: !override
+      - cloud-preview-attachments:/data/attachments
+
+  frontend:
+    image: otakuneko-cloud-preview-frontend:local
+    build:
+      context: ./frontend
+      dockerfile: dockerfile
+
+  mcp-media:
+    image: otakuneko-cloud-preview-backend:local
+    environment:
+      OTAKUNEKO_MCP_ISSUER_URL: https://localhost:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}
+
+  mcp-bangumi:
+    image: otakuneko-cloud-preview-backend:local
+    environment:
+      OTAKUNEKO_MCP_ISSUER_URL: https://localhost:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}
+
+  mcp-tmdb:
+    image: otakuneko-cloud-preview-backend:local
+    environment:
+      OTAKUNEKO_MCP_ISSUER_URL: https://localhost:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}
+
+  mcp-personal:
+    image: otakuneko-cloud-preview-backend:local
+    environment:
+      OTAKUNEKO_CLOUD_PREVIEW: "true"
+      OTAKUNEKO_PUBLIC_ORIGIN: https://localhost:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}
+      OTAKUNEKO_MCP_ISSUER_URL: https://localhost:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}
+
+  nginx:
+    ports: !override
+      - "${OTAKUNEKO_PREVIEW_HTTP_BIND:-127.0.0.1}:${OTAKUNEKO_PREVIEW_HTTP_PORT:-8080}:80"
+      - "${OTAKUNEKO_PREVIEW_HTTPS_BIND:-127.0.0.1}:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}:443"
+    environment:
+      OTAKUNEKO_PUBLIC_ORIGIN: https://localhost:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}
+      # Local mkcert certificate pair; nginx serves plain HTTP on the private network only.
+      OTAKUNEKO_TLS_CERTFILE: /run/preview-tls/localhost.pem
+      OTAKUNEKO_TLS_KEYFILE: /run/preview-tls/localhost-key.pem
+    volumes:
+      - type: bind
+        source: ${OTAKUNEKO_FRONTEND_TLS_CERTFILE:-./.local/tls/localhost.pem}
+        target: /run/preview-tls/localhost.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${OTAKUNEKO_FRONTEND_TLS_KEYFILE:-./.local/tls/localhost-key.pem}
+        target: /run/preview-tls/localhost-key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  cloud-preview-pgdata:
+  cloud-preview-attachments:

@@ -389,6 +389,9 @@ export function BangumiCollectionSync({
         idempotencyKey: plan.applyKey,
       });
       setResult(applied);
+      if (applied.imported_items > 0) {
+        window.dispatchEvent(new Event("guide:collected"));
+      }
       if (applied.status === "partial") {
         message.warning("导入已执行，但部分条目未成功；请查看结果或查询收据。");
       } else {

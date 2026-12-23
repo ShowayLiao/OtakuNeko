@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   featureRefresh: vi.fn(),
   featureReset: vi.fn(),
   featureMarkStale: vi.fn(),
+  trialLoad: vi.fn(),
+  trialRefresh: vi.fn(),
+  trialReset: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings" }));
@@ -29,6 +32,9 @@ vi.mock("@/features/MobileNavigation", () => ({
 }));
 vi.mock("@lobehub/ui", () => ({ ToastHost: () => null }));
 vi.mock("@/components/media/MediaDetailHost", () => ({ MediaDetailHost: () => null }));
+vi.mock("@/features/Onboarding/OnboardingChecklist", () => ({
+  OnboardingChecklist: () => null,
+}));
 vi.mock("antd", () => ({ theme: { useToken: () => ({ token: {} }) } }));
 vi.mock("@/stores/useAuthStore", () => ({
   useAuthStore: {
@@ -36,6 +42,7 @@ vi.mock("@/stores/useAuthStore", () => ({
       ensureLoaded: mocks.authEnsureLoaded,
       refresh: mocks.authRefresh,
       handleUnauthorized: mocks.authHandleUnauthorized,
+      identityMode: "server_multi_user",
     }),
     subscribe: mocks.authSubscribe,
   },
@@ -56,6 +63,15 @@ vi.mock("@/stores/useFeatureStore", () => ({
     }),
   },
 }));
+vi.mock("@/stores/useTrialStore", () => ({
+  useTrialStore: {
+    getState: () => ({
+      load: mocks.trialLoad,
+      refresh: mocks.trialRefresh,
+      reset: mocks.trialReset,
+    }),
+  },
+}));
 
 import { UNAUTHORIZED_EVENT } from "@/services/v2/http";
 
@@ -72,6 +88,8 @@ describe("APPLayout lifecycle", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.authEnsureLoaded.mockResolvedValue(undefined);
+    mocks.authRefresh.mockResolvedValue(undefined);
     connectionListener = undefined;
     mocks.connectionSubscribe.mockImplementation((listener: ConnectionListener) => {
       connectionListener = listener;
@@ -80,22 +98,45 @@ describe("APPLayout lifecycle", () => {
     mocks.authSubscribe.mockReturnValue(() => {});
   });
 
-  it("re-confirms identity when the backend connection recovers", () => {
+  it("re-confirms identity when the backend connection recovers", async () => {
     render(<APPLayout>content</APPLayout>);
 
     expect(mocks.connectionStart).toHaveBeenCalledTimes(1);
     expect(mocks.authEnsureLoaded).toHaveBeenCalledTimes(1);
-    expect(mocks.featureLoad).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mocks.featureLoad).toHaveBeenCalledTimes(1));
 
-    act(() => {
+    await act(async () => {
       connectionListener?.(
         { eventSeq: 2, event: "reconnected" },
         { eventSeq: 1, event: "disconnected" },
       );
     });
 
-    expect(mocks.featureRefresh).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mocks.featureRefresh).toHaveBeenCalledTimes(1));
     expect(mocks.authRefresh).toHaveBeenCalledTimes(1);
+    expect(mocks.authRefresh.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.featureRefresh.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("loads identity (and its bootstrap mode) before requesting capability endpoints", async () => {
+    let resolveAuth: (() => void) | undefined;
+    mocks.authEnsureLoaded.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (resolveAuth = resolve)),
+    );
+
+    render(<APPLayout>content</APPLayout>);
+
+    expect(mocks.authEnsureLoaded).toHaveBeenCalledTimes(1);
+    expect(mocks.featureLoad).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveAuth?.();
+    });
+    await waitFor(() => expect(mocks.featureLoad).toHaveBeenCalledTimes(1));
+    expect(mocks.authEnsureLoaded.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.featureLoad.mock.invocationCallOrder[0],
+    );
   });
 
   it("forwards application-level 401 events to the auth store", () => {

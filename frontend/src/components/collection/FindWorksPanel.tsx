@@ -1,8 +1,11 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Alert, Button, Input, Select } from 'antd';
 import { NekoMascot } from '@/components/brand';
 
+import { OnboardingContextBanner } from '@/features/Onboarding/OnboardingContextBanner';
+import { GUIDE_EVENTS } from '@/features/Onboarding/useOnboardingStore';
 import type { LibraryItem } from '@/services/v2/types';
 import type { TmdbMediaTypeFilter } from '@/services/v2/tmdb';
 
@@ -45,6 +48,26 @@ export function FindWorksPanel({
     search,
   } = state;
 
+  useEffect(() => {
+    const handleFill = (event: Event) => {
+      const value = (event as CustomEvent<string>).detail;
+      if (typeof value === 'string' && value.trim()) {
+        setQuery(value);
+      }
+    };
+    window.addEventListener(GUIDE_EVENTS.FILL_SEARCH_QUERY, handleFill);
+    return () => window.removeEventListener(GUIDE_EVENTS.FILL_SEARCH_QUERY, handleFill);
+  }, [setQuery]);
+
+  const hasActualResults = Boolean(
+    (state.localResult && state.localResult.items.length > 0) ||
+      (state.bangumiResult && state.bangumiResult.items.length > 0) ||
+      (state.lookupResult && state.lookupResult.result.items.length > 0) ||
+      (state.tmdbResult && state.tmdbResult.result.items.length > 0),
+  );
+  const showResultsBanner =
+    hasActualResults && !error && (!activeSourceState || activeSourceState.available);
+
   return (
     <section
       className="mb-5 rounded-2xl border p-4"
@@ -55,6 +78,7 @@ export function FindWorksPanel({
       }}
       aria-label="查找作品"
     >
+      <OnboardingContextBanner slot={showResultsBanner ? 'find-works-results' : 'find-works-query'} />
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-2 text-sm font-medium">查找作品</div>
         <Select
@@ -98,9 +122,24 @@ export function FindWorksPanel({
         <p className="m-0 mt-2 text-xs" style={{ color: 'var(--ds-text-secondary)' }}>正在读取来源状态…</p>
       ) : null}
       {activeSourceState && !activeSourceState.available ? (
-        <p className="m-0 mt-2 text-xs" style={{ color: 'var(--text-secondary)' }} data-testid="selected-source-unavailable">
-          {activeSourceState.label}：{sourceUnavailableText(activeSourceState)}
-        </p>
+        <div
+          className="mt-2 flex flex-wrap items-center gap-2 text-xs"
+          style={{ color: 'var(--text-secondary)' }}
+          data-testid="selected-source-unavailable"
+        >
+          <span>
+            {activeSourceState.label}：{sourceUnavailableText(activeSourceState)}
+          </span>
+          {activeSourceState.reason === 'source_disabled' ? (
+            <a
+              href={`/console/settings/data-sources/${activeSourceState.source_id}`}
+              className="font-medium hover:underline"
+              style={{ color: 'var(--ds-accent)' }}
+            >
+              前往数据源开启 →
+            </a>
+          ) : null}
+        </div>
       ) : null}
       {error ? <Alert className="mt-3" type="error" showIcon message={error} data-testid="find-works-error" /> : null}
       {loading ? (

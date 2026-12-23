@@ -39,6 +39,13 @@ const KNOWN_FAILURE_MESSAGES: Record<string, string> = {
     "模型流式输出触及本地缓冲上限，未能生成最终答复。",
   reasoning_unsupported: "所选思考强度不受当前模型支持，请重新选择。",
   reasoning_invalid: "所选思考强度不受当前模型支持，请重新选择。",
+  rate_limited: "请求过于频繁或并发已达上限，请稍后重试。",
+  run_capacity_exceeded: "当前并发任务已达上限，请稍后重试。",
+  service_draining: "服务正在维护重启，请稍后重试。",
+  permission_denied: "当前操作没有权限，请检查登录状态。",
+  retry_conflict: "该回复的状态已变化，请刷新后再试。",
+  invalid_request: "请求参数无效或会话协议不匹配，请刷新页面后重试。",
+  internal_error: "Agent 服务处理异常，请稍后刷新查看会话状态。",
   run_failed: RUN_FAILED_MESSAGE,
 };
 

@@ -300,6 +300,55 @@ class _AssistDatabase:
         ).fetchone()
         return None if row is None else _task_input(row)
 
+    def delete_for_runs(self, run_ids: tuple[str, ...] | list[str]) -> int:
+        if not run_ids:
+            return 0
+        placeholders = ", ".join("?" for _ in run_ids)
+        connection = self._connection
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            deleted = connection.execute(
+                f"DELETE FROM assist_tasks WHERE run_id IN ({placeholders})",
+                tuple(run_ids),
+            ).rowcount
+            connection.commit()
+            return int(deleted)
+        except BaseException:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+
+    def delete_expired_invocations(self, before_iso: str) -> int:
+        connection = self._connection
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            deleted = connection.execute(
+                """DELETE FROM assist_invocations
+                   WHERE updated_at <= ? AND status != 'dispatching'""",
+                (before_iso,),
+            ).rowcount
+            connection.commit()
+            return int(deleted)
+        except BaseException:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+
+    def purge_owner(self, *, tenant_id: str, principal_id: str) -> int:
+        connection = self._connection
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            deleted = connection.execute(
+                "DELETE FROM assist_tasks WHERE tenant_id = ? AND principal_id = ?",
+                (tenant_id, principal_id),
+            ).rowcount
+            connection.commit()
+            return int(deleted)
+        except BaseException:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+
     def task_for_run(self, run_id: str) -> AssistTaskInput | None:
         row = self._connection.execute(
             "SELECT * FROM assist_tasks WHERE run_id = ?", (run_id,)
@@ -514,6 +563,20 @@ class AssistStore:
 
     async def attach_run(self, task_id: str, *, run_id: str) -> None:
         await self._run(self._database.attach_run, task_id, run_id=run_id)
+
+    async def delete_for_runs(self, run_ids: tuple[str, ...] | list[str]) -> int:
+        return cast(int, await self._run(self._database.delete_for_runs, run_ids))
+
+    async def delete_expired_invocations(self, before_iso: str) -> int:
+        return cast(int, await self._run(self._database.delete_expired_invocations, before_iso))
+
+    async def purge_owner(self, *, tenant_id: str, principal_id: str) -> int:
+        return cast(
+            int,
+            await self._run(
+                self._database.purge_owner, tenant_id=tenant_id, principal_id=principal_id
+            ),
+        )
 
 
 __all__ = ["AssistStore"]

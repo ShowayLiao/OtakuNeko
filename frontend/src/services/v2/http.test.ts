@@ -50,4 +50,47 @@ describe("v2 http transport error envelope", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe("http_error");
   });
+
+  it("preserves the canonical rate-limit code and numeric Retry-After seconds", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: "rate_limited" } }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "17" },
+        }),
+      ),
+    );
+
+    const error = await request("/auth/login", { method: "POST", body: {} }).catch(
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(429);
+    expect((error as ApiError).code).toBe("rate_limited");
+    expect((error as ApiError).retryAfterSeconds).toBe(17);
+  });
+
+  it("keeps auth 401 errors silent and emits UNAUTHORIZED_EVENT for business 401s", async () => {
+    const listener = vi.fn();
+    const { UNAUTHORIZED_EVENT } = await import("./http");
+    window.addEventListener(UNAUTHORIZED_EVENT, listener);
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(errorResponse({ error: { code: "invalid_credentials" } }, 401)),
+      );
+      await request("/auth/login", { method: "POST", body: {} }).catch(() => undefined);
+      expect(listener).not.toHaveBeenCalled();
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(errorResponse({ error: { code: "authentication_required" } }, 401)),
+      );
+      await request("/agent/sessions").catch(() => undefined);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(UNAUTHORIZED_EVENT, listener);
+    }
+  });
 });

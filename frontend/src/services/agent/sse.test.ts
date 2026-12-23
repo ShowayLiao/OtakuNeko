@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { UNAUTHORIZED_EVENT } from "@/services/v2/http";
 import { agentClient } from "./client";
 import { parseSSEStream } from "./sse";
+
+afterEach(() => vi.unstubAllGlobals());
 
 function byteStream(chunks: string[]): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -314,5 +317,54 @@ describe("Agent SSE transport", () => {
     expect(
       fetchMock.mock.calls.every(([, init]) => init.signal === controller.signal),
     ).toBe(true);
+  });
+
+  it("emits UNAUTHORIZED_EVENT when a direct SSE run stream answers 401", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: "authentication_required" } }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    const listener = vi.fn();
+    window.addEventListener(UNAUTHORIZED_EVENT, listener);
+    try {
+      await expect(
+        agentClient.watchRun("session-1", "run-1", { onEvent: vi.fn(), reconnectDelayMs: 0 }),
+      ).rejects.toMatchObject({ status: 401, code: "authentication_required" });
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(UNAUTHORIZED_EVENT, listener);
+    }
+  });
+
+  it("emits UNAUTHORIZED_EVENT when the application SSE stream answers 401", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: "authentication_required" } }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    const listener = vi.fn();
+    window.addEventListener(UNAUTHORIZED_EVENT, listener);
+    try {
+      await expect(
+        agentClient.watchApplicationEvents({
+          after: 0,
+          onEvent: vi.fn(),
+          onSnapshotRequired: vi.fn(),
+          reconnectDelayMs: 0,
+        }),
+      ).rejects.toMatchObject({ status: 401, code: "authentication_required" });
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(UNAUTHORIZED_EVENT, listener);
+    }
   });
 });

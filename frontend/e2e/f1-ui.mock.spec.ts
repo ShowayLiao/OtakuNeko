@@ -109,6 +109,10 @@ async function bootUi(page: Page, mode: MockMode = "pending", guest = false) {
     const path = url.pathname;
     const method = request.method();
 
+    if (method === "GET" && path === "/api/v2/auth/bootstrap") {
+      await json(route, { mode: "local_single_user", owner_initialized: true });
+      return;
+    }
     if (method === "POST" && path === "/api/v2/auth/sessions/local") {
       guest = false;
       return json(route, {});
@@ -118,13 +122,13 @@ async function bootUi(page: Page, mode: MockMode = "pending", guest = false) {
       await json(route, { user_id: "owner-1", tenant_id: "local", display_name: "Owner", status: "active" });
       return;
     }
-    if (method === "GET" && path === "/api/v2/library/items") {
+    if (method === "GET" && ["/api/v2/library/items", "/api/v2/plans"].includes(path)) {
       await json(route, { items: [], next_cursor: null });
       return;
     }
     if (method === "GET" && path === "/api/v2/settings") {
       await json(route, {
-        settings: { theme: "system" },
+        settings: { onboarding: { dismissed: true }, theme: "system" },
         revisions: { theme: 1 },
       });
       return;
@@ -134,7 +138,7 @@ async function bootUi(page: Page, mode: MockMode = "pending", guest = false) {
         settings?: { theme?: string };
       } | null;
       await json(route, {
-        settings: { theme: body?.settings?.theme ?? "system" },
+        settings: { onboarding: { dismissed: true }, theme: body?.settings?.theme ?? "system" },
         revisions: { theme: 2 },
       });
       return;

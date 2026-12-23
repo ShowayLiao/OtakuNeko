@@ -53,6 +53,7 @@ export const DesktopSidebar = () => {
           <ActionIcon
             active={activeKey === '/collections'}
             icon={Grid}
+            data-guide="library"
             onClick={() => handleSelect('/collections')}
             size="large"
             style={activeNavStyle(activeKey === '/collections')}
@@ -62,6 +63,7 @@ export const DesktopSidebar = () => {
           <ActionIcon
             active={activeKey === '/Timetable'}
             icon={CalendarDays}
+            data-guide="plan"
             onClick={() => handleSelect('/Timetable')}
             size="large"
             style={activeNavStyle(activeKey === '/Timetable')}

@@ -219,6 +219,8 @@ class AttachmentRepositoryPort(Protocol):
 
     def quota_used(self, *, tenant_id: str, owner_ref: str) -> int: ...
 
+    def total_quota_used(self) -> int: ...
+
     def linked_message_count(self, attachment_id: str) -> int: ...
 
     def mark_cancelled(
@@ -249,6 +251,8 @@ class AttachmentRepositoryPort(Protocol):
 
     def delete_orphan(self, attachment_id: str, cutoff: datetime) -> bool: ...
 
+    def delete_owner(self, *, tenant_id: str, owner_ref: str) -> tuple[str, ...]: ...
+
 
 class AttachmentService:
     """Stream authenticated uploads into server-named objects plus metadata rows."""
@@ -260,9 +264,14 @@ class AttachmentService:
         *,
         max_bytes: int,
         quota_bytes: int,
+        global_quota_bytes: int | None = None,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
-        if max_bytes <= 0 or quota_bytes <= 0:
+        if (
+            max_bytes <= 0
+            or quota_bytes <= 0
+            or (global_quota_bytes is not None and global_quota_bytes <= 0)
+        ):
             raise ValueError("attachment byte limits must be positive")
         self._repository = repository
         self._storage_root = storage_root
@@ -270,6 +279,7 @@ class AttachmentService:
         self._temporary_root = storage_root / "temporary"
         self._max_bytes = max_bytes
         self._quota_bytes = quota_bytes
+        self._global_quota_bytes = global_quota_bytes
         self._clock = clock
         # SQLite/Postgres quotas are checked then written as two statements; the
         # lock serializes the local check-and-insert window so concurrent uploads
@@ -370,6 +380,10 @@ class AttachmentService:
                 used = self._repository.quota_used(tenant_id=tenant_id, owner_ref=owner_ref)
                 if used + size > self._quota_bytes:
                     raise AttachmentQuotaExceeded()
+                if self._global_quota_bytes is not None:
+                    total = self._repository.total_quota_used()
+                    if total + size > self._global_quota_bytes:
+                        raise AttachmentQuotaExceeded()
                 os.replace(temporary_path, object_path)
                 self._repository.create(record)
         except BaseException:
@@ -505,6 +519,17 @@ class AttachmentService:
             removed += 1
         self._cleanup_temporary_files(cutoff)
         return removed
+
+    def purge_owner(self, identity: AttachmentIdentity) -> int:
+        """Erase every attachment row and managed object for one owner."""
+
+        owner_ref, tenant_id = _owner(identity)
+        with self._quota_lock:
+            attachment_ids = self._repository.delete_owner(tenant_id=tenant_id, owner_ref=owner_ref)
+        for attachment_id in attachment_ids:
+            with contextlib.suppress(OSError):
+                self._object_path(attachment_id).unlink(missing_ok=True)
+        return len(attachment_ids)
 
     def _object_path(self, attachment_id: str) -> Path:
         if _ATTACHMENT_ID_PATTERN.fullmatch(attachment_id) is None:

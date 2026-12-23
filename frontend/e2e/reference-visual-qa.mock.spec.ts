@@ -191,8 +191,21 @@ async function bootUi(page: Page, theme: "light" | "dark") {
     const path = url.pathname;
     const method = request.method();
 
+    if (method === "GET" && path === "/api/v2/auth/bootstrap") {
+      await json(route, { mode: "local_single_user", owner_initialized: true });
+      return;
+    }
+    if (method === "GET" && ["/api/v2/library/items", "/api/v2/plans"].includes(path)) {
+      await json(route, { items: [], next_cursor: null });
+      return;
+    }
     if (method === "GET" && path === "/api/v2/me") {
-      await json(route, { user_id: "owner-1", tenant_id: "local", display_name: "Owner", status: "active" });
+      await json(route, {
+        user_id: "owner-1",
+        tenant_id: "local",
+        display_name: "Owner",
+        status: "active",
+      });
       return;
     }
     if (method === "GET" && path === "/api/v2/library/items") {
@@ -201,7 +214,7 @@ async function bootUi(page: Page, theme: "light" | "dark") {
     }
     if (method === "GET" && path === "/api/v2/settings") {
       await json(route, {
-        settings: { theme: "system" },
+        settings: { onboarding: { dismissed: true }, theme: "system" },
         revisions: { theme: 1 },
       });
       return;

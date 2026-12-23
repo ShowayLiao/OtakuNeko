@@ -45,6 +45,14 @@ jobs:
       - name: Sync locked toolchain with PostgreSQL extra
         run: uv sync --locked --extra postgresql
 
+      - name: Select PostgreSQL 16 client tools to match the test server
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client-16
+          fi
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+
       - name: Run independent business gate with required PostgreSQL tests
         env:
           OTAKUNEKO_TEST_POSTGRES_DSN: postgresql://otakuneko_test:placeholder@127.0.0.1:5432/otakuneko_test

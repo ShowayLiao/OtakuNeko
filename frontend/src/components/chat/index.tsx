@@ -20,6 +20,19 @@ import {
 import { consumeNewChatIntent } from "@/features/MediaAssist/chatReference";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { IDENTITY_CHANGED_EVENT } from "@/services/agent/identity";
+import {
+  agentModelTargetErrorMessage,
+  resolveAgentModelTarget,
+} from "@/services/agent/modelTarget";
+import { useFeatureStore } from "@/stores/useFeatureStore";
+import { GuestWelcomeScreen } from "@/features/Onboarding/GuestWelcomeScreen";
+import { GUIDE_EVENTS } from "@/features/Onboarding/useOnboardingStore";
+import {
+  ChatDisclosureBanner,
+  ChatDisclosureInlineCard,
+  useChatDisclosure,
+} from "./ChatDisclosure";
+import { MANAGED_TRIAL_PROVIDER, useTrialStore } from "@/stores/useTrialStore";
 import { useApiStore } from "@/store/useApiStore";
 import {
   useChatModelStore,
@@ -411,9 +424,15 @@ function safeErrorMessage(error: unknown): string {
   }
   if (error && typeof error === "object" && "status" in error) {
     const status = (error as { status?: unknown }).status;
+    if (status === 400) return "请求参数无效或会话协议不匹配，请刷新页面后重试。";
     if (status === 401) return "登录状态已失效，请重新登录后继续。";
+    if (status === 403) return "当前操作没有权限，请检查登录或连接方式。";
     if (status === 404) return "会话或 Run 已不可用。";
     if (status === 409) return "状态已变化，请刷新后再操作。";
+    if (status === 429) return "请求过于频繁或并发已达上限，请稍后重试。";
+    if (typeof status === "number" && status >= 500) {
+      return "Agent 服务处理异常，请稍后刷新查看会话状态。";
+    }
   }
   return "Agent 服务暂时不可用，请稍后查看会话状态。";
 }
@@ -423,7 +442,7 @@ function isTerminal(status: string): boolean {
 }
 
 type ModelCommandTarget = {
-  modelCredential: string;
+  modelCredential: string | null;
   model: AgentModelTarget;
 };
 
@@ -464,6 +483,18 @@ function resolveModelCommandTarget():
   const selection = state.selection;
   if (!selection) {
     return { error: "请先在 API 设置中选择聊天模型。" };
+  }
+  if (selection.provider === MANAGED_TRIAL_PROVIDER) {
+    const resolved = resolveAgentModelTarget();
+    if (!resolved.ok) {
+      return { error: agentModelTargetErrorMessage(resolved.error) };
+    }
+    return {
+      target: {
+        modelCredential: resolved.target.credential,
+        model: resolved.target.model,
+      },
+    };
   }
   const config = useApiStore.getState().config;
   const providerConfig = config[selection.provider as keyof typeof config];
@@ -876,10 +907,18 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   }, [activeSessionId, composerIdentityEpoch]);
   const { isDarkMode } = useAppTheme();
   const router = useRouter();
+  const authStatus = useAuthStore((s) => s.status);
+  const chatDisclosure = useChatDisclosure();
+  const pendingDisclosureSendRef = useRef<{
+    text: string;
+    references: ComposerReference[];
+  } | null>(null);
   // 重新读取服务端网页检索配置。403/不可读时清空本地投影并给出可读原因；
   // 网络错误保留旧值，避免把“暂时读不到”误判成“未配置”。
+  const webOff = useFeatureStore(s => s.snapshot?.capabilities?.web_retrieval.available === false);
   const refreshWebRetrievalConfig = useCallback(async (signal?: AbortSignal) => {
     try {
+      if (useFeatureStore.getState().snapshot?.capabilities?.web_retrieval.available === false) return null;
       const config = await agentClient.getWebRetrievalConfig(signal);
       if (signal?.aborted) return null;
       setWebRetrievalConfig(config);
@@ -898,6 +937,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const selection = useChatModelStore((state) => state.selection);
   const setChatSelection = useChatModelStore((state) => state.setSelection);
   const apiConfig = useApiStore((state) => state.config);
+  const trialCap = useFeatureStore(
+    (state) => state.snapshot?.capabilities?.trial_model ?? null,
+  );
+  const trialData = useTrialStore((state) => state.data);
   const {
     isHistoryOpen,
     closeHistory,
@@ -908,17 +951,27 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const selectedProviderConfig = selection
     ? apiConfig[selection.provider as keyof typeof apiConfig]
     : undefined;
-  const selectionUsable = Boolean(
-    selection &&
-      selectedProviderConfig?.enabled &&
-      (selectedProviderConfig.apiKey || selection.provider === "ollama") &&
-      selectedProviderConfig.endpoint,
+  const trialSelectionUsable = Boolean(
+    selection?.provider === MANAGED_TRIAL_PROVIDER &&
+      trialCap?.available &&
+      !trialCap.paused &&
+      trialData?.bound &&
+      !trialData.paused &&
+      trialData.status === "active",
   );
+  const selectionUsable =
+    trialSelectionUsable ||
+    Boolean(
+      selection &&
+        selectedProviderConfig?.enabled &&
+        (selectedProviderConfig.apiKey || selection.provider === "ollama") &&
+        selectedProviderConfig.endpoint,
+    );
   // Resuming a parked Run sends a model command, so the action is only offered
   // when the same credential/model resolution the resume path uses succeeds.
   const reconcileModelTarget = useMemo(
     () => resolveModelCommandTarget(),
-    [selection, apiConfig],
+    [selection, apiConfig, trialCap, trialData],
   );
   const reconcileBlockedReason =
     "error" in reconcileModelTarget ? reconcileModelTarget.error : null;
@@ -935,7 +988,12 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     const providerConfig = selection
       ? apiConfig[selection.provider as keyof typeof apiConfig]
       : undefined;
-    if (!selection || !providerConfig) return;
+    if (
+      !selection ||
+      (selection.provider !== MANAGED_TRIAL_PROVIDER && !providerConfig)
+    ) {
+      return;
+    }
     const modelCommand = resolveModelCommandTarget();
     if ("error" in modelCommand) return;
     void resolveGenuiSupport(modelCommand.target.model, { force: true }).then(
@@ -944,10 +1002,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         setGenuiAvailable(support.supported && support.specVersion !== null);
       },
     );
-    return () => {
+  return () => {
       cancelled = true;
     };
-  }, [activeSessionId, selection, apiConfig]);
+  }, [activeSessionId, selection, apiConfig, trialCap, trialData]);
 
   const handleModelChange = useCallback(
     (modelId: string, provider: string) => {
@@ -973,12 +1031,21 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         activities: runActivitiesRef.current.get(status.run_id) ?? [],
         durableSequence: status.last_durable_sequence ?? 0,
       });
+      if (
+        (status.status === "completed" ||
+          status.status === "failed" ||
+          status.status === "cancelled" ||
+          status.status === "timed_out") &&
+        useChatModelStore.getState().selection?.provider === MANAGED_TRIAL_PROVIDER
+      ) {
+        void useTrialStore.getState().refresh();
+      }
     },
     [],
   );
 
   const isCurrentIdentity = useCallback((identity: IdentityRequest) => {
-    return (
+  return (
       identityEpochRef.current === identity.epoch &&
       !identity.controller.signal.aborted
     );
@@ -1799,7 +1866,8 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     setWebRetrievalConfigLoading(true);
     setWebRetrievalChoice(null);
     webRetrievalRunsRef.current.clear();
-    void agentClient
+    if (useFeatureStore.getState().snapshot?.capabilities?.web_retrieval.available === false) setWebRetrievalConfigLoading(false);
+    else void agentClient
       .getWebRetrievalConfig(controller.signal)
       .then((config) => {
         if (!isCurrentIdentity(identity)) return;
@@ -1852,7 +1920,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
     window.addEventListener("focus", refreshWhenVisible);
-    return () => {
+  return () => {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.removeEventListener("focus", refreshWhenVisible);
     };
@@ -1877,7 +1945,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       void initialize();
     };
     window.addEventListener(IDENTITY_CHANGED_EVENT, identityChanged);
-    return () => {
+  return () => {
       window.removeEventListener(IDENTITY_CHANGED_EVENT, identityChanged);
       identityRequestRef.current?.controller.abort();
       identityEpochRef.current += 1;
@@ -1903,7 +1971,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       () => nearBottomRef.current,
     );
     followWriterRef.current = writer;
-    return () => {
+  return () => {
       writer.dispose();
       followWriterRef.current = null;
     };
@@ -1942,7 +2010,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     });
     observer.observe(content);
     observer.observe(container);
-    return () => observer.disconnect();
+  return () => observer.disconnect();
   }, [activeSessionId]);
 
   const handleCreateSession = useCallback(async () => {
@@ -2064,7 +2132,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
 
   useEffect(() => {
     registerNewChatAction(() => void handleCreateSession());
-    return () => registerNewChatAction(null);
+  return () => registerNewChatAction(null);
   }, [handleCreateSession, registerNewChatAction]);
 
   // A notification (or any other feature) can ask this page to open a Session.
@@ -2082,7 +2150,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       void handleSwitchSession(sessionId);
       return true;
     });
-    return () => registerOpenSession(null);
+  return () => registerOpenSession(null);
   }, [handleSwitchSession, refreshSessions, registerOpenSession, sessions]);
 
   // The Session being viewed became readable: reload it and acknowledge the
@@ -2097,7 +2165,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       void loadTranscript(sessionId, identity).catch(() => undefined);
     };
     window.addEventListener(CHAT_RESULT_READABLE_EVENT, onResultReadable);
-    return () =>
+  return () =>
       window.removeEventListener(CHAT_RESULT_READABLE_EVENT, onResultReadable);
   }, [isCurrentIdentity, loadTranscript]);
 
@@ -2156,8 +2224,23 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   async function handleSend(
     text: string,
     references: ComposerReference[] = [],
+    options?: { skipDisclosureGate?: boolean },
   ) {
     const inputText = text.trim();
+    if (
+      !options?.skipDisclosureGate &&
+      authStatus === "authenticated" &&
+      inputText &&
+      !chatDisclosure.gateSend()
+    ) {
+      pendingDisclosureSendRef.current = { text: inputText, references };
+      setDraftRestore({
+        token: newId(),
+        text: inputText,
+        references,
+      });
+      return;
+    }
     // 发送用不可变快照：Composer 清空或失败回填都不影响在途请求的输入。
     const composerSnapshot = JSON.parse(
       JSON.stringify(references),
@@ -2303,6 +2386,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         webRetrievalRunsRef.current.add(accepted.run_id);
       }
       // 成功接纳后消费本次单次意愿；请求期间用户重新勾选则保留给下一次 Run。
+      window.dispatchEvent(new Event(GUIDE_EVENTS.FIRST_MESSAGE));
       setWebRetrievalChoice((current) =>
         current === requestedWebRetrievalChoice ? null : current,
       );
@@ -3389,7 +3473,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       .finally(() => {
         if (!cancelled) setApprovalDetailLoading(false);
       });
-    return () => {
+  return () => {
       cancelled = true;
     };
     // currentRun is captured for its identity fields only; status updates must
@@ -3418,6 +3502,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           approvalId: approvalDetail.approval_id,
         }
       : null;
+
+  if (authStatus === "unauthenticated") {
+    return <GuestWelcomeScreen />;
+  }
 
   return (
     <div className="chat-page flex min-h-0 w-full flex-1 relative overflow-hidden">
@@ -3480,6 +3568,13 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                 继续执行
               </button>
             )}
+            {messages.length === 0 && !currentRunView && authStatus === "authenticated" && chatDisclosure.needsAck && (
+              <ChatDisclosureInlineCard
+                capabilities={chatDisclosure.capabilities}
+                selectedProvider={selection?.provider ?? ""}
+                onAcknowledge={() => void chatDisclosure.acknowledge()}
+              />
+            )}
             <MessageList
               messages={messages}
               loading={Boolean(loadingRun)}
@@ -3518,7 +3613,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           permissionMode={permissionMode}
           onPermissionModeChange={setPermissionMode}
           webRetrieval={
-            webRetrievalConfig || webRetrievalConfigLoading
+            webOff ? {available:false, checked:false, loading:false, onCheckedChange:()=>{}} : webRetrievalConfig || webRetrievalConfigLoading
               ? {
                   available: webRetrievalAvailable,
                   unavailableReason: webRetrievalUnavailableReason,
@@ -3534,7 +3629,27 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           }
           placeholder={composerPlaceholder}
           topSlot={
-            pendingQuestion ? (
+            chatDisclosure.promptVisible ? (
+              <ChatDisclosureBanner
+                capabilities={chatDisclosure.capabilities}
+                selectedProvider={selection?.provider ?? ""}
+                onAcknowledge={() => {
+                  void chatDisclosure.acknowledge().then(() => {
+                    const queued = pendingDisclosureSendRef.current;
+                    pendingDisclosureSendRef.current = null;
+                    if (queued) {
+                      void handleSend(queued.text, queued.references, {
+                        skipDisclosureGate: true,
+                      });
+                    }
+                  });
+                }}
+                onDismiss={() => {
+                  pendingDisclosureSendRef.current = null;
+                  chatDisclosure.dismissPrompt();
+                }}
+              />
+            ) : pendingQuestion ? (
               <AskUserPanel
                 key={pendingQuestion.question_id}
                 question={pendingQuestion}

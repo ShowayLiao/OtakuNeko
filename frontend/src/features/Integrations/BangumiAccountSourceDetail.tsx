@@ -15,6 +15,10 @@ import {
   AdvancedSettingsDisclosure,
   SettingsKeyValue,
 } from "@/features/Settings/components/SettingsPrimitives";
+import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContextBanner";
+import { BangumiSetupTutorial } from "@/features/Onboarding/TmdbSetupTutorial";
+import { useOnboardingStore } from "@/features/Onboarding/useOnboardingStore";
+import { useFeatureStore } from "@/stores/useFeatureStore";
 import { ApiError } from "@/services/v2/http";
 import {
   providerService,
@@ -76,6 +80,9 @@ function bangumiRedirectUri(): string {
  */
 function OAuthSetupHelp({ configured = false }: { configured?: boolean }) {
   const { message } = App.useApp();
+  const isCloud = useFeatureStore(
+    (s) => s.snapshot?.capabilities?.deployment_mode === "server_multi_user",
+  );
   const redirectUri = bangumiRedirectUri();
 
   const copyRedirect = useCallback(async () => {
@@ -93,7 +100,12 @@ function OAuthSetupHelp({ configured = false }: { configured?: boolean }) {
       className="flex w-[320px] flex-col gap-2.5 text-xs leading-5"
       data-testid="data-source-account-oauth-help-content"
     >
-      {configured ? (
+      {isCloud && !configured ? (
+        <p className="m-0">
+          当前云端实例暂未开启 Bangumi OAuth 授权。普通用户无需配置服务器参数，
+          直接切换到旁边的「Access Token」标签，前往 Bangumi 生成个人令牌粘贴即可使用。
+        </p>
+      ) : configured ? (
         <p className="m-0">
           当前实例已配置 OAuth 应用。更换应用或迁移部署域名时，回调地址需与该应用后台登记的一致：
         </p>
@@ -112,43 +124,47 @@ function OAuthSetupHelp({ configured = false }: { configured?: boolean }) {
           创建应用（新站为 next.bgm.tv/dashboard/app），回调地址填：
         </p>
       )}
-      <div
-        className="flex items-center gap-2 rounded-md px-2 py-1"
-        style={{ background: "var(--surface-hover)" }}
-      >
-        <code
-          className="min-w-0 flex-1 break-all text-[11px]"
-          data-testid="data-source-account-oauth-redirect"
-        >
-          {redirectUri || "…/api/v2/auth/bangumi/callback"}
-        </code>
-        <Button
-          size="small"
-          type="text"
-          aria-label="复制回调地址"
-          data-testid="data-source-account-oauth-copy"
-          icon={<Copy size={12} />}
-          onClick={() => void copyRedirect()}
-        />
-      </div>
-      <p className="m-0">
-        再把 App ID / Secret 写入部署环境（本地为仓库根的 <code>.env.local</code>）：
-      </p>
-      <pre
-        className="m-0 overflow-x-auto rounded-md px-2 py-1.5 text-[11px] leading-4"
-        style={{ background: "var(--surface-hover)" }}
-      >
-        {[
-          "OTAKUNEKO_BANGUMI_CLIENT_ID=…",
-          "OTAKUNEKO_BANGUMI_CLIENT_SECRET=…",
-          `OTAKUNEKO_BANGUMI_REDIRECT_URI=${redirectUri || "…"}`,
-        ].join("\n")}
-      </pre>
-      <p className="m-0" style={{ color: "var(--text-secondary)" }}>
-        三项需同时配置，改完重启后端（关闭后端窗口后重新运行
-        start_all.bat），刷新本页即可点击连接。回调地址须与浏览器地址栏完全一致（含端口）。
-        只想临时使用可切到「Access Token」，无需注册应用。
-      </p>
+      {!isCloud || configured ? (
+        <>
+          <div
+            className="flex items-center gap-2 rounded-md px-2 py-1"
+            style={{ background: "var(--surface-hover)" }}
+          >
+            <code
+              className="min-w-0 flex-1 break-all text-[11px]"
+              data-testid="data-source-account-oauth-redirect"
+            >
+              {redirectUri || "…/api/v2/auth/bangumi/callback"}
+            </code>
+            <Button
+              size="small"
+              type="text"
+              aria-label="复制回调地址"
+              data-testid="data-source-account-oauth-copy"
+              icon={<Copy size={12} />}
+              onClick={() => void copyRedirect()}
+            />
+          </div>
+          <p className="m-0">
+            再把 App ID / Secret 写入部署环境（本地为仓库根的 <code>.env.local</code>）：
+          </p>
+          <pre
+            className="m-0 overflow-x-auto rounded-md px-2 py-1.5 text-[11px] leading-4"
+            style={{ background: "var(--surface-hover)" }}
+          >
+            {[
+              "OTAKUNEKO_BANGUMI_CLIENT_ID=…",
+              "OTAKUNEKO_BANGUMI_CLIENT_SECRET=…",
+              `OTAKUNEKO_BANGUMI_REDIRECT_URI=${redirectUri || "…"}`,
+            ].join("\n")}
+          </pre>
+          <p className="m-0" style={{ color: "var(--text-secondary)" }}>
+            三项需同时配置，改完重启后端（关闭后端窗口后重新运行
+            start_all.bat），刷新本页即可点击连接。回调地址须与浏览器地址栏完全一致（含端口）。
+            只想临时使用可切到「Access Token」，无需注册应用。
+          </p>
+        </>
+      ) : null}
     </div>
   );
 
@@ -193,6 +209,7 @@ export function BangumiAccountSourceDetail({
 }) {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
+  const activeSubflow = useOnboardingStore((s) => s.activeSubflow);
   const auth = provider.auth;
   const status = auth?.status ?? "disconnected";
   const connected = status === "connected";
@@ -420,6 +437,7 @@ export function BangumiAccountSourceDetail({
         label="数据源"
         testId="data-source-back-link"
       />
+      <OnboardingContextBanner slot="bangumi-account" />
       <ConsolePageHeader
         title={provider.name}
         subtitle="连接账户，管理个人收藏及观看进度。"
@@ -608,6 +626,11 @@ export function BangumiAccountSourceDetail({
               ) : null}
             </div>
           </ConsoleCard>
+          <BangumiSetupTutorial
+            defaultExpanded={!connected && activeSubflow === "bangumi"}
+            connected={connected}
+            oauthAvailable={oauthAvailable}
+          />
           {!connected ? (
             <p className="m-0 text-xs" style={{ color: "var(--text-secondary)" }}>
               连接 Bangumi 账户不会改变 NekoMeow 的本机登录状态。
@@ -673,7 +696,10 @@ export function BangumiAccountSourceDetail({
 
         {connected && auth?.binding_id ? (
           <section className="flex flex-col gap-3">
-            <AdvancedSettingsDisclosure title="个人收藏同步">
+            <AdvancedSettingsDisclosure
+              title="个人收藏同步"
+              defaultOpen={activeSubflow === "bangumi"}
+            >
               <BangumiCollectionSync
                 bindingId={auth.binding_id}
                 sourceEnabled={provider.enabled}

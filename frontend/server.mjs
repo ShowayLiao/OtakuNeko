@@ -124,11 +124,30 @@ function normalizeClientAddress(value) {
 const hostname = readArg('--hostname') ?? readArg('-H') ?? process.env.HOSTNAME ?? '127.0.0.1';
 const port = Number(readArg('--port') ?? readArg('-p') ?? process.env.PORT ?? 3100);
 const dev = process.env.NODE_ENV !== 'production';
+const plainHttpRaw = process.env.OTAKUNEKO_FRONTEND_PLAIN_HTTP_BEHIND_PROXY?.trim().toLowerCase();
+if (plainHttpRaw && plainHttpRaw !== 'true' && plainHttpRaw !== 'false') {
+  throw new Error('OTAKUNEKO_FRONTEND_PLAIN_HTTP_BEHIND_PROXY must be true or false');
+}
+const plainHttpBehindProxy = plainHttpRaw === 'true';
 const tlsCertfile = process.env.OTAKUNEKO_FRONTEND_TLS_CERTFILE?.trim();
 const tlsKeyfile = process.env.OTAKUNEKO_FRONTEND_TLS_KEYFILE?.trim();
 
 if (Boolean(tlsCertfile) !== Boolean(tlsKeyfile)) {
   throw new Error('Set both OTAKUNEKO_FRONTEND_TLS_CERTFILE and OTAKUNEKO_FRONTEND_TLS_KEYFILE');
+}
+if (plainHttpBehindProxy && tlsCertfile) {
+  throw new Error(
+    'OTAKUNEKO_FRONTEND_PLAIN_HTTP_BEHIND_PROXY cannot be combined with OTAKUNEKO_FRONTEND_TLS_* files',
+  );
+}
+function isLoopbackListenHost(value) {
+  const normalized = value.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  return normalized === 'localhost' || normalized === '::1' || /^127(?:\.\d{1,3}){3}$/.test(normalized);
+}
+if (!tlsCertfile && !plainHttpBehindProxy && !isLoopbackListenHost(hostname)) {
+  throw new Error(
+    'Refusing plain HTTP on a non-loopback hostname without OTAKUNEKO_FRONTEND_PLAIN_HTTP_BEHIND_PROXY=true',
+  );
 }
 
 const app = next({ dev, hostname, port });
@@ -185,5 +204,6 @@ server.on('upgrade', (request, socket, head) => {
 server.listen(port, hostname, () => {
   const protocol = tlsCertfile ? 'https' : 'http';
   const browserHostname = tlsCertfile && hostname === '127.0.0.1' ? 'localhost' : hostname;
-  console.log(`[frontend] ready at ${protocol}://${browserHostname}:${port} (dev=${dev})`);
+  const modeNote = plainHttpBehindProxy ? ' (plain HTTP behind trusted proxy)' : '';
+  console.log(`[frontend] ready at ${protocol}://${browserHostname}:${port}${modeNote} (dev=${dev})`);
 });

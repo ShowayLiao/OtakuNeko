@@ -9,6 +9,7 @@ from collections import OrderedDict, deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -48,6 +49,7 @@ from harness_application.sessions.transcript import (
     TranscriptEntry,
     TranscriptSessionSummary,
     TranscriptStore,
+    fallback_session_title,
 )
 from harness_core.contracts.application_events import (
     ApplicationEvent,
@@ -206,7 +208,7 @@ RunScopeResolver = Callable[[ExecutionContext, RunRequest], ExecutionContext]
 class SessionService:
     """Composes owned Session, Transcript, admission, and Runtime boundaries."""
 
-    _PROGRESS_EVENTS_PER_RUN = 32
+    _PROGRESS_EVENTS_PER_RUN = 1024
     _PROGRESS_RUNS = 64
     _SUMMARY_FAILURE_LIMIT = 64
 
@@ -246,6 +248,9 @@ class SessionService:
         tool_result_read_guard: (
             Callable[[ExecutionContext, ToolInvocation], Awaitable[None]] | None
         ) = None,
+        conversation_retention_days: int = 0,
+        retention_clock: Callable[[], datetime] | None = None,
+        rule_based_title_when: Callable[[], bool] | None = None,
     ) -> None:
         self._runtime = runtime
         self._journal = journal
@@ -298,6 +303,11 @@ class SessionService:
         # current deployment authorization (e.g. a web retrieval deployment that
         # was paused or removed after the invocation committed).
         self._tool_result_read_guard = tool_result_read_guard
+        if conversation_retention_days < 0:
+            raise ValueError("conversation_retention_days must be non-negative")
+        self._conversation_retention_days = conversation_retention_days
+        self._retention_clock = retention_clock or (lambda: datetime.now(UTC))
+        self._rule_based_title_when = rule_based_title_when
         self._progress: OrderedDict[str, deque[EventEnvelope]] = OrderedDict()
         self._summary_failures: OrderedDict[tuple[str, int], str] = OrderedDict()
 
@@ -368,10 +378,11 @@ class SessionService:
             owner_ref=identity.owner_ref,
             tenant_id=identity.tenant_id,
         )
-        for session in sessions:
+        visible = [session for session in sessions if not self._session_expired(session.session_id)]
+        for session in visible:
             self._require_session(identity, session.session_id)
             await self._require_delegated_read(identity, session.session_id)
-        return sessions
+        return tuple(visible)
 
     async def title_generation_source(
         self,
@@ -435,6 +446,24 @@ class SessionService:
             raise RuntimeError("session title generation is not configured")
         return await self._titles.generate_now(session_id)
 
+    async def generate_rule_based_title(
+        self,
+        identity: AuthenticatedIdentity,
+        session_id: str,
+    ) -> str:
+        """Persist a zero-model title derived only from the first user message."""
+
+        self._require_session(identity, session_id)
+        await self._require_delegated_read(identity, session_id)
+        entries = self._transcript.snapshot(session_id)
+        first_user = next(
+            (entry.content for entry in entries if entry.role is MessageRole.USER),
+            None,
+        )
+        title = fallback_session_title(first_user) or "New conversation"
+        await self._transcript.set_session_title_async(session_id, title)
+        return title
+
     async def delete_session(
         self,
         identity: AuthenticatedIdentity,
@@ -442,7 +471,7 @@ class SessionService:
     ) -> None:
         """Delete an owner-scoped Session and its transcript; active Runs block deletion."""
 
-        self._require_session(identity, session_id)
+        self._require_session(identity, session_id, allow_expired=True)
         await self._require_delegated_read(identity, session_id)
         await self._repair_session_state(session_id)
         actor = identity.actor(session_id=session_id)
@@ -2699,6 +2728,9 @@ class SessionService:
         """Commit the assistant turn, registering its title job in the same write."""
 
         attempt = self._transcript.attempt_for_run(session_id, run_id)
+        rule_only_title = bool(
+            self._rule_based_title_when is not None and self._rule_based_title_when()
+        )
         await self._transcript.append_committed_async(
             session_id,
             TranscriptEntry(
@@ -2711,9 +2743,21 @@ class SessionService:
                 interactive_ui_version=interactive_ui_version,
             ),
             committed_at=self._clock(),
-            ensure_title_job=True,
+            ensure_title_job=not rule_only_title,
         )
-        if generate_title and self._titles is not None:
+        if rule_only_title:
+            first_user = next(
+                (
+                    entry.content
+                    for entry in self._transcript.snapshot(session_id)
+                    if entry.role is MessageRole.USER
+                ),
+                None,
+            )
+            title = fallback_session_title(first_user)
+            if title is not None:
+                await self._transcript.set_session_title_async(session_id, title)
+        elif generate_title and self._titles is not None:
             self._titles.schedule(session_id)
         await self._record_result_readable(session_id, run_id)
 
@@ -3342,10 +3386,34 @@ class SessionService:
         if not self._execution_ready():
             raise ExecutionUnavailable("this Host does not hold the Journal execution lease")
 
-    def _require_session(self, identity: AuthenticatedIdentity, session_id: str) -> None:
+    def _session_expired(self, session_id: str) -> bool:
+        if self._conversation_retention_days <= 0:
+            return False
+        getter = getattr(self._transcript, "last_activity_at", None)
+        if not callable(getter):
+            return False
+        last_activity = getter(session_id)
+        if not last_activity:
+            return False
+        try:
+            parsed = datetime.fromisoformat(str(last_activity).replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        cutoff = self._retention_clock().astimezone(UTC) - timedelta(
+            days=self._conversation_retention_days
+        )
+        return parsed.astimezone(UTC) <= cutoff
+
+    def _require_session(
+        self, identity: AuthenticatedIdentity, session_id: str, *, allow_expired: bool = False
+    ) -> None:
         owner = self._transcript.owner(session_id)
         if owner is None or owner != (identity.owner_ref, identity.tenant_id):
             raise SessionAccessDenied("session does not exist in the actor's scope")
+        if not allow_expired and self._session_expired(session_id):
+            raise SessionAccessDenied("session is no longer available under the retention policy")
 
     async def _require_delegated_read(
         self,

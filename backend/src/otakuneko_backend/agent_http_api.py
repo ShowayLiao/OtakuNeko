@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import hashlib
 import hmac
 import json
+import logging
 import time
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
@@ -91,6 +93,14 @@ if TYPE_CHECKING:
         WebCitationProjection,
         WebCitationProjector,
     )
+from otakuneko_backend.cloud_guard import CloudConcurrencyExceeded, RunConcurrencyGuard
+from otakuneko_backend.trial_model import (
+    TrialCallContext,
+    TrialDisconnectWatcher,
+    trial_preflight,
+    use_trial_context,
+)
+from otakuneko_services.contracts import ServiceError
 
 IdentityResolver = Callable[[Request], AuthenticatedIdentity]
 PayloadReader = Callable[[Request], Awaitable[dict[str, Any]]]
@@ -106,8 +116,42 @@ _SAFE_PROVIDER_ERRORS = frozenset(
         "provider_stream_limit_exceeded",
     }
 )
-_SAFE_TERMINAL_ERRORS = _SAFE_PROVIDER_ERRORS | {"budget_exhausted"}
+_SAFE_TRIAL_ERRORS = frozenset(
+    {
+        "trial_service_disabled",
+        "trial_service_paused",
+        "trial_not_bound",
+        "trial_account_suspended",
+        "trial_quota_exhausted",
+        "trial_global_budget_exhausted",
+        "trial_ledger_unavailable",
+    }
+)
+_SAFE_TERMINAL_ERRORS = _SAFE_PROVIDER_ERRORS | _SAFE_TRIAL_ERRORS | {"budget_exhausted"}
 _BUDGET_DIMENSION_ORDER = ("model_calls", "steps", "tool_calls")
+_logger = logging.getLogger(__name__)
+_PROGRESS_DEDUPE_LIMIT = 2048
+
+
+def _log_unexpected_error(error: BaseException) -> None:
+    """Log safe diagnostic metadata without exception text, locals, or payloads."""
+
+    tb = error.__traceback__
+    last_frame = None
+    while tb is not None:
+        last_frame = tb.tb_frame
+        tb = tb.tb_next
+    if last_frame is not None:
+        filename = last_frame.f_code.co_filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        location = f"{last_frame.f_code.co_name}@{filename}:{last_frame.f_lineno}"
+    else:
+        location = "unknown"
+    _logger.error(
+        "agent HTTP unexpected error: type=%s module=%s location=%s",
+        type(error).__name__,
+        type(error).__module__,
+        location,
+    )
 
 
 def build_web_retrieval_agent_dependencies() -> WebRetrievalAgentDependencies:
@@ -364,7 +408,42 @@ def _session_row(item: Any) -> dict[str, Any]:
 def _exception_response(error: Exception) -> JSONResponse:
     if isinstance(error, HTTPException):
         detail = error.detail
-        return _error(detail if isinstance(detail, str) else "invalid_request", error.status_code)
+        response = _error(
+            detail if isinstance(detail, str) else "invalid_request", error.status_code
+        )
+        if error.headers:
+            response.headers.update(error.headers)
+        return response
+    if isinstance(error, ServiceError):
+        status = (
+            429
+            if error.code == "rate_limited"
+            else 403
+            if error.code
+            in {
+                "trial_service_disabled",
+                "trial_not_bound",
+                "trial_profile_unavailable",
+                "trial_account_suspended",
+                "trial_code_revoked",
+                "permission_denied",
+            }
+            else 402
+            if error.code in {"trial_quota_exhausted", "trial_global_budget_exhausted"}
+            else (
+                503
+                if error.code in {"trial_service_paused", "trial_ledger_unavailable"}
+                else (
+                    409
+                    if error.code in {"model_call_already_reserved", "invite_code_already_used"}
+                    else 400
+                )
+            )
+        )
+        response = _error(error.code, status)
+        if error.retry_after_seconds is not None and error.retry_after_seconds > 0:
+            response.headers["Retry-After"] = str(error.retry_after_seconds)
+        return response
     if isinstance(error, SessionAccessDenied):
         return _error("not_found", 404)
     if isinstance(error, (CommandRunNotFound, UserInputQuestionNotFound)):
@@ -385,6 +464,12 @@ def _exception_response(error: Exception) -> JSONResponse:
         return _error("conflict", 409)
     if isinstance(error, AdmissionUnavailable):
         return _error("conflict", 409)
+    if isinstance(error, CloudConcurrencyExceeded):
+        return JSONResponse(
+            {"error": {"code": "rate_limited"}},
+            status_code=429,
+            headers={"Retry-After": str(error.retry_after_seconds)},
+        )
     if isinstance(error, RunCapacityExceeded):
         return JSONResponse(error.to_body(), status_code=429)
     if isinstance(error, RetryRejected):
@@ -408,8 +493,9 @@ def _exception_response(error: Exception) -> JSONResponse:
         return _error("reasoning_invalid", 400)
     if isinstance(error, ReasoningSelectionUnsupported):
         return _error("reasoning_unsupported", 400)
-    if isinstance(error, (ValueError, TypeError, KeyError)):
+    if isinstance(error, ValueError):
         return _error("invalid_request", 400)
+    _log_unexpected_error(error)
     return _error("internal_error", 500)
 
 
@@ -481,7 +567,7 @@ async def _event_stream(
                 if event.event_id in sent_progress_ids:
                     continue
                 sent_progress_ids[event.event_id] = None
-                if len(sent_progress_ids) > 128:
+                if len(sent_progress_ids) > _PROGRESS_DEDUPE_LIMIT:
                     sent_progress_ids.popitem(last=False)
                 data = json.dumps(event.to_dict(), ensure_ascii=False, separators=(",", ":"))
                 # Ephemeral deltas carry an event_id in their envelope but never an SSE id.
@@ -592,6 +678,15 @@ async def _application_event_stream(
         await asyncio.sleep(0.25)
 
 
+async def _with_subscription(
+    subscription: contextlib.AbstractContextManager[object],
+    stream: AsyncIterator[str],
+) -> AsyncIterator[str]:
+    with subscription:
+        async for chunk in stream:
+            yield chunk
+
+
 def create_agent_routes(
     *,
     sessions: SessionService | SessionProvider | None,
@@ -610,6 +705,9 @@ def create_agent_routes(
     unavailable_code: str = "agent_unavailable",
     web_retrieval_authorizer: WebRetrievalAuthorizer | None = None,
     web_citation_projector: WebCitationProjector | None = None,
+    trial_service: Any | None = None,
+    run_guard: RunConcurrencyGuard | None = None,
+    trial_disconnect_watcher: TrialDisconnectWatcher | None = None,
 ) -> list[Route]:
     probe = probe_model_target if model_probe is None else model_probe
     tool_probe = probe_model_tool_call if model_tool_probe is None else model_tool_probe
@@ -625,6 +723,53 @@ def create_agent_routes(
             raise ValueError("model target is not authorized by the server")
         return target
 
+    def request_model_mode(payload: object) -> str:
+        if not isinstance(payload, Mapping):
+            return "byok"
+        model = payload.get("model")
+        if not isinstance(model, Mapping):
+            return "byok"
+        mode = model.get("mode")
+        if mode is None:
+            return "byok"
+        if mode == "managed_trial":
+            if set(model) != {"mode"}:
+                raise ValueError("managed_trial model must not include BYOK target fields")
+            return "managed_trial"
+        if mode == "byok":
+            raise ValueError("explicit byok mode must not include a mode field")
+        raise ValueError("unsupported model mode")
+
+    def enforce_agent_rate(
+        request: Request, actor: AuthenticatedIdentity, bucket: str, limit: int
+    ) -> None:
+        limiter = getattr(request.app.state, "rate_limiter", None)
+        if limiter is None:
+            return
+        decision = limiter.check(bucket, actor.principal_id, limit=limit)
+        if not decision.allowed:
+            raise HTTPException(
+                429,
+                detail="rate_limited",
+                headers={"Retry-After": str(decision.retry_after_seconds)},
+            )
+
+    async def resolve_trial(request: Request, actor: AuthenticatedIdentity) -> TrialCallContext:
+        if not credential_channel(request):
+            raise HTTPException(403, detail="secure_transport_required")
+        if request.headers.get("x-model-credential", "").strip():
+            raise HTTPException(400, detail="invalid_request")
+        enforce_agent_rate(request, actor, "agent_trial", 6)
+        return await trial_preflight(trial_service, actor.principal_id)
+
+    def trial_target(context: TrialCallContext) -> ModelTarget:
+        return ModelTarget(
+            endpoint_url=context.profile.endpoint,
+            model=context.profile.model_name,
+            max_context_tokens=128_000,
+            max_output_tokens=context.profile.max_output_tokens,
+        )
+
     def require_sessions() -> SessionService:
         service = sessions() if callable(sessions) else sessions
         if service is None:
@@ -635,18 +780,21 @@ def create_agent_routes(
         if not writes_enabled:
             raise HTTPException(503, detail="agent_writes_unavailable")
 
-    def request_model_credential(request: Request) -> str:
+    def request_model_credential(
+        request: Request, actor: AuthenticatedIdentity | None = None
+    ) -> str:
         if not credential_channel(request):
             raise HTTPException(403, detail="secure_transport_required")
         credential = request.headers.get("x-model-credential", "")
         if not credential.strip():
             raise HTTPException(401, detail="authentication_required")
+        if actor is not None:
+            enforce_agent_rate(request, actor, "agent_byok", 20)
         return credential
 
     async def check_model(request: Request) -> Response:
         try:
-            identity(request)
-            credential = request_model_credential(request)
+            actor = identity(request)
             data = await payload_reader(request)
             if (
                 not isinstance(data, Mapping)
@@ -654,6 +802,11 @@ def create_agent_routes(
                 or data.get("schema_version") != "1.0"
             ):
                 return _error("invalid_request", 400)
+            mode = request_model_mode(data)
+            if mode == "managed_trial":
+                await resolve_trial(request, actor)
+                return JSONResponse({"schema_version": "1.0", "status": "ok"})
+            credential = request_model_credential(request, actor)
             target = request_model_target(data["model"])
             await probe(target, credential)
             return JSONResponse({"schema_version": "1.0", "status": "ok"})
@@ -664,7 +817,7 @@ def create_agent_routes(
 
     async def model_capabilities(request: Request) -> Response:
         try:
-            identity(request)
+            actor = identity(request)
             service = require_sessions()
             data = await payload_reader(request)
             if (
@@ -673,8 +826,15 @@ def create_agent_routes(
                 or data.get("schema_version") != "1.0"
             ):
                 return _error("invalid_request", 400)
-            target = request_model_target(data["model"])
-            with use_model_target(target):
+            mode = request_model_mode(data)
+            if mode == "managed_trial":
+                context = await resolve_trial(request, actor)
+                target = trial_target(context)
+                context_manager = use_trial_context(context)
+            else:
+                target = request_model_target(data["model"])
+                context_manager = use_trial_context(None)
+            with use_model_target(target), context_manager:
                 reasoning = service.reasoning_capabilities()
                 model_capabilities = service.model_capabilities()
             return JSONResponse(
@@ -708,7 +868,7 @@ def create_agent_routes(
             actor = identity(request)
             if background_authorizations is None:
                 return _error("background_model_unavailable", 503)
-            credential = request_model_credential(request)
+            credential = request_model_credential(request, actor)
             data = await payload_reader(request)
             if (
                 not isinstance(data, Mapping)
@@ -821,7 +981,6 @@ def create_agent_routes(
             actor = identity(request)
             service = require_sessions()
             require_writes()
-            credential = request_model_credential(request)
             session_id = str(request.path_params["session_id"])
             data = await payload_reader(request)
             if (
@@ -830,6 +989,12 @@ def create_agent_routes(
                 or data.get("schema_version") != "1.0"
             ):
                 return _error("invalid_request", 400)
+            if request_model_mode(data) == "managed_trial":
+                context = await resolve_trial(request, actor)
+                with use_trial_context(context), use_model_target(trial_target(context)):
+                    title = await service.generate_rule_based_title(actor, session_id)
+                return JSONResponse({"schema_version": "1.0", "title": title})
+            credential = request_model_credential(request, actor)
             target = request_model_target(data["model"])
             with use_model_credential(credential), use_model_target(target):
                 title = await service.generate_session_title(actor, session_id)
@@ -918,7 +1083,6 @@ def create_agent_routes(
             actor = identity(request)
             service = require_sessions()
             require_writes()
-            credential = request_model_credential(request)
             data = await payload_reader(request)
             if not isinstance(data, Mapping) or set(data) - {
                 "reasoning",
@@ -1003,7 +1167,7 @@ def create_agent_routes(
                 )
                 if unavailable is not None:
                     return _error(unavailable, 403)
-            target = request_model_target(data["model"])
+            mode = request_model_mode(data)
             reasoning = parse_reasoning_selection(data.get("reasoning"))
             session_id = str(request.path_params["session_id"])
             run_request = RunRequest(
@@ -1024,11 +1188,46 @@ def create_agent_routes(
                     **genui_run_options,
                 },
             )
-            with use_model_credential(credential), use_model_target(target):
-                view = await service.accept_run(actor, run_request)
+            active_lease = None
+            if run_guard is not None:
+                # Reconcile leases against durable active runs before rejecting.
+                try:
+                    live = await service.list_active_runs(actor, limit=100)
+                    run_guard.reconcile_user_runs(
+                        actor.principal_id, {item.run_id for item in live}
+                    )
+                except Exception:
+                    pass
+                active_lease = run_guard.acquire(actor.principal_id)
+            try:
+                if mode == "managed_trial":
+                    context = await resolve_trial(request, actor)
+                    with use_trial_context(context), use_model_target(trial_target(context)):
+                        view = await service.accept_run(actor, run_request)
+                else:
+                    credential = request_model_credential(request, actor)
+                    target = request_model_target(data["model"])
+                    with use_model_credential(credential), use_model_target(target):
+                        view = await service.accept_run(actor, run_request)
+            except BaseException:
+                if run_guard is not None and active_lease is not None:
+                    run_guard.release(active_lease)
+                raise
             state = view.state
             if state is None:
+                if run_guard is not None and active_lease is not None:
+                    run_guard.release(active_lease)
                 return _error("conflict", 409)
+            if state.status in TERMINAL_RUN_STATUSES:
+                if run_guard is not None and active_lease is not None:
+                    run_guard.release(active_lease)
+                if trial_disconnect_watcher is not None:
+                    trial_disconnect_watcher.unregister(view.run_id)
+            else:
+                if run_guard is not None and active_lease is not None:
+                    run_guard.bind_run(view.run_id, active_lease)
+                if mode == "managed_trial" and trial_disconnect_watcher is not None:
+                    trial_disconnect_watcher.register(actor, session_id, view.run_id)
             body = await _status_body(
                 service, actor, session_id=session_id, run_id=view.run_id, view=view
             )
@@ -1047,6 +1246,11 @@ def create_agent_routes(
             session_id = str(request.path_params["session_id"])
             run_id = str(request.path_params["run_id"])
             selected = await service.get_run_view(actor, session_id, run_id)
+            if selected.state is not None and selected.state.status in TERMINAL_RUN_STATUSES:
+                if run_guard is not None:
+                    run_guard.release_run(run_id)
+                if trial_disconnect_watcher is not None:
+                    trial_disconnect_watcher.unregister(run_id)
             body = await _status_body(
                 service, actor, session_id=session_id, run_id=run_id, view=selected
             )
@@ -1093,13 +1297,18 @@ def create_agent_routes(
             )
 
             return StreamingResponse(
-                _event_stream(
-                    request,
-                    service,
-                    identity_resolver=identity,
-                    session_id=session_id,
-                    run_id=run_id,
-                    after=after,
+                _with_subscription(
+                    trial_disconnect_watcher.subscribe(run_id)
+                    if trial_disconnect_watcher is not None
+                    else contextlib.nullcontext(),
+                    _event_stream(
+                        request,
+                        service,
+                        identity_resolver=identity,
+                        session_id=session_id,
+                        run_id=run_id,
+                        after=after,
+                    ),
                 ),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
@@ -1154,6 +1363,11 @@ def create_agent_routes(
                 command_id=key,
                 expected_state_version=data["expected_state_version"],
             )
+            if state.status in TERMINAL_RUN_STATUSES:
+                if run_guard is not None:
+                    run_guard.release_run(state.run_id)
+                if trial_disconnect_watcher is not None:
+                    trial_disconnect_watcher.unregister(state.run_id)
             view = type("View", (), {"state": state, "run_id": state.run_id})()
             return JSONResponse(
                 await _status_body(
@@ -1239,7 +1453,6 @@ def create_agent_routes(
             actor = identity(request)
             service = require_sessions()
             require_writes()
-            credential = request_model_credential(request)
             run_id = str(request.path_params["run_id"])
             session_id = str(request.path_params["session_id"])
             data = await payload_reader(request)
@@ -1255,16 +1468,35 @@ def create_agent_routes(
             key = request.headers.get("idempotency-key", "")
             if not key or key != data["command_id"]:
                 return _error("invalid_request", 400)
-            target = request_model_target(data["model"])
-            with use_model_credential(credential), use_model_target(target):
-                outcome = await service.resume_agent_run(
-                    actor,
-                    run_id,
-                    command_id=key,
-                    session_id=session_id,
-                    agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
-                    expected_state_version=expected_state_version,
-                )
+            mode = request_model_mode(data)
+            if mode == "managed_trial":
+                context = await resolve_trial(request, actor)
+                with use_trial_context(context), use_model_target(trial_target(context)):
+                    outcome = await service.resume_agent_run(
+                        actor,
+                        run_id,
+                        command_id=key,
+                        session_id=session_id,
+                        agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
+                        expected_state_version=expected_state_version,
+                    )
+                if trial_disconnect_watcher is not None:
+                    if outcome.state.status in TERMINAL_RUN_STATUSES:
+                        trial_disconnect_watcher.unregister(outcome.state.run_id)
+                    else:
+                        trial_disconnect_watcher.register(actor, session_id, outcome.state.run_id)
+            else:
+                credential = request_model_credential(request, actor)
+                target = request_model_target(data["model"])
+                with use_model_credential(credential), use_model_target(target):
+                    outcome = await service.resume_agent_run(
+                        actor,
+                        run_id,
+                        command_id=key,
+                        session_id=session_id,
+                        agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
+                        expected_state_version=expected_state_version,
+                    )
             return JSONResponse(
                 await _status_body(
                     service,
@@ -1284,7 +1516,6 @@ def create_agent_routes(
             actor = identity(request)
             service = require_sessions()
             require_writes()
-            credential = request_model_credential(request)
             session_id = str(request.path_params["session_id"])
             run_id = str(request.path_params["run_id"])
             question_id = str(request.path_params["question_id"])
@@ -1318,8 +1549,18 @@ def create_agent_routes(
                 return _error("invalid_request", 400)
             if len({answer.question_id for answer in answers}) != len(answers):
                 return _error("invalid_request", 400)
-            target = request_model_target(data["model"])
-            with use_model_credential(credential), use_model_target(target):
+            mode = request_model_mode(data)
+            branch_credential: Any
+            if mode == "managed_trial":
+                trial_context = await resolve_trial(request, actor)
+                branch_context = use_trial_context(trial_context)
+                branch_credential = contextlib.nullcontext()
+                target = trial_target(trial_context)
+            else:
+                branch_context = use_trial_context(None)
+                branch_credential = use_model_credential(request_model_credential(request, actor))
+                target = request_model_target(data["model"])
+            with branch_credential, branch_context, use_model_target(target):
                 try:
                     outcome, receipt = await service.answer_question(
                         actor,
@@ -1344,6 +1585,11 @@ def create_agent_routes(
                         ),
                         status_code=409,
                     )
+            if mode == "managed_trial" and trial_disconnect_watcher is not None:
+                if outcome.state.status in TERMINAL_RUN_STATUSES:
+                    trial_disconnect_watcher.unregister(outcome.state.run_id)
+                else:
+                    trial_disconnect_watcher.register(actor, session_id, outcome.state.run_id)
             body = await _status_body(
                 service,
                 actor,
@@ -1377,12 +1623,17 @@ def create_agent_routes(
                     actor, after_sequence=after, limit=1, session_id=session_id
                 )
                 return StreamingResponse(
-                    _application_event_stream(
-                        request,
-                        service,
-                        identity_resolver=identity,
-                        after=after,
-                        session_id=session_id,
+                    _with_subscription(
+                        trial_disconnect_watcher.subscribe_session(session_id)
+                        if trial_disconnect_watcher is not None and session_id is not None
+                        else contextlib.nullcontext(),
+                        _application_event_stream(
+                            request,
+                            service,
+                            identity_resolver=identity,
+                            after=after,
+                            session_id=session_id,
+                        ),
                     ),
                     media_type="text/event-stream",
                     headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},

@@ -14,11 +14,13 @@ class ServiceError(Exception):
         *,
         current_revision: int | None = None,
         message: str | None = None,
+        retry_after_seconds: int | None = None,
     ) -> None:
         super().__init__(code)
         self.code = code
         self.current_revision = current_revision
         self.message = message
+        self.retry_after_seconds = retry_after_seconds
 
 
 @dataclass(frozen=True, slots=True)

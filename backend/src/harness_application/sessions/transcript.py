@@ -713,6 +713,7 @@ class InMemoryTranscript:
         self._owners: dict[str, tuple[str, str]] = {}
         self._sessions_by_owner: dict[tuple[str, str], list[TranscriptSessionSummary]] = {}
         self._created_at: dict[str, str | None] = {}
+        self._last_activity_at: dict[str, str | None] = {}
         self._creation_keys: dict[str, str | None] = {}
         self._titles: dict[str, str] = {}
         self._summaries: dict[str, TranscriptSummary] = {}
@@ -808,6 +809,7 @@ class InMemoryTranscript:
         self._by_id[session_id] = {}
         self._owners[session_id] = (owner_ref, tenant_id)
         self._created_at[session_id] = created_at
+        self._last_activity_at[session_id] = created_at
         self._creation_keys[session_id] = creation_key
         summary = TranscriptSessionSummary(session_id, owner_ref, created_at)
         sessions = self._sessions_by_owner.setdefault((owner_ref, tenant_id), [])
@@ -819,6 +821,11 @@ class InMemoryTranscript:
 
     def owner(self, session_id: str) -> tuple[str, str] | None:
         return self._owners.get(session_id)
+
+    def last_activity_at(self, session_id: str) -> str | None:
+        """Return the latest committed activity for rolling retention policy."""
+
+        return self._last_activity_at.get(session_id)
 
     def session_ids(self) -> tuple[str, ...]:
         return tuple(self._owners)
@@ -892,6 +899,7 @@ class InMemoryTranscript:
         self._by_id.pop(session_id, None)
         self._invalidated_sources.pop(session_id, None)
         self._created_at.pop(session_id, None)
+        self._last_activity_at.pop(session_id, None)
         self._creation_keys.pop(session_id, None)
         self._titles.pop(session_id, None)
         self.title_jobs.drop(session_id)
@@ -1020,6 +1028,7 @@ class InMemoryTranscript:
             raise KeyError(f"unknown session {session_id!r}")
         entry = self._resolve_attempt(session_id, entry, expected_previous_run_id)
         self.append(session_id, entry)
+        self._last_activity_at[session_id] = committed_at
         owner_ref, tenant_id = self._owners[session_id]
         if ensure_title_job:
             self.title_jobs.ensure(session_id, at=committed_at)

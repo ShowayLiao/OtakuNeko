@@ -107,6 +107,7 @@ function seedFeatureSnapshot(features: SeedFeature[]) {
     snapshot: {
       entries,
       byId: new Map(entries.map((entry) => [entry.id, entry])),
+      capabilities: null,
       backendKey: "http://localhost:3000",
       instanceId: null,
       identityEpoch: 0,

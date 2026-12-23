@@ -153,6 +153,7 @@ class MCPHTTPSettings:
     tls_keyfile: str | None = None
     catalog: str = "business"
     internal_secret: str | None = field(default=None, repr=False)
+    allow_internal_http: bool = False
 
     def __post_init__(self) -> None:
         _validate_auth_url(self.issuer_url, "issuer_url")
@@ -171,10 +172,16 @@ class MCPHTTPSettings:
             or not parsed.path.endswith("/mcp")
         ):
             raise ValueError("resource_server_url must be an HTTP(S) MCP endpoint ending in /mcp")
-        if parsed.scheme != "https" and not _loopback(parsed.hostname):
+        if (
+            parsed.scheme != "https"
+            and not _loopback(parsed.hostname)
+            and not self.allow_internal_http
+        ):
             raise ValueError("non-loopback MCP endpoints require HTTPS")
-        if not _loopback(self.host) and (
-            parsed.scheme != "https" or not self.tls_certfile or not self.tls_keyfile
+        if (
+            not _loopback(self.host)
+            and (parsed.scheme != "https" or not self.tls_certfile or not self.tls_keyfile)
+            and not self.allow_internal_http
         ):
             raise ValueError("non-loopback MCP binds require HTTPS and a TLS certificate/key")
         if (self.tls_certfile is None) != (self.tls_keyfile is None):
@@ -219,6 +226,7 @@ class MCPHTTPSettings:
             tls_certfile=certfile,
             tls_keyfile=keyfile,
             internal_secret=internal_secret,
+            allow_internal_http=_cloud_internal_http_allowed(),
         )
 
     def transport_security(self) -> TransportSecuritySettings:
@@ -229,6 +237,16 @@ class MCPHTTPSettings:
             allowed_hosts=list(self.allowed_hosts or (parts.netloc,)),
             allowed_origins=list(self.allowed_origins or (origin,)),
         )
+
+
+def _cloud_internal_http_allowed() -> bool:
+    """Only an explicit Cloud multi-user deployment may use private-network HTTP."""
+
+    return os.environ.get(
+        "OTAKUNEKO_DEPLOYMENT_MODE", ""
+    ).strip() == "server_multi_user" and os.environ.get(
+        "OTAKUNEKO_ALLOW_INTERNAL_MCP_HTTP", ""
+    ).strip().lower() in {"1", "true", "yes", "on"}
 
 
 class SafeMCPServer(MCPServer):
@@ -836,7 +854,9 @@ def _configure_mcp_app(
             else:
                 reads = cast("MediaReads | BangumiReads", RemoteMediaReads(business_client))
     elif services is None:
-        services = build_services(BackendConfig.from_env())
+        services = build_services(
+            BackendConfig.from_env(personal_sidecar=settings.catalog == "personal")
+        )
     library_sync: LibrarySync | None = None
     library_writes: LibraryWrites | None = None
     calendar_writes: CalendarWrites | None = None

@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonalTmdb } from "./PersonalTmdb";
 import { useRouter } from "next/navigation";
 import { Button, theme } from "antd";
 import { Plus } from "lucide-react";
@@ -65,6 +66,7 @@ export function IntegrationsListPage() {
         subtitle="管理 Agent 的外部能力与工具权限。"
       />
 
+      <PersonalTmdb />
       <div className="flex flex-col gap-8">
         <section aria-label="内置服务">
           <ConsoleSectionHeader

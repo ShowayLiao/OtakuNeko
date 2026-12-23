@@ -51,6 +51,8 @@ lobe-ui/
 .env.development
 # 排除 Docker Compose 的环境文件
 .env.docker
+.env.cloud
+.env.cloud-*
 
 # ==========================
 # 4. Database & Migrations
@@ -84,7 +86,6 @@ data/
 # ==========================
 # 6. Docker & Deployment
 # ==========================
-.dockerignore
 Dockerfile.local
 # 如果你的 .pem 证书是部署用的，千万别传
 *.pem
@@ -189,4 +190,3 @@ benchmarks/store/providers.json
 # 每次运行的结果归档（report/index/calls）体积大且可重建
 benchmarks/*/runs/
 # 本地发布的基线由使用者决定是否提交；默认保留（可操作 baseline 命令生成）
-

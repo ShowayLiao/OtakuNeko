@@ -102,6 +102,18 @@ class AttachmentRepository:
             ).fetchone()
         return int(row["total"]) if row is not None else 0
 
+    def total_quota_used(self) -> int:
+        placeholders = ", ".join("?" for _ in _LIVE_STATUSES)
+        with self.database.transaction() as executor:
+            row = executor.execute(
+                f"""
+                SELECT COALESCE(SUM(size_bytes), 0) AS total FROM attachments
+                WHERE status IN ({placeholders})
+                """,
+                _LIVE_STATUSES,
+            ).fetchone()
+        return int(row["total"]) if row is not None else 0
+
     def linked_message_count(self, attachment_id: str) -> int:
         with self.database.transaction() as executor:
             row = executor.execute(
@@ -178,6 +190,22 @@ class AttachmentRepository:
             collected.setdefault(str(row["run_id"]), []).append(str(row["attachment_id"]))
         return {run_id: tuple(ids) for run_id, ids in collected.items()}
 
+    def delete_links_for_runs(
+        self, *, tenant_id: str, owner_ref: str, run_ids: tuple[str, ...] | list[str]
+    ) -> int:
+        if not run_ids:
+            return 0
+        placeholders = ", ".join("?" for _ in run_ids)
+        with self.database.transaction() as executor:
+            cursor = executor.execute(
+                f"""
+                DELETE FROM attachment_links
+                WHERE tenant_id = ? AND owner_ref = ? AND run_id IN ({placeholders})
+                """,
+                (tenant_id, owner_ref, *run_ids),
+            )
+            return int(cursor.rowcount)
+
     def list_orphans(self, cutoff: datetime) -> list[AttachmentRecord]:
         status_placeholders = ", ".join("?" for _ in _ORPHAN_STATUSES)
         with self.database.transaction() as executor:
@@ -216,3 +244,20 @@ class AttachmentRepository:
                 ),
             )
             return bool(cursor.rowcount)
+
+    def delete_owner(self, *, tenant_id: str, owner_ref: str) -> tuple[str, ...]:
+        with self.database.transaction() as executor:
+            rows = executor.execute(
+                "SELECT attachment_id FROM attachments WHERE tenant_id = ? AND owner_ref = ?",
+                (tenant_id, owner_ref),
+            ).fetchall()
+            attachment_ids = tuple(str(row["attachment_id"]) for row in rows)
+            executor.execute(
+                "DELETE FROM attachment_links WHERE tenant_id = ? AND owner_ref = ?",
+                (tenant_id, owner_ref),
+            )
+            executor.execute(
+                "DELETE FROM attachments WHERE tenant_id = ? AND owner_ref = ?",
+                (tenant_id, owner_ref),
+            )
+        return attachment_ids

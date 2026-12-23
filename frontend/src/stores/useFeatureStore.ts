@@ -2,8 +2,10 @@ import { create } from "zustand";
 
 import {
   featureService,
+  type DeploymentCapabilities,
   type FeatureAccess,
   type FeatureDescriptor,
+  type FeatureListResponse,
 } from "@/services/v2/features";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useConnectionStore } from "@/stores/useConnectionStore";
@@ -13,6 +15,7 @@ export type FeatureStatus = "idle" | "loading" | "ready" | "error";
 export interface FeatureSnapshot {
   entries: FeatureDescriptor[];
   byId: ReadonlyMap<string, FeatureDescriptor>;
+  capabilities: DeploymentCapabilities | null;
   /** 快照所属后端（同源地址）。 */
   backendKey: string;
   /** 快照所属后端运行实例；后端重启后旧快照作废。 */
@@ -34,6 +37,36 @@ export interface FeatureState {
   hasFeature: (featureId: string) => boolean;
   getFeatureAccess: (featureId: string) => FeatureAccess | null;
   canAccessFeature: (featureId: string) => boolean;
+  getCapabilities: () => DeploymentCapabilities | null;
+}
+
+function parseCapabilities(response: FeatureListResponse): DeploymentCapabilities | null {
+  if (
+    response.deployment_mode !== "local_single_user" &&
+    response.deployment_mode !== "server_multi_user"
+  ) {
+    return null;
+  }
+  return {
+    deployment_mode: response.deployment_mode,
+    personal_tmdb: response.personal_tmdb,
+    trial_model: response.trial_model ?? { available: false, paused: false },
+    bangumi_sync: response.bangumi_sync ?? { available: false },
+    personal_background_learning: response.personal_background_learning ?? {
+      available: response.deployment_mode === "local_single_user",
+    },
+    mcp_dynamic_registration: response.mcp_dynamic_registration ?? {
+      available: response.deployment_mode === "local_single_user",
+    },
+    web_retrieval: response.web_retrieval ?? {
+      available: false,
+      billing_mode: "user_self_billed",
+    },
+    conversation_retention_days:
+      typeof response.conversation_retention_days === "number"
+        ? response.conversation_retention_days
+        : 0,
+  };
 }
 
 const currentBackendKey = () =>
@@ -78,6 +111,7 @@ export const useFeatureStore = create<FeatureState>((set, get) => {
           snapshot: {
             entries: response.features,
             byId: new Map(response.features.map((feature) => [feature.id, feature])),
+            capabilities: parseCapabilities(response),
             backendKey,
             instanceId,
             identityEpoch,
@@ -137,5 +171,6 @@ export const useFeatureStore = create<FeatureState>((set, get) => {
         snapshot.byId.get(featureId)?.access === "available"
       );
     },
+    getCapabilities: () => get().snapshot?.capabilities ?? null,
   };
 });

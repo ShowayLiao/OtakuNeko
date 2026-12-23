@@ -798,6 +798,9 @@ _SAFE_PROVIDER_CODES = {
 
 
 def _provider_safe_code(error: Exception) -> str:
+    safe_error_code = getattr(error, "safe_error_code", None)
+    if isinstance(safe_error_code, str) and safe_error_code:
+        return safe_error_code
     safe_code = getattr(error, "safe_code", None)
     if isinstance(safe_code, str):
         return _SAFE_PROVIDER_CODES.get(safe_code, "model_error")

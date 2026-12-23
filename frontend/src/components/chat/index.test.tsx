@@ -3659,6 +3659,7 @@ describe("ChatPage identity lifecycle", () => {
 
 describe("ChatPage multi-session concurrency", () => {
   function seedTwoSessions() {
+    window.sessionStorage.removeItem("otakuneko:chat:active-session");
     vi.mocked(agentClient.listSessions).mockResolvedValue([
       { session_id: "alpha-session", created_at: null },
       { session_id: "beta-session", created_at: null },
@@ -3726,11 +3727,13 @@ describe("ChatPage multi-session concurrency", () => {
     expect(agentClient.cancelRun).not.toHaveBeenCalled();
     expect(sessionStatusText("alpha-session")).toContain("running");
     // The idle Session keeps an enabled composer while another Session runs.
-    expect(
-      screen
-        .getAllByTestId("composer-send")
-        .some((node) => !node.hasAttribute("disabled")),
-    ).toBe(true);
+    await waitFor(() => {
+      expect(
+        screen
+          .getAllByTestId("composer-send")
+          .some((node) => !node.hasAttribute("disabled")),
+      ).toBe(true);
+    });
 
     fireEvent.click(
       screen.getAllByRole("button", { name: "Open alpha-session" })[0],
