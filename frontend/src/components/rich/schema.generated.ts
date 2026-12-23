@@ -31,7 +31,7 @@ export const RICH_MEDIA_LAYOUTS = ["grid", "carousel", "list"] as const;
 export const RICH_CHART_KINDS = ["bar", "line", "pie"] as const;
 export const RICH_SPLIT_RATIOS = ["50:50", "40:60", "60:40"] as const;
 export const RICH_MEDIA_PROVIDERS = ["tmdb", "bangumi", "local"] as const;
-export const RICH_MEDIA_TYPES = ["movie", "tv", "anime"] as const;
+export const RICH_MEDIA_TYPES = ["movie", "tv", "anime", "book", "manga", "game", "music"] as const;
 export const RICH_BUTTON_ACTIONS = ["addSelectionToComposer"] as const;
 export const RICH_BUTTON_VARIANTS = ["primary", "default"] as const;
 

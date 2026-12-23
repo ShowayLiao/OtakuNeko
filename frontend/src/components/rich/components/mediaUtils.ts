@@ -66,6 +66,14 @@ export function mediaTypeLabel(mediaType: MediaType | string | undefined): strin
       return "剧集";
     case "anime":
       return "动画";
+    case "book":
+      return "书籍";
+    case "manga":
+      return "漫画";
+    case "game":
+      return "游戏";
+    case "music":
+      return "音乐";
     default:
       return "";
   }

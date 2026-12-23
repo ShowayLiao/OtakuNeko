@@ -821,7 +821,7 @@ def test_instruction_component_is_trusted_extension_protocol() -> None:
     assert "ProcessSteps{title?,steps 1-12[{title,description?}]}" in content
     assert "Timeline.items 与 ProcessSteps.steps 也可用字符串数组" in content
     assert "不能写选项 value" in content
-    assert "movie 必须完全省略" in content
+    assert "movie/book/manga/game/music 必须完全省略" in content
     assert "一条回答可包含多个块，不设固定块数上限" in content
     assert "每答 ≤6 块" not in content
     assert "一条回答最多 6 块" not in content

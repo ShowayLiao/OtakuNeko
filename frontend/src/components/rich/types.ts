@@ -18,7 +18,7 @@ export type GapToken = 0 | 4 | 8 | 12 | 16;
 export type LayoutKind = "grid" | "carousel" | "list";
 export type ChartKind = "bar" | "line" | "pie";
 export type ImageAspect = "poster" | "wide" | "square";
-export type MediaType = "movie" | "tv" | "anime";
+export type MediaType = "movie" | "tv" | "anime" | "book" | "manga" | "game" | "music";
 export type ButtonVariant = "primary" | "default";
 export type SplitRatio = "50:50" | "40:60" | "60:40";
 
