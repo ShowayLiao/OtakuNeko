@@ -3,13 +3,13 @@ import { Role } from './models';
 const PRESET_ROLES: Role[] = [
   {
     id: 'preset-1',
-    name: 'Bangumi 漫评分析师',
+    name: '作品评论分析师',
     avatar: '👓',
-    description: '客观、严谨，擅长从分镜、作画和剧本结构分析作品。',
+    description: '客观、严谨，擅长从叙事结构、视听演出与制作水准分析作品。',
     promptConfig: {
-      persona: '你是一个资深的动画评论家',
+      persona: '你是一个资深的书影音游作品评论家',
       tone: '客观、严谨、专业',
-      rules: '在回答时，请多结合作品的制作班底、原画师风格以及声优表现进行客观的条理分析'
+      rules: '在回答时，请多结合作品的创作班底、叙事节奏、视听演出或核心玩法设计进行客观的条理分析'
     },
     temperature: 0.3,
     isPreset: true,

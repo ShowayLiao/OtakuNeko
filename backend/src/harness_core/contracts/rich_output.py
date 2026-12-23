@@ -331,12 +331,15 @@ _RICH_INSTRUCTION_LINES: tuple[str, ...] = (
     ),
     (
         "MediaItem 必填 provider(tmdb|bangumi|local)、provider_id、"
-        "media_type(movie|tv|anime)、title；仍应显式填写 source_name（如 TMDB/Bangumi/本地；"
+        "media_type(movie|tv|anime|book|manga|game|music)、title；"
+        "仍应显式填写 source_name（如 TMDB/Bangumi/本地；"
         "只有完全省略时才由 provider 按 tmdb→TMDB、bangumi→Bangumi、local→本地推导，"
         "不要依赖该兜底）；"
         "可选 original_title、poster_url、"
         "backdrop_url、year、genres、rating{value 0-10,scale 仅10,source}、overview、"
-        "directors、cast、episodes(仅tv/anime；movie 必须完全省略，即使来源话数为 1 也不写)、"
+        "directors、cast、"
+        "episodes(仅tv/anime；movie/book/manga/game/music 必须完全省略，"
+        "即使来源话数为 1 也不写)、"
         "status、source_url、recommendation(≤240)。"
         "海报用工具返回的 poster_url，简介用 overview，评分用 rating，分类用 genres。"
     ),

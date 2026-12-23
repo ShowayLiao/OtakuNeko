@@ -3,15 +3,13 @@
 import { ActionIcon, Button, Flexbox, Input, InputPassword } from '@lobehub/ui';
 import { ConfigProvider, Modal, theme } from 'antd';
 import { ArrowLeft, X } from 'lucide-react';
-import Image from 'next/image';
+import { NekoMascot, NekoWordmark } from '@/components/brand';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { authService } from '@/services/v2/auth';
 import { ApiError } from '@/services/v2/http';
 import type { AuthBootstrap } from '@/services/v2/types';
 import { useAuthStore } from '@/stores/useAuthStore';
 
-/** 与 ThemeSwitcher 中「初号机」紫色一致；仅作用于本弹窗，不改变全局主题。 */
-const ACCENT_COLOR = '#BD54C6';
 
 const LOOPBACK_ERROR = '仅允许从运行服务的设备访问，请在本机浏览器中重试。';
 const BOOTSTRAP_ERROR = '无法确认登录方式，请确认服务已启动后重试。';
@@ -414,12 +412,12 @@ export default function LoginModal({
   const dialogTitle = isSetup
     ? '初始化本地账户'
     : isCloud && mode === 'register'
-      ? '注册 OtakuNeko 账户'
+      ? '注册 NekoMeow 账户'
       : isCloud && mode === 'recover'
         ? '找回云账户'
         : isCloud && mode === 'recovery_code'
           ? '保存恢复码'
-          : '登录 OtakuNeko';
+          : '登录 NekoMeow';
 
   const header = (
     <div
@@ -448,23 +446,18 @@ export default function LoginModal({
 
   const loginBody = (
     <Flexbox align="center" style={{ width: '100%' }}>
-      <div
-        style={{
-          marginTop: 8,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 56,
-          height: 56,
-          borderRadius: 16,
-          background: token.colorFillTertiary,
-        }}
-      >
-        <Image alt="OtakuNeko" height={40} src="/Icon.png" style={{ objectFit: 'contain' }} width={40} />
-      </div>
+      <NekoMascot action="wink" play="loop" size={56} label="NekoMeow" style={{ marginTop: 8 }} />
+      <NekoWordmark
+        height={26}
+        variant={loading ? 'wave' : 'chase'}
+        play="loop"
+        decorative
+        testId="login-wordmark"
+        style={{ marginTop: 14 }}
+      />
       <h2
         style={{
-          margin: '16px 0 0',
+          margin: '10px 0 0',
           fontSize: 20,
           fontWeight: 600,
           lineHeight: 1.4,
@@ -494,7 +487,7 @@ export default function LoginModal({
         type="primary"
         onClick={handleSubmit}
       >
-        进入 OtakuNeko
+        进入 NekoMeow
       </Button>
       <Button
         disabled={loading}
@@ -591,12 +584,13 @@ export default function LoginModal({
 
   const cloudLoginBody = (
     <Flexbox style={{ width: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
-        <Image alt="OtakuNeko" height={40} src="/Icon.png" style={{ objectFit: 'contain' }} width={40} />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginTop: 8 }}>
+        <NekoMascot action="wink" play="loop" size={56} label="NekoMeow" />
+        <NekoWordmark height={24} variant={loading ? 'wave' : 'chase'} play="loop" decorative />
       </div>
-      <h2 style={{ ...headingStyle, marginTop: 16, color: token.colorText, textAlign: 'center' }}>欢迎回来</h2>
+      <h2 style={{ ...headingStyle, marginTop: 12, color: token.colorText, textAlign: 'center' }}>欢迎回来</h2>
       <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.5, color: token.colorTextSecondary, textAlign: 'center' }}>
-        把本周想看的番排进周计划 · 登录 OtakuNeko 云账户以继续
+        把想体验的作品排进周计划 · 登录 NekoMeow 云账户以继续
       </p>
       {notice && <StatusNote tone="info">{notice}</StatusNote>}
       {error && <StatusNote tone="error">{error}</StatusNote>}
@@ -663,7 +657,7 @@ export default function LoginModal({
 
   const cloudRegisterBody = (
     <Flexbox style={{ width: '100%' }}>
-      <h2 style={{ ...headingStyle, color: token.colorText }}>注册 OtakuNeko 账户</h2>
+      <h2 style={{ ...headingStyle, color: token.colorText }}>注册 NekoMeow 账户</h2>
       <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.5, color: token.colorTextSecondary }}>
         创建云账户并立即登录。注册成功后会生成恢复码，仅显示一次，请立即妥善保存。
       </p>
@@ -845,7 +839,7 @@ export default function LoginModal({
         </Button>
       </div>
       <Button block loading={loading} style={primaryButtonStyle} type="primary" onClick={handleRecoveryAcknowledged}>
-        {recoveryOrigin === 'register' ? '我已保存，进入 OtakuNeko' : '我已保存，返回登录'}
+        {recoveryOrigin === 'register' ? '我已保存，进入 NekoMeow' : '我已保存，返回登录'}
       </Button>
     </Flexbox>
   ) : null;
@@ -871,7 +865,7 @@ export default function LoginModal({
 
   return (
     <ConfigProvider
-      theme={{ token: { colorBgElevated: token.colorBgContainer, colorPrimary: ACCENT_COLOR } }}
+      theme={{ token: { colorBgElevated: token.colorBgContainer } }}
     >
       <Modal
         centered

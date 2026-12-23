@@ -103,7 +103,7 @@
     "chartKinds": ["bar", "line", "pie"],
     "splitRatios": ["50:50", "40:60", "60:40"],
     "providers": ["tmdb", "bangumi", "local"],
-    "mediaTypes": ["movie", "tv", "anime"],
+    "mediaTypes": ["movie", "tv", "anime", "book", "manga", "game", "music"],
     "buttonActions": ["addSelectionToComposer"],
     "buttonVariants": ["primary", "default"],
     "errorCodes": [

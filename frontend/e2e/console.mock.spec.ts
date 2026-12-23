@@ -1251,7 +1251,7 @@ test("自定义设置：默认外观页、分组导航、未实现项禁用与�
 
   // 默认进入外观设置，沿用现有显示模式与主题色配置。
   await expect(page.getByRole("heading", { name: "外观" })).toBeVisible();
-  await expect(page.getByText("调整 OtakuNeko 的显示方式和主题颜色。")).toBeVisible();
+  await expect(page.getByText("调整 NekoMeow 的显示方式和主题颜色。")).toBeVisible();
   await expect(page.getByRole("radio", { name: "跟随系统" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "浅色" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "深色" })).toBeVisible();

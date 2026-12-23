@@ -9,6 +9,7 @@ import {
   mediaDisplayTitle,
   mediaFromDetails,
   personalRatingOf,
+  progressUnitLabel,
   progressUnitLabelFor,
   type MediaCollectionInfo,
   type MediaDetailExtras,
@@ -174,8 +175,9 @@ export function useMediaDetailState({
   const isCompletion = liveRecord?.kind === "completion";
   const status = collection?.status ?? null;
   const progressUnit: MediaProgressUnit = activeProgress?.unit || "episode";
-  const unitLabel =
-    progressUnitLabelFor(progressUnit, model?.mediaType ?? "anime") || "集";
+  const unitLabel = model
+    ? progressUnitLabelFor(progressUnit, model.mediaType)
+    : progressUnitLabel(progressUnit);
   const fallbackTotal =
     progressUnit === "volume"
       ? (model?.metadata.volumeCount ?? null)

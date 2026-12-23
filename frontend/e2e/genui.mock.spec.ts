@@ -291,6 +291,10 @@ async function bootUi(
       });
       return;
     }
+    if (method === "GET" && path === "/api/v2/library/items") {
+      await json(route, { items: [], next_cursor: null });
+      return;
+    }
     if (method === "GET" && path === "/api/v2/settings") {
       await json(route, {
         settings: { onboarding: { dismissed: true }, theme: options.theme ?? "system" },

@@ -166,7 +166,7 @@ const TimelineMediaCardInner = ({ data, category, currentHeight, onOpenDetail, o
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className={`w-full h-full flex items-center justify-center ${isDarkMode ? 'bg-gray-800' : 'bg-gray-100'}`}>
+            <div className="w-full h-full flex items-center justify-center bg-[var(--ds-surface-track)]">
               {getCategoryIcon()}
             </div>
           )}
@@ -174,7 +174,7 @@ const TimelineMediaCardInner = ({ data, category, currentHeight, onOpenDetail, o
 
         {/* 文字区域：横向正常显示，内部自动截断 */}
         <div className="flex flex-col flex-1 min-w-0 justify-center px-2 py-1">
-          <h3 className={`font-medium text-xs truncate ${isDarkMode ? 'text-gray-200' : 'text-gray-900'}`} title={title}>
+          <h3 className="font-medium text-xs truncate text-[var(--ds-text-primary)]" title={title}>
             {title}
           </h3>
           {h > 40 && (

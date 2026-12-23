@@ -382,7 +382,7 @@ export const ChatInput = ({
         }}
       >
         <Search size={16} aria-hidden="true" />
-        <span className={styles.addMenuLabel}>搜索动画</span>
+        <span className={styles.addMenuLabel}>搜索作品</span>
         <span className={styles.addMenuHint}>媒体库</span>
       </button>
       <button

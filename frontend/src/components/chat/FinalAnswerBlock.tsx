@@ -73,9 +73,13 @@ export default function FinalAnswerBlock({
       {(notice || recoveryLabel) && (
         <div
           role="status"
-          className={`text-sm leading-6 font-normal text-[var(--chat-text-secondary)]${hasContent ? " mb-2" : ""}`}
+          className={`flex items-center gap-3 px-3.5 py-2.5 text-sm leading-6 font-normal text-[var(--ds-text-secondary)]${hasContent ? " mb-2" : ""}`}
+          style={{
+            borderRadius: "var(--ds-radius-lg)",
+            background: "var(--ds-surface-track)",
+          }}
         >
-          {notice || recoveryLabel}
+          <span>{notice || recoveryLabel}</span>
         </div>
       )}
       {children}

@@ -50,6 +50,10 @@ export type RunView = {
   terminalStatus: RunTerminalStatus | null;
   /** The Run is parked until a manual reconciliation resumes it. */
   waitingReconciliation?: boolean;
+  /** The Run is parked awaiting explicit user approval of a tool call. */
+  waitingApproval?: boolean;
+  /** The Run is parked awaiting the user's answer to a pending question. */
+  waitingInput?: boolean;
   errorCode?: string | null;
   safeErrorCode?: string | null;
   budgetDimension?: "steps" | "model_calls" | "tool_calls" | null;

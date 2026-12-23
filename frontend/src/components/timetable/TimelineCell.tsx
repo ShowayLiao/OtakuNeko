@@ -63,7 +63,7 @@ const TimelineCell: React.FC<TimelineCellProps> = ({
           className="h-full w-full p-[1px] relative overflow-hidden"
           style={{ boxSizing: 'border-box' }}
         >
-          {/* 渲染番剧卡片 */}
+          {/* 渲染作品卡片 */}
           {items.length > 0 && (
             items.length > 1 ? (
               <div className="h-full w-full flex gap-1">

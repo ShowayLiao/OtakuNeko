@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { theme } from "antd";
 import { History, Menu, Plus } from "lucide-react";
 import User from "./User";
 import { useMobileNavigation } from "@/features/MobileNavigation";
@@ -25,17 +24,16 @@ export const Header = ({
   onOpenChatHistory,
   onCreateNewChat,
 }: HeaderProps) => {
-  const { token } = theme.useToken();
   const pathname = usePathname();
   const { openDrawer } = useMobileNavigation();
   const isChatRoute = pathname === "/" || pathname?.includes("/chat");
 
   return (
     <div
-      className={`w-full shrink-0 border-b border-gray-100 bg-white/50 backdrop-blur-md dark:border-gray-800 ${className}`}
+      className={`w-full shrink-0 backdrop-blur-md ${className}`}
       style={{
-        borderBottom: `1px solid ${token.colorSplit}`,
-        background: `rgba(${parseInt(token.colorBgContainer.slice(1, 3), 16)}, ${parseInt(token.colorBgContainer.slice(3, 5), 16)}, ${parseInt(token.colorBgContainer.slice(5, 7), 16)}, 0.8)`,
+        borderBottom: "1px solid var(--ds-border-subtle)",
+        background: "var(--ds-surface-header)",
         backdropFilter: "saturate(180%) blur(10px)",
         zIndex: 50,
       }}

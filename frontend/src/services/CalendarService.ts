@@ -18,7 +18,7 @@ export function generateCalendarEvents(items: BangumiItem[]) {
 
   // 遍历所有项目
   items.forEach(item => {
-    const subjectName = item.subject?.name_cn || item.subject?.name || '未知动画';
+    const subjectName = item.subject?.name_cn || item.subject?.name || '未知作品';
 
     // 获取本周一的基准日期（去除时间部分）
     const startOfThisWeek = now.startOf('isoWeek'); 
@@ -29,7 +29,7 @@ export function generateCalendarEvents(items: BangumiItem[]) {
     const baseWatchDate = startOfThisWeek.add(watchDayOffset, 'day');
 
     if (item.watch_type === WatchType.NEW) {
-      // 【新番逻辑】
+      // 【连载/追更逻辑】
       if (!item.subject?.air_time) return;
       
       const airDate = dayjs(item.subject.air_time);
@@ -45,7 +45,7 @@ export function generateCalendarEvents(items: BangumiItem[]) {
       for (let i = 0; i < remainingEps; i++) {
         const eventDate = baseWatchDate.add(i, 'week').format('YYYY-MM-DD');
         events.push({
-          Subject: `[新番] ${subjectName} (余${remainingEps - i}次)`,
+          Subject: `[追更] ${subjectName} (余${remainingEps - i}次)`,
           StartDate: eventDate,
           StartTime: watchTime,
           AllDay: false
@@ -53,13 +53,13 @@ export function generateCalendarEvents(items: BangumiItem[]) {
       }
 
     } else {
-      // 【非新番逻辑】
+      // 【非连载逻辑】
       const durationDays = item.duration || 1;
       // 结束日期：起始日 + duration (直接加，符合日历全天事件排他性标准)
       const endDate = baseWatchDate.add(durationDays, 'day');
 
       if (item.watch_type === WatchType.MEAL) {
-        // 饭点动画：在 duration 周期内，每天 12点和 18点生成
+        // 下饭作品：在 duration 周期内，每天 12点和 18点生成
         for (let i = 0; i < durationDays; i++) {
           const currentDate = baseWatchDate.add(i, 'day').format('YYYY-MM-DD');
           events.push(
@@ -68,7 +68,7 @@ export function generateCalendarEvents(items: BangumiItem[]) {
           );
         }
       } else {
-        // 闲暇/长草动画：生成跨越 duration 的全天事件
+        // 闲暇/长草作品：生成跨越 duration 的全天事件
         events.push({
           Subject: `[${item.watch_type === WatchType.LEISURE ? '闲暇' : '长草'}] ${subjectName}`,
           StartDate: baseWatchDate.format('YYYY-MM-DD'),
@@ -130,12 +130,12 @@ export function generateCSVString(events: CalendarEvent[]): string {
 const WEEKDAY_MAP = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 export function generateVoiceCommand(item: BangumiItem): string {
-  const subjectName = item.subject?.name_cn || item.subject?.name || '未知动画';
+  const subjectName = item.subject?.name_cn || item.subject?.name || '未知作品';
   const watchDay = WEEKDAY_MAP[item.watch_day || 0]; // 例如："周三"
   
   switch (item.watch_type) {
     case WatchType.NEW:
-      // 新番：利用语音助手的“每周重复”功能
+      // 连载：利用语音助手的“每周重复”功能
       const time = item.watch_time || '晚上8点';
       let remainingEps = 0;
       if (item.subject?.air_time) {
@@ -144,7 +144,7 @@ export function generateVoiceCommand(item: BangumiItem): string {
         const weeksPassed = Math.floor(dayjs().diff(airDate, 'day') / 7);
         remainingEps = Math.max(0, totalEps - Math.max(0, weeksPassed));
       }
-      return `帮我设置一个日历日程，从本${watchDay}的${time}开始，标题为“看新番《${subjectName}》”，并且设置为每周重复，共重复 ${remainingEps} 次。`;
+      return `帮我设置一个日历日程，从本${watchDay}的${time}开始，标题为“看《${subjectName}》”，并且设置为每周重复，共重复 ${remainingEps} 次。`;
 
     case WatchType.MEAL:
       // 饭点：利用语音助手的“连续多天”功能
@@ -155,7 +155,7 @@ export function generateVoiceCommand(item: BangumiItem): string {
     case WatchType.LONG_GRASS:
       // 闲暇/长草：利用语音助手的“多天全天日程”功能
       // 简单粗暴的兜底话术，避免跨周计算太复杂导致语音助手听不懂
-      return `帮我添加一个全天日程，从本${watchDay}开始，持续 ${item.duration || 1} 天，标题为“补番《${subjectName}》”。`;
+      return `帮我添加一个全天日程，从本${watchDay}开始，持续 ${item.duration || 1} 天，标题为“补《${subjectName}》”。`;
 
     default:
       return `提醒我抽空看《${subjectName}》。`;
@@ -172,21 +172,21 @@ export interface TickTickOptions {
 
 
 export function generateAllTickTickCommands(items: BangumiItem[], options: TickTickOptions): string {
-  if (!items || items.length === 0) return '当前课表中没有番剧数据';
+  if (!items || items.length === 0) return '当前排期中没有作品数据';
 
-  // 遍历所有番剧，调用单体生成函数，并用两个换行符连接
+  // 遍历所有作品，调用单体生成函数，并用两个换行符连接
   return items
     .map((item) => {
       const command = generateTickTickCommand(item, options);
       return command;
     })
-    .join('\n\n'); // 不同番剧之间空一行，方便滴答清单识别和视觉区分
+    .join('\n\n'); // 不同作品之间空一行，方便滴答清单识别和视觉区分
 }
 
 export function generateTickTickCommand(item: BangumiItem, options: TickTickOptions): string {
-  const subjectName = item.subject?.name_cn || item.subject?.name || '未知动画';
+  const subjectName = item.subject?.name_cn || item.subject?.name || '未知作品';
   
-  // 1. 动态拼接滴答清单的属性后缀 (例如：~追番 !高 #动画 #新番)
+  // 1. 动态拼接滴答清单的属性后缀 (例如：~作品计划 !高 #剧集 #连载)
   const suffixParts: string[] = [];
   if (options.listName) suffixParts.push(`~${options.listName}`);
   if (options.priority && options.priority !== '无') suffixParts.push(`!${options.priority}`);
@@ -218,7 +218,7 @@ export function generateTickTickCommand(item: BangumiItem, options: TickTickOpti
       const watchDayOffset = item.watch_day || 0;
       let baseWatchDate = startOfThisWeek.add(watchDayOffset, 'day');
       
-      // 如果本周该追番时间已经过了，直接从下周算起
+      // 如果本周该计划时间已经过了，直接从下周算起
       if (baseWatchDate.isBefore(now, 'day')) {
         baseWatchDate = baseWatchDate.add(1, 'week');
       }
@@ -255,7 +255,7 @@ export function generateTickTickCommand(item: BangumiItem, options: TickTickOpti
       const duration = item.duration || 1;
       for (let i = 0; i < duration; i++) {
         const epDate = now.add(i, 'day').format('YYYY/MM/DD');
-        commands.push(`${epDate} 补番 ${subjectName} ${suffix}`);
+        commands.push(`${epDate} ${subjectName} ${suffix}`);
       }
       return commands.join('\n');
     }

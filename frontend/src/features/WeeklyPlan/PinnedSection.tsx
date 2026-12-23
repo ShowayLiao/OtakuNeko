@@ -1,8 +1,9 @@
 'use client';
 
 import { useDraggable } from '@dnd-kit/core';
-import { ChevronDown, ChevronUp, Pin, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 
+import { NekoMascot } from '@/components/brand';
 import { cn } from '@/lib/utils';
 import type { LibraryItem } from '@/services/v2/types';
 
@@ -15,6 +16,8 @@ import styles from './WeeklyPlan.module.css';
 interface PinnedSectionProps {
   items: LibraryItem[];
   pinningIds: ReadonlySet<string>;
+  /** Increments after each confirmed pin so the 28-Pin mascot replays once. */
+  pinPulse: number;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   onUnpin: (libraryItemId: string) => void;
@@ -69,7 +72,7 @@ function PinnedCard({ item, pending, onUnpin }: PinnedCardProps) {
           </button>
         </div>
         <span className="truncate text-[11.5px] leading-4 text-[var(--wp-text-faint)]">
-          拖入收看计划
+          拖入本周计划
         </span>
       </div>
     </div>
@@ -79,6 +82,7 @@ function PinnedCard({ item, pending, onUnpin }: PinnedCardProps) {
 export function PinnedSection({
   items,
   pinningIds,
+  pinPulse,
   collapsed,
   onToggleCollapsed,
   onUnpin,
@@ -92,7 +96,13 @@ export function PinnedSection({
       aria-label="我的置顶"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <Pin size={15} className="flex-none rotate-45 text-[var(--wp-accent)]" aria-hidden="true" />
+        <NekoMascot
+          key={pinPulse}
+          action="pin"
+          play="once"
+          size={26}
+          decorative
+        />
         <h3 className="flex-none whitespace-nowrap text-[16px] font-semibold text-[var(--wp-text-strong)]">
           我的置顶
         </h3>
@@ -117,9 +127,16 @@ export function PinnedSection({
       {!collapsed && (
         <div className="mt-3">
           {items.length === 0 ? (
-            <p className="pb-4 text-[12.5px] text-[var(--wp-text-faint)]">
-              还没有置顶作品，可在左侧资源库点击图钉置顶。
-            </p>
+            <div
+              className="mb-4 px-3.5 py-2 text-[12.5px]"
+              style={{
+                borderRadius: 'var(--ds-radius-lg)',
+                background: 'var(--ds-surface-track)',
+                color: 'var(--wp-text-secondary)',
+              }}
+            >
+              <span>还没有置顶作品，可在左侧资源库点击图钉置顶。</span>
+            </div>
           ) : (
             <div className={cn('flex gap-2.5 overflow-x-auto pb-4', styles.scrollArea)}>
               {items.map((item) => (

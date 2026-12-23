@@ -1,15 +1,14 @@
 "use client";
 
-import Image from "next/image";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { Header } from "./Header";
+import { NekoMascot, NekoWordmark } from "@/components/brand";
 import { CostSourceBadge } from "@/components/chat/ChatDisclosure";
-import { useAppTheme } from "@/components/providers/LobeProvider";
 import { useChatNavigation } from "@/features/ChatNavigation";
 import { useChatModelStore } from "@/store/useChatModelStore";
-import { useAuthStore } from "@/stores/useAuthStore";
 
 export default function ChatHeader() {
-  const { primaryColor } = useAppTheme();
+  const signedIn = useAuthStore(state => Boolean(state.user));
   const { openHistory, createNewChat } = useChatNavigation();
   const authStatus = useAuthStore((s) => s.status);
   const selectedProvider = useChatModelStore((s) => s.selection?.provider ?? "");
@@ -17,27 +16,18 @@ export default function ChatHeader() {
   return (
     <Header
       leftArea={
-        <div className="flex items-center gap-3">
-          <Image
-            src="/Icon.png"
-            alt="OtakuNeko Logo"
-            width={32}
-            height={32}
-            className="hidden h-8 w-8 object-contain md:block"
-          />
-          <span
-            className="text-lg font-bold font-sans tracking-tight md:text-xl"
-            style={{ color: primaryColor }}
-          >
-            OtakuNeko
+        <div className="flex items-center gap-2.5">
+          <span className="hidden md:inline-flex">
+            <NekoMascot action="tilt" play="still" size={28} decorative />
           </span>
+          <NekoWordmark height={22} play="loop" label="NekoMeow" />
           {authStatus === "authenticated" && (
             <CostSourceBadge selectedProvider={selectedProvider} />
           )}
         </div>
       }
       onOpenChatHistory={openHistory}
-      onCreateNewChat={createNewChat}
+      onCreateNewChat={signedIn ? createNewChat : undefined}
     />
   );
 }

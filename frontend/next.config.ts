@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
   devIndicators: process.env.PLAYWRIGHT_TEST === "1" ? false : undefined,
+  experimental: {
+    optimizePackageImports: ["@lobehub/ui", "antd", "lucide-react"],
+  },
   
   images: {
     remotePatterns: [

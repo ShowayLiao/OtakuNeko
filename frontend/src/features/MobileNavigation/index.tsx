@@ -37,7 +37,7 @@ const routes = [
   { href: "/collections", label: "我的收藏", icon: Grid },
   {
     href: "/Timetable",
-    label: "番剧排班",
+    label: "周计划",
     icon: CalendarDays,
   },
   { href: SETTINGS_APPEARANCE_PATH, label: "设置", icon: Settings },

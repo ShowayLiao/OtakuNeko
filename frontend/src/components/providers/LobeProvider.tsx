@@ -1,12 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, ReactNode, useEffect, useState, useMemo, useSyncExternalStore } from 'react';
+import React, { createContext, useCallback, useContext, ReactNode, useEffect, useState, useMemo, useSyncExternalStore } from 'react';
 import { ThemeProvider } from '@lobehub/ui';
 import { ConfigProvider, App, theme as antTheme } from 'antd';
 import type { NeutralColors } from '@lobehub/ui';
 import {
   accentForeground,
   accentTextColor,
+  deriveNekoPalette,
   mixColor,
   resolveThemeColorHex,
   shiftAccentText,
@@ -58,31 +59,71 @@ const subscribeToSystemTheme = (onChange: () => void) => {
   };
 };
 
+const APPEARANCE_KEY = 'APP_THEME_APPEARANCE';
+const PRIMARY_COLOR_KEY = 'APP_PRIMARY_COLOR';
+const DEFAULT_APPEARANCE: ThemeAppearance = 'auto';
+const DEFAULT_PRIMARY_COLOR = '#0072F5';
+
+const themePrefListeners = new Set<() => void>();
+const subscribeToThemePrefs = (onChange: () => void) => {
+  if (typeof window === 'undefined') return () => {};
+  themePrefListeners.add(onChange);
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === APPEARANCE_KEY || event.key === PRIMARY_COLOR_KEY || event.key === null) {
+      onChange();
+    }
+  };
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    themePrefListeners.delete(onChange);
+    window.removeEventListener('storage', handleStorage);
+  };
+};
+const notifyThemePrefs = () => {
+  for (const listener of themePrefListeners) listener();
+};
+const getStoredAppearance = (): ThemeAppearance => {
+  if (typeof window === 'undefined') return DEFAULT_APPEARANCE;
+  const saved = localStorage.getItem(APPEARANCE_KEY);
+  return saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : DEFAULT_APPEARANCE;
+};
+const getStoredPrimaryColor = (): string => {
+  if (typeof window === 'undefined') return DEFAULT_PRIMARY_COLOR;
+  return localStorage.getItem(PRIMARY_COLOR_KEY) || DEFAULT_PRIMARY_COLOR;
+};
+
 const subscribeToMount = () => () => {};
 
-
 export const LobeProvider = ({ children }: { children: ReactNode }) => {
+  // @lobehub/ui 的 ThemeProvider 会在 SSR 内联插入 Emotion <style data-emotion="css-global">，
+  // 导致 App Router 水合时客户端树与服务端 HTML 节点不一致；仅在挂载后渲染 Provider 树，
+  // 挂载前返回不依赖 AntD/Emotion 的轻量主题色骨架，避免白屏与 Hydration mismatch。
+  const isMounted = useSyncExternalStore(subscribeToMount, () => true, () => false);
   // 1. 核心状态：用户偏好 (默认为 auto)
-  const [appearance, setAppearance] = useState<ThemeAppearance>(() =>
-    typeof window === 'undefined'
-      ? 'auto'
-      : (localStorage.getItem('APP_THEME_APPEARANCE') as ThemeAppearance | null) || 'auto'
+  // 用 useSyncExternalStore 让 SSR 与首轮 hydration 使用同一默认值，
+  // 避免必须 `if (!isMounted) return null` 导致整页白屏。
+  const appearance = useSyncExternalStore(
+    subscribeToThemePrefs,
+    getStoredAppearance,
+    () => DEFAULT_APPEARANCE,
   );
   const systemIsDark = useSyncExternalStore(subscribeToSystemTheme, getSystemIsDarkMode, () => false);
-  
-  const [primaryColor, setPrimaryColor] = useState<string>(() =>
-    typeof window === 'undefined' ? '#0072F5' : localStorage.getItem('APP_PRIMARY_COLOR') || '#0072F5'
+  const primaryColor = useSyncExternalStore(
+    subscribeToThemePrefs,
+    getStoredPrimaryColor,
+    () => DEFAULT_PRIMARY_COLOR,
   );
   const [neutralColor, setNeutralColor] = useState<NeutralColors>('slate');
-  const isMounted = useSyncExternalStore(subscribeToMount, () => true, () => false);
 
-  // --- 持久化存储 ---
-  useEffect(() => {
-    if (isMounted) {
-      localStorage.setItem('APP_THEME_APPEARANCE', appearance);
-      localStorage.setItem('APP_PRIMARY_COLOR', primaryColor);
-    }
-  }, [appearance, primaryColor, isMounted]);
+  const setAppearance = useCallback((mode: ThemeAppearance) => {
+    localStorage.setItem(APPEARANCE_KEY, mode);
+    notifyThemePrefs();
+  }, []);
+
+  const setPrimaryColor = useCallback((color: string) => {
+    localStorage.setItem(PRIMARY_COLOR_KEY, color);
+    notifyThemePrefs();
+  }, []);
 
   // --- 核心逻辑：计算最终其实际是 light 还是 dark ---
   const isDarkMode = useMemo(() => {
@@ -107,13 +148,14 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
   // 对比度不足。暗色模式使用 antd 解析后的主色来计算前景色。
   const accentHex = useMemo(() => resolveThemeColorHex(primaryColor), [primaryColor]);
   const accentTokens = useMemo(() => {
-    const surface = isDarkMode ? '#141414' : '#ffffff';
+    const surface = isDarkMode ? '#141720' : '#ffffff';
     const designToken = antTheme.getDesignToken({
       token: { colorPrimary: accentHex },
       algorithm: isDarkMode ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
     });
     const colorPrimary = designToken.colorPrimary;
     const text = accentTextColor(accentHex, surface);
+    const neko = deriveNekoPalette(accentHex, isDarkMode);
     return {
       text,
       textHover: shiftAccentText(text, surface, 0.18),
@@ -136,9 +178,48 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
         '--ant-color-primary-bg': designToken.colorPrimaryBg,
         '--ant-color-primary-border': designToken.colorPrimaryBorder,
         '--ant-color-text-light-solid': accentForeground(colorPrimary),
+        // NekoMeow 吉祥物与字标保底对比度色板（见 lib/themeColors.ts）。
+        '--nm-primary': neko.primary,
+        '--nm-edge': neko.edge,
+        '--nm-soft': neko.soft,
+        '--nm-star': neko.star,
+        '--nm-ink': neko.ink,
+        '--nm-word': neko.word,
       } as Record<string, string>,
     };
   }, [accentHex, isDarkMode]);
+
+  const neutralTokens = useMemo(
+    () =>
+      isDarkMode
+        ? {
+            colorBgLayout: '#101219',
+            colorBgContainer: '#1a1e28',
+            colorBgElevated: '#1c212c',
+            colorBorder: '#394257',
+            colorBorderSecondary: '#303749',
+            colorSplit: '#303749',
+            colorText: '#f5f7ff',
+            colorTextSecondary: '#aeb9cd',
+            colorTextTertiary: '#8894aa',
+            colorFillTertiary: '#282f40',
+            colorFillQuaternary: '#1f2533',
+          }
+        : {
+            colorBgLayout: '#f5f7fb',
+            colorBgContainer: '#ffffff',
+            colorBgElevated: '#ffffff',
+            colorBorder: '#d3dbe8',
+            colorBorderSecondary: '#e3e8f1',
+            colorSplit: '#e3e8f1',
+            colorText: '#1d2334',
+            colorTextSecondary: '#626d81',
+            colorTextTertiary: '#7f899c',
+            colorFillTertiary: '#eef1f7',
+            colorFillQuaternary: '#f5f7fb',
+          },
+    [isDarkMode],
+  );
 
   // @lobehub/ui 的全局样式会用 !important 把实心主按钮文字固定为它自己估算的颜色，
   // 浅色主题下会退化成白字。把按对比度挑选的前景色和门户组件要用的主色写到根节点，
@@ -165,7 +246,25 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
       primaryColor: accentHex,
     }), [accentHex, neutralColor]);
 
-  if (!isMounted) return null;
+  if (!isMounted) {
+    return (
+      <div
+        aria-busy="true"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: '100vw',
+          height: '100dvh',
+          background: 'var(--surface-main)',
+          color: 'var(--text-secondary)',
+          fontSize: 13,
+        }}
+      >
+        NekoMeow
+      </div>
+    );
+  }
 
   return (
     <AppThemeContext.Provider value={{ 
@@ -184,6 +283,7 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
         <ConfigProvider
           theme={{
             token: {
+              ...neutralTokens,
               colorPrimary: accentHex,
               colorInfo: accentHex,
               colorLink: accentTokens.text,

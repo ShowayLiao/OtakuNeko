@@ -1,9 +1,13 @@
 /**
- * 收看计划页的数据模型：真实收藏行 / 真实观看计划到界面数据的映射。
+ * 周计划页的数据模型：真实收藏行 / 真实计划到界面数据的映射。
  * 只做展示层整形，不在这里发起请求。
  */
 
-import { collectionStatusLabel } from '@/services/media/displayModel';
+import {
+  collectionStatusLabel,
+  progressUnitLabelFor,
+  type MediaProgressUnit,
+} from '@/services/media/displayModel';
 import type { LibraryItem, LibraryStatus, MediaPlan } from '@/services/v2/types';
 
 export type LibraryFilter = 'all' | LibraryStatus;
@@ -16,7 +20,7 @@ export interface WeekPlanCard {
   date: string;
   /** 早上 / 白天 / 晚上 / 深夜 / 待定 */
   period: string;
-  /** 第 N 集 / 集数待定 */
+  /** 第 N 集 / 进度待定 */
   episodeLabel: string;
   /** 写回（改期/删除）所需的乐观并发版本。 */
   revision: number;
@@ -113,14 +117,24 @@ export function mediaAbbreviation(title: string): string {
   return first;
 }
 
-/** 左栏副标题：状态 · 进度（没有总集数时只显示状态）。 */
+/** 左栏副标题：状态 · 进度（按媒体类型匹配动词与单位）。 */
 export function librarySubtitle(item: LibraryItem): string {
   const status = collectionStatusLabel(item.status, item.media_type);
   const progress = item.progress;
   if (!progress || progress.total === null) {
     return status;
   }
-  return `${status} · 已看 ${progress.current}/${progress.total} 集`;
+  const unitKind = (progress.unit_kind ?? '') as MediaProgressUnit;
+  const unit = progressUnitLabelFor(unitKind, item.media_type);
+  const verb =
+    unitKind === 'page' || item.media_type === 'book' || item.media_type === 'manga'
+      ? '已读'
+      : item.media_type === 'game'
+        ? '已游玩'
+        : item.media_type === 'anime' || item.media_type === 'tv' || item.media_type === 'movie'
+          ? '已看'
+          : '已完成';
+  return `${status} · ${verb} ${progress.current}/${progress.total}${unit ? ` ${unit}` : ''}`;
 }
 
 const WEEK_PERIOD_LABELS: Record<string, string> = {
@@ -152,11 +166,11 @@ function planEpisodeLabel(payload: Record<string, unknown>): string {
   if (typeof episode === 'number' && Number.isFinite(episode)) {
     return `第 ${episode} 集`;
   }
-  return '集数待定';
+  return '进度待定';
 }
 
 /**
- * 观看计划 → 周视图卡片：只保留 plan_kind='watch'、未取消、
+ * 计划 → 周视图卡片：只保留 plan_kind='watch'、未取消、
  * 且 payload.scheduled_date 落在当前日期集合内的计划。
  */
 export function buildWeekPlanCards(

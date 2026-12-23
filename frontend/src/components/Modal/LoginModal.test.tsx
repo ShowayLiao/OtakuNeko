@@ -146,7 +146,7 @@ describe('LoginModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '返回' }));
 
     mocks.loginLocal.mockResolvedValue({ authenticated: true });
-    fireEvent.click(screen.getByRole('button', { name: '进入 OtakuNeko' }));
+    fireEvent.click(screen.getByRole('button', { name: '进入 NekoMeow' }));
     await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledTimes(1));
     expect(mocks.loginLocal).toHaveBeenCalledWith({ idempotencyKey: expect.any(String) });
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -217,7 +217,7 @@ describe('LoginModal', () => {
       const { onLoginSuccess, onClose } = renderModal();
       await screen.findByRole('heading', { name: '欢迎回来' });
       fireEvent.click(screen.getByRole('button', { name: '还没有账户？注册' }));
-      expect(screen.getByRole('heading', { name: '注册 OtakuNeko 账户' })).toBeTruthy();
+      expect(screen.getByRole('heading', { name: '注册 NekoMeow 账户' })).toBeTruthy();
       expect(screen.getByText(/恢复码，仅显示一次/)).toBeTruthy();
 
       fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'new_user' } });
@@ -236,7 +236,7 @@ describe('LoginModal', () => {
         expect(JSON.stringify(spy.mock.calls)).not.toContain(recoveryCode);
       }
 
-      fireEvent.click(screen.getByRole('button', { name: '我已保存，进入 OtakuNeko' }));
+      fireEvent.click(screen.getByRole('button', { name: '我已保存，进入 NekoMeow' }));
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
       expect(screen.queryByText(recoveryCode)).toBeNull();
     } finally {
@@ -300,7 +300,7 @@ describe('LoginModal', () => {
 
     await screen.findByText(message);
     expect(document.body.textContent).not.toContain('Candidate-Password-999');
-    expect(screen.getByRole('heading', { name: '注册 OtakuNeko 账户' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '注册 NekoMeow 账户' })).toBeTruthy();
   });
 
   it('shows a retry state instead of local setup when bootstrap fails', async () => {

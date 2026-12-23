@@ -159,7 +159,7 @@ function OAuthSetupHelp({ configured = false }: { configured?: boolean }) {
             ].join("\n")}
           </pre>
           <p className="m-0" style={{ color: "var(--text-secondary)" }}>
-            三项需同时配置，改完重启后端（关闭 OtakuNeko Backend 窗口后重新运行
+            三项需同时配置，改完重启后端（关闭后端窗口后重新运行
             start_all.bat），刷新本页即可点击连接。回调地址须与浏览器地址栏完全一致（含端口）。
             只想临时使用可切到「Access Token」，无需注册应用。
           </p>
@@ -352,7 +352,7 @@ export function BangumiAccountSourceDetail({
       {method === "oauth" ? (
         <div className="flex flex-col gap-2">
           <p className="m-0 text-[13px]" style={{ color: "var(--text-secondary)" }}>
-            前往 Bangumi 完成账户授权，无需在 OtakuNeko 中输入账户密码。
+            前往 Bangumi 完成账户授权，无需在 NekoMeow 中输入账户密码。
             {oauthAvailable ? (
               <>
                 {" "}
@@ -633,7 +633,7 @@ export function BangumiAccountSourceDetail({
           />
           {!connected ? (
             <p className="m-0 text-xs" style={{ color: "var(--text-secondary)" }}>
-              连接 Bangumi 账户不会改变 OtakuNeko 的本机登录状态。
+              连接 Bangumi 账户不会改变 NekoMeow 的本机登录状态。
             </p>
           ) : null}
         </section>

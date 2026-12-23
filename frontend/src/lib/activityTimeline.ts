@@ -74,16 +74,59 @@ const MEMORY_WRITE_IN_PROGRESS = "正在记忆偏好";
 
 const TOOL_SUMMARIES: Record<string, string> = {
   [PERSONAL_MEMORY_PROPOSAL]: "记忆偏好",
+  "memory.search": "检索记忆",
+  "memory.expand": "展开记忆详情",
   "session.conversation.search": "搜索会话历史",
+  "session.conversation.expand": "展开会话详情",
+  "tool_result.read": "读取工具结果",
   "bangumi.api": "Bangumi 资料查询",
   "bangumi.reviews": "Bangumi 观众评价",
+  "tmdb.search": "TMDB 搜索作品",
+  "tmdb.discover": "TMDB 发现作品",
+  "tmdb.work": "TMDB 作品详情",
+  "tmdb.season": "TMDB 季详情",
+  "tmdb.episode": "TMDB 单集详情",
   "otakuneko.media_search": "搜索作品",
+  "otakuneko.media_batch_get": "批量查看作品",
   "otakuneko.media_get_detail": "查看作品详情",
+  "otakuneko.media_get_relations": "查看关联作品",
+  "otakuneko.media_get_broadcasts": "查看放送时间",
   "otakuneko.library_list": "查看我的收藏",
-  "otakuneko.progress_get": "查看观看进度",
+  "otakuneko.library_query": "筛选我的收藏",
+  "otakuneko.library_stats": "查看收藏统计",
+  "otakuneko.library_history": "查看收藏历史",
+  "otakuneko.library_collect": "收藏作品",
+  "otakuneko.library_add": "添加收藏",
+  "otakuneko.library_update": "更新收藏",
+  "otakuneko.library_remove": "移除收藏",
+  "otakuneko.library_sync_preview": "预览 Bangumi 同步",
+  "otakuneko.library_sync_apply": "同步 Bangumi 收藏",
+  "otakuneko.progress_get": "查看进度",
+  "otakuneko.progress_record": "记录进度",
+  "otakuneko.progress_set_units": "设置进度",
+  "otakuneko.progress_delete": "删除进度",
+  "otakuneko.plan_create": "创建计划",
+  "otakuneko.plan_update": "更新计划",
+  "otakuneko.plan_delete": "删除计划",
+  "otakuneko.calendar_create": "创建日历安排",
+  "otakuneko.calendar_update": "更新日历安排",
+  "otakuneko.calendar_cancel": "取消日历安排",
+  "otakuneko.personal_goal_list": "查看个人目标",
+  "otakuneko.personal_goal_get": "查看目标详情",
+  "otakuneko.personal_goal_overdue": "查看逾期目标",
+  "otakuneko.personal_goal_create": "创建个人目标",
+  "otakuneko.personal_goal_update": "更新个人目标",
+  "otakuneko.personal_schedule_list": "查看个人日程",
+  "otakuneko.personal_schedule_get": "查看日程详情",
+  "otakuneko.personal_schedule_upcoming": "查看近期日程",
+  "otakuneko.personal_schedule_create": "创建个人日程",
+  "otakuneko.personal_schedule_update": "更新个人日程",
+  "otakuneko.personal_schedule_cancel": "取消个人日程",
   "host.clock": "获取当前时间",
   "host.user_timezone": "获取用户时区",
   "web-retrieval": "网页检索",
+  "ask_user": "向你提问",
+  "harness.delegate": "委派子任务",
 };
 
 const TOOL_FAMILIES: ReadonlyArray<readonly [string, ActivityFamily]> = [
@@ -137,6 +180,29 @@ export const TERMINAL_STATUS_LABELS: Record<
 
 export function isSettledActivityStatus(status: ActivityStatus): boolean {
   return status !== "pending" && status !== "running";
+}
+
+const TOOL_PROGRESS_OVERRIDES: Record<string, string> = {
+  "bangumi.api": "正在查询 Bangumi 资料",
+  "bangumi.reviews": "正在查看 Bangumi 观众评价",
+  "tmdb.search": "正在搜索 TMDB 作品",
+  "tmdb.discover": "正在发现 TMDB 作品",
+  "tmdb.work": "正在查看 TMDB 作品详情",
+  "tmdb.season": "正在查看 TMDB 季详情",
+  "tmdb.episode": "正在查看 TMDB 单集详情",
+  "web-retrieval": "正在网页检索",
+  [PERSONAL_MEMORY_PROPOSAL]: MEMORY_WRITE_IN_PROGRESS,
+};
+
+export function toolProgressLabel(capabilityId: unknown): string {
+  if (typeof capabilityId !== "string" || capabilityId.length === 0) {
+    return "正在执行工具";
+  }
+  const override = TOOL_PROGRESS_OVERRIDES[capabilityId];
+  if (override) return override;
+  const summary = TOOL_SUMMARIES[capabilityId];
+  if (summary) return `正在${summary}`;
+  return `正在调用 ${capabilityId}`;
 }
 
 export function toolSummary(capabilityId: unknown): string {
@@ -571,6 +637,84 @@ export interface ActivityCounts {
   tools: number;
   /** Proposals rejected before execution because the Run budget ran out. */
   unexecuted: number;
+}
+
+export interface ActivityToolGroup {
+  kind: "group";
+  id: string;
+  capabilityId?: string;
+  summary: string;
+  family: ActivityFamily;
+  label: string;
+  items: ChatActivity[];
+  durationMs?: number;
+}
+
+export type DisplayActivityEntry =
+  | { kind: "single"; activity: ChatActivity }
+  | ActivityToolGroup;
+
+function toolGroupKey(activity: ChatActivity): string {
+  return activity.capabilityId ?? activity.summary;
+}
+
+/**
+ * Collapses consecutive *succeeded* tool calls for the same capability into one
+ * expandable summary entry. Running, pending, failed, denied, unknown, and
+ * non-tool rows are never merged so real execution facts stay visible.
+ */
+export function groupConsecutiveTools(
+  activities: readonly ChatActivity[],
+): DisplayActivityEntry[] {
+  const entries: DisplayActivityEntry[] = [];
+  let index = 0;
+  while (index < activities.length) {
+    const current = activities[index];
+    if (current.kind !== "tool" || current.status !== "success") {
+      entries.push({ kind: "single", activity: current });
+      index += 1;
+      continue;
+    }
+    const key = toolGroupKey(current);
+    let end = index + 1;
+    while (end < activities.length) {
+      const next = activities[end];
+      if (
+        next.kind === "tool" &&
+        next.status === "success" &&
+        toolGroupKey(next) === key
+      ) {
+        end += 1;
+      } else {
+        break;
+      }
+    }
+    if (end - index === 1) {
+      entries.push({ kind: "single", activity: current });
+    } else {
+      const items = activities.slice(index, end);
+      let durationSum = 0;
+      let hasDuration = false;
+      for (const item of items) {
+        if (item.durationMs !== undefined) {
+          durationSum += item.durationMs;
+          hasDuration = true;
+        }
+      }
+      entries.push({
+        kind: "group",
+        id: `group:${current.id}:${items.length}`,
+        capabilityId: current.capabilityId,
+        summary: activitySummary(current),
+        family: current.family,
+        label: current.label,
+        items,
+        durationMs: hasDuration ? durationSum : undefined,
+      });
+    }
+    index = end;
+  }
+  return entries;
 }
 
 export function countActivities(

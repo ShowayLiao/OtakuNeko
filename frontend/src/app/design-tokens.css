@@ -13,26 +13,28 @@
  */
 
 :root {
-  /* ---- 表面 ---- */
+  /* ---- 表面（NekoMeow 冷调蓝灰纸感） ---- */
   --ds-surface-main: var(--surface-main, #ffffff);
-  --ds-surface-navigation: var(--surface-navigation, #fafafa);
-  --ds-surface-sidebar: var(--surface-sidebar, #f5f5f5);
-  --ds-surface-hover: var(--surface-hover, #f0f0f0);
-  --ds-surface-selected: var(--surface-selected, #eaeaea);
+  --ds-surface-navigation: var(--surface-navigation, #eef1f7);
+  --ds-surface-sidebar: var(--surface-sidebar, #f5f7fb);
+  --ds-surface-hover: var(--surface-hover, #eef1f7);
+  --ds-surface-selected: var(--surface-selected, #e3e8f1);
+  --ds-surface-track: #eef1f7;
   --ds-surface-raised: #ffffff;
   --ds-surface-overlay: #ffffff;
-  --ds-surface-sunken: #fbfcfd;
+  --ds-surface-sunken: #f5f7fb;
+  --ds-surface-header: color-mix(in srgb, var(--surface-main, #ffffff) 84%, transparent);
 
   /* ---- 文字 ---- */
-  --ds-text-primary: var(--text-primary, #171717);
-  --ds-text-secondary: var(--text-secondary, #737373);
-  --ds-text-tertiary: #8b93a1;
+  --ds-text-primary: var(--text-primary, #1d2334);
+  --ds-text-secondary: var(--text-secondary, #626d81);
+  --ds-text-tertiary: #7f899c;
   --ds-text-inverse: #ffffff;
 
   /* ---- 边框 ---- */
-  --ds-border-subtle: var(--border-subtle, #e8e8e8);
-  --ds-border-default: #d9d9d9;
-  --ds-border-strong: #bfbfbf;
+  --ds-border-subtle: var(--border-subtle, #e3e8f1);
+  --ds-border-default: #d3dbe8;
+  --ds-border-strong: #bcc6d8;
   --ds-border-focus: var(--ant-color-primary-border, #a3c7fa);
 
   /* ---- 强调色（跟随用户主题色，由 LobeProvider 写根节点变量） ---- */
@@ -40,7 +42,7 @@
   --ds-accent-hover: var(--ant-color-primary-hover, #3a8bf7);
   --ds-accent-active: var(--ant-color-primary-active, #005bbd);
   --ds-accent-foreground: var(--accent-foreground, #ffffff);
-  --ds-accent-bg: var(--ant-color-primary-bg, #e6f0fe);
+  --ds-accent-bg: var(--ant-color-primary-bg, #eaf1ff);
   --ds-accent-border: var(--ant-color-primary-border, #a3c7fa);
 
   /* ---- 状态 ---- */
@@ -70,14 +72,14 @@
   --ds-radius-sm: 8px;
   --ds-radius-md: 10px;
   --ds-radius-lg: 12px;
-  --ds-radius-xl: 16px;
-  --ds-radius-card: 22px;
+  --ds-radius-xl: 18px;
+  --ds-radius-card: 23px;
   --ds-radius-pill: 999px;
 
   /* ---- 阴影 ---- */
-  --ds-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --ds-shadow-raised: 0 4px 12px rgba(15, 23, 42, 0.08);
-  --ds-shadow-popover: 0 10px 30px rgba(15, 23, 42, 0.16);
+  --ds-shadow-card: 0 3px 10px rgba(37, 53, 86, 0.04);
+  --ds-shadow-raised: 0 6px 18px rgba(27, 40, 68, 0.08);
+  --ds-shadow-popover: 0 12px 32px rgba(27, 40, 68, 0.14);
   --ds-shadow-focus: 0 0 0 2px var(--ds-border-focus);
 
   /* ---- 层级 ---- */
@@ -108,15 +110,16 @@
 }
 
 :root[data-appearance="dark"] {
-  --ds-surface-raised: #1b1b1b;
-  --ds-surface-overlay: #1f1f1f;
-  --ds-surface-sunken: #0f0f0f;
+  --ds-surface-track: #282f40;
+  --ds-surface-raised: #1a1e28;
+  --ds-surface-overlay: #1c212c;
+  --ds-surface-sunken: #101219;
 
-  --ds-text-tertiary: #8a8a8a;
-  --ds-text-inverse: #141414;
+  --ds-text-tertiary: #8894aa;
+  --ds-text-inverse: #101219;
 
-  --ds-border-default: #3d3d3d;
-  --ds-border-strong: #4d4d4d;
+  --ds-border-default: #394257;
+  --ds-border-strong: #4a546d;
 
   --ds-success: #49aa19;
   --ds-success-bg: #162312;
@@ -128,9 +131,9 @@
   --ds-error-bg: #2a1215;
   --ds-error-border: #58181c;
 
-  --ds-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45);
-  --ds-shadow-raised: 0 6px 18px rgba(0, 0, 0, 0.5);
-  --ds-shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.65);
+  --ds-shadow-card: none;
+  --ds-shadow-raised: 0 8px 22px rgba(0, 0, 0, 0.45);
+  --ds-shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.6);
 }
 
 /*

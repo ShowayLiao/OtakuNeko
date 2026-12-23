@@ -54,7 +54,7 @@ const LOCAL_FALLBACK_THRESHOLD = 3;
 const SearchPanelWrapper = ({ children }: { children: React.ReactNode }) => (
   <div
     role="dialog"
-    aria-label="搜索动画"
+    aria-label="搜索作品"
     // The panel opens to the right of the trigger, so keep enough viewport
     // room for that offset plus the popover's own horizontal padding.
     style={{ width: "min(420px, calc(100vw - 100px))", padding: 4 }}
@@ -547,13 +547,13 @@ const SearchTrigger = ({
       <button
         type="button"
         className={`${styles.trigger} ${open ? styles.triggerActive : ""}`}
-        aria-label="搜索动画"
+        aria-label="搜索作品"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="搜索动画：从媒体库中选择动画/作品作为参考"
+        title="搜索作品：从媒体库中选择作品作为参考"
       >
         <Search size={16} aria-hidden="true" />
-        <span className={styles.label}>搜索动画</span>
+        <span className={styles.label}>搜索作品</span>
       </button>
     </Popover>
   );

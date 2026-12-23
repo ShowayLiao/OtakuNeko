@@ -564,7 +564,9 @@ function walkMediaItem(walker: Walker, raw: unknown, where: string): MediaItem |
     ...(overview === undefined ? {} : { overview }),
     ...(directors === undefined ? {} : { directors }),
     ...(cast === undefined ? {} : { cast }),
-    ...(episodes === undefined || mediaType === "movie" ? {} : { episodes }),
+    ...(episodes === undefined || (mediaType !== "tv" && mediaType !== "anime")
+      ? {}
+      : { episodes }),
     ...(status === undefined ? {} : { status }),
     ...(recommendation === undefined ? {} : { recommendation }),
     ...(sourceUrl === undefined ? {} : { source_url: sourceUrl }),

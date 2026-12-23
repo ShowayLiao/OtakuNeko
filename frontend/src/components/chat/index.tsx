@@ -18,17 +18,20 @@ import {
   sessionMetaFromActivity,
 } from "@/features/GlobalEvents";
 import { consumeNewChatIntent } from "@/features/MediaAssist/chatReference";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { IDENTITY_CHANGED_EVENT } from "@/services/agent/identity";
 import {
   agentModelTargetErrorMessage,
   resolveAgentModelTarget,
 } from "@/services/agent/modelTarget";
 import { useFeatureStore } from "@/stores/useFeatureStore";
-import { useAuthStore } from "@/stores/useAuthStore";
 import { GuestWelcomeScreen } from "@/features/Onboarding/GuestWelcomeScreen";
-import { ChatEmptyOnboarding } from "@/features/Onboarding/ChatEmptyOnboarding";
 import { GUIDE_EVENTS } from "@/features/Onboarding/useOnboardingStore";
-import { ChatDisclosureBanner, useChatDisclosure } from "./ChatDisclosure";
+import {
+  ChatDisclosureBanner,
+  ChatDisclosureInlineCard,
+  useChatDisclosure,
+} from "./ChatDisclosure";
 import { MANAGED_TRIAL_PROVIDER, useTrialStore } from "@/stores/useTrialStore";
 import { useApiStore } from "@/store/useApiStore";
 import {
@@ -72,6 +75,7 @@ import useRunExecutionStore, {
   type RunExecutionStatus,
   type SessionActivityMeta,
 } from "@/stores/useRunExecutionStore";
+import { useConnectionStore } from "@/stores/useConnectionStore";
 import type { RunTerminalStatus, RunView } from "./chatDisplayTypes";
 import {
   applyActivityEvent,
@@ -334,7 +338,10 @@ function transcriptVisibleRunIds(entries: TranscriptEntry[]): Set<string> {
   return visible;
 }
 
-function runView(run: ActiveRun): RunView {
+function runView(
+  run: ActiveRun,
+  waitOverrides?: { waitingApproval?: boolean; waitingInput?: boolean },
+): RunView {
   const terminalStatus: RunView["terminalStatus"] =
     run.status === "succeeded" ||
     run.status === "failed" ||
@@ -365,6 +372,10 @@ function runView(run: ActiveRun): RunView {
     terminalStatus,
     // The Run is parked until a resume reconciles the unknown tool result.
     waitingReconciliation: run.status === "waiting_reconciliation",
+    waitingApproval:
+      waitOverrides?.waitingApproval ?? run.status === "waiting_approval",
+    waitingInput:
+      waitOverrides?.waitingInput ?? run.status === "waiting_input",
     safeErrorCode: run.safe_error_code ?? null,
     budgetDimension: run.budget_dimension ?? null,
   };
@@ -394,6 +405,16 @@ function ensureTerminalAssistant(
       activityTerminalStatus: runTerminalStatus(run.status),
     },
   ];
+}
+
+/**
+ * Transport failures that mean the live stream was interrupted (backend down,
+ * proxy/gateway failure), not a rejected command or a caller-initiated abort.
+ */
+function isRecoverableStreamFailure(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (error instanceof ApiError) return error.status >= 500;
+  return false;
 }
 
 function safeErrorMessage(error: unknown): string {
@@ -612,6 +633,43 @@ function applyActivityEventToMessages(
   return next;
 }
 
+type RunActivityProjection = Pick<
+  Message,
+  "activities" | "activityTerminalStatus"
+>;
+
+/**
+ * A transcript reload is authoritative for message text and identities, but it
+ * carries no per-Run activity timeline. Keep the already projected activities
+ * and terminal outcome for the same Run so a readable-result reload cannot
+ * erase the thinking/tool rows that were already on screen.
+ */
+function preserveRunActivityProjection(
+  next: Message[],
+  current: readonly Message[],
+): Message[] {
+  const projected = new Map<string, RunActivityProjection>();
+  for (const message of current) {
+    if (message.role !== "assistant" || !message.runId) continue;
+    const kept: RunActivityProjection = {};
+    if (message.activities && message.activities.length > 0) {
+      kept.activities = message.activities;
+    }
+    if (message.activityTerminalStatus != null) {
+      kept.activityTerminalStatus = message.activityTerminalStatus;
+    }
+    if (kept.activities || kept.activityTerminalStatus) {
+      projected.set(message.runId, kept);
+    }
+  }
+  if (projected.size === 0) return next;
+  return next.map((message) => {
+    if (message.role !== "assistant" || !message.runId) return message;
+    const kept = projected.get(message.runId);
+    return kept ? { ...message, ...kept } : message;
+  });
+}
+
 function mergeRunActivities(
   messages: Message[],
   runId: string,
@@ -718,7 +776,12 @@ function withObservedRunError(
   return { ...status, safe_error_code: observedErrorCode };
 }
 
-export default function ChatPage() {
+export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
+  guestDraft?: string;
+  initialEpoch?: number;
+}) {
+  const [openingText] = useState(guestDraft);
+  const [firstComposer, setFirstComposer] = useState(true);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   // 记住当前会话，离开聊天页面（如进入自定义设置）再返回时可恢复原会话。
@@ -783,7 +846,7 @@ export default function ChatPage() {
   const watchGenerationRef = useRef(0);
   const restoreGenerationRef = useRef(0);
   const identityEpochRef = useRef(0);
-  const principalEpochRef = useRef(0);
+  const principalEpochRef = useRef(initialEpoch);
   const identityRequestRef = useRef<IdentityRequest | null>(null);
   const busyTokenSequenceRef = useRef(0);
   const workingTokenRef = useRef<number | null>(null);
@@ -839,6 +902,7 @@ export default function ChatPage() {
     activeSessionId,
   );
   useEffect(() => {
+    if (activeSessionId) setFirstComposer(false);
     setDraftRestore(null);
   }, [activeSessionId, composerIdentityEpoch]);
   const { isDarkMode } = useAppTheme();
@@ -1139,7 +1203,9 @@ export default function ChatPage() {
       );
       if (!isCurrentLoad()) return null;
       setMessages((current) =>
-        isCurrentLoad() ? transcriptMessages(transcript) : current,
+        isCurrentLoad()
+          ? preserveRunActivityProjection(transcriptMessages(transcript), current)
+          : current,
       );
       // The Transcript loaded, so this Session's readable results have actually
       // been shown. Only now is it safe to advance the durable read watermark.
@@ -1330,6 +1396,22 @@ export default function ChatPage() {
         });
       } catch (error) {
         if (!isCurrentWatch()) return;
+        if (isRecoverableStreamFailure(error)) {
+          const current = activeRunRef.current;
+          if (
+            current?.run_id === runId &&
+            current.sessionId === sessionId &&
+            !isTerminal(current.status)
+          ) {
+            // Keep the Run live but parked on the existing recovering phase so
+            // the avatar shows 24-Offline instead of looping the last activity.
+            updateActiveRun({ ...current, status: "recovering" }, sessionId);
+            // A gateway 5xx can interrupt the stream before the shared
+            // connection store has observed a failed request; probe it now so
+            // the offline banner and the later reconnect reload both fire.
+            void useConnectionStore.getState().check();
+          }
+        }
         setErrorMessage(safeErrorMessage(error));
       } finally {
         controller.abort();
@@ -1616,6 +1698,48 @@ export default function ChatPage() {
     ],
   );
 
+  // A stream that died while the backend was unreachable leaves the active Run
+  // parked on the presentation-only "recovering" status. When the shared
+  // connection store observes the backend again, reload the authoritative Run
+  // and transcript instead of leaving the avatar and timeline stuck offline.
+  useEffect(() => {
+    let sawDisconnect =
+      useConnectionStore.getState().snapshot.state === "disconnected";
+    const unsubscribe = useConnectionStore.subscribe((state, previous) => {
+      if (state.snapshot.state === "disconnected") {
+        sawDisconnect = true;
+        return;
+      }
+      if (
+        !sawDisconnect ||
+        state.snapshot.state !== "connected" ||
+        previous.snapshot.state === "connected"
+      ) {
+        return;
+      }
+      sawDisconnect = false;
+      const run = activeRunRef.current;
+      const sessionId = activeSessionRef.current;
+      const identity = identityRequestRef.current;
+      if (
+        !run ||
+        run.status !== "recovering" ||
+        !sessionId ||
+        run.sessionId !== sessionId ||
+        !identity ||
+        !isCurrentIdentity(identity)
+      ) {
+        return;
+      }
+      void restoreSession(sessionId, identity).catch(() => {
+        if (isCurrentIdentity(identity)) {
+          setErrorMessage("重连后同步会话失败，请稍后重试。");
+        }
+      });
+    });
+    return unsubscribe;
+  }, [isCurrentIdentity, restoreSession]);
+
   const refreshSessions = useCallback(
     async (requestedIdentity?: IdentityRequest) => {
       const identity =
@@ -1766,7 +1890,7 @@ export default function ChatPage() {
         await createSession(identity);
         return;
       }
-      if (nextSessions.length > 0) {
+      if (!openingText.trim() && nextSessions.length > 0) {
         const resumed = resumeSessionId
           ? nextSessions.find((session) => session.id === resumeSessionId)
           : undefined;
@@ -1780,6 +1904,7 @@ export default function ChatPage() {
     }
   }, [
     acquireWorkingToken,
+    openingText,
     createSession,
     isCurrentIdentity,
     refreshSessions,
@@ -1815,6 +1940,8 @@ export default function ChatPage() {
       setComposerIdentityEpoch((current) => current + 1);
       setDraftRestore(null);
       setSessionSearch("");
+      const { status } = useAuthStore.getState();
+      if (status === "unauthenticated" || status === "expired") return;
       void initialize();
     };
     window.addEventListener(IDENTITY_CHANGED_EVENT, identityChanged);
@@ -2361,16 +2488,25 @@ export default function ChatPage() {
   }
 
   /**
-   * 「用交互卡片回答」空态入口：只把固定 prompt 预填进 Composer 草稿，
-   * 不发送、不创建 Run、不覆盖已有引用/附件（ChatInput 的恢复语义只填空）。
+   * 欢迎区示例卡片入口：只把示例文本预填进 Composer 草稿，
+   * 不发送、不创建 Run、不覆盖已有引用/附件。
    */
-  const composeGenuiDraft = useCallback(() => {
+  const prefillComposerDraft = useCallback((text: string) => {
     setDraftRestore({
       token: newId(),
-      text: GENUI_COMPOSE_PROMPT,
+      text,
       references: [],
+      replaceText: true,
     });
   }, []);
+
+  /**
+   * 「用交互卡片回答」空态入口：只把固定 prompt 预填进 Composer 草稿，
+   * 不发送、不创建 Run、不覆盖已有引用/附件。
+   */
+  const composeGenuiDraft = useCallback(() => {
+    prefillComposerDraft(GENUI_COMPOSE_PROMPT);
+  }, [prefillComposerDraft]);
 
   /**
    * Retry the logical turn whose latest attempt failed. The retry is a new Run
@@ -3174,7 +3310,6 @@ export default function ChatPage() {
   // rows of a still-executing Run are not settled as an unknown outcome.
   const loadingRun =
     loading && (currentRun === null || !isTerminal(currentRun.status));
-  const currentRunView = currentRun ? runView(currentRun) : undefined;
   // 用量摘要只展示当前选中 Run 的公开结算：受理后未结算且未终态保持空态，
   // 终态但没有可用结算时提示「用量不可用」。
   const currentRunTerminal =
@@ -3208,12 +3343,22 @@ export default function ChatPage() {
             activity.kind === "approval" && activity.id === pendingApprovalRef,
         )
     : undefined;
+  const pendingApprovalSettled =
+    pendingApprovalActivity !== undefined &&
+    pendingApprovalActivity.status !== "pending" &&
+    pendingApprovalActivity.status !== "running";
   // The cached Run status can lag behind the durable decision while the resume
   // command runs; a decided approval is never offered for a second decision.
   const pendingApprovalId =
     pendingApprovalRef && !decidedApprovalIds.has(pendingApprovalRef)
       ? pendingApprovalRef
       : null;
+  const currentRunView = currentRun
+    ? runView(currentRun, {
+        waitingApproval: Boolean(pendingApprovalId) && !pendingApprovalSettled,
+        waitingInput: Boolean(pendingQuestion),
+      })
+    : undefined;
   const toolExecuting = Boolean(
     currentRun &&
       (cachedRuns.get(currentRun.run_id)?.activities ?? []).some(
@@ -3401,7 +3546,11 @@ export default function ChatPage() {
             if (next !== null) nearBottomRef.current = next;
           }}
         >
-          <div className="chat-reading-column flex flex-col gap-4">
+          <div
+            className={`chat-reading-column flex flex-col gap-4 ${
+              messages.length === 0 ? "min-h-full justify-center" : ""
+            }`}
+          >
             {errorMessage && (
               <div
                 role="alert"
@@ -3419,40 +3568,35 @@ export default function ChatPage() {
                 继续执行
               </button>
             )}
-            {messages.length === 0 && !currentRunView && authStatus === "authenticated" ? (
-              <ChatEmptyOnboarding
+            {messages.length === 0 && !currentRunView && authStatus === "authenticated" && chatDisclosure.needsAck && (
+              <ChatDisclosureInlineCard
+                capabilities={chatDisclosure.capabilities}
                 selectedProvider={selection?.provider ?? ""}
-                disclosure={chatDisclosure}
-                onPrefillPrompt={(prompt) =>
-                  setDraftRestore({
-                    token: newId(),
-                    text: prompt,
-                    references: [],
-                  })
-                }
-              />
-            ) : (
-              <MessageList
-                messages={messages}
-                loading={Boolean(loadingRun)}
-                activeRun={currentRunView}
-                onRetry={() => void handleRetry()}
-                retryPending={retrying}
-                onReconcile={() => void handleReconcile()}
-                reconcilePending={reconciling || working}
-                reconcileBlockedReason={reconcileBlockedReason}
-                onQuoteReference={queueComposerReference}
-                onComposeGenuiDraft={composeGenuiDraft}
-                genuiAvailable={genuiAvailable}
-                sessionId={activeSessionId}
+                onAcknowledge={() => void chatDisclosure.acknowledge()}
               />
             )}
+            <MessageList
+              messages={messages}
+              loading={Boolean(loadingRun)}
+              activeRun={currentRunView}
+              onRetry={() => void handleRetry()}
+              retryPending={retrying}
+              onReconcile={() => void handleReconcile()}
+              reconcilePending={reconciling || working}
+              reconcileBlockedReason={reconcileBlockedReason}
+              onQuoteReference={queueComposerReference}
+              onComposeGenuiDraft={composeGenuiDraft}
+              onPrefillDraft={prefillComposerDraft}
+              genuiAvailable={genuiAvailable}
+              sessionId={activeSessionId}
+            />
           </div>
         </div>
 
         <ChatInput
           key={`${composerIdentityEpoch}:${activeSessionId ?? "new"}`}
           draftScope={draftScope}
+          initialText={firstComposer && !activeSessionId && composerIdentityEpoch === 0 ? openingText : undefined}
           restoreDraft={draftRestore}
           agentMode
           ready={selectionUsable && !working}

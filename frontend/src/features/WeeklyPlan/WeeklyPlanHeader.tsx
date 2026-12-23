@@ -37,7 +37,7 @@ export function WeeklyPlanHeader({
             className="whitespace-nowrap text-xl font-bold font-sans leading-none tracking-tight"
             style={{ color: token.colorPrimary }}
           >
-            收看计划
+            周计划
           </span>
 
           {/* 页面操作入口放在标题旁，右侧只保留用户信息 */}

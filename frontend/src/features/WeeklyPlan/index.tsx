@@ -138,6 +138,8 @@ export default function WeeklyPlanPage() {
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
   const [activeDrag, setActiveDrag] = useState<DraggedItem | null>(null);
   const [pinningIds, setPinningIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Remount key for the 28-Pin mascot: each confirmed pin replays it once.
+  const [pinPulse, setPinPulse] = useState(0);
   const [pickerDate, setPickerDate] = useState<string | null>(null);
   const [deletingPlanIds, setDeletingPlanIds] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -316,6 +318,9 @@ export default function WeeklyPlanPage() {
               : item,
           ),
         );
+        if (nextPinned) {
+          setPinPulse((value) => value + 1);
+        }
       } catch (error) {
         // 只回滚 pinned 标记：若期间列表被重新拉取，保留最新的其他字段。
         setItems((current) =>
@@ -598,7 +603,7 @@ export default function WeeklyPlanPage() {
 
             {plansState === 'error' && (
               <div className="mx-4 flex flex-none items-center justify-between gap-3 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface-sunken)] px-3 py-2 text-[12.5px] text-[var(--wp-text-muted)] sm:mx-5">
-                <span>读取观看计划失败，收藏区仍可正常查看。</span>
+                <span>读取计划失败，收藏区仍可正常查看。</span>
                 <button
                   type="button"
                   onClick={() => void loadPlans()}
@@ -612,6 +617,7 @@ export default function WeeklyPlanPage() {
             <PinnedSection
               items={pinnedItems}
               pinningIds={pinningIds}
+              pinPulse={pinPulse}
               collapsed={pinsCollapsed}
               onToggleCollapsed={() => setPinsCollapsed((collapsed) => !collapsed)}
               onUnpin={togglePin}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="NekoMeow · 歪头">
+  <title>NekoMeow · 歪头</title>
+  <defs>
+    <clipPath id="nm01-still">
+      <path d="M128 0C184 0 212 0 234 22S256 72 256 128S256 212 234 234S184 256 128 256S44 256 22 234S0 184 0 128S0 44 22 22S72 0 128 0Z"/>
+    </clipPath>
+  </defs>
+  <path fill="#2C70FF" style="fill:var(--nm-primary,#2C70FF)" d="M128 0C184 0 212 0 234 22S256 72 256 128S256 212 234 234S184 256 128 256S44 256 22 234S0 184 0 128S0 44 22 22S72 0 128 0Z"/>
+  <g clip-path="url(#nm01-still)">
+    <path fill="#FFE28C" style="fill:var(--nm-star,#FFE28C)" transform="translate(204 52) scale(0.88)" d="M-3 -26Q0 -34 3 -26C7 -12 12 -7 25 -3Q33 0 25 3C12 7 7 12 3 26Q0 34 -3 26C-7 12 -12 7 -25 3Q-33 0 -25 -3C-12 -7 -7 -12 -3 -26Z"/>
+    <g transform="translate(104 174) rotate(-10) scale(.86)">
+      <path fill="#FFFFFF" d="M-125 180L-124 15Q-125 -42 -109 -104Q-105 -117 -91 -109Q-60 -92 -32 -63Q0 -69 32 -63Q60 -92 91 -109Q105 -117 109 -104Q125 -42 124 15L125 180Z"/>
+      <g fill="#20212B">
+        <rect x="-47" y="-20" width="23" height="38" rx="11.5"/>
+        <rect x="44" y="-20" width="23" height="38" rx="11.5"/>
+      </g>
+      <path fill="none" stroke="#20212B" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 46) scale(0.94)" d="M-33 -8C-32 13 -9 17 0 -1C9 17 32 13 33 -8"/>
+    </g>
+    <path fill="none" stroke="#20212B" stroke-width="5" opacity=".10" d="M128 0C184 0 212 0 234 22S256 72 256 128S256 212 234 234S184 256 128 256S44 256 22 234S0 184 0 128S0 44 22 22S72 0 128 0Z"/>
+  </g>
+</svg>

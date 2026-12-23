@@ -109,7 +109,17 @@ RICH_MEDIA_LAYOUTS: frozenset[str] = frozenset({"grid", "carousel", "list"})
 RICH_CHART_KINDS: frozenset[str] = frozenset({"bar", "line", "pie"})
 RICH_SPLIT_RATIOS: frozenset[str] = frozenset({"50:50", "40:60", "60:40"})
 RICH_PROVIDERS: frozenset[str] = frozenset({"tmdb", "bangumi", "local"})
-RICH_MEDIA_TYPES: frozenset[str] = frozenset({"movie", "tv", "anime"})
+RICH_MEDIA_TYPES: frozenset[str] = frozenset(
+    {
+        "movie",
+        "tv",
+        "anime",
+        "book",
+        "manga",
+        "game",
+        "music",
+    }
+)
 RICH_ACTIONS: frozenset[str] = frozenset({"addSelectionToComposer"})
 RICH_BUTTON_VARIANTS: frozenset[str] = frozenset({"primary", "default"})
 RICH_ERROR_CODES: frozenset[str] = frozenset(

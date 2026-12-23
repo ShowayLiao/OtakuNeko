@@ -413,3 +413,95 @@ describe("ActivityTimeline expand motion", () => {
     ).toContain("chat-activity-details-enter");
   });
 });
+
+describe("ActivityTimeline live preview window and tool grouping", () => {
+  function bangumiTool(index: number, status: ChatActivity["status"] = "success"): ChatActivity {
+    return {
+      id: `bgm-${index}`,
+      kind: "tool",
+      status,
+      label: "工具",
+      summary: "Bangumi 资料查询",
+      family: "catalog",
+      capabilityId: "bangumi.api",
+      actionId: "query",
+      durationMs: 100,
+    };
+  }
+
+  it("groups consecutive succeeded tool calls into one expandable row without hiding failures", () => {
+    render(
+      <ActivityTimeline
+        activities={[
+          bangumiTool(1),
+          bangumiTool(2),
+          bangumiTool(3),
+          bangumiTool(4, "error"),
+          bangumiTool(5),
+        ]}
+        isLive={false}
+        terminalStatus="failed"
+        hasContent={false}
+      />,
+    );
+
+    // Header keeps the real total activity count.
+    const toggle = screen.getByRole("button", { name: /5 项活动/ });
+    fireEvent.click(toggle);
+
+    expect(screen.getByText("×3")).toBeTruthy();
+    expect(screen.getByText("失败")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Bangumi 资料查询.*×3/ }));
+    expect(screen.getAllByText("100ms").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("folds older live activities into a gradient-masked history while keeping the latest rows clear", () => {
+    const activities: ChatActivity[] = [
+      { id: "m1", kind: "thinking", status: "success", label: "思考", summary: "步骤一", family: "thinking" },
+      { id: "t1", kind: "tool", status: "success", label: "工具", summary: "步骤二", family: "system", capabilityId: "host.clock" },
+      { id: "m2", kind: "thinking", status: "success", label: "思考", summary: "步骤三", family: "thinking" },
+      { id: "t2", kind: "tool", status: "success", label: "工具", summary: "步骤四", family: "catalog", capabilityId: "otakuneko.media_search" },
+      { id: "m3", kind: "thinking", status: "success", label: "思考", summary: "步骤五", family: "thinking" },
+      { id: "m4", kind: "thinking", status: "running", label: "思考", summary: "最新思考", family: "thinking" },
+    ];
+
+    render(<ActivityTimeline activities={activities} isLive hasContent={false} />);
+
+    const history = screen.getByTestId("activity-history");
+    const toggle = screen.getByRole("button", { name: "查看更早的 2 项活动" });
+    expect(history.getAttribute("data-expanded")).toBe("false");
+    expect(history.getAttribute("aria-hidden")).toBe("true");
+    expect(history.hasAttribute("inert")).toBe(true);
+    expect(history.style.height).toBe("68px");
+    // Older rows stay mounted under the mask so collapse can fade/clip them
+    // instead of deleting them abruptly; they are inert until expanded.
+    expect(history.contains(screen.getByText("步骤一"))).toBe(true);
+    expect(history.contains(screen.getByText("步骤二"))).toBe(true);
+    for (const latest of ["步骤三", "步骤四", "步骤五", "最新思考"]) {
+      expect(history.contains(screen.getByText(latest))).toBe(false);
+    }
+    expect(toggle.className).toContain("chat-activity-history-toggle");
+    expect(toggle.className).not.toContain("chat-activity-fade-bar");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBe(history.id);
+
+    fireEvent.click(toggle);
+    expect(history.getAttribute("data-expanded")).toBe("true");
+    expect(history.getAttribute("aria-hidden")).toBeNull();
+    expect(history.hasAttribute("inert")).toBe(false);
+    expect(screen.getByText("步骤一")).toBeTruthy();
+    expect(screen.getByText("步骤二")).toBeTruthy();
+    expect(screen.getByText("最新思考")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "只看最新 4 条" }));
+    expect(history.getAttribute("data-expanded")).toBe("false");
+    expect(history.hasAttribute("inert")).toBe(true);
+    // Rows remain mounted while the viewport animates back to the peek height.
+    expect(screen.getByText("步骤一")).toBeTruthy();
+    expect(screen.getByText("步骤二")).toBeTruthy();
+    for (const latest of ["步骤三", "步骤四", "步骤五", "最新思考"]) {
+      expect(history.contains(screen.getByText(latest))).toBe(false);
+    }
+  });
+});

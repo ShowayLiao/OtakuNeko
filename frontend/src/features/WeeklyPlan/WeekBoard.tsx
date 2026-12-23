@@ -4,6 +4,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Popconfirm } from 'antd';
 import { Clock, Plus, Trash2 } from 'lucide-react';
 
+import { NekoMascot } from '@/components/brand';
 import { cn } from '@/lib/utils';
 import type { LibraryItem } from '@/services/v2/types';
 
@@ -175,15 +176,31 @@ export function WeekBoard({
   onDeletePlan,
 }: WeekBoardProps) {
   return (
-    <section className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-4 sm:px-5" aria-label="每周观看计划">
+    <section className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-4 sm:px-5" aria-label="每周计划">
       <div className="flex flex-none items-center justify-between gap-3 px-1 pb-3">
-        <h3 className="whitespace-nowrap text-[15.5px] font-semibold text-[var(--wp-text-strong)]">
-          一周观看计划
-        </h3>
+        <div className="flex min-w-0 items-center gap-2">
+          <NekoMascot action="schedule" play="once" size={26} decorative />
+          <h3 className="whitespace-nowrap text-[15.5px] font-semibold text-[var(--wp-text-strong)]">
+            每周计划
+          </h3>
+        </div>
         <span className="hidden truncate text-[12.5px] text-[var(--wp-text-faint)] sm:block">
           拖拽作品或计划卡片即可调整排期
         </span>
       </div>
+
+      {plans.length === 0 ? (
+        <div
+          className="mb-3 flex-none px-3.5 py-2 text-[12.5px]"
+          style={{
+            borderRadius: 'var(--ds-radius-lg)',
+            background: 'var(--ds-surface-track)',
+            color: 'var(--wp-text-secondary)',
+          }}
+        >
+          <span>选择一天安排本周计划</span>
+        </div>
+      ) : null}
 
       <div
         className={cn(
