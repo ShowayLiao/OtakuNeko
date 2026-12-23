@@ -403,9 +403,15 @@ function safeErrorMessage(error: unknown): string {
   }
   if (error && typeof error === "object" && "status" in error) {
     const status = (error as { status?: unknown }).status;
+    if (status === 400) return "请求参数无效或会话协议不匹配，请刷新页面后重试。";
     if (status === 401) return "登录状态已失效，请重新登录后继续。";
+    if (status === 403) return "当前操作没有权限，请检查登录或连接方式。";
     if (status === 404) return "会话或 Run 已不可用。";
     if (status === 409) return "状态已变化，请刷新后再操作。";
+    if (status === 429) return "请求过于频繁或并发已达上限，请稍后重试。";
+    if (typeof status === "number" && status >= 500) {
+      return "Agent 服务处理异常，请稍后刷新查看会话状态。";
+    }
   }
   return "Agent 服务暂时不可用，请稍后查看会话状态。";
 }

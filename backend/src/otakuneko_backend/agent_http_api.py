@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import hmac
 import json
+import logging
 import time
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
@@ -128,6 +129,29 @@ _SAFE_TRIAL_ERRORS = frozenset(
 )
 _SAFE_TERMINAL_ERRORS = _SAFE_PROVIDER_ERRORS | _SAFE_TRIAL_ERRORS | {"budget_exhausted"}
 _BUDGET_DIMENSION_ORDER = ("model_calls", "steps", "tool_calls")
+_logger = logging.getLogger(__name__)
+_PROGRESS_DEDUPE_LIMIT = 2048
+
+
+def _log_unexpected_error(error: BaseException) -> None:
+    """Log safe diagnostic metadata without exception text, locals, or payloads."""
+
+    tb = error.__traceback__
+    last_frame = None
+    while tb is not None:
+        last_frame = tb.tb_frame
+        tb = tb.tb_next
+    if last_frame is not None:
+        filename = last_frame.f_code.co_filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        location = f"{last_frame.f_code.co_name}@{filename}:{last_frame.f_lineno}"
+    else:
+        location = "unknown"
+    _logger.error(
+        "agent HTTP unexpected error: type=%s module=%s location=%s",
+        type(error).__name__,
+        type(error).__module__,
+        location,
+    )
 
 
 def build_web_retrieval_agent_dependencies() -> WebRetrievalAgentDependencies:
@@ -469,8 +493,9 @@ def _exception_response(error: Exception) -> JSONResponse:
         return _error("reasoning_invalid", 400)
     if isinstance(error, ReasoningSelectionUnsupported):
         return _error("reasoning_unsupported", 400)
-    if isinstance(error, (ValueError, TypeError, KeyError)):
+    if isinstance(error, ValueError):
         return _error("invalid_request", 400)
+    _log_unexpected_error(error)
     return _error("internal_error", 500)
 
 
@@ -542,7 +567,7 @@ async def _event_stream(
                 if event.event_id in sent_progress_ids:
                     continue
                 sent_progress_ids[event.event_id] = None
-                if len(sent_progress_ids) > 128:
+                if len(sent_progress_ids) > _PROGRESS_DEDUPE_LIMIT:
                     sent_progress_ids.popitem(last=False)
                 data = json.dumps(event.to_dict(), ensure_ascii=False, separators=(",", ":"))
                 # Ephemeral deltas carry an event_id in their envelope but never an SSE id.
@@ -1142,7 +1167,6 @@ def create_agent_routes(
                 )
                 if unavailable is not None:
                     return _error(unavailable, 403)
-            target = request_model_target(data["model"])
             mode = request_model_mode(data)
             reasoning = parse_reasoning_selection(data.get("reasoning"))
             session_id = str(request.path_params["session_id"])
