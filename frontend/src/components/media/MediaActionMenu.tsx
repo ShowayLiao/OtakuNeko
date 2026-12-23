@@ -153,7 +153,7 @@ export function MediaActionMenu({ media, variant = 'overlay', onRemoved }: Media
     },
     {
       key: 'progress',
-      label: '更新观看进度',
+      label: '更新进度',
       icon: <PenLine size={14} />,
       disabled: !item || !(ADVANCED_PROGRESS_TYPES.has(media.mediaType) || item.progress !== null),
       onClick: () => setProgressOpen(true),
@@ -161,7 +161,7 @@ export function MediaActionMenu({ media, variant = 'overlay', onRemoved }: Media
     { type: 'divider' },
     {
       key: 'plan',
-      label: '加入观看计划',
+      label: '加入计划',
       icon: <CalendarPlus size={14} />,
       onClick: () => setPlanOpen(true),
     },

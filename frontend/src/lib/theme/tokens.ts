@@ -24,8 +24,8 @@ export const RADIUS = {
   sm: 8,
   md: 10,
   lg: 12,
-  xl: 16,
-  card: 22,
+  xl: 18,
+  card: 23,
   pill: 999,
 } as const;
 

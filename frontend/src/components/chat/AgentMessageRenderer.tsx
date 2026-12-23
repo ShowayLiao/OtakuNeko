@@ -135,6 +135,7 @@ export default function AgentMessageRenderer({
         isLive={isStreaming}
         terminalStatus={resolvedTerminalStatus}
         hasContent={hasContent}
+        hideLiveStateLabel
         waitingReconciliation={waitingReconciliation}
         onReconcile={onReconcile}
         reconcilePending={reconcilePending}

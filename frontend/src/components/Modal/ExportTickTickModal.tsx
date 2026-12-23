@@ -19,9 +19,9 @@ export const ExportTickTickModal: React.FC<ExportTickTickModalProps> = ({
   items,
 }) => {
   // 滴答清单定制化配置状态
-  const [tickList, setTickList] = useState<string>('追番');
+  const [tickList, setTickList] = useState<string>('作品计划');
   const [tickPriority, setTickPriority] = useState<string>('无');
-  const [tickTags, setTickTags] = useState<string[]>(['动画']);
+  const [tickTags, setTickTags] = useState<string[]>([]);
 
   // 修改点：实时生成所有项目的指令
   const ticktickCommand = useMemo(() => {
@@ -45,7 +45,7 @@ export const ExportTickTickModal: React.FC<ExportTickTickModalProps> = ({
         
         <div>
           <Paragraph type="secondary" style={{ marginBottom: 16 }}>
-            配置下方任务属性，一键复制并在滴答清单中粘贴，选择<b>“创建多个任务”</b>，即可自动识别追番日期与所有属性。
+            配置下方任务属性，一键复制并在滴答清单中粘贴，选择<b>“创建多个任务”</b>，即可自动识别计划日期与所有属性。
           </Paragraph>
 
           {/* 定制化配置面板 */}
@@ -60,7 +60,7 @@ export const ExportTickTickModal: React.FC<ExportTickTickModalProps> = ({
               <div>
                 <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>加入清单，如有emoji也需要输入</Text>
                 <Input 
-                  placeholder="例如：😀追番" 
+                  placeholder="例如：😀娱乐清单" 
                   value={tickList} 
                   onChange={(e) => setTickList(e.target.value)}
                   style={{ width: 140 }}
@@ -93,8 +93,13 @@ export const ExportTickTickModal: React.FC<ExportTickTickModalProps> = ({
                   onChange={setTickTags}
                   options={[
                     { value: '动画', label: '动画' },
-                    { value: '新番', label: '新番' },
-                    { value: '补番', label: '补番' },
+                    { value: '电影', label: '电影' },
+                    { value: '剧集', label: '剧集' },
+                    { value: '书籍', label: '书籍' },
+                    { value: '漫画', label: '漫画' },
+                    { value: '游戏', label: '游戏' },
+                    { value: '连载', label: '连载' },
+                    { value: '补作', label: '补作' },
                   ]}
                 />
               </div>
@@ -103,7 +108,7 @@ export const ExportTickTickModal: React.FC<ExportTickTickModalProps> = ({
           
           {/* 实时预览的高亮文本框，使用 LobeHub UI */}
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            生成结果 (共 {items.length} 部番剧，点击右上角复制)：
+            生成结果 (共 {items.length} 部作品，点击右上角复制)：
           </Text>
           <Highlighter
             language="text"

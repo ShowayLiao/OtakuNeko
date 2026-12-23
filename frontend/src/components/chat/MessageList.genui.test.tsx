@@ -121,7 +121,28 @@ describe("MessageList interactive-card integration", () => {
     renderList([], { onComposeGenuiDraft });
     fireEvent.click(screen.getByTestId("genui-compose-draft"));
     expect(onComposeGenuiDraft).toHaveBeenCalledOnce();
-    expect(screen.getByText("没有消息")).toBeTruthy();
+    expect(screen.getByTestId("chat-welcome-stage")).toBeTruthy();
+  });
+
+  it("lets starter cards prefill the composer draft without sending and cycles hero mood", () => {
+    const onPrefillDraft = vi.fn();
+    const { container } = render(
+      <MessageList
+        messages={[]}
+        loading={false}
+        onComposeGenuiDraft={vi.fn()}
+        onPrefillDraft={onPrefillDraft}
+      />,
+    );
+
+    const heroButton = screen.getByTestId("welcome-hero-mascot");
+    expect(heroButton.querySelector("[data-neko-action='07']")).not.toBeNull();
+    fireEvent.click(heroButton);
+    expect(heroButton.querySelector("[data-neko-action='01']")).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId("welcome-starter-lookup"));
+    expect(onPrefillDraft).toHaveBeenCalledOnce();
+    expect(container.querySelectorAll("clipPath").length).toBeGreaterThanOrEqual(5);
   });
 
   it("degrades historical v1 answers when the current model has no GenUI capability", () => {

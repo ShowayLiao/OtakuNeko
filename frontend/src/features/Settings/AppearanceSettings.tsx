@@ -4,6 +4,7 @@ import { Button, Tag, message, theme } from "antd";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
+import { NekoMascot, NekoWordmark } from "@/components/brand";
 import { useAppTheme } from "@/components/providers/LobeProvider";
 import {
   DEFAULT_PRIMARY_COLOR,
@@ -70,6 +71,15 @@ export function AppearanceSettings() {
   };
 
   const previewRows: ReadonlyArray<{ label: string; control: ReactNode }> = [
+    {
+      label: "品牌与形象",
+      control: (
+        <div className="flex items-center gap-3">
+          <NekoWordmark height={18} play="still" decorative />
+          <NekoMascot action="tilt" play="still" size={32} decorative />
+        </div>
+      ),
+    },
     {
       label: "主要按钮",
       control: <Button type="primary">确认</Button>,
@@ -178,8 +188,8 @@ export function AppearanceSettings() {
                     background: option.hex,
                     color: accentForeground(option.hex),
                     boxShadow: selected
-                      ? `0 0 0 3px var(--surface-main), 0 0 0 4px ${option.hex}`
-                      : undefined,
+                      ? `0 0 0 3px var(--ds-surface-main), 0 0 0 5px ${option.hex}`
+                      : "inset 0 0 0 1px rgba(24, 42, 76, 0.12)",
                   }}
                 >
                   {selected ? <Check size={14} strokeWidth={3} /> : null}
@@ -207,10 +217,11 @@ export function AppearanceSettings() {
         description="仅预览当前主题与显示模式下的组件效果，不会写入设置。"
       >
         <div
-          className="overflow-hidden rounded-xl border"
+          className="overflow-hidden rounded-2xl border"
           style={{
-            borderColor: "var(--border-subtle)",
-            background: "var(--surface-main)",
+            borderColor: "var(--ds-border-subtle)",
+            background: "var(--ds-surface-raised)",
+            boxShadow: "var(--ds-shadow-card)",
           }}
         >
           {previewRows.map((row, index) => (

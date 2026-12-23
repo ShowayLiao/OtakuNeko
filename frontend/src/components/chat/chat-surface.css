@@ -8,10 +8,76 @@
   --chat-reading-width: var(--content-width, 800px);
   /* Surfaces follow the global semantic tokens so the chat canvas matches the
      settings content surface instead of drifting on its own grays. */
-  --chat-canvas: var(--surface-main, #ffffff);
-  --chat-sidebar-surface: var(--surface-sidebar, #f9f9fa);
-  --chat-sidebar-divider: var(--border-subtle, #f0f0f0);
-  --chat-table-head: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+  --chat-canvas: var(--ds-surface-main, #ffffff);
+  --chat-sidebar-surface: var(--ds-surface-sidebar, #f5f7fb);
+  --chat-sidebar-divider: var(--ds-border-subtle, #e3e8f1);
+  --chat-table-head: var(--ds-surface-track, #eef1f7);
+}
+
+/* Keep the live assistant avatar + active action visible while scrolling long
+   tool lists or streaming answers. Removed automatically once the Run settles. */
+.chat-avatar-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--chat-canvas, var(--ds-surface-main)) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+/* Live activity history folds upward into a top gradient mask. The viewport
+   keeps its newest older rows bottom-aligned and fades them toward the top;
+   expanding animates height together with mask-size so the fade shrinks to
+   zero and every revealed row returns to full opacity. The newest rows live
+   outside this viewport and are never masked. */
+.chat-activity-history {
+  --chat-activity-history-fade: 48px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    #000 0,
+    #000 calc(100% - var(--chat-activity-history-fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to top,
+    #000 0,
+    #000 calc(100% - var(--chat-activity-history-fade)),
+    transparent 100%
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 100%;
+  mask-position: 0 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  transition:
+    height 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    -webkit-mask-size 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    mask-size 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.chat-activity-history[data-expanded="true"] {
+  /* Extra mask height pushes the transparent fade above the content edge. */
+  -webkit-mask-size: 100% calc(100% + var(--chat-activity-history-fade));
+  mask-size: 100% calc(100% + var(--chat-activity-history-fade));
+}
+
+.chat-activity-history-content {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-activity-history {
+    transition: none;
+  }
 }
 
 /* The reading canvas is the brightest surface on the page. */
@@ -44,12 +110,13 @@
    style tables through a `:has()` selector of equal/base specificity. */
 .chat-page .chat-surface .chat-markdown table {
   width: 100%;
-  background: var(--ant-color-bg-container, #ffffff);
-  border: 1px solid var(--chat-border);
-  border-radius: 10px;
+  background: var(--ds-surface-raised, #ffffff);
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: var(--ds-radius-lg, 12px);
+  overflow: hidden;
   font-size: 14px;
   line-height: 1.6;
-  box-shadow: none;
+  box-shadow: var(--ds-shadow-card);
 }
 
 .chat-page .chat-surface .chat-markdown thead {

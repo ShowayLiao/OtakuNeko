@@ -4,7 +4,6 @@ import { useDraggable } from '@dnd-kit/core';
 import { Pin, Search, X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { collectionStatusLabel } from '@/services/media/displayModel';
 import type { LibraryItem } from '@/services/v2/types';
 
 import { mediaDraggableId } from './dnd';
@@ -32,8 +31,16 @@ interface LibraryPanelProps {
 
 const FILTER_VALUES: LibraryFilter[] = ['all', 'planned', 'in_progress', 'completed', 'on_hold', 'dropped'];
 
-const filterLabel = (value: LibraryFilter): string =>
-  value === 'all' ? '全部' : collectionStatusLabel(value, 'anime');
+const FILTER_LABELS: Record<LibraryFilter, string> = {
+  all: '全部',
+  planned: '计划中',
+  in_progress: '进行中',
+  completed: '已完成',
+  on_hold: '搁置',
+  dropped: '放弃',
+};
+
+const filterLabel = (value: LibraryFilter): string => FILTER_LABELS[value] ?? value;
 
 interface LibraryRowProps {
   item: LibraryItem;
@@ -207,7 +214,7 @@ export function LibraryPanel({
         ) : showEmptyLibrary ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
             <p className="text-[13.5px] font-medium text-[var(--wp-text-secondary)]">收藏库还是空的</p>
-            <p className="text-[12.5px] text-[var(--wp-text-faint)]">先在收藏页添加作品，再回来安排收看计划</p>
+            <p className="text-[12.5px] text-[var(--wp-text-faint)]">先在收藏页添加作品，再回来安排周计划</p>
           </div>
         ) : visibleItems.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center">

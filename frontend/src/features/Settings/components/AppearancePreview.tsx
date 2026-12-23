@@ -15,27 +15,27 @@ interface WindowPalette {
   dot: string;
 }
 
-/** 浅色迷你界面的固定灰阶；预览只示意明暗，不跟随当前主题色。 */
+/** 浅色迷你界面的固定冷调纸感色阶；预览只示意明暗，不跟随当前主题色。 */
 const LIGHT_WINDOW: WindowPalette = {
   surface: "#ffffff",
-  bar: "#f4f4f4",
-  border: "#e3e3e3",
-  line: "#dcdcdc",
-  lineSoft: "#ececec",
-  dot: "#cfcfcf",
+  bar: "#eef1f7",
+  border: "#e3e8f1",
+  line: "#d3dbe8",
+  lineSoft: "#eef1f7",
+  dot: "#bcc6d8",
 };
 
-/** 深色迷你界面的固定灰阶。 */
+/** 深色迷你界面的固定冷调墨色阶。 */
 const DARK_WINDOW: WindowPalette = {
-  surface: "#1c1c1c",
-  bar: "#272727",
-  border: "#383838",
-  line: "#454545",
-  lineSoft: "#323232",
-  dot: "#505050",
+  surface: "#1a1e28",
+  bar: "#101219",
+  border: "#303749",
+  line: "#3d465c",
+  lineSoft: "#282f40",
+  dot: "#59647a",
 };
 
-/** 抽象缩略图内容：左侧栏 + 主内容区 + 聊天消息，对应 OtakuNeko 的实际布局。 */
+/** 抽象缩略图内容：左侧栏 + 主内容区 + 聊天消息，对应 NekoMeow 的实际布局。 */
 function AppContent({ palette }: { palette: WindowPalette }) {
   return (
     <div className="flex h-full" style={{ background: palette.surface }}>
@@ -144,10 +144,11 @@ export function AppearanceModePreview({
       aria-label={label}
       disabled={disabled}
       onClick={onSelect}
-      className="relative flex flex-col gap-2 rounded-xl border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+      className="relative flex flex-col gap-2 rounded-2xl border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       style={{
-        borderColor: selected ? accentColor : "var(--border-subtle)",
-        boxShadow: selected ? `0 0 0 1px ${accentColor}` : undefined,
+        background: selected ? "var(--ds-accent-bg)" : "var(--ds-surface-raised)",
+        borderColor: selected ? accentColor : "var(--ds-border-subtle)",
+        boxShadow: selected ? `0 0 0 1px ${accentColor}` : "var(--ds-shadow-card)",
         outlineColor: accentColor,
       }}
     >

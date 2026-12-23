@@ -3,13 +3,11 @@
 import { ActionIcon, Button, Flexbox, Input, InputPassword } from '@lobehub/ui';
 import { ConfigProvider, Modal, theme } from 'antd';
 import { ArrowLeft, X } from 'lucide-react';
-import Image from 'next/image';
+import { NekoMascot, NekoWordmark } from '@/components/brand';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { authService } from '@/services/v2/auth';
 import { ApiError } from '@/services/v2/http';
 
-/** 与 ThemeSwitcher 中「初号机」紫色一致；仅作用于本弹窗，不改变全局主题。 */
-const ACCENT_COLOR = '#BD54C6';
 
 const LOOPBACK_ERROR = '仅允许从运行服务的设备访问，请在本机浏览器中重试。';
 
@@ -175,23 +173,18 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }: LoginMod
 
   const loginBody = (
     <Flexbox align="center" style={{ width: '100%' }}>
-      <div
-        style={{
-          marginTop: 8,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 56,
-          height: 56,
-          borderRadius: 16,
-          background: token.colorFillTertiary,
-        }}
-      >
-        <Image alt="OtakuNeko" height={40} src="/Icon.png" style={{ objectFit: 'contain' }} width={40} />
-      </div>
+      <NekoMascot action="wink" play="loop" size={56} label="NekoMeow" style={{ marginTop: 8 }} />
+      <NekoWordmark
+        height={26}
+        variant={loading ? 'wave' : 'chase'}
+        play="loop"
+        decorative
+        testId="login-wordmark"
+        style={{ marginTop: 14 }}
+      />
       <h2
         style={{
-          margin: '16px 0 0',
+          margin: '10px 0 0',
           fontSize: 20,
           fontWeight: 600,
           lineHeight: 1.4,
@@ -221,7 +214,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }: LoginMod
         type="primary"
         onClick={handleSubmit}
       >
-        进入 OtakuNeko
+        进入 NekoMeow
       </Button>
       <Button
         disabled={loading}
@@ -299,7 +292,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }: LoginMod
 
   return (
     <ConfigProvider
-      theme={{ token: { colorBgElevated: token.colorBgContainer, colorPrimary: ACCENT_COLOR } }}
+      theme={{ token: { colorBgElevated: token.colorBgContainer } }}
     >
       <Modal
         centered
@@ -319,7 +312,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }: LoginMod
           // 保留标题文本作为弹窗可访问名称，但视觉上隐藏默认头部。
           header: { height: 0, padding: 0, overflow: 'hidden', border: 0 },
         }}
-        title={<span style={srOnly}>{isSetup ? '初始化本地账户' : '登录 OtakuNeko'}</span>}
+        title={<span style={srOnly}>{isSetup ? '初始化本地账户' : '登录 NekoMeow'}</span>}
         width={440}
         onCancel={handleClose}
       >

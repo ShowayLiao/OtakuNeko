@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { Button } from "antd";
-import { ChevronRight, ShieldCheck } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { NekoMascot } from "@/components/brand";
 import type { AgentApprovalDetail } from "@/services/agent/client";
 import { toolSummary } from "@/lib/activityTimeline";
 import { safeExternalHost } from "@/lib/safeExternalLink";
@@ -181,7 +182,7 @@ export const ApprovalPanel = ({
       ariaLabel="待审批操作"
       testId="approval-panel"
       busy={submitting}
-      icon={<ShieldCheck size={16} strokeWidth={2} />}
+      icon={<NekoMascot action="approval" play="still" size={36} decorative />}
       title="允许执行此操作？"
       footerLeft={
         <button

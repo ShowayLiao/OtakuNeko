@@ -64,10 +64,10 @@
   max-height: 45dvh;
   min-height: 96px;
   padding: 10px 12px 8px;
-  border: 1px solid var(--ant-color-border, #d9d9d9);
-  border-radius: 22px;
-  background: var(--ant-color-bg-container, #fff);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--ds-border-subtle, #e3e8f1);
+  border-radius: var(--ds-radius-card, 23px);
+  background: var(--ds-surface-raised, #fff);
+  box-shadow: var(--ds-shadow-card);
   transition:
     border-color 140ms ease,
     box-shadow 140ms ease;
@@ -75,7 +75,7 @@
 
 .card:focus-within {
   /* 聚焦只轻微加深中性边框：主色留给发送/停止按钮 */
-  border-color: var(--ant-color-text-quaternary, #bfbfbf);
+  border-color: var(--ds-border-default, #d3dbe8);
 }
 
 /* Legacy non-agent configuration row (page still renders it without agentMode). */
@@ -196,13 +196,13 @@
 }
 
 .toolToggleActive {
-  background: var(--ant-color-primary-bg, #e6f4ff);
-  color: var(--ant-color-primary-text, #1677ff);
+  background: var(--ds-accent-bg, #eaf1ff);
+  color: var(--ds-accent, #2c70ff);
 }
 
 .toolToggleActive:hover:not(:disabled) {
-  background: var(--ant-color-primary-bg-hover, #bae0ff);
-  color: var(--ant-color-primary-text, #1677ff);
+  background: var(--ds-accent-bg, #eaf1ff);
+  color: var(--ds-accent-active, #1b4ec2);
 }
 
 .toolToggle:disabled {
@@ -656,9 +656,9 @@
   align-items: center;
   max-width: 100%;
   height: 32px;
-  border: 1px solid var(--ant-color-border, #d9d9d9);
-  border-radius: 9px;
-  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+  border: 1px solid var(--ds-border-subtle, #e3e8f1);
+  border-radius: var(--ds-radius-md, 10px);
+  background: var(--ds-surface-sunken, #f5f7fb);
   overflow: hidden;
   transition:
     background-color 120ms ease,
@@ -688,8 +688,8 @@
 }
 
 .referenceChip[data-reference-expanded="true"] {
-  border-color: var(--ant-color-primary-border, #91caff);
-  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.06));
+  border-color: var(--ds-accent-border, #a3c7fa);
+  background: var(--ds-accent-bg, #eaf1ff);
 }
 
 .referenceChip[data-reference-available="false"] {

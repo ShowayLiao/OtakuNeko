@@ -204,11 +204,11 @@ export function MediaProgressDialog({ open, media, onClose }: MediaProgressDialo
           ) : (
             <>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ minWidth: 64 }}>已看{unitLabel}数</span>
+                <span style={{ minWidth: 64 }}>{unitLabel ? `当前进度（${unitLabel}）` : '当前进度'}</span>
                 <InputNumber min={0} value={current} onChange={(next) => setCurrent(next)} />
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ minWidth: 64 }}>总{unitLabel}数</span>
+                <span style={{ minWidth: 64 }}>{unitLabel ? `总${unitLabel}数` : '总进度'}</span>
                 <InputNumber
                   min={1}
                   value={total}

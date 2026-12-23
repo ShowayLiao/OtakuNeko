@@ -4,7 +4,8 @@ import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Message } from "@/stores/useChatStore";
 import { Copy, ExternalLink } from "lucide-react";
-import AgentMessageRenderer, { deriveStatus } from "./AgentMessageRenderer";
+import AgentMessageRenderer from "./AgentMessageRenderer";
+import ChatWelcomeStage from "./ChatWelcomeStage";
 import MessageSources from "./MessageSources";
 import ReferenceChipList, { referenceDetailDomId } from "./ReferenceChipList";
 import ReferenceDetail from "./ReferenceDetail";
@@ -17,6 +18,11 @@ import {
   type ReferenceView,
 } from "./references";
 import { openMediaDetail } from "@/services/media/detailController";
+import { NekoMascot, NekoWordmark } from "@/components/brand";
+import {
+  resolveAssistantMascotState,
+  resolveAssistantStatusLabel,
+} from "./assistantMascotState";
 import GenuiAnswerParts from "@/components/genui/GenuiParts";
 import RichParts from "@/components/rich/RichParts";
 import { hasProtocolLine } from "./protocolLine";
@@ -50,6 +56,8 @@ interface MessageListProps {
   onQuoteReference?: (reference: ComposerReference) => void;
   /** Prefill the Composer with the interactive-card prompt (never sends). */
   onComposeGenuiDraft?: () => void;
+  /** Prefill the Composer with a starter prompt from the welcome stage (never sends). */
+  onPrefillDraft?: (text: string) => void;
   /**
    * Whether the current model/deployment currently negotiates GenUI.
    * False degrades historical v1/v2 answers to readable text (no cards, no JSON).
@@ -90,16 +98,6 @@ function CopyMessageButton({
     >
       <Copy size={15} aria-hidden="true" />
     </button>
-  );
-}
-
-function WorkingDots() {
-  return (
-    <span className="chat-working-dots" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </span>
   );
 }
 
@@ -186,18 +184,25 @@ const MessageRow = memo(function MessageRow({
     (citations.length > 0 || unresolvedCitationCount > 0);
   const messageStatus = isError ? "error" : undefined;
   const waitingReconciliation = Boolean(run?.waitingReconciliation);
-  const liveStatus = isAssistant
-    ? deriveStatus(hasContent, activities, isStreaming, run, messageStatus)
+  const statusInput = isAssistant
+    ? {
+        activities,
+        isStreaming,
+        hasContent,
+        run,
+        terminalStatus: run ? undefined : (message.activityTerminalStatus ?? null),
+        isError,
+      }
     : null;
-  const workingLabel =
-    !waitingReconciliation && liveStatus === "executing"
-      ? "工具执行中"
-      : !waitingReconciliation &&
-          isStreaming &&
-          !hasContent &&
-          (liveStatus === "thinking" || liveStatus === "idle")
-        ? "等待模型输出"
-        : null;
+  const mascotState = statusInput
+    ? resolveAssistantMascotState(statusInput)
+    : null;
+  const statusLabel = statusInput
+    ? resolveAssistantStatusLabel(statusInput)
+    : null;
+  const isLiveSticky =
+    isAssistant &&
+    (isStreaming || (Boolean(run) && !run?.terminalStatus));
   const historyReferences = isUser
     ? historyReferenceViews(
         message.extra?.referenceDisplay,
@@ -233,24 +238,43 @@ const MessageRow = memo(function MessageRow({
           : "mr-auto w-full"
       } ${highlighted ? "rounded-xl ring-2 ring-[var(--chat-border)]" : ""}`}
     >
-      {isAssistant && (
-        <div className="flex min-h-5 items-center gap-2 text-xs text-[var(--chat-text-tertiary)]">
-          <span>OtakuNeko</span>
-          {workingLabel && (
-            <span
-              role="status"
-              aria-live="polite"
-              className="inline-flex items-center gap-1.5 text-[var(--chat-text-secondary)]"
-            >
-              {workingLabel}
-              <WorkingDots />
-            </span>
-          )}
-          {isError && (
-            <span role="alert" className="text-[var(--chat-danger)]">
-              回复失败
-            </span>
-          )}
+      {isAssistant && mascotState && (
+        <div
+          className={`flex items-center gap-2.5${
+            isLiveSticky ? " chat-avatar-sticky -mx-2 rounded-lg px-2 py-1.5" : ""
+          }`}
+        >
+          <NekoMascot
+            action={mascotState.action}
+            play={mascotState.play}
+            size={32}
+            decorative
+            testId="assistant-avatar-mascot"
+            className="shrink-0"
+          />
+          <div className="flex min-h-5 flex-wrap items-center gap-2 text-xs text-[var(--chat-text-tertiary)]">
+            <NekoWordmark
+              height={16}
+              variant="orbit"
+              play={statusLabel?.active ? "loop" : "still"}
+              label="NekoMeow"
+              testId="assistant-header-wordmark"
+            />
+            {statusLabel && (
+              <span
+                role="status"
+                aria-live="polite"
+                className="text-[var(--chat-text-secondary)]"
+              >
+                {statusLabel.text}
+              </span>
+            )}
+            {isError && (
+              <span role="alert" className="text-[var(--chat-danger)]">
+                回复失败
+              </span>
+            )}
+          </div>
         </div>
       )}
 
@@ -390,6 +414,7 @@ export default function MessageList({
   reconcileBlockedReason,
   onQuoteReference,
   onComposeGenuiDraft,
+  onPrefillDraft,
   sessionId = null,
   genuiAvailable = true,
 }: MessageListProps) {
@@ -648,20 +673,10 @@ export default function MessageList({
 
   if (messages.length === 0) {
     return (
-      <div className="chat-reading-column px-6 py-12 text-center text-[var(--ant-color-text-tertiary)]">
-        <p className="mb-2 text-base">没有消息</p>
-        <p className="text-sm">开始与 OtakuNeko 聊天吧</p>
-        {onComposeGenuiDraft ? (
-          <button
-            type="button"
-            onClick={onComposeGenuiDraft}
-            data-testid="genui-compose-draft"
-            className="mt-4 rounded-full border border-[var(--chat-border)] bg-[var(--chat-fill)] px-3.5 py-1.5 text-sm text-[var(--chat-text-secondary)] transition-colors hover:text-[var(--chat-text)]"
-          >
-            用交互卡片回答
-          </button>
-        ) : null}
-      </div>
+      <ChatWelcomeStage
+        onComposeGenuiDraft={onComposeGenuiDraft}
+        onPrefillDraft={onPrefillDraft}
+      />
     );
   }
 

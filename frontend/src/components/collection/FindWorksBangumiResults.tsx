@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, Empty, Tag } from 'antd';
+import { Button, Tag } from 'antd';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 import { entityKindLabel, mediaTypeLabel } from '@/components/media/mediaLabels';
 import { MediaResultRow } from '@/components/media/MediaResultRow';
@@ -20,14 +21,18 @@ export function FindWorksBangumiResults({ state }: { state: FindWorksSearchState
 
   return (
     <div className="mt-3" data-testid={`bangumi-search-results-${bangumiResult.source_id}`}>
-      <div className="flex flex-wrap gap-2 text-xs text-gray-500">
+      <div className="flex flex-wrap gap-2 text-xs" style={{ color: 'var(--ds-text-secondary)' }}>
         <span>{freshnessLabel(bangumiResult)}</span>
         {bangumiResult.partial ? <span>部分结果</span> : <span>结果完整</span>}
         {bangumiResult.source_updated_at ? (
           <span>数据更新于 {bangumiResult.source_updated_at}</span>
         ) : null}
       </div>
-      {bangumiResult.items.length === 0 ? <Empty description="该来源没有匹配作品" /> : null}
+      {bangumiResult.items.length === 0 ? (
+        <EmptyState variant="banner" mascot="noMatch" mascotPlay="still" className="mt-2">
+          该来源没有匹配作品
+        </EmptyState>
+      ) : null}
       <div className="media-result-list mt-2">
         {bangumiResult.items.map((candidate) => {
           const key = candidateKey(candidate);

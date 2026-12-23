@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "antd";
 import { Check } from "lucide-react";
+import { NekoMascot } from "@/components/brand";
 import type {
   PendingQuestion,
   PendingQuestionAnswer,
@@ -124,6 +125,8 @@ export const AskUserPanel = ({
       ariaLabel="Agent 提问"
       testId="ask-user-card"
       busy={submitting}
+      icon={<NekoMascot action="ask" play="still" size={36} decorative />}
+      title="等你回答问题"
       headerAside={
         items.length > 1 ? (
           <span className={styles.progressLabel} data-testid="ask-user-progress">

@@ -2,6 +2,7 @@
 
 import { App, Button, theme } from "antd";
 import { ChevronDown } from "lucide-react";
+import { NekoMascot } from "@/components/brand";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 
@@ -446,6 +447,21 @@ export function BangumiCollectionSync({
         </span>
       </div>
 
+      {busy ? (
+        <div
+          className="flex items-center gap-3 px-3.5 py-2.5 text-xs"
+          data-testid="data-source-sync-busy-banner"
+          style={{
+            borderRadius: "var(--ds-radius-lg)",
+            background: "var(--ds-surface-track)",
+            color: "var(--ds-text-primary)",
+          }}
+        >
+          <NekoMascot action="sync" play="loop" size={36} decorative />
+          <span>正在同步 Bangumi 收藏</span>
+        </div>
+      ) : null}
+
       {plan ? (
         <div className="border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
           <div
@@ -498,13 +514,30 @@ export function BangumiCollectionSync({
             ) : null}
           </div>
           {applyError ? (
-            <p
-              className="m-0 mt-2 text-xs"
+            <div
+              className="mt-2 flex flex-wrap items-center gap-3 px-3.5 py-2.5"
               data-testid="data-source-sync-apply-error"
-              style={{ color: "var(--ds-error)" }}
+              style={{
+                borderRadius: "var(--ds-radius-lg)",
+                background: "var(--ds-surface-track)",
+              }}
             >
-              {applyError} 重试会复用同一请求键，不会重复导入。
-            </p>
+              <NekoMascot action="verify" play="still" size={36} decorative />
+              <p
+                className="m-0 min-w-0 flex-1 text-xs"
+                style={{ color: "var(--ds-error)" }}
+              >
+                {applyError} 重试会复用同一请求键，不会重复导入。
+              </p>
+              <Button
+                size="small"
+                loading={resultLoading}
+                disabled={resultLoading}
+                onClick={() => void refreshResult()}
+              >
+                查询收据
+              </Button>
+            </div>
           ) : null}
 
           {result ? (
@@ -513,7 +546,23 @@ export function BangumiCollectionSync({
               data-testid="data-source-sync-result"
               style={{ borderColor: "var(--border-subtle)" }}
             >
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <NekoMascot
+                  action={
+                    result.status === "completed"
+                      ? "done"
+                      : result.pending_items > 0
+                        ? "verify"
+                        : "error"
+                  }
+                  play={
+                    result.status === "completed" || result.pending_items === 0
+                      ? "once"
+                      : "still"
+                  }
+                  size={36}
+                  decorative
+                />
                 <StatusChip tone={result.status === "completed" ? "success" : "warning"}>
                   {result.status === "completed"
                     ? "导入完成"

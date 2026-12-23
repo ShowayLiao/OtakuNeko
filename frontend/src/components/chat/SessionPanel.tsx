@@ -6,12 +6,12 @@ import {
   Clock,
   Loader2,
   MessageCircle,
-  MessageSquare,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
 import { DraggablePanel } from "@lobehub/ui";
+import { NekoMascot } from "@/components/brand";
 import type { Session } from "@/stores/useChatStore";
 import type {
   RunExecutionStatus,
@@ -249,7 +249,13 @@ export default function SessionPanel({
 
         {filteredSessions.length === 0 && (
           <div className={styles.empty}>
-            <MessageSquare size={24} style={{ margin: "0 auto 8px" }} />
+            <NekoMascot
+              action="tilt"
+              play="still"
+              size={44}
+              decorative
+              style={{ marginBottom: 8 }}
+            />
             <p>暂无会话</p>
             <p className={styles.emptyHint}>点击上方按钮创建新会话</p>
           </div>

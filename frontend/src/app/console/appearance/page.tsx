@@ -11,7 +11,7 @@ export default function AppearanceSettingsPage() {
     <SettingsLayout>
       <SettingsPageHeader
         title="外观"
-        subtitle="调整 OtakuNeko 的显示方式和主题颜色。"
+        subtitle="调整 NekoMeow 的显示方式和主题颜色。"
       />
       <AppearanceSettings />
     </SettingsLayout>

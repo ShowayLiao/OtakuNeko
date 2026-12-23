@@ -25,8 +25,8 @@ const CATEGORY_STYLES: Record<string, { light: string; dark: string }> = {
     dark: 'bg-purple-500/10 border-purple-400/20 shadow-[0_0_15px_-3px_rgba(168,85,247,0.15)]',
   },
   default: {
-    light: 'bg-white/90 border-gray-200 text-gray-900',
-    dark: 'bg-white/5 border-white/10',
+    light: 'bg-[var(--ds-surface-raised)] border-[var(--ds-border-subtle)] text-[var(--ds-text-primary)]',
+    dark: 'bg-[var(--ds-surface-raised)] border-[var(--ds-border-subtle)] text-[var(--ds-text-primary)]',
   },
 };
 

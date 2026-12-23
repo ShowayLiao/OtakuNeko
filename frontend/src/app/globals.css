@@ -4,9 +4,9 @@
   /* Default Theme (Orange) */
   --primary: #ff6600;
   --bg-bubble-user: #ff8e72;
-  --bg-bubble-assistant: #f3f4f6;
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-bubble-assistant: #eef1f7;
+  --background: #f5f7fb;
+  --foreground: #1d2334;
 }
 
 /* Semantic surfaces. These are the only page-level background tokens: the
@@ -15,34 +15,33 @@
    appearance written by LobeProvider on <html data-appearance>, so an explicit
    light/dark choice wins over the OS setting. Accent color stays independent. */
 :root {
-  --surface-navigation: #fafafa;
-  --surface-sidebar: #f5f5f5;
+  --surface-navigation: #eef1f7;
+  --surface-sidebar: #f5f7fb;
   --surface-main: #ffffff;
-  --surface-hover: #f0f0f0;
-  --surface-selected: #eaeaea;
+  --surface-hover: #eef1f7;
+  --surface-selected: #e3e8f1;
   /* 选中态浮起效果：与 --surface-selected 配套，用于侧栏导航等可选列表项。
-     只用大模糊、低透明度的柔和扩散，避免 1px 硬边被看成描边；量级与会话
-     列表选中项（#f0f0f2 圆角卡片浮在 #fafafa 上）的观感保持一致。 */
+     采用冷调低透明度柔和扩散，避免 1px 硬边被看成描边。 */
   --shadow-selected:
-    0 2px 6px rgba(15, 23, 42, 0.07), 0 8px 20px rgba(15, 23, 42, 0.05);
-  --border-subtle: #e8e8e8;
-  --text-primary: #171717;
-  --text-secondary: #737373;
+    0 1px 4px rgba(27, 40, 68, 0.08), 0 4px 14px rgba(27, 40, 68, 0.05);
+  --border-subtle: #e3e8f1;
+  --text-primary: #1d2334;
+  --text-secondary: #626d81;
   --content-width: 800px;
   color-scheme: light;
 }
 
 :root[data-appearance="dark"] {
-  --surface-navigation: #0f0f0f;
-  --surface-sidebar: #121212;
-  --surface-main: #141414;
-  --surface-hover: #262626;
-  --surface-selected: #303030;
+  --surface-navigation: #0c0e14;
+  --surface-sidebar: #101219;
+  --surface-main: #141720;
+  --surface-hover: #212634;
+  --surface-selected: #282f40;
   --shadow-selected:
-    0 2px 6px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.32);
-  --border-subtle: #2e2e2e;
-  --text-primary: #ededed;
-  --text-secondary: #a3a3a3;
+    0 2px 6px rgba(0, 0, 0, 0.36), 0 8px 20px rgba(0, 0, 0, 0.28);
+  --border-subtle: #303749;
+  --text-primary: #f5f7ff;
+  --text-secondary: #aeb9cd;
   color-scheme: dark;
 }
 
@@ -51,58 +50,58 @@
    token：浅色取值即该页原有 hex，深色取值沿用上面的中性色阶，避免页面在
    深色模式下只剩一片白。强调色（橙）是该页自己的强调，不跟主题色走。 */
 :root {
-  --wp-surface-sunken: #fbfcfd;
-  --wp-surface-card: #f7f9fb;
-  --wp-surface-hover: #f6f7f9;
-  --wp-surface-selected: #f0f2f5;
-  --wp-surface-field: #f5f6f8;
-  --wp-border-subtle: #eef1f4;
-  --wp-border: #e9edf2;
-  --wp-border-strong: #d7dde4;
-  --wp-border-hover: #c4cdd7;
-  --wp-text-strong: #1f2733;
-  --wp-text-body: #4b5563;
-  --wp-text-secondary: #6b7280;
-  --wp-text-muted: #8b93a1;
-  --wp-text-faint: #9aa3b0;
-  --wp-text-icon: #b3bcc6;
+  --wp-surface-sunken: #f5f7fb;
+  --wp-surface-card: #ffffff;
+  --wp-surface-hover: #eef1f7;
+  --wp-surface-selected: #e3e8f1;
+  --wp-surface-field: #eef1f7;
+  --wp-border-subtle: #e3e8f1;
+  --wp-border: #dce3ee;
+  --wp-border-strong: #c7d1e1;
+  --wp-border-hover: #b2bfd4;
+  --wp-text-strong: #1d2334;
+  --wp-text-body: #3e4759;
+  --wp-text-secondary: #626d81;
+  --wp-text-muted: #7f899c;
+  --wp-text-faint: #929cb0;
+  --wp-text-icon: #aeb7c6;
   --wp-accent: #ff6600;
   --wp-accent-strong: #f97316;
   --wp-accent-soft: #fff2e8;
   --wp-accent-wash: #fff7f1;
   --wp-accent-border: #ffd0ad;
   --wp-accent-border-strong: #ffb27a;
-  --wp-scrollbar: #d3d9e0;
-  --wp-scrollbar-hover: #bcc4ce;
-  --wp-scrim: rgba(0, 0, 0, 0.2);
-  --wp-shadow-drawer: 0 18px 50px rgba(15, 23, 42, 0.22);
-  --wp-shadow-overlay: 0 12px 30px rgba(15, 23, 42, 0.18);
+  --wp-scrollbar: #cdd6e5;
+  --wp-scrollbar-hover: #b5c1d4;
+  --wp-scrim: rgba(29, 35, 52, 0.22);
+  --wp-shadow-drawer: 0 18px 50px rgba(27, 40, 68, 0.2);
+  --wp-shadow-overlay: 0 12px 30px rgba(27, 40, 68, 0.16);
 }
 
 :root[data-appearance="dark"] {
-  --wp-surface-sunken: #0f0f0f;
-  --wp-surface-card: #1b1b1b;
-  --wp-surface-hover: #262626;
-  --wp-surface-selected: #303030;
-  --wp-surface-field: #1f1f1f;
-  --wp-border-subtle: #232323;
-  --wp-border: #2e2e2e;
-  --wp-border-strong: #3d3d3d;
-  --wp-border-hover: #4d4d4d;
-  --wp-text-strong: #ededed;
-  --wp-text-body: #d4d4d4;
-  --wp-text-secondary: #a3a3a3;
-  --wp-text-muted: #8a8a8a;
-  --wp-text-faint: #737373;
-  --wp-text-icon: #5c5c5c;
+  --wp-surface-sunken: #101219;
+  --wp-surface-card: #1a1e28;
+  --wp-surface-hover: #212634;
+  --wp-surface-selected: #282f40;
+  --wp-surface-field: #1c212c;
+  --wp-border-subtle: #252b3b;
+  --wp-border: #303749;
+  --wp-border-strong: #3d465c;
+  --wp-border-hover: #4e5975;
+  --wp-text-strong: #f5f7ff;
+  --wp-text-body: #d5dceb;
+  --wp-text-secondary: #aeb9cd;
+  --wp-text-muted: #8894aa;
+  --wp-text-faint: #737f96;
+  --wp-text-icon: #59647a;
   --wp-accent: #ff7a1a;
   --wp-accent-strong: #ff8a3d;
   --wp-accent-soft: rgba(255, 122, 26, 0.16);
   --wp-accent-wash: rgba(255, 122, 26, 0.1);
   --wp-accent-border: rgba(255, 122, 26, 0.45);
   --wp-accent-border-strong: rgba(255, 122, 26, 0.6);
-  --wp-scrollbar: #3d3d3d;
-  --wp-scrollbar-hover: #555555;
+  --wp-scrollbar: #394257;
+  --wp-scrollbar-hover: #4e5975;
   --wp-scrim: rgba(0, 0, 0, 0.55);
   --wp-shadow-drawer: 0 18px 50px rgba(0, 0, 0, 0.6);
   --wp-shadow-overlay: 0 12px 30px rgba(0, 0, 0, 0.55);
@@ -136,8 +135,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #101219;
+    --foreground: #f5f7ff;
   }
 }
 

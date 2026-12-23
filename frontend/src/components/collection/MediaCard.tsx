@@ -158,10 +158,10 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
           return (
             <div className="flex items-center justify-between gap-2 h-full pl-2">
               <div className="flex items-center gap-2">
-                <div className={`flex-shrink-0 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                <div className="flex-shrink-0 text-[var(--ds-text-secondary)]">
                   {getCategoryIcon()}
                 </div>
-                <span className={`text-xs ${isDarkMode ? 'text-gray-200' : 'text-gray-900'} truncate`}>
+                <span className="text-xs text-[var(--ds-text-primary)] truncate">
                   {title || '无标题'}
                 </span>
               </div>
@@ -184,7 +184,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
           return (
             <div className="flex items-center justify-between gap-2 h-full pl-1">
               <div className="flex items-center gap-2">
-                <div className={`w-8 h-8 flex-shrink-0 relative overflow-hidden rounded-full ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
+                <div className="w-8 h-8 flex-shrink-0 relative overflow-hidden rounded-full bg-[var(--ds-surface-track)]">
                   {cover ? (
                     <Image
                       src={cover || EMPTY_IMAGE}
@@ -197,12 +197,12 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className={`w-full h-full flex items-center justify-center ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                    <div className="w-full h-full flex items-center justify-center text-[var(--ds-text-secondary)]">
                       {getCategoryIcon()}
                     </div>
                   )}
                 </div>
-                <span className={`text-sm ${isDarkMode ? 'text-gray-200' : 'text-gray-900'} truncate`}>
+                <span className="text-sm text-[var(--ds-text-primary)] truncate">
                   {title || '无标题'}
                 </span>
               </div>
@@ -225,7 +225,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
           return (
             <div className="flex flex-row items-center h-full overflow-hidden">
               {/* 左侧封面 - 3:4 比例 */}
-              <div className={`w-12 aspect-[3/4] flex-none relative overflow-hidden ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
+              <div className="w-12 aspect-[3/4] flex-none relative overflow-hidden bg-[var(--ds-surface-track)]">
                 {cover ? (
                   <Image
                     src={cover || EMPTY_IMAGE}
@@ -238,7 +238,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
                     className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                   />
                 ) : (
-                  <div className={`w-full h-full flex items-center justify-center ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                  <div className="w-full h-full flex items-center justify-center text-[var(--ds-text-secondary)]">
                     {getCategoryIcon()}
                   </div>
                 )}
@@ -246,10 +246,10 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
 
               {/* 右侧内容 */}
               <div className={`p-2 flex flex-col flex-1 gap-1 overflow-hidden`}>
-                <h3 className={`font-medium text-sm ${isDarkMode ? 'text-gray-200' : 'text-gray-900'} line-clamp-2 leading-tight`} title={title}>
+                <h3 className="font-medium text-sm text-[var(--ds-text-primary)] line-clamp-2 leading-tight" title={title}>
                   {title || '无标题'}
                 </h3>
-                <span className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'} truncate`}>
+                <span className="text-xs text-[var(--ds-text-secondary)] truncate">
                   {data.time || eps !== 'N/A' ? `${eps}集` : ''}
                 </span>
               </div>
@@ -274,7 +274,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
           return (
             <div className="flex items-center justify-between gap-2 h-full pl-2">
               <div className="flex items-center gap-2">
-                <div className={`w-8 h-8 flex-shrink-0 relative overflow-hidden rounded-full ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
+                <div className="w-8 h-8 flex-shrink-0 relative overflow-hidden rounded-full bg-[var(--ds-surface-track)]">
                   {cover ? (
                     <Image
                       src={cover || EMPTY_IMAGE}
@@ -287,12 +287,12 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className={`w-full h-full flex items-center justify-center ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                    <div className="w-full h-full flex items-center justify-center text-[var(--ds-text-secondary)]">
                       {getCategoryIcon()}
                     </div>
                   )}
                 </div>
-                <span className={`text-sm ${isDarkMode ? 'text-gray-200' : 'text-gray-900'} truncate`}>
+                <span className="text-sm text-[var(--ds-text-primary)] truncate">
                   {title || '无标题'}
                 </span>
               </div>
@@ -351,7 +351,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
-          <div className={`w-full h-full flex items-center justify-center ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>No Image</div>
+          <div className="w-full h-full flex items-center justify-center text-[var(--ds-text-secondary)]">No Image</div>
         )}
         
         {/* 评分角标 */}
@@ -364,7 +364,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
         {/* 侧边工具栏 (在 compact 模式下可以隐藏或缩小) */}
         <div className={`absolute top-0 right-0 bottom-0 z-10 w-11
                         flex flex-col items-center justify-center gap-3 py-3
-                        ${isDarkMode ? 'bg-gray-900/70 backdrop-blur-sm border-l border-white/10' : 'bg-white/60 backdrop-blur-sm border-l border-black/10'}
+                        ${isDarkMode ? 'bg-[#1a1e28]/80 backdrop-blur-sm border-l border-white/10' : 'bg-[var(--ds-surface-header)] backdrop-blur-sm border-l border-[var(--ds-border-subtle)]'}
                         transform-gpu will-change-transform transform translate-x-full group-hover:translate-x-0 
                         transition-transform duration-[var(--ds-motion-emphasis)] [transition-timing-function:var(--ds-ease-out)]`}>
 
@@ -409,7 +409,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
       {/* 信息区域：务必移除所有 bg-color */}
       <div className="p-3 flex flex-col flex-1 gap-1 relative z-20 min-w-0">
         {/* 标题：强制设定 Light/Dark 颜色 */}
-        <h3 className={`font-bold text-sm leading-tight truncate line-clamp-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-900'}`} title={title}>
+        <h3 className="font-bold text-sm leading-tight truncate line-clamp-2 text-[var(--ds-text-primary)]" title={title}>
           {title || '无标题'}
         </h3>
         
@@ -424,7 +424,7 @@ export const MediaCard = ({ data, category, variant = 'standard', onOpenDetail, 
               ))}
             </div>
           )}
-          <span className={`text-xs font-mono whitespace-nowrap ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+          <span className="text-xs font-mono whitespace-nowrap text-[var(--ds-text-secondary)]">
             {eps !== 'N/A' ? `${eps}集` : ''}
           </span>
         </div>

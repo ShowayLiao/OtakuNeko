@@ -285,6 +285,32 @@ describe('FindWorksPanel', () => {
     ]);
   });
 
+  it('renders 18-NoMatch in static still mode when the local catalog returns no works', async () => {
+    services.searchLocal.mockResolvedValue({
+      query: 'zzzzzz123456789',
+      items: [],
+      providers: [],
+      partial: false,
+      fetched_at: '2026-12-22T00:00:00Z',
+      next_cursor: null,
+    });
+
+    const { container } = render(
+      <FindWorksPanel libraryItems={[]} onOpenLibraryItem={vi.fn()} />,
+    );
+    fireEvent.change(await screen.findByLabelText('查找作品关键词'), {
+      target: { value: 'zzzzzz123456789' },
+    });
+    fireEvent.click(screen.getByText('搜索'));
+
+    await screen.findByText('本地目录没有匹配作品');
+    const mascot = container.querySelector("[data-neko-action='18']");
+    expect(mascot).not.toBeNull();
+    expect(mascot?.getAttribute('data-neko-play')).toBe('still');
+    // The static variant carries no animation keyframes.
+    expect(mascot?.querySelector('style')).toBeNull();
+  });
+
   it('opens an online candidate in the shared detail window, then collects it there', async () => {
     const collected = deferred<{ item: LibraryItem }>();
     services.searchBangumi.mockResolvedValue(searchResult('星际牛仔', 'bangumi.public'));

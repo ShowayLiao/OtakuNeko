@@ -8,12 +8,13 @@ import {
   Bookmark,
   CheckSquare,
   ChevronDown,
+  Clapperboard,
   Film,
   Gamepad2,
   LayoutGrid,
   Plus,
   SlidersHorizontal,
-  Users,
+  Tv,
 } from 'lucide-react';
 import { useMemo } from 'react';
 
@@ -49,20 +50,41 @@ export interface CollectionHeaderProps {
 /** Type filter values are the ones the collections page already understands. */
 const TYPE_OPTIONS = [
   { value: 'all', label: '全部', icon: <Icon icon={LayoutGrid} /> },
-  { value: 'anime', label: '动画', icon: <Icon icon={Film} /> },
+  { value: 'anime', label: '动画', icon: <Icon icon={Clapperboard} /> },
+  { value: 'tv', label: '剧集', icon: <Icon icon={Tv} /> },
+  { value: 'movies', label: '电影', icon: <Icon icon={Film} /> },
   { value: 'books', label: '书籍', icon: <Icon icon={Book} /> },
   { value: 'games', label: '游戏', icon: <Icon icon={Gamepad2} /> },
-  { value: 'real', label: '三次元', icon: <Icon icon={Users} /> },
 ];
 
-const STATUS_FILTERS: Array<{ value: string; status: LibraryStatus | null; label: string }> = [
-  { value: 'all', status: null, label: '全部' },
-  { value: 'watching', status: 'in_progress', label: '在看' },
-  { value: 'planned', status: 'planned', label: '想看' },
-  { value: 'on_hold', status: 'on_hold', label: '搁置' },
-  { value: 'completed', status: 'completed', label: '已看' },
-  { value: 'dropped', status: 'dropped', label: '放弃' },
-];
+type StatusFilterOption = { value: string; status: LibraryStatus | null; label: string };
+
+function statusFiltersFor(filterValue: string): StatusFilterOption[] {
+  let planned = '计划中';
+  let inProgress = '进行中';
+  let completed = '已完成';
+  if (filterValue === 'anime' || filterValue === 'tv' || filterValue === 'movies') {
+    planned = '想看';
+    inProgress = '在看';
+    completed = '已看';
+  } else if (filterValue === 'books') {
+    planned = '想读';
+    inProgress = '在读';
+    completed = '读过';
+  } else if (filterValue === 'games') {
+    planned = '想玩';
+    inProgress = '在玩';
+    completed = '玩过';
+  }
+  return [
+    { value: 'all', status: null, label: '全部' },
+    { value: 'watching', status: 'in_progress', label: inProgress },
+    { value: 'planned', status: 'planned', label: planned },
+    { value: 'on_hold', status: 'on_hold', label: '搁置' },
+    { value: 'completed', status: 'completed', label: completed },
+    { value: 'dropped', status: 'dropped', label: '放弃' },
+  ];
+}
 
 const SORT_OPTIONS = [
   { value: 'updated_at', label: '最近更新' },
@@ -100,12 +122,14 @@ export default function CollectionHeader({
 }: CollectionHeaderProps) {
   const { token } = theme.useToken();
 
+  const statusFilters = useMemo(() => statusFiltersFor(filterValue), [filterValue]);
+
   const statusSegmented = useMemo(
-    () => STATUS_FILTERS.map((option) => ({ value: option.value, label: option.label })),
-    [],
+    () => statusFilters.map((option) => ({ value: option.value, label: option.label })),
+    [statusFilters],
   );
 
-  const statusMenu: MenuProps['items'] = STATUS_FILTERS.map((option) => ({
+  const statusMenu: MenuProps['items'] = statusFilters.map((option) => ({
     key: option.value,
     label: option.label,
   }));
@@ -195,7 +219,7 @@ export default function CollectionHeader({
                 }}
               >
                 <Button className="ch-status-compact" size="small" icon={<ChevronDown size={14} />}>
-                  {STATUS_FILTERS.find((option) => option.value === statusValue)?.label ?? '全部'}
+                  {statusFilters.find((option) => option.value === statusValue)?.label ?? '全部'}
                 </Button>
               </Dropdown>
             ) : null}

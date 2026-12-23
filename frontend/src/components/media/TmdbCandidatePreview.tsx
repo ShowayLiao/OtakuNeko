@@ -164,7 +164,7 @@ export function TmdbCandidatePreview({ detail }: { detail: TmdbWorkDetail }) {
             </p>
           ) : (
             <>
-              <div className="flex flex-wrap gap-2 text-xs text-gray-500">
+              <div className="flex flex-wrap gap-2 text-xs" style={{ color: "var(--ds-text-secondary)" }}>
                 <span>{seasonLabel(seasonNumber ?? 0, season?.name ?? null)}</span>
                 <span>{episodes.length} 集</span>
                 {season?.air_date ? <span>首播 {season.air_date}</span> : null}
@@ -182,10 +182,10 @@ export function TmdbCandidatePreview({ detail }: { detail: TmdbWorkDetail }) {
                         {episode.episode_number}. {episode.name ?? "未命名剧集"}
                       </span>
                       {episode.air_date ? (
-                        <span className="text-xs text-gray-500">{episode.air_date}</span>
+                        <span className="text-xs" style={{ color: "var(--ds-text-secondary)" }}>{episode.air_date}</span>
                       ) : null}
                       {episode.runtime_minutes !== null ? (
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs" style={{ color: "var(--ds-text-secondary)" }}>
                           {episode.runtime_minutes} 分钟
                         </span>
                       ) : null}

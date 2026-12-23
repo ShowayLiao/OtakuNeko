@@ -1,6 +1,7 @@
 'use client';
 
-import { Alert, Button, Input, Select, Spin } from 'antd';
+import { Alert, Button, Input, Select } from 'antd';
+import { NekoMascot } from '@/components/brand';
 
 import type { LibraryItem } from '@/services/v2/types';
 import type { TmdbMediaTypeFilter } from '@/services/v2/tmdb';
@@ -45,7 +46,15 @@ export function FindWorksPanel({
   } = state;
 
   return (
-    <section className="mb-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm" aria-label="查找作品">
+    <section
+      className="mb-5 rounded-2xl border p-4"
+      style={{
+        borderColor: 'var(--ds-border-subtle)',
+        background: 'var(--ds-surface-raised)',
+        boxShadow: 'var(--ds-shadow-card)',
+      }}
+      aria-label="查找作品"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-2 text-sm font-medium">查找作品</div>
         <Select
@@ -86,7 +95,7 @@ export function FindWorksPanel({
         <Alert className="mt-3" type="warning" showIcon message={`${sourceLoadError} 外部来源选项暂不可用。`} />
       ) : null}
       {sourceStates === null && !sourceLoadError ? (
-        <p className="m-0 mt-2 text-xs text-gray-500">正在读取来源状态…</p>
+        <p className="m-0 mt-2 text-xs" style={{ color: 'var(--ds-text-secondary)' }}>正在读取来源状态…</p>
       ) : null}
       {activeSourceState && !activeSourceState.available ? (
         <p className="m-0 mt-2 text-xs" style={{ color: 'var(--text-secondary)' }} data-testid="selected-source-unavailable">
@@ -94,7 +103,21 @@ export function FindWorksPanel({
         </p>
       ) : null}
       {error ? <Alert className="mt-3" type="error" showIcon message={error} data-testid="find-works-error" /> : null}
-      {loading ? <div className="py-4 text-center"><Spin /></div> : null}
+      {loading ? (
+        <div
+          className="mt-3 flex items-center justify-center gap-3 px-4 py-3 text-sm"
+          role="status"
+          aria-live="polite"
+          style={{
+            borderRadius: 'var(--ds-radius-lg)',
+            background: 'var(--ds-surface-track)',
+            color: 'var(--ds-text-secondary)',
+          }}
+        >
+          <NekoMascot action="lookup" play="loop" size={36} decorative />
+          <span>正在查找作品</span>
+        </div>
+      ) : null}
 
       <FindWorksLocalResults state={state} />
       <FindWorksBangumiResults state={state} />

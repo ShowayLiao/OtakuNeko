@@ -77,11 +77,13 @@ const subscribeViewportHeight = (onChange: () => void) => {
   };
 };
 
-/** 发送确定失败后由聊天页交还的输入快照；仅在 Composer 仍为空时恢复。 */
+/** 发送确定失败后由聊天页交还的输入快照；默认仅在 Composer 仍为空时恢复。 */
 export interface ChatDraftRestore {
   token: string;
   text: string;
   references: ComposerReference[];
+  /** 欢迎区快捷卡片主动点击时允许替换文本草稿，但仍不覆盖已有引用。 */
+  replaceText?: boolean;
 }
 
 /**
@@ -160,6 +162,7 @@ interface ChatInputProps {
   sendPaused?: boolean;
   /** 草稿作用域（当前身份 + Session）；提供时草稿可在页面往返中恢复。 */
   draftScope?: string;
+  initialText?: string;
   /** 发送确定失败时的输入快照（不覆盖用户较新的编辑）。 */
   restoreDraft?: ChatDraftRestore | null;
 }
@@ -251,6 +254,7 @@ export const ChatInput = ({
   placeholder,
   sendPaused = false,
   draftScope,
+  initialText,
   restoreDraft,
 }: ChatInputProps) => {
   const hydrated = useSyncExternalStore(
@@ -278,7 +282,7 @@ export const ChatInput = ({
       ? EMPTY_CHAT_DRAFT
       : readChatDraft(draftScope),
   );
-  const [text, setText] = useState(editText ?? initialDraft.text);
+  const [text, setText] = useState(editText ?? (initialText || initialDraft.text));
   const [references, setReferences] = useState<ComposerReference[]>(
     editText == null ? initialDraft.references : [],
   );
@@ -298,11 +302,14 @@ export const ChatInput = ({
     rememberChatDraft(draftScope, { text, references });
   }, [draftScope, editText, text, references]);
 
-  // 发送确定失败后恢复快照，但不覆盖用户已经输入的新内容。
+  // 发送确定失败后恢复快照，但不覆盖用户已经输入的新内容；
+  // 欢迎区显式预填（replaceText）可替换文本，仍不覆盖已有引用。
   const restoreToken = restoreDraft?.token;
   useEffect(() => {
     if (!restoreDraft) return;
-    setText((current) => (current.length === 0 ? restoreDraft.text : current));
+    setText((current) =>
+      restoreDraft.replaceText || current.length === 0 ? restoreDraft.text : current,
+    );
     setReferences((current) =>
       current.length === 0 ? restoreDraft.references : current,
     );
@@ -505,7 +512,7 @@ export const ChatInput = ({
         }}
       >
         <Search size={16} aria-hidden="true" />
-        <span className={styles.addMenuLabel}>搜索动画</span>
+        <span className={styles.addMenuLabel}>搜索作品</span>
         <span className={styles.addMenuHint}>媒体库</span>
       </button>
       <button
@@ -604,6 +611,7 @@ export const ChatInput = ({
           />
           <div data-testid="composer-input" className={styles.inputRegion}>
             <Input.TextArea
+              autoFocus={Boolean(initialText)}
               aria-label="消息内容"
               disabled={!hydrated}
               value={text}

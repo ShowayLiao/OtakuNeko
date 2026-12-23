@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, Empty, Tag } from 'antd';
+import { Button, Tag } from 'antd';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 import { entityKindLabel, mediaTypeLabel } from '@/components/media/mediaLabels';
 import { MediaResultRow } from '@/components/media/MediaResultRow';
@@ -21,7 +22,7 @@ export function FindWorksLookupResults({ state }: { state: FindWorksSearchState 
       className="mt-3"
       data-testid={`lookup-search-results-${lookupResult.result.source_id}`}
     >
-      <div className="flex flex-wrap gap-2 text-xs text-gray-500">
+      <div className="flex flex-wrap gap-2 text-xs" style={{ color: 'var(--ds-text-secondary)' }}>
         <span>{lookupSourceView?.label ?? lookupResult.result.provider_id}</span>
         <span>共 {lookupResult.result.items.length} 个结果</span>
         {lookupResult.result.partial ? <span>部分结果</span> : null}
@@ -33,7 +34,9 @@ export function FindWorksLookupResults({ state }: { state: FindWorksSearchState 
         )}
       </div>
       {lookupResult.result.items.length === 0 ? (
-        <Empty description="该来源没有匹配作品" />
+        <EmptyState variant="banner" mascot="noMatch" mascotPlay="still" className="mt-2">
+          该来源没有匹配作品
+        </EmptyState>
       ) : null}
       <div className="media-result-list mt-2">
         {lookupResult.result.items.map((candidate) => {
@@ -88,7 +91,7 @@ export function FindWorksLookupResults({ state }: { state: FindWorksSearchState 
                     加入收藏
                   </Button>
                 ) : (
-                  <span className="text-xs text-gray-500">只读</span>
+                  <span className="text-xs" style={{ color: 'var(--ds-text-secondary)' }}>只读</span>
                 )
               }
             />

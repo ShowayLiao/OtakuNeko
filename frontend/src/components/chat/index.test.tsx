@@ -25,6 +25,7 @@ import { invalidateGenuiSupport } from "@/services/agent/genuiCapability";
 import { useApiStore } from "@/store/useApiStore";
 import { useChatModelStore } from "@/store/useChatModelStore";
 import useRunExecutionStore from "@/stores/useRunExecutionStore";
+import { useConnectionStore } from "@/stores/useConnectionStore";
 import ChatPage from "./index";
 
 vi.mock("@/services/agent/client", async (importOriginal) => {
@@ -305,6 +306,7 @@ vi.mock("./MessageList", () => ({
     }>;
     activeRun?: {
       runId: string;
+      phase?: string;
       terminalStatus?: string | null;
       safeErrorCode?: string | null;
     };
@@ -313,13 +315,16 @@ vi.mock("./MessageList", () => ({
   }) => (
     <div>
       {activeRun && (
-        <p data-testid="active-run-view">
-          {[
-            activeRun.runId,
-            activeRun.terminalStatus ?? "",
-            activeRun.safeErrorCode ?? "",
-          ].join("|")}
-        </p>
+        <>
+          <p data-testid="active-run-view">
+            {[
+              activeRun.runId,
+              activeRun.terminalStatus ?? "",
+              activeRun.safeErrorCode ?? "",
+            ].join("|")}
+          </p>
+          <p data-testid="active-run-phase">{activeRun.phase ?? ""}</p>
+        </>
       )}
       {onRetry && (
         <button type="button" onClick={onRetry} disabled={retryPending}>
@@ -840,6 +845,100 @@ describe("ChatPage identity lifecycle", () => {
         screen.getByText("assistant-new-request-run", { exact: true }),
       ).toBeTruthy();
     });
+  });
+
+  it("parks a live run on the recovering phase when the event stream loses its transport", async () => {
+    const connectionCheck = vi
+      .spyOn(useConnectionStore.getState(), "check")
+      .mockResolvedValue();
+    vi.mocked(agentClient.listSessions).mockResolvedValue([
+      { session_id: "session-a", created_at: null },
+    ]);
+    vi.mocked(agentClient.acceptRun).mockResolvedValue({
+      schema_version: "1.0",
+      session_id: "session-a",
+      run_id: "new-request-run",
+      status: "running",
+      state_version: 2,
+      last_durable_sequence: 1,
+    });
+    vi.mocked(agentClient.watchRun).mockImplementation(async (_sessionId, runId) => {
+      if (runId === "new-request-run") {
+        throw new TypeError("Failed to fetch");
+      }
+      return status(runId);
+    });
+
+    render(<ChatPage />);
+    const send = await waitForEnabledButton("Send test message");
+    fireEvent.click(send);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("active-run-phase").textContent).toBe(
+        "recovering",
+      ),
+    );
+    expect(screen.getByTestId("active-run-view").textContent).toBe(
+      "new-request-run||",
+    );
+    expect(connectionCheck).toHaveBeenCalled();
+    connectionCheck.mockRestore();
+  });
+
+  it("reloads the authoritative run after the connection store reconnects", async () => {
+    const connectionCheck = vi
+      .spyOn(useConnectionStore.getState(), "check")
+      .mockResolvedValue();
+    vi.mocked(agentClient.listSessions).mockResolvedValue([
+      { session_id: "session-a", created_at: null },
+    ]);
+    vi.mocked(agentClient.acceptRun).mockResolvedValue({
+      schema_version: "1.0",
+      session_id: "session-a",
+      run_id: "new-request-run",
+      status: "running",
+      state_version: 2,
+      last_durable_sequence: 1,
+    });
+    vi.mocked(agentClient.watchRun).mockImplementation(async (_sessionId, runId) => {
+      if (runId === "new-request-run") {
+        throw new TypeError("Failed to fetch");
+      }
+      return status(runId);
+    });
+
+    render(<ChatPage />);
+    fireEvent.click(await waitForEnabledButton("Send test message"));
+    await waitFor(() =>
+      expect(screen.getByTestId("active-run-phase").textContent).toBe(
+        "recovering",
+      ),
+    );
+    const transcriptCalls = vi.mocked(agentClient.getTranscript).mock.calls.length;
+
+    act(() => {
+      useConnectionStore.setState((current) => ({
+        snapshot: { ...current.snapshot, state: "disconnected" },
+      }));
+    });
+    act(() => {
+      useConnectionStore.setState((current) => ({
+        snapshot: { ...current.snapshot, state: "connected", instanceId: "test" },
+      }));
+    });
+
+    await waitFor(() =>
+      expect(vi.mocked(agentClient.getTranscript).mock.calls.length).toBeGreaterThan(
+        transcriptCalls,
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("active-run-phase").textContent).toBe(
+        "completed",
+      ),
+    );
+    expect(connectionCheck).toHaveBeenCalled();
+    connectionCheck.mockRestore();
   });
 
   it("sends structured references with annotations in the Run input", async () => {
@@ -2704,6 +2803,70 @@ describe("ChatPage identity lifecycle", () => {
     const steps = screen.getAllByTestId("activity-step");
     expect(steps).toHaveLength(1);
     expect(steps[0]?.textContent).toBe("搜索会话历史|success|12");
+  });
+
+  it("keeps the collapsed activity history after a readable-result transcript reload", async () => {
+    const { watch, holder } = await startToolRun();
+    await act(async () =>
+      holder.options?.onEvent(
+        toolEvent("tool.intent", "new-request-run", 2, {
+          invocation_id: "invocation-readable",
+          capability_id: "bangumi.api",
+          action_id: "invoke",
+        }),
+      ),
+    );
+    await act(async () =>
+      holder.options?.onEvent(
+        toolEvent("tool.completed", "new-request-run", 3, {
+          invocation_id: "invocation-readable",
+          status: "succeeded",
+          latency_ms: 42,
+          output_digest: "digest-readable",
+          capability_id: "bangumi.api",
+          action_id: "invoke",
+        }),
+      ),
+    );
+
+    await act(async () => {
+      watch.resolve(status("new-request-run", { last_durable_sequence: 3 }));
+      await watch.promise;
+    });
+    await waitFor(() =>
+      expect(screen.getByText("tool transcript answer")).toBeTruthy(),
+    );
+    expect(screen.getByTestId("activity-step").textContent).toBe(
+      "Bangumi 资料查询|success|42",
+    );
+
+    // run.result_readable triggers a transcript-only reload after completion.
+    // The server returns the same persisted Run entry without activity rows.
+    vi.mocked(agentClient.getTranscript).mockResolvedValueOnce([
+      {
+        entry_id: "tool-assistant",
+        run_id: "new-request-run",
+        turn_id: "new-request-run",
+        attempt_no: 1,
+        role: "assistant",
+        content: "tool transcript answer",
+        source_version: "rev-tool-assistant",
+      },
+    ]);
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent("otakuneko:chat:result-readable", {
+          detail: { sessionId: "tool-session" },
+        }),
+      );
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(agentClient.getTranscript).toHaveBeenCalledTimes(3),
+    );
+    const steps = screen.getAllByTestId("activity-step");
+    expect(steps).toHaveLength(1);
+    expect(steps[0]?.textContent).toBe("Bangumi 资料查询|success|42");
   });
 
   it("shows verified sources after the terminal transcript reload, exactly once", async () => {

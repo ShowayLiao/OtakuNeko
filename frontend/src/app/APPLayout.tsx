@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { DesktopSidebar } from "@/features/Sidebar";
 import { MediaDetailHost } from "@/components/media/MediaDetailHost";
+import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { ChatNavigationProvider } from "@/features/ChatNavigation";
 import { GlobalEventsProvider } from "@/features/GlobalEvents";
 import { MobileNavigationProvider } from "@/features/MobileNavigation";
@@ -69,6 +70,16 @@ export const APPLayout = ({
           useFeatureStore.getState().markStale();
           break;
         case "connected":
+          // 实例变化/地址切换由快照键自动隔离，refresh 不会继承旧后端结果。
+          void useFeatureStore.getState().refresh();
+          // 首次连接时挂载已调用 ensureLoaded()；仅在空闲或失败态补发 /me，避免冷启动重复请求。
+          {
+            const auth = useAuthStore.getState();
+            if (!auth.status || auth.status === "idle" || auth.status === "error") {
+              void auth.refresh();
+            }
+          }
+          break;
         case "reconnected":
         case "backend_changed":
         case "backend_restarted":
@@ -177,6 +188,7 @@ export const APPLayout = ({
                 minHeight: 0,
               }}
             >
+              {pathname !== "/" && <OfflineBanner />}
               {isFullScreenPage ? (
                 <div
                   style={{

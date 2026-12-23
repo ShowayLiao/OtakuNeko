@@ -175,7 +175,7 @@ export function PlanPickerDialog({
         </div>
 
         <span className="text-[12px] text-[var(--wp-text-faint)]">
-          只创建观看计划，不会修改作品进度或收藏状态。
+          只创建计划，不会修改作品进度或收藏状态。
         </span>
       </div>
     </Modal>

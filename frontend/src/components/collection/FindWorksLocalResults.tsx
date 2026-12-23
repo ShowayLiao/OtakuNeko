@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, Empty, Tag } from 'antd';
+import { Button, Tag } from 'antd';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 import { mediaTypeLabel } from '@/components/media/mediaLabels';
 import { MediaResultRow } from '@/components/media/MediaResultRow';
@@ -20,8 +21,12 @@ export function FindWorksLocalResults({ state }: { state: FindWorksSearchState }
 
   return (
     <div className="mt-3" data-testid="local-search-results">
-      <div className="text-xs text-gray-500">本地目录 · 共 {localResult.items.length} 个结果</div>
-      {localResult.items.length === 0 ? <Empty description="本地目录没有匹配作品" /> : null}
+      <div className="text-xs" style={{ color: 'var(--ds-text-secondary)' }}>本地目录 · 共 {localResult.items.length} 个结果</div>
+      {localResult.items.length === 0 ? (
+        <EmptyState variant="banner" mascot="noMatch" mascotPlay="still" className="mt-2">
+          本地目录没有匹配作品
+        </EmptyState>
+      ) : null}
       <div className="media-result-list mt-2">
         {localResult.items.map((item) => {
           const existing = libraryItems.find((entry) => entry.media_id === item.media_id);

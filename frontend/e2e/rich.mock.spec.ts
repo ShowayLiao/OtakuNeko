@@ -261,7 +261,11 @@ async function bootUi(
     const method = request.method();
 
     if (method === "GET" && path === "/api/v2/me") {
-      await json(route, { error: { code: "unauthenticated" } }, 401);
+      await json(route, { user_id: "owner-1", tenant_id: "local", display_name: "Owner", status: "active" });
+      return;
+    }
+    if (method === "GET" && path === "/api/v2/library/items") {
+      await json(route, { items: [], next_cursor: null });
       return;
     }
     if (method === "GET" && path === "/api/v2/settings") {

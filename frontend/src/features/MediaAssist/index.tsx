@@ -110,10 +110,10 @@ export function useMediaAssist(): MediaAssistApi {
 }
 
 /**
- * 详情顶部的常用操作：与 AI 讨论作品、加入观看计划。
+ * 详情顶部的常用操作：与 AI 讨论作品、加入计划。
  *
  * 「与 AI 讨论作品」= 引用入新对话输入框（Agent Run 模式）；
- * 「加入观看计划」= 真实写入观看计划。
+ * 「加入计划」= 真实写入计划。
  */
 export function MediaAssistActions({
   media,
@@ -135,7 +135,7 @@ export function MediaAssistActions({
         icon={<CalendarPlus size={16} />}
         onClick={() => setPlanOpen(true)}
       >
-        加入观看计划
+        加入计划
       </Button>
       <AddToPlanDialog
         open={planOpen}

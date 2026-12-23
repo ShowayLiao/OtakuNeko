@@ -28,7 +28,7 @@ export const ExportCalendarModal: React.FC<ExportCalendarModalProps> = ({
 
   return (
     <Modal
-      title="导出追番日程"
+      title="导出作品日程"
       open={open}
       onCancel={onCancel}
       footer={null}

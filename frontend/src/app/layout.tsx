@@ -5,10 +5,13 @@ import { LobeProvider } from "@/components/providers/LobeProvider";
 import { APPLayout } from "./APPLayout";
 
 export const metadata: Metadata = {
-  title: "OtakuNeko Dashboard",
-  description: "AI-powered anime dashboard",
+  title: "NekoMeow",
+  description: "AI-powered media & entertainment dashboard",
   icons: {
-    icon: "/Icon.png",
+    icon: [
+      { url: "/icons/nekomeow-icon.svg", type: "image/svg+xml" },
+      { url: "/icons/nekomeow-icon.png", type: "image/png" },
+    ],
   },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -25,6 +28,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   if (savedTheme) {
                     document.documentElement.setAttribute('data-theme', savedTheme);
                   }
+                  const appearance = localStorage.getItem('APP_THEME_APPEARANCE') || 'auto';
+                  const dark =
+                    appearance === 'dark' ||
+                    (appearance === 'auto' &&
+                      window.matchMedia('(prefers-color-scheme: dark)').matches);
+                  document.documentElement.setAttribute('data-appearance', dark ? 'dark' : 'light');
                 } catch (e) {}
               })();
             `,

@@ -139,14 +139,14 @@ describe('buildWeekPlanCards', () => {
     });
   });
 
-  it('没有集数时显示集数待定', () => {
+  it('没有集数时显示进度待定', () => {
     const [card] = buildWeekPlanCards(
       [makePlan({ payload: { scheduled_date: '2026-11-30', period: '早上' } })],
       dateKeys,
     );
 
     expect(card.period).toBe('早上');
-    expect(card.episodeLabel).toBe('集数待定');
+    expect(card.episodeLabel).toBe('进度待定');
   });
 });
 

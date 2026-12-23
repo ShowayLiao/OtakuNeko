@@ -580,19 +580,12 @@ export function personalRatingOf(collection: MediaCollectionInfo | null): number
   return rating > 0 ? rating : null;
 }
 
-const PROGRESS_VERBS: Record<string, string> = {
-  planned: '已看',
-  in_progress: '已看',
-  on_hold: '已看',
-  completed: '已看',
-  dropped: '已看',
-};
-
-function progressVerb(status: LibraryStatus, mediaType: MediaType, unit: MediaProgressUnit): string {
+function progressVerb(_status: LibraryStatus, mediaType: MediaType, unit: MediaProgressUnit): string {
   if (unit === 'page') return '已读';
   if (mediaType === 'book' || mediaType === 'manga') return '已读';
   if (mediaType === 'game') return '已游玩';
-  return PROGRESS_VERBS[status] ?? '已看';
+  if (mediaType === 'anime' || mediaType === 'tv' || mediaType === 'movie') return '已看';
+  return '已完成';
 }
 
 function progressSentence(

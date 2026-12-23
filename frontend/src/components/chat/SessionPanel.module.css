@@ -12,29 +12,33 @@
 }
 
 .panel[data-session-theme="light"] {
-  --session-surface: #fafafa;
-  --session-hover: rgba(0, 0, 0, 0.02);
-  --session-active: #f0f0f2;
-  --session-action-hover: rgba(0, 0, 0, 0.06);
-  --session-search: rgba(0, 0, 0, 0.04);
-  --session-scrollbar: rgba(0, 0, 0, 0.14);
-  --session-status-neutral: #8a8a90;
+  --session-surface: #f5f7fb;
+  --session-hover: rgba(29, 35, 52, 0.04);
+  --session-active: #ffffff;
+  --session-active-border: #e3e8f1;
+  --session-active-shadow: 0 1px 4px rgba(27, 40, 68, 0.08);
+  --session-action-hover: rgba(29, 35, 52, 0.07);
+  --session-search: #eef1f7;
+  --session-scrollbar: rgba(29, 35, 52, 0.14);
+  --session-status-neutral: #7f899c;
   --session-status-waiting: #b07d24;
   --session-status-failed: #c0504b;
-  --session-status-unread: #3b82f6;
+  --session-status-unread: var(--ds-accent, #2c70ff);
 }
 
 .panel[data-session-theme="dark"] {
-  --session-surface: #0b0b0c;
-  --session-hover: rgba(255, 255, 255, 0.055);
-  --session-active: rgba(255, 255, 255, 0.09);
-  --session-action-hover: rgba(255, 255, 255, 0.1);
-  --session-search: rgba(255, 255, 255, 0.06);
-  --session-scrollbar: rgba(255, 255, 255, 0.16);
-  --session-status-neutral: #9a9aa2;
+  --session-surface: #101219;
+  --session-hover: rgba(245, 247, 255, 0.05);
+  --session-active: #1a1e28;
+  --session-active-border: #303749;
+  --session-active-shadow: none;
+  --session-action-hover: rgba(245, 247, 255, 0.1);
+  --session-search: #1a1e28;
+  --session-scrollbar: rgba(245, 247, 255, 0.16);
+  --session-status-neutral: #8894aa;
   --session-status-waiting: #d8a544;
   --session-status-failed: #e0706a;
-  --session-status-unread: #6aa6ff;
+  --session-status-unread: var(--ds-accent, #70a4ff);
 }
 
 .head {
@@ -83,7 +87,7 @@
   width: 100%;
   padding: 7px 10px 7px 30px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--ds-radius-md, 10px);
   background: var(--session-search);
   color: var(--ant-color-text);
   font-size: 13px;
@@ -140,8 +144,12 @@
 .item {
   display: flex;
   align-items: center;
-  border-radius: 10px;
-  transition: background-color 140ms ease;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-lg, 12px);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .item:hover {
@@ -151,6 +159,8 @@
 .item[data-active="true"],
 .item[data-active="true"]:hover {
   background: var(--session-active);
+  border-color: var(--session-active-border);
+  box-shadow: var(--session-active-shadow);
 }
 
 .switch {

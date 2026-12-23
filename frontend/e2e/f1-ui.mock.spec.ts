@@ -87,7 +87,7 @@ function deltaStream(runId: string) {
   return `event: run.event\ndata: ${JSON.stringify(envelope)}\n\n`;
 }
 
-async function bootUi(page: Page, mode: MockMode = "pending") {
+async function bootUi(page: Page, mode: MockMode = "pending", guest = false) {
   const state: MockState = {
     mode,
     sessions: [{ session_id: "session-mock-1", created_at: null }],
@@ -109,8 +109,17 @@ async function bootUi(page: Page, mode: MockMode = "pending") {
     const path = url.pathname;
     const method = request.method();
 
+    if (method === "POST" && path === "/api/v2/auth/sessions/local") {
+      guest = false;
+      return json(route, {});
+    }
     if (method === "GET" && path === "/api/v2/me") {
-      await json(route, { error: { code: "unauthenticated" } }, 401);
+      if (guest) return json(route, { error: { code: "unauthenticated" } }, 401);
+      await json(route, { user_id: "owner-1", tenant_id: "local", display_name: "Owner", status: "active" });
+      return;
+    }
+    if (method === "GET" && path === "/api/v2/library/items") {
+      await json(route, { items: [], next_cursor: null });
       return;
     }
     if (method === "GET" && path === "/api/v2/settings") {
@@ -597,7 +606,7 @@ test("unknown POST outcome is not resubmitted", async ({ page }) => {
 test("model management opens from the account menu inside the settings shell", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1024, "Desktop account menu");
   await bootUi(page);
-  await page.getByRole("button", { name: "尚未登录" }).click();
+  await page.getByRole("button", { name: /Owner.*账户与设置/ }).click();
   await page.getByText("模型管理", { exact: true }).click();
 
   // 旧设置弹窗中的 API Key 管理已迁移到独立的模型管理页。
@@ -612,21 +621,20 @@ test("model management opens from the account menu inside the settings shell", a
 
 test("local login falls back to setup when the backend has no local owner", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1024, "Desktop account menu");
-  await bootUi(page);
+  await bootUi(page, "pending", true);
   await page.route("**/api/v2/auth/sessions/local", (route) =>
     json(route, { error: { code: "local_owner_not_initialized" } }, 404),
   );
   await page.route("**/api/v2/auth/setup", (route) =>
     json(route, { error: { code: "authentication_required" } }, 401),
   );
-  await page.getByRole("button", { name: "尚未登录" }).click();
-  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.getByRole("button", { name: "登录", exact: true }).first().click();
   const dialog = page.locator('[role="dialog"][aria-modal="true"]');
   await expect(dialog.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   await expect(dialog).not.toContainText("HttpOnly Cookie");
 
   // 登录请求返回「本地账户未初始化」时，弹窗切换到首次设置状态。
-  await dialog.getByRole("button", { name: "进入 OtakuNeko" }).click();
+  await dialog.getByRole("button", { name: "进入 NekoMeow" }).click();
   await expect(dialog.getByRole("heading", { name: "初始化本地账户" })).toBeVisible();
   await expect(dialog.getByText("尚未初始化本地账户，请先完成初始化。")).toBeVisible();
 
@@ -642,9 +650,32 @@ test("local login falls back to setup when the backend has no local owner", asyn
   // 关闭后弹窗消失，再次打开回到登录状态。
   await dialog.getByRole("button", { name: "关闭" }).click();
   await expect(page.locator('[role="dialog"][aria-modal="true"]')).toBeHidden();
-  await page.getByRole("button", { name: "尚未登录" }).click();
-  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.getByRole("button", { name: "登录", exact: true }).first().click();
   await expect(
     page.locator('[role="dialog"][aria-modal="true"]').getByRole("heading", { name: "欢迎回来" }),
   ).toBeVisible();
+});
+
+test("guest login keeps draft and defers account requests until confirmed", async ({ page }) => {
+  const personal: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/agent/sessions") || path.endsWith("/web-retrieval/config")) personal.push(path);
+  });
+  await bootUi(page, "pending", true);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByText("用本机账户开始聊天")).toBeVisible();
+  await expect(page.getByText("作品与口碑检索")).toHaveCount(0);
+  const input = page.getByLabel("消息内容");
+  await input.fill("推荐一部轻松的番");
+  await input.press("Enter");
+  await page.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(input).toHaveValue("推荐一部轻松的番");
+  expect(personal).toEqual([]);
+  await page.getByText("用本机账户开始聊天").click();
+  await page.getByRole("button", { name: "进入 NekoMeow" }).click();
+  await expect(page.getByText("作品与口碑检索")).toBeVisible();
+  await expect(input).toHaveValue("推荐一部轻松的番");
+  await expect.poll(() => personal.length).toBeGreaterThanOrEqual(2);
+  expect(diagnosticsByPage.get(page)!.runPosts).toHaveLength(0);
 });

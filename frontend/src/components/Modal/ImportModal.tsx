@@ -70,7 +70,7 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
       width={640}
       destroyOnHidden
     >
-      <p className="mb-3 text-sm text-gray-500">
+      <p className="mb-3 text-sm" style={{ color: 'var(--ds-text-secondary)' }}>
         当前仅支持从媒体目录搜索并加入 Library；旧版 Douban JSON 导入尚未接入新服务。
       </p>
       <div className="mb-4 flex gap-2">
@@ -85,7 +85,14 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
       </div>
       <div className="max-h-[55vh] space-y-3 overflow-y-auto">
         {items.map((item) => (
-          <article key={keyFor(item)} className="rounded-lg border border-gray-200 p-3">
+          <article
+            key={keyFor(item)}
+            className="rounded-xl border p-3"
+            style={{
+              borderColor: 'var(--ds-border-subtle)',
+              background: 'var(--ds-surface-raised)',
+            }}
+          >
             <div className="font-medium">{item.title}</div>
             <div className="my-2 flex flex-wrap gap-2">
               <Tag>{item.media_type} · {item.entity_kind}</Tag>
@@ -97,7 +104,11 @@ export default function ImportModal({ isOpen, onClose }: ImportModalProps) {
           </article>
         ))}
         {loading && items.length === 0 ? <div className="py-8 text-center"><Spin /></div> : null}
-        {!loading && items.length === 0 ? <div className="py-8 text-center text-gray-500">输入关键词搜索媒体目录。</div> : null}
+        {!loading && items.length === 0 ? (
+          <div className="py-8 text-center" style={{ color: 'var(--ds-text-secondary)' }}>
+            输入关键词搜索媒体目录。
+          </div>
+        ) : null}
       </div>
       {cursor ? <div className="pt-4 text-center"><Button loading={loading} onClick={() => void search(true)}>加载更多</Button></div> : null}
     </Modal>

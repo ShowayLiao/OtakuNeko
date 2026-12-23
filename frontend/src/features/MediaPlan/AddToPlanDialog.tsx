@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import {
   formatProgress,
   mediaDisplayTitle,
-  progressUnitLabel,
+  progressUnitLabelFor,
   type MediaDisplayModel,
 } from "@/services/media/displayModel";
 import { ApiError } from "@/services/v2/http";
@@ -25,14 +25,14 @@ function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.status) {
       case 401:
-        return "登录已失效，请重新登录后再加入观看计划。";
+        return "登录已失效，请重新登录后再加入计划。";
       case 404:
-        return "作品不存在或已被移除，无法加入观看计划。";
+        return "作品不存在或已被移除，无法加入计划。";
       default:
-        return `加入观看计划失败（${error.code}），请重试。`;
+        return `加入计划失败（${error.code}），请重试。`;
     }
   }
-  return "加入观看计划失败，请确认本机服务状态后重试。";
+  return "加入计划失败，请确认本机服务状态后重试。";
 }
 
 export interface AddToPlanDialogProps {
@@ -42,7 +42,7 @@ export interface AddToPlanDialogProps {
 }
 
 /**
- * 写入一条真实观看计划（`planService.create`）。
+ * 写入一条真实计划（`planService.create`）。
  * 只创建计划，不自动修改作品进度或收藏状态。
  */
 export function AddToPlanDialog({
@@ -53,7 +53,7 @@ export function AddToPlanDialog({
   const { message } = App.useApp();
   const progress = media.collection?.progress ?? null;
   const unit = progress?.unit ? progress.unit : "episode";
-  const unitLabel = progressUnitLabel(unit);
+  const unitLabel = progressUnitLabelFor(unit, media.mediaType);
   const [date, setDate] = useState(todayISODate());
   const [episode, setEpisode] = useState<number | null>(1);
   const [note, setNote] = useState("");
@@ -100,7 +100,7 @@ export function AddToPlanDialog({
         },
       });
       message.success(
-        `已将《${mediaDisplayTitle(media)}》加入 ${date} 的观看计划。`,
+        `已将《${mediaDisplayTitle(media)}》加入 ${date} 的计划。`,
       );
       onClose();
     } catch (error) {
@@ -113,7 +113,7 @@ export function AddToPlanDialog({
   return (
     <Modal
       open={open}
-      title="加入观看计划"
+      title="加入计划"
       onCancel={onClose}
       destroyOnHidden
       width={420}
@@ -168,7 +168,7 @@ export function AddToPlanDialog({
           />
         </label>
         <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-          只会创建观看计划，不会修改作品进度或收藏状态。
+          只会创建计划，不会修改作品进度或收藏状态。
         </span>
       </div>
     </Modal>

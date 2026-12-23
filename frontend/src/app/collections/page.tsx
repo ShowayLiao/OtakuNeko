@@ -1,6 +1,7 @@
 'use client';
 
-import { App, Button, Dropdown, Empty, Modal, Spin, type MenuProps } from 'antd';
+import { App, Button, Dropdown, Modal, Spin, type MenuProps } from 'antd';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Trash2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -21,7 +22,7 @@ const DENSITY_KEY = 'otakuneko.media.density';
 const VIEW_KEY = 'otakuneko.media.view';
 
 const STATUS_LABELS: Array<{ value: LibraryStatus; label: string }> = [
-  { value: 'planned', label: '想看 / 待处理' },
+  { value: 'planned', label: '计划中' },
   { value: 'in_progress', label: '进行中' },
   { value: 'completed', label: '已完成' },
   { value: 'on_hold', label: '搁置' },
@@ -38,6 +39,8 @@ function statusForFilter(value: string): LibraryStatus | undefined {
 
 function serverMediaType(filterValue: string): LibraryItem['media_type'] | undefined {
   if (filterValue === 'anime') return 'anime';
+  if (filterValue === 'tv') return 'tv';
+  if (filterValue === 'movies') return 'movie';
   if (filterValue === 'games') return 'game';
   return undefined;
 }
@@ -46,8 +49,6 @@ function matchesType(item: LibraryItem, filterValue: string): boolean {
   switch (filterValue) {
     case 'books':
       return item.media_type === 'book' || item.media_type === 'manga';
-    case 'real':
-      return item.media_type === 'movie' || item.media_type === 'tv';
     default:
       return true;
   }
@@ -342,12 +343,20 @@ export default function CollectionPage() {
           ) : null}
 
           {!loading && !error && items.length === 0 ? (
-            <div style={{ padding: '56px 0' }}>
-              <Empty description="收藏库还是空的">
-                <Button type="primary" onClick={() => setAddOpen(true)}>
-                  添加作品
-                </Button>
-              </Empty>
+            <div style={{ padding: '40px 0' }}>
+              <EmptyState
+                variant="banner"
+                mascot="watch"
+                mascotPlay="once"
+                className="mx-auto max-w-md py-6"
+                action={
+                  <Button type="primary" onClick={() => setAddOpen(true)}>
+                    添加作品
+                  </Button>
+                }
+              >
+                收藏库还是空的
+              </EmptyState>
             </div>
           ) : null}
 

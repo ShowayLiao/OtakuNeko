@@ -1,3 +1,4 @@
+import { NekoMascot } from '@/components/brand';
 import { Avatar, Button, Flexbox, Popover, Tag, toast } from '@lobehub/ui';
 import { createStaticStyles } from 'antd-style';
 import {
@@ -130,16 +131,28 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
         : status === 'error'
           ? 'error'
           : 'loading';
+  if (identityState === 'unauthenticated') {
+    return (
+      <>
+        <button type="button" onClick={() => setIsLoginModalOpen(true)}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--ds-border-subtle)] bg-[var(--ds-accent-bg)] px-3 text-sm font-semibold text-[var(--ds-accent)] hover:border-current">
+          <NekoMascot action="paws" play="loop" size={23} decorative />
+          登录
+        </button>
+        <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} onLoginSuccess={handleLoginSuccess} />
+      </>
+    );
+  }
+
   const avatarUrl = 'https://cdn.jsdelivr.net/gh/Innei/static@master/avatar.png';
   const visibleStats = stats?.epoch === identityEpoch ? stats.data : null;
   const identity = getIdentityPresentation(identityState);
   const username = userInfo?.display_name || (
-    identityState === 'unauthenticated' ? '尚未登录' :
       identityState === 'loading' ? '加载中...' : '身份状态未知'
   );
   const userSign = identityState === 'authenticated'
     ? '本地账户'
-    : identityState === 'unauthenticated' ? '请登录本机账户' : '暂不可确认登录状态';
+    : '暂不可确认登录状态';
 
   return (
     <Flexbox align="center" justify="flex-start" style={{ padding: 0 }}>
@@ -204,7 +217,7 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
               <StatItem
                 color="var(--lobe-color-info)"
                 icon={Users}
-                label="三次元"
+                label="影视"
                 value={visibleStats?.real || 0}
               />
             </Flexbox> : null}

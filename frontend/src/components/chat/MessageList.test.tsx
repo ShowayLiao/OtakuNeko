@@ -151,8 +151,8 @@ describe("MessageList", () => {
 
     expect(screen.getByText("Found two matching titles.")).toBeTruthy();
     expect(screen.getByText("搜索会话历史")).toBeTruthy();
-    expect(screen.getByText("工具执行中")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /1 项活动 · 正在执行/ })).toBeTruthy();
+    expect(screen.getByText("正在搜索会话历史")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1 项活动" })).toBeTruthy();
   });
 
   it("renders assistant Markdown links and fenced code", () => {
@@ -219,8 +219,11 @@ describe("MessageList", () => {
       />,
     );
 
-    expect(screen.getByText("工具执行中")).toBeTruthy();
-    expect(container.querySelectorAll(".chat-working-dots > span")).toHaveLength(3);
+    expect(screen.getByText("正在搜索会话历史")).toBeTruthy();
+    expect(
+      screen.getByTestId("assistant-header-wordmark").getAttribute("data-neko-wordmark-variant"),
+    ).toBe("orbit");
+    expect(container.querySelectorAll(".chat-working-dots")).toHaveLength(0);
 
     rerender(
       <MessageList
@@ -239,9 +242,9 @@ describe("MessageList", () => {
       />,
     );
 
-    expect(screen.getByText("等待模型输出")).toBeTruthy();
+    expect(screen.getByText("正在整理查询结果")).toBeTruthy();
     expect(screen.getAllByText("等待模型响应").length).toBeGreaterThan(0);
-    expect(screen.queryByText("工具执行中")).toBeNull();
+    expect(screen.queryByText("正在搜索会话历史")).toBeNull();
   });
 
   it("drops the working status as soon as body text arrives", () => {
@@ -262,11 +265,10 @@ describe("MessageList", () => {
       />,
     );
 
-    expect(screen.queryByText("等待模型输出")).toBeNull();
-    expect(screen.queryByText("工具执行中")).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /1 项活动 · 正在生成回复/ }),
-    ).toBeTruthy();
+    expect(screen.queryByText("正在整理查询结果")).toBeNull();
+    expect(screen.queryByText("正在搜索会话历史")).toBeNull();
+    expect(screen.getByText("正在撰写回复")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1 项活动" })).toBeTruthy();
   });
 
   it("does not keep a working status after the run fails", () => {
@@ -1137,5 +1139,176 @@ describe("MessageList", () => {
 
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("危险链接")).toBeTruthy();
+  });
+
+  it("renders one static avatar mascot on history messages and switches live avatar by tool and wait state", () => {
+    const { container, rerender } = render(
+      <MessageList
+        loading
+        activeRun={{
+          runId: "run-live",
+          lastSequence: 2,
+          durable: true,
+          phase: "executing",
+          terminalStatus: null,
+        }}
+        messages={[
+          assistantMessage({
+            id: "assistant-history",
+            runId: "run-old",
+            content: "旧消息",
+          }),
+          assistantMessage({
+            id: "assistant-live",
+            runId: "run-live",
+            content: "",
+            activities: [toolActivity({ capabilityId: "otakuneko.media_search" })],
+          }),
+        ]}
+      />,
+    );
+
+    const avatars = screen.getAllByTestId("assistant-avatar-mascot");
+    const wordmarks = screen.getAllByTestId("assistant-header-wordmark");
+    expect(avatars).toHaveLength(2);
+    expect(container.querySelectorAll("[data-neko-action]")).toHaveLength(2);
+    expect(avatars[0]?.getAttribute("data-neko-action")).toBe("01");
+    expect(avatars[0]?.getAttribute("data-neko-play")).toBe("still");
+    expect(wordmarks[0]?.getAttribute("data-neko-wordmark-variant")).toBe("static");
+    expect(avatars[1]?.getAttribute("data-neko-action")).toBe("17");
+    expect(avatars[1]?.getAttribute("data-neko-play")).toBe("loop");
+    expect(wordmarks[1]?.getAttribute("data-neko-wordmark-variant")).toBe("orbit");
+
+    rerender(
+      <MessageList
+        loading
+        activeRun={{
+          runId: "run-live",
+          lastSequence: 3,
+          durable: true,
+          phase: "executing",
+          terminalStatus: null,
+          waitingApproval: true,
+        }}
+        messages={[
+          assistantMessage({
+            id: "assistant-history",
+            runId: "run-old",
+            content: "旧消息",
+          }),
+          assistantMessage({
+            id: "assistant-live",
+            runId: "run-live",
+            content: "",
+            activities: [
+              {
+                id: "approval-1",
+                kind: "approval",
+                status: "pending",
+                label: "审批",
+                summary: "等待批准 · 网页检索",
+                family: "approval",
+                capabilityId: "web-retrieval",
+              },
+            ],
+          }),
+        ]}
+      />,
+    );
+
+    const approvalAvatar = screen.getAllByTestId("assistant-avatar-mascot")[1];
+    expect(approvalAvatar?.getAttribute("data-neko-action")).toBe("16");
+    expect(approvalAvatar?.getAttribute("data-neko-play")).toBe("still");
+    expect(approvalAvatar?.parentElement?.className).toContain("chat-avatar-sticky");
+    expect(screen.getByRole("status").textContent).toBe("等待批准 · 网页检索");
+    expect(
+      screen.getAllByTestId("assistant-header-wordmark")[1]?.getAttribute("data-neko-wordmark-variant"),
+    ).toBe("static");
+    expect(screen.queryByText("正在搜索作品")).toBeNull();
+    expect(container.querySelectorAll(".chat-working-dots")).toHaveLength(0);
+
+    // Once the decision is committed (waitingApproval: false), the avatar and
+    // header status switch immediately to the running tool even before SSE
+    // settles the approval row.
+    rerender(
+      <MessageList
+        loading
+        activeRun={{
+          runId: "run-live",
+          lastSequence: 3,
+          durable: true,
+          phase: "executing",
+          terminalStatus: null,
+          waitingApproval: false,
+        }}
+        messages={[
+          assistantMessage({
+            id: "assistant-history",
+            runId: "run-old",
+            content: "旧消息",
+          }),
+          assistantMessage({
+            id: "assistant-live",
+            runId: "run-live",
+            content: "",
+            activities: [
+              {
+                id: "approval-1",
+                kind: "approval",
+                status: "pending",
+                label: "审批",
+                summary: "等待批准 · 收藏作品",
+                family: "approval",
+                capabilityId: "otakuneko.library_collect",
+              },
+              toolActivity({
+                id: "collect-1",
+                capabilityId: "otakuneko.library_collect",
+                status: "running",
+              }),
+            ],
+          }),
+        ]}
+      />,
+    );
+
+    const starAvatar = screen.getAllByTestId("assistant-avatar-mascot")[1];
+    expect(starAvatar?.getAttribute("data-neko-action")).toBe("04");
+    expect(starAvatar?.getAttribute("data-neko-play")).toBe("loop");
+    expect(screen.getByRole("status").textContent).toBe("正在收藏作品");
+
+    rerender(
+      <MessageList
+        loading={false}
+        activeRun={{
+          runId: "run-live",
+          lastSequence: 4,
+          durable: true,
+          phase: "failed",
+          terminalStatus: "failed",
+          safeErrorCode: "run_failed",
+        }}
+        messages={[
+          assistantMessage({
+            id: "assistant-history",
+            runId: "run-old",
+            content: "旧消息",
+          }),
+          assistantMessage({
+            id: "assistant-live",
+            runId: "run-live",
+            content: "",
+          }),
+        ]}
+      />,
+    );
+
+    // Exactly one mascot per assistant message even on failed notice, and
+    // sticky positioning turns off once the Run reaches a terminal state.
+    expect(container.querySelectorAll("[data-neko-action]")).toHaveLength(2);
+    const failedAvatar = screen.getAllByTestId("assistant-avatar-mascot")[1];
+    expect(failedAvatar?.getAttribute("data-neko-action")).toBe("26");
+    expect(failedAvatar?.getAttribute("data-neko-play")).toBe("once");
+    expect(failedAvatar?.parentElement?.className).not.toContain("chat-avatar-sticky");
   });
 });

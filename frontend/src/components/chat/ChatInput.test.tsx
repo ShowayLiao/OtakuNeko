@@ -400,7 +400,7 @@ describe("ChatInput", () => {
       "disabled",
       true,
     );
-    expect(screen.getByRole("menuitem", { name: /搜索动画/ })).toHaveProperty(
+    expect(screen.getByRole("menuitem", { name: /搜索作品/ })).toHaveProperty(
       "disabled",
       false,
     );

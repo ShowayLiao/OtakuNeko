@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, Empty, Tag } from 'antd';
+import { Button, Tag } from 'antd';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 import { mediaTypeLabel } from '@/components/media/mediaLabels';
 import { MediaResultRow } from '@/components/media/MediaResultRow';
@@ -18,13 +19,15 @@ export function FindWorksTmdbResults({ state }: { state: FindWorksSearchState })
 
   return (
     <div className="mt-3" data-testid="tmdb-search-results">
-      <div className="flex flex-wrap gap-2 text-xs text-gray-500">
+      <div className="flex flex-wrap gap-2 text-xs" style={{ color: 'var(--ds-text-secondary)' }}>
         <span>TMDB 在线 · 第 {tmdbResult.result.page} 页</span>
         <span>语言 {tmdbResult.result.language}</span>
         <span>只读预览</span>
       </div>
       {tmdbResult.result.items.length === 0 ? (
-        <Empty description="TMDB 没有匹配作品" />
+        <EmptyState variant="banner" mascot="noMatch" mascotPlay="still" className="mt-2">
+          TMDB 没有匹配作品
+        </EmptyState>
       ) : null}
       <div className="media-result-list mt-2">
         {tmdbResult.result.items.map((candidate) => {
