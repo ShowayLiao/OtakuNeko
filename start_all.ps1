@@ -1170,11 +1170,13 @@ function Ensure-CloudLocalEnv {
         'OTAKUNEKO_MCP_PERSONAL_URL=http://127.0.0.1:8004/mcp'
         'OTAKUNEKO_MCP_TMDB_URL=http://127.0.0.1:8003/mcp'
         ''
-        '# Optional external sources disabled in local preview.'
+        '# Local preview features.'
         'OTAKUNEKO_TMDB_READ_ALLOWED=true'
         'OTAKUNEKO_TMDB_AGENT_ALLOWED=true'
         'OTAKUNEKO_TMDB_READ_ACCESS_TOKEN='
-        'OTAKUNEKO_BANGUMI_ENABLED=false'
+        'OTAKUNEKO_PREVIEW_BANGUMI_ENABLED=true'
+        'OTAKUNEKO_PREVIEW_WEB_RETRIEVAL_ALLOWED=true'
+        'OTAKUNEKO_PREVIEW_TRIAL_ENABLED=true'
         'OTAKUNEKO_BANGUMI_CLIENT_ID='
         'OTAKUNEKO_BANGUMI_CLIENT_SECRET='
         'OTAKUNEKO_BANGUMI_REDIRECT_URI='
@@ -1235,7 +1237,7 @@ function Assert-CloudPreviewSettings {
     $script:CloudPreviewHttpsPort = $httpsPort
 }
 
-function Start-CloudPreview {
+function Start-CloudPreview([string]$Action) {
     Ensure-CloudLocalEnv
     Import-CloudLocalEnv
     Assert-CloudPreviewSettings
@@ -1257,31 +1259,50 @@ function Start-CloudPreview {
     if (-not (Test-DockerCommand @('compose', 'version'))) {
         throw '需要 Docker Compose v2（docker compose 子命令）。'
     }
-    if (Test-FrontendHealth -Port $httpsPort) {
-        Write-Warn "检测到 $url 已有 cloud-preview 实例在运行，跳过重建并打开浏览器。"
-        Open-Browser -Port $httpsPort
-        return
-    }
-
     Write-Host ''
-    Write-Info '[1/3] 构建并启动 cloud-preview 容器（独立项目 otakuneko-cloud-preview；首次构建可能需要几分钟）...'
-    & docker compose --env-file '.env.cloud-local' -f 'compose.cloud.yml' -f 'compose.cloud-preview.yml' up -d --build
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host '  可运行以下命令查看原因:'
-        Write-Host '    docker compose --env-file .env.cloud-local -f compose.cloud.yml -f compose.cloud-preview.yml ps'
-        Write-Host '    docker compose --env-file .env.cloud-local -f compose.cloud.yml -f compose.cloud-preview.yml logs --tail 100 backend frontend nginx'
-        throw 'cloud-preview Compose 启动失败。'
+    $compose = @('compose', '-p', 'otakuneko-cloud-preview', '--env-file', '.env.cloud-local',
+        '-f', 'compose.cloud.yml', '-f', 'compose.cloud-preview.yml')
+    $dev = $Action -eq 'cloud-dev'
+    if ($dev) {
+        $compose += @('-f', 'compose.cloud-dev.yml')
     }
+    & docker @compose config --quiet
+    if ($LASTEXITCODE -ne 0) { throw '预览配置无效，开发模式需要 Docker Compose 2.32 或更新版本。' }
+
+    $build = @('backend','frontend')
+    $targets = @()
+    if ($Action -in @('cloud-frontend','cloud-backend')) {
+        $running = @(& docker @compose ps --status running --services)
+        if ($LASTEXITCODE -ne 0) { throw '无法确认预览状态。' }
+        $devContainer = & docker ps -aq --filter 'label=com.docker.compose.project=otakuneko-cloud-preview' --filter 'label=otakuneko.preview.dev=true'
+        if ($LASTEXITCODE -ne 0 -or $devContainer -or $running -notcontains 'nginx' -or $running -notcontains 'backend' -or $running -notcontains 'frontend') {
+            throw '单独更新需要运行中的普通预览。请先退出开发监听并执行 start_all.bat cloud-update。'
+        }
+        if ($Action -eq 'cloud-frontend') {
+            $build = @('frontend')
+            $targets = @('--no-deps','frontend')
+        } else {
+            $build = @('backend')
+            $targets = @('--no-deps','backend','mcp-media','mcp-bangumi','mcp-tmdb','mcp-personal')
+        }
+    }
+    Write-Info "[1/3] 增量构建 $build（保留运行中的预览）..."
+    & docker @compose build @build
+    if ($LASTEXITCODE -ne 0) { throw '构建失败，未切换预览容器。' }
+    & docker @compose up -d --no-build --wait --wait-timeout 180 @targets
+    if ($LASTEXITCODE -ne 0) { throw '预览更新失败，请检查 docker compose 服务状态。' }
 
     Write-Info '[2/3] 等待 Nginx HTTPS 就绪...'
     $ready = $false
-    for ($i = 0; $i -lt 300; $i++) {
-        if (Test-FrontendHealth -Port $httpsPort) { $ready = $true; break }
+    $deadline = [DateTime]::UtcNow.AddSeconds(300)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        & curl.exe --noproxy '*' --ssl-revoke-best-effort --silent --fail --max-time 5 "$url/readyz" -o NUL
+        if ($LASTEXITCODE -eq 0 -and (Test-FrontendHealth -Port $httpsPort)) { $ready = $true; break }
         Start-Sleep -Seconds 1
     }
     if ($ready) {
-        Write-Ok 'cloud-preview 服务已就绪，正在打开浏览器...'
-        Open-Browser -Port $httpsPort
+        Write-Ok 'cloud-preview 服务已就绪。'
+        if ($Action -in @('cloud-preview','cloud-dev')) { Open-Browser -Port $httpsPort }
     } else {
         Write-Warn "300 秒内 $url 未就绪。请运行以下命令查看状态和日志："
         Write-Host '  docker compose --env-file .env.cloud-local -f compose.cloud.yml -f compose.cloud-preview.yml ps'
@@ -1297,6 +1318,12 @@ function Start-CloudPreview {
     Write-Host '  密钥: 全部来自 .env.cloud-local（首次运行已生成随机值；体验模型为占位配置）'
     Write-Host '  日志: docker compose --env-file .env.cloud-local -f compose.cloud.yml -f compose.cloud-preview.yml logs -f --tail 100'
     Write-Host '  停止: start_all.bat stop（保留独立数据卷）'
+    if ($dev) {
+        Write-Info '后端重启时请求可能短暂返回 502/503。修改依赖或构建配置后请重新运行 cloud-dev。'
+        Write-Info '监听前端 src/public 和后端 src。Ctrl+C 退出监听，再运行 cloud-update 返回普通预览。'
+        & docker @compose watch --no-up --prune=false
+        if ($LASTEXITCODE -ne 0) { throw '开发监听已停止。' }
+    }
 }
 
 function Start-Docker {
@@ -1516,12 +1543,16 @@ function Invoke-Check {
 }
 
 function Show-Usage {
-    Write-Host '用法: start_all.bat [local|docker|cloud-preview|restart|stop|check]'
+    Write-Host '用法: start_all.bat [local|docker|cloud-preview|cloud-update|cloud-frontend|cloud-backend|cloud-dev|restart|stop|check]'
     Write-Host ''
     Write-Host '  local          裸机启动：后端/MCP/前端各开一个窗口；自动复用本启动器上次启动的实例'
     Write-Host '  docker         Docker Compose 启动（compose.local.yml；只占用前端端口，后端在容器内网）'
     Write-Host '  cloud-preview  本地云端联调：独立 PG 卷 + server_multi_user + Cloud 策略 + localhost HTTPS'
     Write-Host '                 （默认 https://localhost:8443 / http://localhost:8080；首次生成 .env.cloud-local 与 mkcert 证书）'
+    Write-Host '  cloud-update   增量构建并切换到普通预览，不打开新窗口'
+    Write-Host '  cloud-frontend 仅构建并更新普通预览的前端'
+    Write-Host '  cloud-backend  仅构建并更新普通预览的后端和四个 MCP 服务'
+    Write-Host '  cloud-dev      前端热更新，后端保存后自动重启，需保持监听窗口运行'
     Write-Host '  restart        强制重启本启动器启动的裸机实例（改了配置或代码需要重新加载时使用）'
     Write-Host '  stop           停止本启动器启动的裸机实例、本地 Docker Compose 与 cloud-preview 服务（保留各自数据卷）'
     Write-Host '  check          只检查本机环境、端口占用、本地实例与 cloud-preview 配置状态，不启动服务'
@@ -1541,9 +1572,13 @@ function Show-Menu {
     Write-Host '  5. 停止服务（裸机实例 + Docker 本地 + cloud-preview，保留数据卷）'
     Write-Host '  6. 环境检查（不启动服务）'
     Write-Host '  7. 退出'
+    Write-Host '  8. cloud-update    增量构建，返回普通预览'
+    Write-Host '  9. cloud-frontend  仅更新预览前端'
+    Write-Host ' 10. cloud-backend   更新预览后端和 MCP'
+    Write-Host ' 11. cloud-dev       本地云端热更新'
     Write-Host ('=' * 60)
     while ($true) {
-        $choice = Read-Host '请选择 [1-7]'
+        $choice = Read-Host '请选择 [1-11]'
         switch (($choice + '').Trim()) {
             '1' { $script:Mode = 'local'; return }
             '2' { $script:Mode = 'docker'; return }
@@ -1552,7 +1587,11 @@ function Show-Menu {
             '5' { $script:Mode = 'stop'; return }
             '6' { $script:Mode = 'check'; return }
             '7' { return 'exit' }
-            default { Write-Host '  请输入 1-7。' }
+            '8' { $script:Mode = 'cloud-update'; return }
+            '9' { $script:Mode = 'cloud-frontend'; return }
+            '10' { $script:Mode = 'cloud-backend'; return }
+            '11' { $script:Mode = 'cloud-dev'; return }
+            default { Write-Host '  请输入 1-11。' }
         }
     }
 }
@@ -1566,7 +1605,7 @@ function Main {
         switch (($Mode + '').Trim().ToLowerInvariant()) {
             'local' { Start-Local }
             'docker' { Start-Docker }
-            'cloud-preview' { Start-CloudPreview }
+            { $_ -in @('cloud-preview','cloud-update','cloud-frontend','cloud-backend','cloud-dev') } { Start-CloudPreview $_ }
             'restart' {
                 $script:ForceRestart = $true
                 Start-Local

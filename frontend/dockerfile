@@ -1,5 +1,8 @@
 FROM node:20-alpine AS builder
 
+ARG COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
+ENV COREPACK_NPM_REGISTRY=${COREPACK_NPM_REGISTRY}
+
 RUN corepack enable
 
 WORKDIR /app
