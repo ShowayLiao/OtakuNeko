@@ -208,7 +208,7 @@ RunScopeResolver = Callable[[ExecutionContext, RunRequest], ExecutionContext]
 class SessionService:
     """Composes owned Session, Transcript, admission, and Runtime boundaries."""
 
-    _PROGRESS_EVENTS_PER_RUN = 32
+    _PROGRESS_EVENTS_PER_RUN = 1024
     _PROGRESS_RUNS = 64
     _SUMMARY_FAILURE_LIMIT = 64
 

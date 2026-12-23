@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
@@ -20,6 +21,7 @@ from harness_adapters.state.postgres_pool import (
 )
 from harness_core.contracts.codec import ContractValidationError
 from harness_core.contracts.context import MessageRole, SessionHistoryProjection
+from harness_core.contracts.execution import SessionRef
 from harness_core.contracts.message_input import (
     ReferenceItem,
     reference_item_from_dict,
@@ -311,7 +313,7 @@ class PostgresTranscript:
         *,
         tenant_id: str,
         principal_id: str,
-        read_position: int,
+        position: int,
         updated_at: str,
     ) -> SessionReadState:
         return await asyncio.to_thread(
@@ -319,7 +321,7 @@ class PostgresTranscript:
             session_id,
             tenant_id=tenant_id,
             principal_id=principal_id,
-            read_position=read_position,
+            position=position,
             updated_at=updated_at,
         )
 
@@ -498,7 +500,7 @@ class PostgresTranscript:
                 principal_id = str(owner["principal_id"])
                 tenant_id = str(owner["tenant_id"])
                 rows = conn.execute(
-                    f"SELECT entry_id, role FROM {_S}.transcript_entries "
+                    f"SELECT {_entry_columns()} FROM {_S}.transcript_entries "
                     "WHERE session_id = %s ORDER BY position",
                     (session_id,),
                 ).fetchall()
@@ -537,6 +539,11 @@ class PostgresTranscript:
                             now,
                         ),
                     )
+                conn.execute(
+                    f"DELETE FROM {_S}.transcript_outbox "
+                    "WHERE session_id = %s AND event_type = 'conversation.message_committed'",
+                    (session_id,),
+                )
                 conn.execute(
                     f"DELETE FROM {_S}.application_sessions WHERE session_id = %s",
                     (session_id,),
@@ -624,14 +631,20 @@ class PostgresTranscript:
 
     def session_for_creation_key(
         self, *, owner_ref: str, tenant_id: str, creation_key: str
-    ) -> str | None:
+    ) -> SessionRef | None:
         with self._pool.transaction() as conn:
             row = conn.execute(
-                f"""SELECT session_id FROM {_S}.application_sessions
+                f"""SELECT session_id, principal_id, created_at FROM {_S}.application_sessions
                     WHERE principal_id = %s AND tenant_id = %s AND creation_key = %s""",
                 (owner_ref, tenant_id, creation_key),
             ).fetchone()
-            return None if row is None else str(row["session_id"])
+            if row is None or row["created_at"] is None:
+                return None
+            return SessionRef(
+                session_id=str(row["session_id"]),
+                owner_ref=str(row["principal_id"]),
+                created_at=str(row["created_at"]),
+            )
 
     def _insert_entry(self, conn: Any, session_id: str, entry: TranscriptEntry) -> None:
         existing = conn.execute(
@@ -719,24 +732,67 @@ class PostgresTranscript:
                 ).fetchone()
                 if owner is None:
                     raise KeyError(f"unknown session {session_id!r}")
-                if expected_previous_run_id is not None and entry.turn_id is not None:
-                    latest = conn.execute(
-                        f"""SELECT run_id FROM {_S}.transcript_entries
-                            WHERE session_id = %s AND turn_id = %s AND role = 'user'
-                            ORDER BY attempt_no DESC, position DESC LIMIT 1""",
-                        (session_id, entry.turn_id),
-                    ).fetchone()
-                    if latest is not None and str(latest["run_id"]) != expected_previous_run_id:
-                        raise RetryAttemptConflict(
-                            "retry target is no longer the latest attempt for this turn"
+                resolved_entry = entry
+                if expected_previous_run_id is not None:
+                    if resolved_entry.role is not MessageRole.USER:
+                        raise ContractValidationError("a retry attempt entry must be a user entry")
+                    if resolved_entry.turn_id is None:
+                        raise ContractValidationError("a retry attempt entry must name its turn")
+                    if resolved_entry.retry_of_run_id != expected_previous_run_id:
+                        raise ContractValidationError(
+                            "a retry attempt entry must record its retry target"
                         )
-                self._insert_entry(conn, session_id, entry)
+                    existing_entry = conn.execute(
+                        f"SELECT {_entry_columns()} FROM {_S}.transcript_entries "
+                        "WHERE session_id = %s AND entry_id = %s",
+                        (session_id, resolved_entry.entry_id),
+                    ).fetchone()
+                    if existing_entry is not None:
+                        stored = _entry_from_row(existing_entry)
+                        if (
+                            stored.role is not resolved_entry.role
+                            or stored.content != resolved_entry.content
+                            or stored.resolved_turn_id != resolved_entry.turn_id
+                            or stored.references != resolved_entry.references
+                        ):
+                            raise TranscriptConflict(
+                                f"transcript entry {resolved_entry.entry_id!r} "
+                                "has different content"
+                            )
+                        resolved_entry = stored
+                    else:
+                        latest = conn.execute(
+                            f"""SELECT {_entry_columns()} FROM {_S}.transcript_entries
+                                WHERE session_id = %s AND role = 'user'
+                                  AND COALESCE(turn_id, run_id) = %s
+                                  AND entry_id = run_id || ':user'
+                                ORDER BY attempt_no DESC, position DESC LIMIT 1""",
+                            (session_id, resolved_entry.turn_id),
+                        ).fetchone()
+                        if latest is None:
+                            raise RetryAttemptConflict(
+                                f"retry target {expected_previous_run_id!r} has no recorded attempt"
+                            )
+                        latest_attempt = _attempt_from_entry(_entry_from_row(latest))
+                        if latest_attempt.run_id != expected_previous_run_id:
+                            raise RetryAttemptConflict(
+                                "retry target is not the latest attempt of its turn"
+                            )
+                        if resolved_entry.run_id == expected_previous_run_id:
+                            raise RetryAttemptConflict("a retry attempt must use a new run id")
+                        resolved_entry = replace(
+                            resolved_entry, attempt_no=latest_attempt.attempt_no + 1
+                        )
+                self._insert_entry(conn, session_id, resolved_entry)
                 principal_id = str(owner["principal_id"])
                 tenant_id = str(owner["tenant_id"])
-                source_kind = _source_kind(entry)
-                source_version = _transcript_source_version(entry)
+                source_kind = _source_kind(resolved_entry)
+                source_version = _transcript_source_version(resolved_entry)
                 event_id = _source_event_id(
-                    "conversation.message_committed", session_id, entry.entry_id, source_version
+                    "conversation.message_committed",
+                    session_id,
+                    resolved_entry.entry_id,
+                    source_version,
                 )
                 existing_evt = conn.execute(
                     f"SELECT * FROM {_S}.transcript_outbox WHERE event_id = %s",
@@ -768,7 +824,7 @@ class PostgresTranscript:
                         tenant_id,
                         principal_id,
                         source_kind,
-                        entry.entry_id,
+                        resolved_entry.entry_id,
                         source_version,
                         committed_at,
                     ),
@@ -789,17 +845,20 @@ class PostgresTranscript:
         with self._pool.transaction() as conn:
             row = conn.execute(
                 f"""SELECT {_entry_columns()} FROM {_S}.transcript_entries
-                    WHERE session_id = %s AND run_id = %s AND role = 'user'
-                    ORDER BY position LIMIT 1""",
-                (session_id, run_id),
+                    WHERE session_id = %s AND entry_id = %s""",
+                (session_id, f"{run_id}:user"),
             ).fetchone()
-            return None if row is None else _attempt_from_entry(_entry_from_row(row))
+            if row is None or str(row["role"]) != MessageRole.USER.value:
+                return None
+            return _attempt_from_entry(_entry_from_row(row))
 
     def latest_attempt(self, session_id: str, turn_id: str) -> TranscriptAttempt | None:
         with self._pool.transaction() as conn:
             row = conn.execute(
                 f"""SELECT {_entry_columns()} FROM {_S}.transcript_entries
-                    WHERE session_id = %s AND turn_id = %s AND role = 'user'
+                    WHERE session_id = %s AND role = 'user'
+                      AND COALESCE(turn_id, run_id) = %s
+                      AND entry_id = run_id || ':user'
                     ORDER BY attempt_no DESC, position DESC LIMIT 1""",
                 (session_id, turn_id),
             ).fetchone()
@@ -809,8 +868,9 @@ class PostgresTranscript:
         self,
         session_id: str,
         *,
-        entry_id: str,
-        committed_at: str,
+        source_id: str,
+        source_version: str,
+        invalidated_at: str,
     ) -> TranscriptOutboxEvent:
         def _op() -> TranscriptOutboxEvent:
             with self._pool.transaction() as conn:
@@ -824,17 +884,18 @@ class PostgresTranscript:
                 row = conn.execute(
                     f"SELECT {_entry_columns()} FROM {_S}.transcript_entries "
                     "WHERE session_id = %s AND entry_id = %s",
-                    (session_id, entry_id),
+                    (session_id, source_id),
                 ).fetchone()
                 if row is None:
-                    raise KeyError(f"unknown entry {entry_id!r}")
+                    raise KeyError(f"unknown entry {source_id!r}")
                 entry = _entry_from_row(row)
+                if _transcript_source_version(entry) != source_version:
+                    raise TranscriptConflict("transcript source version does not match")
                 principal_id = str(owner["principal_id"])
                 tenant_id = str(owner["tenant_id"])
                 source_kind = _source_kind(entry)
-                source_version = _transcript_source_version(entry)
                 event_id = _source_event_id(
-                    "source.invalidated", session_id, entry_id, source_version
+                    "source.invalidated", session_id, source_id, source_version
                 )
                 existing_evt = conn.execute(
                     f"SELECT * FROM {_S}.transcript_outbox WHERE event_id = %s",
@@ -862,9 +923,9 @@ class PostgresTranscript:
                         tenant_id,
                         principal_id,
                         source_kind,
-                        entry_id,
+                        source_id,
                         source_version,
-                        committed_at,
+                        invalidated_at,
                     ),
                 ).fetchone()
                 return _outbox_from_row(inserted)
@@ -936,6 +997,16 @@ class PostgresTranscript:
 
     def read_state(self, session_id: str, *, tenant_id: str, principal_id: str) -> SessionReadState:
         with self._pool.transaction() as conn:
+            owner = conn.execute(
+                f"SELECT principal_id, tenant_id FROM {_S}.application_sessions "
+                "WHERE session_id = %s",
+                (session_id,),
+            ).fetchone()
+            if owner is None or (str(owner["principal_id"]), str(owner["tenant_id"])) != (
+                principal_id,
+                tenant_id,
+            ):
+                raise KeyError(f"unknown session {session_id!r}")
             max_row = conn.execute(
                 f"SELECT COALESCE(MAX(position), 0) AS max_pos FROM {_S}.transcript_entries "
                 "WHERE session_id = %s",
@@ -950,10 +1021,13 @@ class PostgresTranscript:
             read_pos = 0 if row is None else int(row["read_position"])
             updated_at = None if row is None else str(row["updated_at"])
             unread_row = conn.execute(
-                f"""SELECT COUNT(*) AS cnt, MAX(run_id) AS last_run
+                f"""SELECT COUNT(*) AS cnt,
+                           (SELECT run_id FROM {_S}.transcript_entries
+                             WHERE session_id = %s AND role = 'assistant' AND position > %s
+                             ORDER BY position DESC LIMIT 1) AS last_run
                     FROM {_S}.transcript_entries
                     WHERE session_id = %s AND role = 'assistant' AND position > %s""",
-                (session_id, read_pos),
+                (session_id, read_pos, session_id, read_pos),
             ).fetchone()
             return SessionReadState(
                 session_id=session_id,
@@ -972,11 +1046,31 @@ class PostgresTranscript:
         *,
         tenant_id: str,
         principal_id: str,
-        read_position: int,
+        position: int,
         updated_at: str,
     ) -> SessionReadState:
+        if position < 0:
+            raise ValueError("read position must not be negative")
+
         def _op() -> None:
             with self._pool.transaction() as conn:
+                owner = conn.execute(
+                    f"SELECT principal_id, tenant_id FROM {_S}.application_sessions "
+                    "WHERE session_id = %s FOR UPDATE",
+                    (session_id,),
+                ).fetchone()
+                if owner is None or (str(owner["principal_id"]), str(owner["tenant_id"])) != (
+                    principal_id,
+                    tenant_id,
+                ):
+                    raise KeyError(f"unknown session {session_id!r}")
+                max_row = conn.execute(
+                    f"SELECT COALESCE(MAX(position), 0) AS max_pos FROM {_S}.transcript_entries "
+                    "WHERE session_id = %s",
+                    (session_id,),
+                ).fetchone()
+                max_pos = int(max_row["max_pos"])
+                clamped = min(int(position), max_pos)
                 conn.execute(
                     f"""INSERT INTO {_S}.session_read_state(
                             session_id, tenant_id, principal_id, read_position, updated_at
@@ -986,7 +1080,7 @@ class PostgresTranscript:
                                 {_S}.session_read_state.read_position, EXCLUDED.read_position
                             ),
                             updated_at = EXCLUDED.updated_at""",
-                    (session_id, tenant_id, principal_id, max(0, int(read_position)), updated_at),
+                    (session_id, tenant_id, principal_id, clamped, updated_at),
                 )
 
         run_with_pg_retry(_op)

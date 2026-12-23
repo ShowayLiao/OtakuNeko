@@ -19,6 +19,7 @@ from harness_core.contracts.application_events import (
     RUN_STATE_EVENT,
     ApplicationEvent,
     ResultReadableEventPayload,
+    RunActivityProjection,
     RunStateEventPayload,
     safe_run_error_code,
 )
@@ -1017,80 +1018,117 @@ class PostgresRunJournal(TaskQueryQueuePort):
     async def read_inspector_slice(
         self,
         *,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
         run_id: str,
-        after_event_seq: int = 0,
-        after_fact_seq: int = 0,
-        limit: int = 200,
+        event_limit: int,
+        after_sequence: int = 0,
+        through_sequence: int | None = None,
     ) -> InspectorRunSlice | None:
         return await self._run(
             self._read_inspector_slice_sync,
+            tenant_id=tenant_id,
+            owner_ref=owner_ref,
+            session_id=session_id,
             run_id=run_id,
-            after_event_seq=after_event_seq,
-            after_fact_seq=after_fact_seq,
-            limit=limit,
+            event_limit=event_limit,
+            after_sequence=after_sequence,
+            through_sequence=through_sequence,
         )
 
     def _read_inspector_slice_sync(
-        self, *, run_id: str, after_event_seq: int, after_fact_seq: int, limit: int
+        self,
+        *,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+        run_id: str,
+        event_limit: int,
+        after_sequence: int,
+        through_sequence: int | None,
     ) -> InspectorRunSlice | None:
-        del after_fact_seq
+        if event_limit < 0:
+            raise ValueError("event_limit must be non-negative")
+        if after_sequence < 0:
+            raise ValueError("after_sequence must be non-negative")
         with self._pool.transaction() as conn:
             owner_row = conn.execute(
-                f"SELECT * FROM {_S}.run_owners WHERE run_id = %s",
-                (run_id,),
+                f"""SELECT * FROM {_S}.run_owners AS o
+                    WHERE o.run_id = %s AND o.tenant_id = %s
+                      AND COALESCE(o.authorization_subject_ref, o.principal_id) = %s
+                      AND o.session_id = %s""",
+                (run_id, tenant_id, owner_ref, session_id),
             ).fetchone()
+            if owner_row is None:
+                return None
             run_row = conn.execute(
                 f"SELECT state_json FROM {_S}.runs WHERE run_id = %s",
                 (run_id,),
             ).fetchone()
-            if owner_row is None or run_row is None:
+            if run_row is None:
                 return None
+            owner = InspectorOwner(
+                run_id=str(owner_row["run_id"]),
+                tenant_id=str(owner_row["tenant_id"]),
+                principal_id=str(owner_row["principal_id"]),
+                session_id=str(owner_row["session_id"]),
+                principal_kind=str(owner_row["principal_kind"]),
+                authorization_subject_ref=(
+                    None
+                    if owner_row["authorization_subject_ref"] is None
+                    else str(owner_row["authorization_subject_ref"])
+                ),
+                delegation_ref=(
+                    None
+                    if owner_row["delegation_ref"] is None
+                    else str(owner_row["delegation_ref"])
+                ),
+            )
             state = RunState.from_dict(_object(str(run_row["state_json"])))
             step_rows = conn.execute(
                 f"SELECT step_json FROM {_S}.steps WHERE run_id = %s ORDER BY step_id",
                 (run_id,),
             ).fetchall()
-            evt_rows = conn.execute(
-                f"""SELECT event_json FROM {_S}.runtime_events
-                    WHERE run_id = %s AND sequence > %s ORDER BY sequence ASC LIMIT %s""",
-                (run_id, after_event_seq, max(1, int(limit)) + 1),
-            ).fetchall()
-            has_more = len(evt_rows) > limit
-            selected = evt_rows[:limit]
-            events = tuple(EventEnvelope.from_dict(_object(str(r["event_json"]))) for r in selected)
-            earliest_row = conn.execute(
-                f"SELECT COALESCE(MIN(sequence), 0) AS earliest FROM {_S}.runtime_events "
-                "WHERE run_id = %s",
+            steps = tuple(StepRecord.from_dict(_object(str(r["step_json"]))) for r in step_rows)
+            bounds = conn.execute(
+                f"""SELECT MIN(sequence) AS earliest, MAX(sequence) AS latest
+                    FROM {_S}.runtime_events WHERE run_id = %s""",
                 (run_id,),
             ).fetchone()
-            completed_through = (
-                events[-1].sequence
-                if events and events[-1].sequence is not None
-                else after_event_seq
+            earliest = 0 if bounds["earliest"] is None else int(bounds["earliest"])
+            completed_through = 0 if bounds["latest"] is None else int(bounds["latest"])
+            if completed_through == 0:
+                return InspectorRunSlice(
+                    owner=owner,
+                    state=state,
+                    steps=steps,
+                    events=(),
+                    earliest_sequence=0,
+                    completed_through=0,
+                    has_more=False,
+                )
+            upper = completed_through
+            if through_sequence is not None:
+                upper = min(upper, through_sequence)
+            evt_rows = conn.execute(
+                f"""SELECT event_json FROM {_S}.runtime_events
+                    WHERE run_id = %s AND sequence > %s AND sequence <= %s
+                    ORDER BY sequence ASC LIMIT %s""",
+                (run_id, after_sequence, upper, event_limit + 1),
+            ).fetchall()
+            has_more = len(evt_rows) > event_limit
+            events = tuple(
+                EventEnvelope.from_dict(_object(str(r["event_json"])))
+                for r in evt_rows[:event_limit]
             )
             return InspectorRunSlice(
-                owner=InspectorOwner(
-                    run_id=str(owner_row["run_id"]),
-                    tenant_id=str(owner_row["tenant_id"]),
-                    principal_id=str(owner_row["principal_id"]),
-                    session_id=str(owner_row["session_id"]),
-                    principal_kind=str(owner_row["principal_kind"]),
-                    authorization_subject_ref=(
-                        None
-                        if owner_row["authorization_subject_ref"] is None
-                        else str(owner_row["authorization_subject_ref"])
-                    ),
-                    delegation_ref=(
-                        None
-                        if owner_row["delegation_ref"] is None
-                        else str(owner_row["delegation_ref"])
-                    ),
-                ),
+                owner=owner,
                 state=state,
-                steps=tuple(StepRecord.from_dict(_object(str(r["step_json"]))) for r in step_rows),
+                steps=steps,
                 events=events,
-                earliest_sequence=int(earliest_row["earliest"]),
-                completed_through=int(completed_through),
+                earliest_sequence=earliest,
+                completed_through=completed_through,
                 has_more=has_more,
             )
 
@@ -1098,35 +1136,79 @@ class PostgresRunJournal(TaskQueryQueuePort):
         self,
         *,
         tenant_id: str,
-        principal_id: str,
-        limit: int = 50,
+        owner_ref: str,
+        limit: int,
+        after_sort_key: str | None = None,
+        after_run_id: str | None = None,
+        statuses: tuple[str, ...] | None = None,
+        query: str | None = None,
+        since: str | None = None,
+        until: str | None = None,
     ) -> tuple[InspectorRunRow, ...]:
         return await self._run(
             self._list_inspector_runs_sync,
             tenant_id=tenant_id,
-            principal_id=principal_id,
+            owner_ref=owner_ref,
             limit=limit,
+            after_sort_key=after_sort_key,
+            after_run_id=after_run_id,
+            statuses=statuses,
+            query=query,
+            since=since,
+            until=until,
         )
 
     def _list_inspector_runs_sync(
-        self, *, tenant_id: str, principal_id: str, limit: int
+        self,
+        *,
+        tenant_id: str,
+        owner_ref: str,
+        limit: int,
+        after_sort_key: str | None,
+        after_run_id: str | None,
+        statuses: tuple[str, ...] | None,
+        query: str | None,
+        since: str | None,
+        until: str | None,
     ) -> tuple[InspectorRunRow, ...]:
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        if (after_sort_key is None) != (after_run_id is None):
+            raise ValueError("keyset components must be provided together")
+        sort_expr = "COALESCE(r.state_json::json->>'created_at', r.updated_at, '')"
+        sql = f"""SELECT o.run_id, o.session_id, r.state_json, {sort_expr} AS sort_key
+                  FROM {_S}.run_owners AS o
+                  JOIN {_S}.runs AS r ON r.run_id = o.run_id
+                  WHERE o.tenant_id = %s
+                    AND COALESCE(o.authorization_subject_ref, o.principal_id) = %s
+                    AND o.session_id IS NOT NULL AND o.session_id <> ''"""
+        params: list[Any] = [tenant_id, owner_ref]
+        if statuses:
+            placeholders = ", ".join("%s" for _ in statuses)
+            sql += f" AND r.state_json::json->>'status' IN ({placeholders})"
+            params.extend(statuses)
+        if query:
+            sql += " AND (strpos(o.run_id, %s) > 0 OR strpos(o.session_id, %s) > 0)"
+            params.extend((query, query))
+        if since is not None:
+            sql += f" AND left({sort_expr}, 19) >= %s"
+            params.append(since)
+        if until is not None:
+            sql += f" AND left({sort_expr}, 19) <= %s"
+            params.append(until)
+        if after_sort_key is not None:
+            sql += f" AND (({sort_expr} || '~'), o.run_id) < ((%s || '~'), %s)"
+            params.extend((after_sort_key, after_run_id))
+        sql += " ORDER BY sort_key DESC, o.run_id DESC LIMIT %s"
+        params.append(limit)
         with self._pool.transaction() as conn:
-            rows = conn.execute(
-                f"""SELECT ro.run_id, ro.session_id, r.state_json, r.updated_at
-                    FROM {_S}.run_owners AS ro
-                    JOIN {_S}.runs AS r ON r.run_id = ro.run_id
-                    WHERE ro.tenant_id = %s AND ro.principal_id = %s
-                    ORDER BY r.updated_at DESC NULLS LAST, ro.run_id DESC
-                    LIMIT %s""",
-                (tenant_id, principal_id, max(1, int(limit))),
-            ).fetchall()
+            rows = conn.execute(sql, tuple(params)).fetchall()
             return tuple(
                 InspectorRunRow(
                     run_id=str(r["run_id"]),
                     session_id=str(r["session_id"]),
                     state=RunState.from_dict(_object(str(r["state_json"]))),
-                    sort_key="" if r["updated_at"] is None else str(r["updated_at"]),
+                    sort_key=str(r["sort_key"]),
                 )
                 for r in rows
             )
@@ -1202,52 +1284,59 @@ class PostgresRunJournal(TaskQueryQueuePort):
     def _application_event_earliest_position_sync(
         self, *, tenant_id: str, principal_id: str
     ) -> int:
-        with self._pool.transaction() as conn:
-            row = conn.execute(
-                f"""SELECT COALESCE(MIN(sequence), 1) AS earliest FROM {_S}.run_state_outbox
-                    WHERE tenant_id = %s AND principal_id = %s""",
-                (tenant_id, principal_id),
-            ).fetchone()
-            return int(row["earliest"])
+        # ``run_state_outbox.sequence`` is a database-wide identity column shared
+        # across all owners, so another owner's events leave gaps before a user's
+        # first row. The outbox is append-only, so the earliest resumable cursor is 0.
+        _ = (tenant_id, principal_id)
+        return 0
 
     async def record_result_readable(
         self,
         *,
-        run_id: str,
-        session_id: str,
         tenant_id: str,
         principal_id: str,
+        session_id: str,
+        run_id: str,
+        position: int,
+        state_version: int,
         occurred_at: str,
-        entry_id: str | None = None,
     ) -> ApplicationEvent | None:
         return await self._run(
             self._record_result_readable_sync,
-            run_id=run_id,
-            session_id=session_id,
             tenant_id=tenant_id,
             principal_id=principal_id,
+            session_id=session_id,
+            run_id=run_id,
+            position=position,
+            state_version=state_version,
             occurred_at=occurred_at,
-            entry_id=entry_id,
         )
 
     def _record_result_readable_sync(
         self,
         *,
-        run_id: str,
-        session_id: str,
         tenant_id: str,
         principal_id: str,
+        session_id: str,
+        run_id: str,
+        position: int,
+        state_version: int,
         occurred_at: str,
-        entry_id: str | None,
     ) -> ApplicationEvent | None:
-        event_id = f"run-result-readable:{run_id}"
-        payload = ResultReadableEventPayload(
-            run_id=run_id,
-            session_id=session_id,
-            position=0,
-            state_version=1,
-        )
+        event_id = f"journal:{RUN_RESULT_READABLE_EVENT}:{run_id}:{position}"
         with self._pool.transaction() as conn:
+            existing = conn.execute(
+                f"SELECT 1 FROM {_S}.run_state_outbox WHERE event_id = %s",
+                (event_id,),
+            ).fetchone()
+            if existing is not None:
+                return None
+            payload = ResultReadableEventPayload(
+                run_id=run_id,
+                session_id=session_id,
+                position=position,
+                state_version=state_version,
+            )
             conn.execute(
                 f"""INSERT INTO {_S}.run_state_outbox(
                         event_id, event_type, source, subject_id, session_id,
@@ -1277,23 +1366,25 @@ class PostgresRunJournal(TaskQueryQueuePort):
         tenant_id: str,
         principal_id: str,
         session_ids: Sequence[str],
-    ) -> Mapping[str, RunState]:
+    ) -> Mapping[str, RunActivityProjection]:
         return await self._run(
             self._latest_runs_for_sessions_sync,
             tenant_id=tenant_id,
             principal_id=principal_id,
-            session_ids=session_ids,
+            session_ids=tuple(session_ids),
         )
 
     def _latest_runs_for_sessions_sync(
-        self, *, tenant_id: str, principal_id: str, session_ids: Sequence[str]
-    ) -> Mapping[str, RunState]:
+        self, *, tenant_id: str, principal_id: str, session_ids: tuple[str, ...]
+    ) -> Mapping[str, RunActivityProjection]:
         if not session_ids:
             return {}
         placeholders = ", ".join("%s" for _ in session_ids)
         with self._pool.transaction() as conn:
             rows = conn.execute(
-                f"""SELECT DISTINCT ON (ro.session_id) ro.session_id, r.state_json
+                f"""SELECT DISTINCT ON (ro.session_id)
+                           ro.session_id, r.run_id, r.status, r.state_version,
+                           COALESCE(r.updated_at, '') AS updated_at, r.state_json
                     FROM {_S}.run_owners AS ro
                     JOIN {_S}.runs AS r ON r.run_id = ro.run_id
                     WHERE ro.tenant_id = %s AND ro.principal_id = %s
@@ -1301,10 +1392,20 @@ class PostgresRunJournal(TaskQueryQueuePort):
                     ORDER BY ro.session_id, r.updated_at DESC NULLS LAST, ro.run_id DESC""",
                 (tenant_id, principal_id, *session_ids),
             ).fetchall()
-            return {
-                str(r["session_id"]): RunState.from_dict(_object(str(r["state_json"])))
-                for r in rows
-            }
+            projections: dict[str, RunActivityProjection] = {}
+            for r in rows:
+                state = RunState.from_dict(_object(str(r["state_json"])))
+                session_id = str(r["session_id"])
+                projections[session_id] = RunActivityProjection(
+                    run_id=str(r["run_id"]),
+                    session_id=session_id,
+                    status=str(r["status"]),
+                    state_version=int(r["state_version"]),
+                    last_durable_sequence=state.last_durable_sequence,
+                    updated_at=str(r["updated_at"]),
+                    terminal_error=safe_run_error_code(state.terminal_error),
+                )
+            return projections
 
     async def list_steps(self, run_id: str) -> tuple[StepRecord, ...]:
         return await self._run(self._list_steps_sync, run_id)
@@ -1389,28 +1490,37 @@ class PostgresRunJournal(TaskQueryQueuePort):
         self,
         artifact_ref: str,
         *,
-        run_id: str,
         tenant_id: str,
         principal_id: str,
+        run_id: str | None = None,
     ) -> StoredToolResultArtifact | None:
         return await self._run(
             self._load_artifact_sync,
             artifact_ref,
-            run_id=run_id,
             tenant_id=tenant_id,
             principal_id=principal_id,
+            run_id=run_id,
         )
 
     def _load_artifact_sync(
-        self, artifact_ref: str, *, run_id: str, tenant_id: str, principal_id: str
+        self, artifact_ref: str, *, tenant_id: str, principal_id: str, run_id: str | None
     ) -> StoredToolResultArtifact | None:
         with self._pool.transaction() as conn:
-            row = conn.execute(
-                f"""SELECT * FROM {_S}.tool_result_artifacts
-                    WHERE run_id = %s AND artifact_ref = %s
-                      AND tenant_id = %s AND principal_id = %s""",
-                (run_id, artifact_ref, tenant_id, principal_id),
-            ).fetchone()
+            if run_id is None:
+                row = conn.execute(
+                    f"""SELECT * FROM {_S}.tool_result_artifacts
+                        WHERE artifact_ref = %s
+                          AND tenant_id = %s AND principal_id = %s
+                        LIMIT 1""",
+                    (artifact_ref, tenant_id, principal_id),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    f"""SELECT * FROM {_S}.tool_result_artifacts
+                        WHERE run_id = %s AND artifact_ref = %s
+                          AND tenant_id = %s AND principal_id = %s""",
+                    (run_id, artifact_ref, tenant_id, principal_id),
+                ).fetchone()
             return None if row is None else _artifact_from_row(row)
 
     async def purge_run(self, run_id: str) -> int:
@@ -1876,37 +1986,104 @@ class PostgresRunJournal(TaskQueryQueuePort):
     ) -> AdmissionReservation:
         actor = command.actor
         request = command.request
+        session_id = actor.require_session_id()
+        request_scope = (actor.tenant_id, actor.principal_id, session_id)
+        slot_scope = (actor.tenant_id, actor.owner_ref, session_id)
         digest = admission_request_fingerprint(request, actor)
         with self._pool.transaction() as conn:
+            conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (f"session_slot:{actor.tenant_id}:{actor.owner_ref}:{session_id}",),
+            )
             deleting = conn.execute(
                 f"""SELECT 1 FROM {_S}.session_deletions
                     WHERE tenant_id = %s AND principal_id = %s AND session_id = %s""",
-                (actor.tenant_id, actor.principal_id, actor.session_id),
+                slot_scope,
             ).fetchone()
             if deleting is not None:
-                raise AdmissionUnavailable("session deletion in progress")
+                raise SessionBusy(f"session {session_id!r} is being deleted")
             existing = conn.execute(
                 f"""SELECT request_digest, run_id FROM {_S}.run_admissions
                     WHERE tenant_id = %s AND principal_id = %s
                       AND session_id = %s AND request_id = %s""",
-                (actor.tenant_id, actor.principal_id, actor.session_id, request.client_request_id),
+                (*request_scope, command.command_id),
             ).fetchone()
             if existing is not None:
                 if str(existing["request_digest"]) != digest:
-                    raise IdempotencyConflict("client_request_id reused with different request")
-                return AdmissionReservation(
-                    run_id=str(existing["run_id"]),
-                    created=False,
-                )
+                    raise IdempotencyConflict(
+                        "same client_request_id was used with a different request"
+                    )
+                existing_run_id = str(existing["run_id"])
+                existing_state = conn.execute(
+                    f"SELECT status FROM {_S}.runs WHERE run_id = %s",
+                    (existing_run_id,),
+                ).fetchone()
+                admission_state = conn.execute(
+                    f"SELECT phase FROM {_S}.session_admissions_v2 WHERE run_id = %s",
+                    (existing_run_id,),
+                ).fetchone()
+                if existing_state is None and admission_state is None:
+                    raise AdmissionUnavailable(
+                        "legacy admission has no frozen history and cannot be replayed safely"
+                    )
+                if (
+                    admission_state is not None
+                    and str(admission_state["phase"]) == AdmissionPhase.ADMISSION_FAILED.value
+                ):
+                    return AdmissionReservation(run_id=existing_run_id, created=False)
+                if (
+                    existing_state is None
+                    or str(existing_state["status"]) not in _TERMINAL_STATUS_VALUES
+                ):
+                    slot = conn.execute(
+                        f"""SELECT active_run_id FROM {_S}.session_slots
+                            WHERE tenant_id = %s AND principal_id = %s AND session_id = %s
+                            FOR UPDATE""",
+                        slot_scope,
+                    ).fetchone()
+                    if slot is not None and str(slot["active_run_id"]) != existing_run_id:
+                        other_state = conn.execute(
+                            f"SELECT status FROM {_S}.runs WHERE run_id = %s",
+                            (str(slot["active_run_id"]),),
+                        ).fetchone()
+                        other_status = None if other_state is None else str(other_state["status"])
+                        if other_status not in _TERMINAL_STATUS_VALUES:
+                            raise SessionBusy(f"session {session_id!r} already has an active run")
+                        conn.execute(
+                            f"""DELETE FROM {_S}.session_slots
+                                WHERE tenant_id = %s AND principal_id = %s AND session_id = %s""",
+                            slot_scope,
+                        )
+                        slot = None
+                    if slot is None:
+                        conn.execute(
+                            f"""INSERT INTO {_S}.session_slots(
+                                    tenant_id, principal_id, session_id, active_run_id
+                                ) VALUES (%s, %s, %s, %s)""",
+                            (*slot_scope, existing_run_id),
+                        )
+                return AdmissionReservation(run_id=existing_run_id, created=False)
             slot = conn.execute(
                 f"""SELECT active_run_id FROM {_S}.session_slots
                     WHERE tenant_id = %s AND principal_id = %s AND session_id = %s
                     FOR UPDATE""",
-                (actor.tenant_id, actor.principal_id, actor.session_id),
+                slot_scope,
             ).fetchone()
             if slot is not None:
-                raise SessionBusy(
-                    f"session {actor.session_id!r} already has active run {slot['active_run_id']!r}"
+                active_run_id = str(slot["active_run_id"])
+                state_row = conn.execute(
+                    f"SELECT status FROM {_S}.runs WHERE run_id = %s",
+                    (active_run_id,),
+                ).fetchone()
+                status = None if state_row is None else str(state_row["status"])
+                if status not in _TERMINAL_STATUS_VALUES:
+                    raise SessionBusy(
+                        f"session {session_id!r} already has active run {active_run_id!r}"
+                    )
+                conn.execute(
+                    f"""DELETE FROM {_S}.session_slots
+                        WHERE tenant_id = %s AND principal_id = %s AND session_id = %s""",
+                    slot_scope,
                 )
             conn.execute(
                 f"""INSERT INTO {_S}.run_owners(
@@ -1917,7 +2094,7 @@ class PostgresRunJournal(TaskQueryQueuePort):
                     run_id,
                     actor.tenant_id,
                     actor.principal_id,
-                    actor.session_id,
+                    session_id,
                     actor.principal_kind,
                     actor.authorization_subject_ref,
                     actor.delegation_ref,
@@ -1929,10 +2106,8 @@ class PostgresRunJournal(TaskQueryQueuePort):
                         request_digest, run_id, request_json
                     ) VALUES (%s, %s, %s, %s, %s, %s, %s)""",
                 (
-                    actor.tenant_id,
-                    actor.principal_id,
-                    actor.session_id,
-                    request.client_request_id,
+                    *request_scope,
+                    command.command_id,
                     digest,
                     run_id,
                     _json(request.to_dict()),
@@ -1942,7 +2117,7 @@ class PostgresRunJournal(TaskQueryQueuePort):
                 f"""INSERT INTO {_S}.session_slots(
                         tenant_id, principal_id, session_id, active_run_id
                     ) VALUES (%s, %s, %s, %s)""",
-                (actor.tenant_id, actor.principal_id, actor.session_id, run_id),
+                (*slot_scope, run_id),
             )
             conn.execute(
                 f"""INSERT INTO {_S}.session_admissions_v2(
@@ -1956,20 +2131,36 @@ class PostgresRunJournal(TaskQueryQueuePort):
         await self._run(self._begin_session_delete_sync, actor)
 
     def _begin_session_delete_sync(self, actor: CommandActor) -> None:
+        session_id = actor.require_session_id()
+        scope = (actor.tenant_id, actor.owner_ref, session_id)
         with self._pool.transaction() as conn:
+            conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (f"session_slot:{actor.tenant_id}:{actor.owner_ref}:{session_id}",),
+            )
             slot = conn.execute(
                 f"""SELECT active_run_id FROM {_S}.session_slots
                     WHERE tenant_id = %s AND principal_id = %s AND session_id = %s
                     FOR UPDATE""",
-                (actor.tenant_id, actor.principal_id, actor.session_id),
+                scope,
             ).fetchone()
             if slot is not None:
-                raise SessionBusy(f"session {actor.session_id!r} already has active run")
+                state = conn.execute(
+                    f"SELECT status FROM {_S}.runs WHERE run_id = %s",
+                    (str(slot["active_run_id"]),),
+                ).fetchone()
+                if state is None or str(state["status"]) not in _TERMINAL_STATUS_VALUES:
+                    raise SessionBusy(f"session {session_id!r} already has an active run")
+                conn.execute(
+                    f"""DELETE FROM {_S}.session_slots
+                        WHERE tenant_id = %s AND principal_id = %s AND session_id = %s""",
+                    scope,
+                )
             conn.execute(
                 f"""INSERT INTO {_S}.session_deletions(tenant_id, principal_id, session_id)
                     VALUES (%s, %s, %s)
                     ON CONFLICT DO NOTHING""",
-                (actor.tenant_id, actor.principal_id, actor.session_id),
+                scope,
             )
 
     async def end_session_delete(self, actor: CommandActor) -> None:
@@ -1980,7 +2171,7 @@ class PostgresRunJournal(TaskQueryQueuePort):
             conn.execute(
                 f"""DELETE FROM {_S}.session_deletions
                     WHERE tenant_id = %s AND principal_id = %s AND session_id = %s""",
-                (actor.tenant_id, actor.principal_id, actor.session_id),
+                (actor.tenant_id, actor.owner_ref, actor.require_session_id()),
             )
 
     async def get_admission(self, run_id: str) -> AdmissionState | None:
@@ -2011,8 +2202,8 @@ class PostgresRunJournal(TaskQueryQueuePort):
 
     async def freeze_history(
         self, run_id: str, *, history_version: int, history_refs: tuple[str, ...]
-    ) -> None:
-        await self._run(
+    ) -> AdmissionState:
+        return await self._run(
             self._freeze_history_sync,
             run_id,
             history_version=history_version,
@@ -2021,13 +2212,44 @@ class PostgresRunJournal(TaskQueryQueuePort):
 
     def _freeze_history_sync(
         self, run_id: str, *, history_version: int, history_refs: tuple[str, ...]
-    ) -> None:
+    ) -> AdmissionState:
         with self._pool.transaction() as conn:
+            row = conn.execute(
+                f"""SELECT phase, history_version, history_refs_json, failure_code
+                    FROM {_S}.session_admissions_v2 WHERE run_id = %s FOR UPDATE""",
+                (run_id,),
+            ).fetchone()
+            if row is None:
+                raise AdmissionUnavailable(f"admission {run_id!r} has no v2 history record")
+            if row["history_version"] is not None:
+                stored_refs = (
+                    ()
+                    if row["history_refs_json"] is None
+                    else tuple(json.loads(str(row["history_refs_json"])))
+                )
+                if (int(row["history_version"]), stored_refs) != (history_version, history_refs):
+                    raise IdempotencyConflict("admission history snapshot cannot be changed")
+                return AdmissionState(
+                    run_id=run_id,
+                    phase=AdmissionPhase(str(row["phase"])),
+                    history_version=int(row["history_version"]),
+                    history_refs=stored_refs,
+                    failure_code=None if row["failure_code"] is None else str(row["failure_code"]),
+                )
+            if AdmissionPhase(str(row["phase"])) is not AdmissionPhase.RESERVED:
+                raise IdempotencyConflict("admission history must freeze before user recording")
             conn.execute(
                 f"""UPDATE {_S}.session_admissions_v2
                     SET history_version = %s, history_refs_json = %s
-                    WHERE run_id = %s AND history_version IS NULL""",
+                    WHERE run_id = %s""",
                 (history_version, _json(list(history_refs)), run_id),
+            )
+            return AdmissionState(
+                run_id=run_id,
+                phase=AdmissionPhase(str(row["phase"])),
+                history_version=history_version,
+                history_refs=history_refs,
+                failure_code=None if row["failure_code"] is None else str(row["failure_code"]),
             )
 
     async def mark_user_recorded(self, run_id: str) -> None:
@@ -2035,10 +2257,22 @@ class PostgresRunJournal(TaskQueryQueuePort):
 
     def _mark_user_recorded_sync(self, run_id: str) -> None:
         with self._pool.transaction() as conn:
+            row = conn.execute(
+                f"""SELECT phase, history_version FROM {_S}.session_admissions_v2
+                    WHERE run_id = %s FOR UPDATE""",
+                (run_id,),
+            ).fetchone()
+            if row is None:
+                raise AdmissionUnavailable(f"admission {run_id!r} has no v2 state")
+            phase = AdmissionPhase(str(row["phase"]))
+            if phase in {AdmissionPhase.USER_RECORDED, AdmissionPhase.RUN_CREATED}:
+                return
+            if phase is not AdmissionPhase.RESERVED or row["history_version"] is None:
+                raise IdempotencyConflict("user entry requires a frozen admission history")
             conn.execute(
                 f"""UPDATE {_S}.session_admissions_v2
-                    SET phase = %s WHERE run_id = %s AND phase = %s""",
-                (AdmissionPhase.USER_RECORDED.value, run_id, AdmissionPhase.RESERVED.value),
+                    SET phase = %s WHERE run_id = %s""",
+                (AdmissionPhase.USER_RECORDED.value, run_id),
             )
 
     async def mark_admission_failed(self, run_id: str, *, failure_code: str) -> None:
@@ -2046,29 +2280,94 @@ class PostgresRunJournal(TaskQueryQueuePort):
 
     def _mark_admission_failed_sync(self, run_id: str, *, failure_code: str) -> None:
         with self._pool.transaction() as conn:
-            conn.execute(
-                f"""UPDATE {_S}.session_admissions_v2
-                    SET phase = %s, failure_code = %s WHERE run_id = %s""",
-                (AdmissionPhase.ADMISSION_FAILED.value, failure_code, run_id),
-            )
-            conn.execute(f"DELETE FROM {_S}.session_slots WHERE active_run_id = %s", (run_id,))
+            row = conn.execute(
+                f"SELECT phase FROM {_S}.session_admissions_v2 WHERE run_id = %s FOR UPDATE",
+                (run_id,),
+            ).fetchone()
+            if row is None:
+                owner = conn.execute(
+                    f"SELECT 1 FROM {_S}.run_owners WHERE run_id = %s",
+                    (run_id,),
+                ).fetchone()
+                if owner is None:
+                    raise AdmissionUnavailable(f"admission {run_id!r} has no owner record")
+                conn.execute(
+                    f"""INSERT INTO {_S}.session_admissions_v2(
+                            run_id, phase, history_version, history_refs_json, failure_code
+                        ) VALUES (%s, %s, NULL, NULL, %s)""",
+                    (run_id, AdmissionPhase.ADMISSION_FAILED.value, failure_code),
+                )
+                conn.execute(f"DELETE FROM {_S}.session_slots WHERE active_run_id = %s", (run_id,))
+            elif AdmissionPhase(str(row["phase"])) is not AdmissionPhase.RUN_CREATED:
+                conn.execute(
+                    f"""UPDATE {_S}.session_admissions_v2
+                        SET phase = %s, failure_code = %s WHERE run_id = %s""",
+                    (AdmissionPhase.ADMISSION_FAILED.value, failure_code, run_id),
+                )
+                conn.execute(f"DELETE FROM {_S}.session_slots WHERE active_run_id = %s", (run_id,))
 
-    async def complete(self, actor: CommandActor, *, run_id: str) -> None:
-        await self._run(self._complete_admission_sync, actor, run_id=run_id)
+    async def complete(
+        self,
+        actor: CommandActor,
+        *,
+        run_id: str,
+        terminal: bool,
+        run_missing: bool,
+    ) -> None:
+        await self._run(
+            self._complete_admission_sync,
+            actor,
+            run_id=run_id,
+            terminal=terminal,
+            run_missing=run_missing,
+        )
 
-    def _complete_admission_sync(self, actor: CommandActor, *, run_id: str) -> None:
+    def _complete_admission_sync(
+        self,
+        actor: CommandActor,
+        *,
+        run_id: str,
+        terminal: bool,
+        run_missing: bool,
+    ) -> None:
+        if run_missing:
+            return
+        session_id = actor.require_session_id()
         with self._pool.transaction() as conn:
+            row = conn.execute(
+                f"SELECT phase FROM {_S}.session_admissions_v2 WHERE run_id = %s FOR UPDATE",
+                (run_id,),
+            ).fetchone()
+            if row is None:
+                return
+            slot = conn.execute(
+                f"""SELECT active_run_id FROM {_S}.session_slots
+                    WHERE tenant_id = %s AND principal_id = %s AND session_id = %s
+                    FOR UPDATE""",
+                (actor.tenant_id, actor.owner_ref, session_id),
+            ).fetchone()
+            slot_held = slot is not None and str(slot["active_run_id"]) == run_id
+            if str(row["phase"]) in {
+                AdmissionPhase.RUN_CREATED.value,
+                AdmissionPhase.ADMISSION_FAILED.value,
+            } and not (terminal and slot_held):
+                return
             conn.execute(
                 f"""UPDATE {_S}.session_admissions_v2
-                    SET phase = %s WHERE run_id = %s""",
-                (AdmissionPhase.RUN_CREATED.value, run_id),
+                    SET phase = %s WHERE run_id = %s AND phase <> %s""",
+                (
+                    AdmissionPhase.RUN_CREATED.value,
+                    run_id,
+                    AdmissionPhase.ADMISSION_FAILED.value,
+                ),
             )
-            conn.execute(
-                f"""DELETE FROM {_S}.session_slots
-                    WHERE tenant_id = %s AND principal_id = %s
-                      AND session_id = %s AND active_run_id = %s""",
-                (actor.tenant_id, actor.principal_id, actor.session_id, run_id),
-            )
+            if terminal:
+                conn.execute(
+                    f"""DELETE FROM {_S}.session_slots
+                        WHERE tenant_id = %s AND principal_id = %s
+                          AND session_id = %s AND active_run_id = %s""",
+                    (actor.tenant_id, actor.owner_ref, session_id, run_id),
+                )
 
     # -- Owner / Run queries ------------------------------------------------
 
@@ -2138,39 +2437,55 @@ class PostgresRunJournal(TaskQueryQueuePort):
             return RunRequest.from_dict(_object(str(row["request_json"])))
 
     async def verify_request(
-        self, actor: CommandActor, *, run_id: str, request: RunRequest
-    ) -> bool:
-        return await self._run(self._verify_request_sync, actor, run_id=run_id, request=request)
+        self,
+        run_id: str,
+        request: RunRequest,
+        actor: CommandActor,
+    ) -> None:
+        await self._run(self._verify_request_sync, run_id, request, actor)
 
     def _verify_request_sync(
-        self, actor: CommandActor, *, run_id: str, request: RunRequest
-    ) -> bool:
+        self,
+        run_id: str,
+        request: RunRequest,
+        actor: CommandActor,
+    ) -> None:
         digest = admission_request_fingerprint(request, actor)
         with self._pool.transaction() as conn:
             row = conn.execute(
-                f"""SELECT request_digest, run_id FROM {_S}.run_admissions
-                    WHERE tenant_id = %s AND principal_id = %s
-                      AND session_id = %s AND request_id = %s""",
-                (actor.tenant_id, actor.principal_id, actor.session_id, request.client_request_id),
+                f"SELECT request_digest FROM {_S}.run_admissions WHERE run_id = %s LIMIT 1",
+                (run_id,),
             ).fetchone()
-            return (
-                row is not None
-                and str(row["run_id"]) == run_id
-                and str(row["request_digest"]) == digest
-            )
+            owner_row = conn.execute(
+                f"SELECT * FROM {_S}.run_owners WHERE run_id = %s",
+                (run_id,),
+            ).fetchone()
+            owner = None if owner_row is None else _actor_from_row(owner_row)
+            if (
+                row is None
+                or owner is None
+                or not owner.same_execution_identity(actor)
+                or str(row["request_digest"]) != digest
+            ):
+                raise IdempotencyConflict("resume request does not match the admitted Run request")
 
     async def list_run_ids(self, actor: CommandActor) -> tuple[str, ...]:
         return await self._run(self._list_run_ids_sync, actor)
 
     def _list_run_ids_sync(self, actor: CommandActor) -> tuple[str, ...]:
+        session_id = actor.require_session_id()
         with self._pool.transaction() as conn:
             rows = conn.execute(
-                f"""SELECT run_id FROM {_S}.run_owners
-                    WHERE tenant_id = %s AND principal_id = %s AND session_id = %s
-                    ORDER BY run_id""",
-                (actor.tenant_id, actor.principal_id, actor.session_id),
+                f"""SELECT admissions.run_id
+                    FROM {_S}.run_admissions AS admissions
+                    JOIN {_S}.run_owners AS owners ON owners.run_id = admissions.run_id
+                    WHERE owners.tenant_id = %s
+                      AND COALESCE(owners.authorization_subject_ref, owners.principal_id) = %s
+                      AND owners.session_id = %s
+                    ORDER BY admissions.run_id""",
+                (actor.tenant_id, actor.owner_ref, session_id),
             ).fetchall()
-            return tuple(str(r["run_id"]) for r in rows)
+            return tuple(dict.fromkeys(str(r["run_id"]) for r in rows))
 
     async def list_unfinished_runs(self) -> tuple[RunState, ...]:
         return await self._run(self._list_unfinished_runs_sync)
@@ -2283,30 +2598,28 @@ class PostgresRunJournal(TaskQueryQueuePort):
 
     async def claim_journal_lease(
         self,
-        *,
         owner_id: str,
+        *,
         now: float,
-        ttl_seconds: float,
-        name: str = _JOURNAL_LEASE_NAME,
+        expires_at: float,
     ) -> JournalLease | None:
         return await self._run(
             self._claim_journal_lease_sync,
-            owner_id=owner_id,
+            owner_id,
             now=now,
-            ttl_seconds=ttl_seconds,
-            name=name,
+            expires_at=expires_at,
         )
 
     def _claim_journal_lease_sync(
-        self, *, owner_id: str, now: float, ttl_seconds: float, name: str
+        self, owner_id: str, *, now: float, expires_at: float
     ) -> JournalLease | None:
-        expires = now + max(1.0, ttl_seconds)
+        name = _JOURNAL_LEASE_NAME
         with self._pool.transaction() as conn:
             conn.execute(
                 f"""INSERT INTO {_S}.journal_leases(name, owner_id, claimed_at, expires_at, version)
                     VALUES (%s, %s, %s, %s, 1)
                     ON CONFLICT (name) DO NOTHING""",
-                (name, owner_id, now, expires),
+                (name, owner_id, now, expires_at),
             )
             row = conn.execute(
                 f"SELECT * FROM {_S}.journal_leases WHERE name = %s FOR UPDATE",
@@ -2330,7 +2643,7 @@ class PostgresRunJournal(TaskQueryQueuePort):
                         SET owner_id = %s, claimed_at = %s, expires_at = %s, version = version + 1
                         WHERE name = %s
                         RETURNING *""",
-                    (owner_id, now, expires, name),
+                    (owner_id, now, expires_at, name),
                 ).fetchone()
                 return JournalLease(
                     name=name,
@@ -2342,23 +2655,23 @@ class PostgresRunJournal(TaskQueryQueuePort):
             return None
 
     async def renew_journal_lease(
-        self, lease: JournalLease, *, now: float, ttl_seconds: float
+        self, lease: JournalLease, *, now: float, expires_at: float
     ) -> JournalLease | None:
         return await self._run(
-            self._renew_journal_lease_sync, lease, now=now, ttl_seconds=ttl_seconds
+            self._renew_journal_lease_sync, lease, now=now, expires_at=expires_at
         )
 
     def _renew_journal_lease_sync(
-        self, lease: JournalLease, *, now: float, ttl_seconds: float
+        self, lease: JournalLease, *, now: float, expires_at: float
     ) -> JournalLease | None:
-        expires = now + max(1.0, ttl_seconds)
+        _ = now
         with self._pool.transaction() as conn:
             updated = conn.execute(
                 f"""UPDATE {_S}.journal_leases
-                    SET expires_at = %s
+                    SET expires_at = %s, version = version + 1
                     WHERE name = %s AND owner_id = %s AND version = %s
                     RETURNING *""",
-                (expires, lease.name, lease.owner_id, lease.version),
+                (expires_at, lease.name, lease.owner_id, lease.version),
             ).fetchone()
             if updated is None:
                 return None
