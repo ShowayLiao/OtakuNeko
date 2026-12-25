@@ -1,0 +1,46 @@
+# Last overlay for start_all.bat cloud-dev only. Compose Watch runs on Windows.
+x-python-dev: &python-dev
+  volumes:
+    - ./backend/src:/app/src:ro
+    - ./backend/migrations:/app/migrations:ro
+  develop:
+    watch:
+      - action: restart
+        path: ./backend/src
+        include: ["**/*.py"]
+
+services:
+  backend: *python-dev
+  mcp-media: *python-dev
+  mcp-bangumi: *python-dev
+  mcp-tmdb: *python-dev
+  mcp-personal: *python-dev
+  frontend:
+    labels:
+      otakuneko.preview.dev: "true"
+    image: otakuneko-cloud-preview-frontend:dev
+    build:
+      target: builder
+    environment:
+      NODE_ENV: development
+    command: ["node", "server.mjs", "--hostname", "0.0.0.0", "--port", "3000"]
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend/src
+          target: /app/src
+        - action: sync
+          path: ./frontend/public
+          target: /app/public
+  nginx:
+    # Render a private copy so the normal TLS and header rules still apply.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mkdir -p /tmp/dev-templates
+        cd /etc/nginx/cloud
+        cp templates/bootstrap-http.conf.template /tmp/dev-templates/
+        sed 's/proxy_set_header Connection "";/proxy_set_header Upgrade $$http_upgrade; proxy_set_header Connection "upgrade";/' templates/default.conf.template > /tmp/dev-templates/default.conf.template
+        sed 's|^TEMPLATE_DIR=.*|TEMPLATE_DIR=/tmp/dev-templates|' entrypoint.sh > /tmp/dev-entrypoint.sh
+        exec /bin/sh /tmp/dev-entrypoint.sh

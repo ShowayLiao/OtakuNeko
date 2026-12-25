@@ -58,7 +58,7 @@ export const RoleSelector = ({ value, onChange }: RoleSelectorProps) => {
         height: 44,
         minHeight: 44,
       }}
-      className={`${styles.select} ${styles.roleSelect} hover:bg-gray-50`}
+      className={`${styles.select} ${styles.roleSelect} hover:bg-[var(--surface-hover)]`}
       styles={{
         content: { whiteSpace: "nowrap", overflow: "hidden" },
         popup: { root: { width: "min(280px, calc(100vw - 32px))" } },

@@ -284,13 +284,15 @@ Backend-side configuration (Business Backend process):
 | `OTAKUNEKO_TMDB_READ_ALLOWED` | Deployment-level TMDB read access. Required for any TMDB use; default `false`. |
 | `OTAKUNEKO_TMDB_AGENT_ALLOWED` | Agent use of TMDB; default `false` and rejected at startup unless `OTAKUNEKO_TMDB_READ_ALLOWED=true`. |
 | `OTAKUNEKO_MCP_TMDB_URL` | The sidecar's public `/mcp` URL; also the caller-token audience. Requires `OTAKUNEKO_MCP_INTERNAL_SECRET` and must be HTTPS or loopback HTTP without userinfo. |
-| `OTAKUNEKO_TMDB_READ_ACCESS_TOKEN` | Optional deployment fallback TMDB credential; the normal path is the Web settings `数据源 → TMDB → 高级配置` token. Never passed to the sidecar. |
+| `OTAKUNEKO_PROVIDER_PROXY` | Optional trusted deployment egress proxy for provider clients (Bangumi/TMDB) only; takes precedence over ambient `HTTPS_PROXY` etc. Cloud compose maps only this explicit variable into backend (never to sidecars) and config/access logs never include its value. Leave empty for direct egress. |
+| `OTAKUNEKO_TMDB_READ_ACCESS_TOKEN` | Local `local_single_user` only: optional fallback after the encrypted `tmdb.api` credential. **Ignored in Cloud `server_multi_user`** (non-empty value triggers a name-only startup warning); Cloud uses per-account BYOK saved in the `otakuneko-tmdb` tool page. Never passed to the sidecar. |
 
 The per-owner Agent switch is `agent_mcp_services["otakuneko-tmdb"]` (default
 `false`, missing key fails closed). All of the following must hold: read access,
-Agent use, `tmdb.api` enabled with a credential, a configured URL/secret and the
-per-owner switch. Otherwise the server is invisible, no capability is granted and
-no external request is made.
+Agent use, a usable credential (Cloud: the calling account's own encrypted TMDB
+BYOK credential; local: enabled `tmdb.api` with its stored token or local fallback),
+a configured URL/secret and the per-owner switch. Otherwise the server is invisible,
+no capability is granted and no external request is made.
 
 Startup order: start the Business Backend first and wait for `/readyz`, then the
 Media MCP, the Bangumi MCP and the TMDB MCP; the Agent discovers them afterwards.
@@ -305,7 +307,7 @@ Troubleshooting:
 |---|---|
 | `otakuneko-tmdb` missing from the catalog | Both deployment licenses off/missing, `OTAKUNEKO_MCP_TMDB_URL` unset, or the per-owner switch off. The directory shows `tmdb_mcp_configured` and `agent_enabled=false` when only the URL is configured. |
 | Tools discovered but every call returns `tool_server_disabled` | Per-owner `agent_mcp_services["otakuneko-tmdb"]` is off; the switch is re-checked on every dispatch and needs no restart. |
-| Calls fail with `authentication_required` / `permission_denied` | Missing TMDB token (settings or `OTAKUNEKO_TMDB_READ_ACCESS_TOKEN`), sidecar/internal secret mismatch, wrong service audience, or a token used on a non-`/internal/v1/tmdb` route. |
+| Calls fail with `authentication_required` / `permission_denied` / `source_needs_configuration` | Cloud: calling account has not saved its personal TMDB credential in the tool (deployment `OTAKUNEKO_TMDB_READ_ACCESS_TOKEN` is ignored here). Local: missing encrypted `tmdb.api` token or optional local fallback. Also check sidecar/internal secret mismatch, wrong service audience, or a token used on a non-`/internal/v1/tmdb` route. |
 | Calls fail with `upstream_unavailable` / `source_disabled` / rate limited | `tmdb.api` not enabled/available, TMDB offline, or HTTP 429 (the `retry_after_seconds` is surfaced but not retried automatically). |
 | Sidecar starts but no TMDB request is made | Expected when any license layer is off; verify the deployment license before assuming a bug. |
 

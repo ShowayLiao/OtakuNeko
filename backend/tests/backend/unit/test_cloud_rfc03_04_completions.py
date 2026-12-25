@@ -117,6 +117,7 @@ def _make_trial_service(tmp_path: Path) -> tuple[TrialService, SqliteDatabase, s
 
 def _sample_request(call_id: str) -> ModelRequest:
     from harness_core.contracts.context import ContextMessage, SourceKind, SourceRef, TrustLabel
+    from harness_core.contracts.tools import ToolDefinitionProjection
 
     return ModelRequest(
         run_id="run-stream-1",
@@ -128,6 +129,15 @@ def _sample_request(call_id: str) -> ModelRequest:
                 content="hello world",
                 trust=TrustLabel.AUTHORIZED_DATA,
                 source=SourceRef(kind=SourceKind.USER_INPUT, ref_id="u1"),
+            ),
+        ),
+        tool_definitions=(
+            ToolDefinitionProjection(
+                capability_id="otakuneko.media",
+                capability_version="1.0.0",
+                action_id="search_library",
+                description="Search library items",
+                input_schema={"type": "object", "properties": {"query": {"type": "string"}}},
             ),
         ),
         output_reserve_tokens=1024,
@@ -284,16 +294,18 @@ def test_trial_disconnect_watcher_grace_and_reconnect() -> None:
 
 def test_run_concurrency_guard_reconciles_only_target_user() -> None:
     guard = RunConcurrencyGuard(max_per_user=2, max_global=4)
-    lease_a = guard.acquire("user-a")
-    lease_b = guard.acquire("user-b")
+    lease_a = guard.acquire(tenant_id="tenant-1", owner_ref="user-a")
+    lease_b = guard.acquire(tenant_id="tenant-1", owner_ref="user-b")
     guard.bind_run("run-a", lease_a)
     guard.bind_run("run-b", lease_b)
     assert guard.active_count == 2
     # Reconciling user-a with empty active set must NOT drop user-b's lease.
-    released = guard.reconcile_user_runs("user-a", set())
+    released = guard.reconcile_owner_runs(
+        tenant_id="tenant-1", owner_ref="user-a", active_run_ids=set()
+    )
     assert released == 1
-    assert guard.active_for_user("user-a") == 0
-    assert guard.active_for_user("user-b") == 1
+    assert guard.active_for_owner(tenant_id="tenant-1", owner_ref="user-a") == 0
+    assert guard.active_for_owner(tenant_id="tenant-1", owner_ref="user-b") == 1
 
 
 def test_managed_trial_estimate_tokens_serializes_tool_definitions_and_calls(

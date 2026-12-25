@@ -50,7 +50,7 @@ export function SettingsPageHeader({ icon: Icon, title, ...props }: SettingsPage
             aria-hidden="true"
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border"
             style={{
-              color: "var(--ds-accent)",
+              color: "var(--ds-accent-text)",
               background: "var(--ds-accent-bg)",
               borderColor: "var(--ds-accent-border)",
             }}

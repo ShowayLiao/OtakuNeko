@@ -624,6 +624,10 @@ class TranscriptStore(Protocol):
         self, session_id: str, *, tenant_id: str, principal_id: str
     ) -> SessionReadState: ...
 
+    def read_states(
+        self, session_ids: tuple[str, ...], *, tenant_id: str, principal_id: str
+    ) -> dict[str, SessionReadState]: ...
+
     def mark_read(
         self,
         session_id: str,
@@ -826,6 +830,12 @@ class InMemoryTranscript:
         """Return the latest committed activity for rolling retention policy."""
 
         return self._last_activity_at.get(session_id)
+
+    def last_activities(self, session_ids: tuple[str, ...]) -> dict[str, str | None]:
+        return {
+            session_id: self._last_activity_at.get(session_id)
+            for session_id in dict.fromkeys(session_ids)
+        }
 
     def session_ids(self) -> tuple[str, ...]:
         return tuple(self._owners)
@@ -1203,6 +1213,36 @@ class InMemoryTranscript:
             entry for entry in entries if not self._entry_is_invalidated(session_id, entry)
         )
 
+    def snapshot_page(
+        self, session_id: str, *, offset: int = 0, limit: int = 20
+    ) -> tuple[tuple[TranscriptEntry, ...], bool]:
+        if offset < 0 or limit < 1:
+            raise ValueError("offset must be non-negative and limit must be positive")
+        visible = [
+            entry
+            for entry in self.snapshot(session_id)
+            if entry.role.value in {"user", "assistant"}
+        ]
+        page = tuple(visible[offset : offset + limit])
+        return page, offset + limit < len(visible)
+
+    def user_run_ids(self, session_id: str, run_ids: tuple[str, ...]) -> frozenset[str]:
+        wanted = set(run_ids)
+        if not wanted:
+            return frozenset()
+        return frozenset(
+            entry.run_id
+            for entry in self.snapshot(session_id)
+            if entry.role is MessageRole.USER and entry.run_id in wanted
+        )
+
+    def assistant_run_ids(self, session_id: str) -> frozenset[str]:
+        return frozenset(
+            entry.run_id
+            for entry in self.snapshot(session_id)
+            if entry.entry_id == f"{entry.run_id}:assistant"
+        )
+
     def entries_for_run(self, session_id: str, run_id: str) -> tuple[TranscriptEntry, ...]:
         if session_id not in self._owners:
             raise KeyError(f"unknown session {session_id!r}")
@@ -1229,6 +1269,14 @@ class InMemoryTranscript:
             unread_run_id=newest.run_id if newest is not None else None,
             updated_at=updated_at,
         )
+
+    def read_states(
+        self, session_ids: tuple[str, ...], *, tenant_id: str, principal_id: str
+    ) -> dict[str, SessionReadState]:
+        return {
+            session_id: self.read_state(session_id, tenant_id=tenant_id, principal_id=principal_id)
+            for session_id in dict.fromkeys(session_ids)
+        }
 
     def mark_read(
         self,

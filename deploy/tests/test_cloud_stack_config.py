@@ -649,7 +649,7 @@ def test_preview_port_override_updates_listeners_and_origin(
 
 
 def _locations(template: str) -> dict[tuple[str, str], str]:
-    pattern = re.compile(r"location\s+((?:=|~)\s+)?(\S+)\s*\{([^}]*)\}", re.DOTALL)
+    pattern = re.compile(r"location\s+((?:=|~|\^~)\s+)?(\S+)\s*\{([^}]*)\}", re.DOTALL)
     return {
         ((match.group(1) or "").strip(), match.group(2)): match.group(3)
         for match in pattern.finditer(template)
@@ -746,6 +746,27 @@ def test_nginx_overwrites_trusted_headers_and_clears_forwarding_headers() -> Non
     assert "$proxy_add_x_forwarded_for" not in combined
     assert "$http_x_forwarded" not in combined
     assert "$http_x_real_ip" not in combined
+
+
+def test_nginx_gzip_and_hashed_static_cache_preserve_sse_and_trust_boundaries() -> None:
+    template = _read(NGINX_TEMPLATE)
+    locations = _locations(template)
+    static = locations[("^~", "/_next/static/")]
+    assert "proxy_pass $otakuneko_frontend;" in static
+    assert 'add_header Cache-Control "public, max-age=31536000, immutable";' in static
+    assert "otakuneko_backend" not in static
+    for cleared in ("X-Otakuneko-Proxy-Secret", "X-Otakuneko-Client-Ip", "X-Otakuneko-Frontend-Proxy-Secret", "Forwarded"):
+        assert re.search(r'proxy_set_header\s+' + re.escape(cleared) + r'\s+"";', static), cleared
+    assert "proxy_cache " not in template or "proxy_cache off;" in template
+    assert "gzip on;" in template
+    for content_type in ("application/json", "text/css", "application/javascript", "image/svg+xml"):
+        assert content_type in template
+    # The long-lived SSE snippet explicitly opts out of the server-level gzip.
+    assert "gzip off;" in _read(NGINX_SSE)
+    # Logout/cookie scope: the immutable location is only a GET/HEAD static tree,
+    # never an /api path and never the Next.js HTML/RSC shell.
+    assert "/_next/static/" in template and "immutable" in static
+    assert "_next/static" not in locations[("", "/")]
 
 
 def test_nginx_sse_locations_disable_buffering_and_cache() -> None:

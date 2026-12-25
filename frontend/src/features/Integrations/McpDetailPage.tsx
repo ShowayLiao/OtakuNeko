@@ -23,6 +23,8 @@ import { McpConnectionSettingsSection } from "./McpConnectionSettingsSection";
 import { FirstPartySourceDependencies } from "./McpDependencySection";
 import { McpResourceSection } from "./McpResourceSection";
 import { McpToolsSection } from "./McpToolsSection";
+import { PersonalBangumiAccount } from "./PersonalBangumiAccount";
+import { PersonalTmdb } from "./PersonalTmdb";
 import { MCP_SERVER_ORIGIN_LABELS, MCP_SERVER_STATUS_LABELS } from "./data";
 import { useMcpDirectory } from "./useMcpDirectory";
 
@@ -158,8 +160,9 @@ export function McpDetailPage({ serverId }: McpDetailPageProps) {
               aria-hidden="true"
               className="flex h-9 w-9 items-center justify-center rounded-xl"
               style={{
-                background: token.colorPrimaryBg,
-                color: token.colorPrimary,
+                background: "var(--surface-hover)",
+                border: "1px solid var(--border-subtle)",
+                color: token.colorTextSecondary,
               }}
             >
               <ServerIcon server={server} size={20} />
@@ -211,6 +214,9 @@ export function McpDetailPage({ serverId }: McpDetailPageProps) {
           页面扩展无效，已回退通用页面。
         </p>
       ) : null}
+
+      {server.server_id === "otakuneko-tmdb" ? <PersonalTmdb /> : null}
+      {server.server_id === "otakuneko-bangumi" ? <PersonalBangumiAccount /> : null}
 
       {isFirstPartyMcpServerId(server.server_id) &&
       server.server_id !== "otakuneko-media" ? (

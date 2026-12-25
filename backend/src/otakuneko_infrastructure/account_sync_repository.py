@@ -358,6 +358,28 @@ class AccountSyncRepository:
         )
         return _binding(row)
 
+    def lock_account_scope(self, tenant_id: str, owner_id: str, provider: str) -> None:
+        """Serialize connect/disconnect state changes for one account owner/provider.
+
+        PostgreSQL uses a transaction-scoped advisory lock so concurrent
+        requests across connections cannot both create an active binding or
+        revoke a binding that a newer request just reauthorized. SQLite uses an
+        immediate write transaction for the same short local-only critical
+        section. Neither lock is ever held across an upstream network call.
+        """
+
+        owner = str(self._id(owner_id))
+        if self.executor.dialect == "postgresql":
+            scope = f"account-sync:{tenant_id}:{owner}:{provider}"
+            self.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+                (scope,),
+            )
+            return
+        connection = self.executor.connection
+        if not connection.in_transaction:
+            connection.execute("BEGIN IMMEDIATE")
+
     def reconnect_binding(
         self,
         binding_id: str,

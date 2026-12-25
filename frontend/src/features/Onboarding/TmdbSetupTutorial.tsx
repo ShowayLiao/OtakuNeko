@@ -137,7 +137,7 @@ export function BangumiSetupTutorial({
           </li>
           <li>
             <strong>手动预览并合并收藏</strong>：连接成功后，在下方「个人收藏同步」中先拉取预览、
-            确认条目再合并进来。全程不会向 Bangumi 回写，也不会改变你当前的 OtakuNeko 登录状态。
+            确认条目再合并进来。全程不会向 Bangumi 回写，也不会改变你当前的 NekoMeow 登录状态。
           </li>
         </ol>
       )}

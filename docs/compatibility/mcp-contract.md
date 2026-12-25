@@ -347,8 +347,15 @@ layer is open:
   for any TMDB use.
 - `OTAKUNEKO_TMDB_AGENT_ALLOWED=true` — Agent use; default `false`; setting it
   without read access is rejected at backend startup.
-- `tmdb.api` source enabled with a configured credential (Web settings token or
-  `OTAKUNEKO_TMDB_READ_ACCESS_TOKEN`).
+- a usable credential for the calling context:
+  - local `local_single_user`: `tmdb.api` enabled with its encrypted Web-settings
+    token or the optional `OTAKUNEKO_TMDB_READ_ACCESS_TOKEN` fallback;
+  - Cloud `server_multi_user`: the account's own personal TMDB BYOK credential
+    (saved in the `otakuneko-tmdb` tool). The deployment-level token and the
+    local-owner `tmdb.api` record are not used in Cloud.
+
+  Owner-confirmed 2026-12-24: Cloud is personal-BYOK-only; no shared deployment
+  fallback. The deployment-level variable is local-only.
 - per-owner `agent_mcp_services["otakuneko-tmdb"]=true` (default `false`; a
   missing stored key fails closed instead of inheriting `True`).
 - `OTAKUNEKO_MCP_TMDB_URL` + `OTAKUNEKO_MCP_INTERNAL_SECRET` in the backend, and

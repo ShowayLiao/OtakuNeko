@@ -188,8 +188,8 @@ export default function CollectionHeader({
             className="ch-title"
             title={totalCount === undefined ? '我的收藏' : `我的收藏 · 共 ${totalCount} 部作品`}
           >
-            <Bookmark size={20} style={{ color: token.colorPrimary }} />
-            <span style={{ color: token.colorPrimary }}>我的收藏</span>
+            <Bookmark size={20} style={{ color: token.colorPrimaryText }} />
+            <span style={{ color: token.colorPrimaryText }}>我的收藏</span>
           </div>
         }
         centerArea={

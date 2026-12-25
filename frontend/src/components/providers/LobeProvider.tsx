@@ -228,6 +228,12 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
     const root = document.documentElement;
     const vars: Record<string, string> = {
       ...accentTokens.cssVars,
+      // Contrast-safe accent FOREGROUND on neutral surfaces and on accent fills.
+      // Original --ant-color-primary stays untouched for decorative fills/borders.
+      '--accent-text': accentTokens.text,
+      '--accent-text-hover': accentTokens.textHover,
+      '--accent-text-active': accentTokens.textActive,
+      '--ant-color-primary-text': accentTokens.text,
       '--accent-foreground': accentTokens.foreground,
     };
     for (const [name, value] of Object.entries(vars)) {

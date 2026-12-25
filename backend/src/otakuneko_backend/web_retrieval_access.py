@@ -56,13 +56,13 @@ from otakuneko_backend.web_retrieval_settings import (
     WEB_RETRIEVAL_PAUSED_CODE,
     WEB_RETRIEVAL_UNCONFIGURED_CODE,
     WebRetrievalAuthorizer,
-    _principal_allowed,
     make_web_retrieval_authorizer,
     web_retrieval_api_key,
     web_retrieval_call_limit,
     web_retrieval_effective_limits,
     web_retrieval_owner_for_context,
     web_retrieval_owner_for_identity,
+    web_retrieval_principal_allowed,
     web_retrieval_settings_view,
     web_retrieval_snapshot,
     web_retrieval_unavailable_reason,
@@ -191,7 +191,7 @@ def make_web_retrieval_read_guard(
         ):
             raise PermissionError("web retrieval result read authorization was revoked")
         principal_id = context.principal_id or ""
-        if not _principal_allowed(config, principal_id):
+        if not web_retrieval_principal_allowed(config, principal_id):
             raise PermissionError("web retrieval result read is not authorized")
         reason = web_retrieval_unavailable_reason(
             config,
@@ -283,20 +283,22 @@ async def project_run_web_citations(
     """
 
     final = await journal.load_final_answer(run_id)
-    if final is None or "web-" not in final.content:
+    if final is None or _WEB_SOURCE_ID_TOKEN.search(final.content) is None:
         return WebCitationProjection()
     events = await journal.list_events(run_id)
     committed: list[WebCommittedSource] = []
     read_sources: set[str] = set()
-    for event in events:
-        if event.event_type != EventType.TOOL_INTENT.value:
-            continue
-        payload = event.payload
-        if payload.get("capability_id") != WEB_RETRIEVAL_CAPABILITY_ID:
-            continue
-        invocation_id = payload.get("invocation_id")
-        if not isinstance(invocation_id, str) or not invocation_id:
-            continue
+    invocation_ids = tuple(
+        dict.fromkeys(
+            event.payload["invocation_id"]
+            for event in events
+            if event.event_type == EventType.TOOL_INTENT.value
+            and event.payload.get("capability_id") == WEB_RETRIEVAL_CAPABILITY_ID
+            and isinstance(event.payload.get("invocation_id"), str)
+            and event.payload["invocation_id"]
+        )
+    )
+    for invocation_id in invocation_ids:
         invocation = await journal.load_invocation(invocation_id)
         result = await journal.load_result(invocation_id)
         if (

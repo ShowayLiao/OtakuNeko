@@ -84,6 +84,29 @@ describe("useAuthStore", () => {
     }
   });
 
+  it("publishes the server-returned login user without an extra /me request", async () => {
+    seedAuthenticated();
+    const signedIn = {
+      user_id: "user-2",
+      tenant_id: "tenant-2",
+      display_name: "Returned by login",
+      status: "active",
+    };
+    const listener = vi.fn();
+    const remove = countIdentityEvents(listener);
+    try {
+      await useAuthStore.getState().refreshAfterSignIn(signedIn);
+      expect(mocks.me).not.toHaveBeenCalled();
+      const state = useAuthStore.getState();
+      expect(state.status).toBe("authenticated");
+      expect(state.user).toEqual(signedIn);
+      expect(state.identityEpoch).toBe(2);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      remove();
+    }
+  });
+
   it("announces exactly one identity change on sign-in", async () => {
     seedAuthenticated();
     mocks.me.mockResolvedValue(user);

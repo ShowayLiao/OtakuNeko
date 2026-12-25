@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, App, Button, Input, Popover, Segmented, Switch, theme } from "antd";
 import { CircleHelp, Copy, UserRound } from "lucide-react";
 
@@ -18,8 +18,9 @@ import {
 import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContextBanner";
 import { BangumiSetupTutorial } from "@/features/Onboarding/TmdbSetupTutorial";
 import { useOnboardingStore } from "@/features/Onboarding/useOnboardingStore";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
-import { ApiError } from "@/services/v2/http";
+import { ApiError, newIdempotencyKey } from "@/services/v2/http";
 import {
   providerService,
   type ProviderAuthMethod,
@@ -27,6 +28,7 @@ import {
   type ProviderConnectionTest,
   type ProviderView,
 } from "@/services/v2/providers";
+import { bangumiAccountService, type PersonalBangumiAccount } from "@/services/v2/bangumiAccount";
 import { BangumiCollectionSync } from "./BangumiCollectionSync";
 import { IntegrationsBackLink } from "./IntegrationsBackLink";
 import {
@@ -41,6 +43,48 @@ import {
 } from "./dataSourceData";
 
 /** 账户能力状态的语义色：未实现永远不用成功色。 */
+const noopReload = () => undefined;
+const noopLocalProvider = () => undefined;
+const noopPersonalAccount = () => undefined;
+
+interface PendingConnectIntent {
+  key: string;
+  /** Transient in-memory comparison only; never persisted or logged. */
+  credential: string;
+  baselineConnected: boolean;
+  baselineBindingId: string | null;
+  baselineIdentity: string;
+}
+
+interface PendingDisconnectIntent {
+  key: string;
+  baselineBindingId: string | null;
+}
+
+function identityFingerprint(identity: ProviderAuthView["identity"]): string {
+  if (!identity) return "";
+  return [
+    identity.external_account_id ?? "",
+    identity.username ?? "",
+    identity.display_name ?? "",
+  ].join("\u0000");
+}
+
+/**
+ * Only outcomes that may have reached the server keep the pending operation
+ * key. Definite validation/conflict responses are a completed failed intent.
+ */
+function isAmbiguousWriteError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  if (error.status >= 500 || error.status === 408 || error.status === 425 || error.status === 429) {
+    return true;
+  }
+  return (
+    error.status === 409 &&
+    (error.code === "request_in_progress" || error.code === "idempotency_in_progress")
+  );
+}
+
 function capabilityTone(
   token: ReturnType<typeof theme.useToken>["token"],
   state: string,
@@ -202,15 +246,29 @@ export function BangumiAccountSourceDetail({
   provider,
   onProviderChange,
   onReload,
+  personalAccount,
+  onPersonalAccountChange,
+  embedded = false,
 }: {
-  provider: ProviderView;
-  onProviderChange: (provider: ProviderView) => void;
-  onReload: () => void;
+  provider?: ProviderView;
+  onProviderChange?: (provider: ProviderView) => void;
+  onReload?: () => void;
+  personalAccount?: PersonalBangumiAccount;
+  onPersonalAccountChange?: (account: PersonalBangumiAccount) => void;
+  embedded?: boolean;
 }) {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
   const activeSubflow = useOnboardingStore((s) => s.activeSubflow);
-  const auth = provider.auth;
+  const auth = embedded ? personalAccount?.auth : provider?.auth;
+  const sourceEnabled = embedded
+    ? Boolean(personalAccount?.source_enabled)
+    : Boolean(provider?.enabled);
+  const providerId = embedded ? "bangumi.account" : (provider?.id ?? "bangumi.account");
+  const providerName = embedded ? "Bangumi 账户配置" : (provider?.name ?? "Bangumi");
+  const reload = onReload ?? noopReload;
+  const updateLocalProvider = onProviderChange ?? noopLocalProvider;
+  const updatePersonalAccount = onPersonalAccountChange ?? noopPersonalAccount;
   const status = auth?.status ?? "disconnected";
   const connected = status === "connected";
   const needsReauth = status === "expired" || status === "invalid";
@@ -228,7 +286,40 @@ export function BangumiAccountSourceDetail({
   const [actionError, setActionError] = useState<string | null>(null);
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [test, setTest] = useState<ProviderConnectionTest | null>(
-    provider.last_test ?? null,
+    embedded ? (personalAccount?.last_test ?? null) : (provider?.last_test ?? null),
+  );
+  const identityEpoch = useAuthStore((state) => state.identityEpoch);
+  const pendingConnectRef = useRef<PendingConnectIntent | null>(null);
+  const pendingDisconnectRef = useRef<PendingDisconnectIntent | null>(null);
+  const mutationSeqRef = useRef(0);
+  const connectSeqRef = useRef(0);
+  const disconnectSeqRef = useRef(0);
+  const checkSeqRef = useRef(0);
+
+  useEffect(() => {
+    // Refs live only on this mounted account panel. A new login/logout epoch
+    // invalidates every unresolved write and any response still in flight.
+    mutationSeqRef.current += 1;
+    connectSeqRef.current += 1;
+    disconnectSeqRef.current += 1;
+    checkSeqRef.current += 1;
+    pendingConnectRef.current = null;
+    pendingDisconnectRef.current = null;
+    setAccessToken("");
+    setTokenError(null);
+    setActionError(null);
+  }, [identityEpoch]);
+
+  useEffect(
+    () => () => {
+      mutationSeqRef.current += 1;
+      connectSeqRef.current += 1;
+      disconnectSeqRef.current += 1;
+      checkSeqRef.current += 1;
+      pendingConnectRef.current = null;
+      pendingDisconnectRef.current = null;
+    },
+    [],
   );
 
   const oauthAvailable = auth?.oauth_available ?? false;
@@ -238,7 +329,9 @@ export function BangumiAccountSourceDetail({
     setAuthorizing(true);
     setActionError(null);
     try {
-      const result = await providerService.startAuthorization(provider.id);
+      const result = embedded
+        ? await bangumiAccountService.startAuthorization()
+        : await providerService.startAuthorization(providerId);
       window.location.assign(result.authorize_url);
     } catch (caught) {
       setActionError(
@@ -249,45 +342,215 @@ export function BangumiAccountSourceDetail({
     } finally {
       setAuthorizing(false);
     }
-  }, [oauthHint, provider.id]);
+  }, [embedded, oauthHint, providerId]);
 
   const authenticate = useCallback(async () => {
     const credential = accessToken.trim();
     if (!credential) return;
+    const connectRequestId = ++connectSeqRef.current;
+    let requestId: number | null = null;
     setAuthenticating(true);
     setTokenError(null);
     try {
-      const updated = await providerService.authenticate(
-        provider.id,
-        credential,
-        provider.revision,
-      );
-      setAccessToken("");
-      onProviderChange(updated);
+      if (embedded) {
+        requestId = ++mutationSeqRef.current;
+        let pending = pendingConnectRef.current;
+        if (pending && pending.credential !== credential) {
+          pending = null;
+          pendingConnectRef.current = null;
+        }
+        let key: string;
+        if (pending) {
+          // The previous attempt's outcome is unknown. Check the authoritative
+          // binding first; never blindly send a fresh write under a new key.
+          let current: PersonalBangumiAccount;
+          try {
+            current = await bangumiAccountService.get();
+          } catch {
+            if (requestId === mutationSeqRef.current) {
+              setTokenError("无法核对当前绑定状态，请稍后重试。");
+            }
+            return;
+          }
+          if (requestId !== mutationSeqRef.current) return;
+          const confirmed =
+            current.auth.status === "connected" &&
+            (!pending.baselineConnected ||
+              current.auth.binding_id !== pending.baselineBindingId ||
+              identityFingerprint(current.auth.identity) !== pending.baselineIdentity);
+          if (confirmed) {
+            pendingConnectRef.current = null;
+            setAccessToken("");
+            setTest(current.last_test);
+            updatePersonalAccount(current);
+            setAuthFlowOpen(false);
+            message.success("Bangumi 账户已连接。");
+            return;
+          }
+          key = pending.key;
+        } else {
+          const baseline = personalAccount?.auth ?? provider?.auth;
+          key = newIdempotencyKey();
+          pendingConnectRef.current = {
+            key,
+            credential,
+            baselineConnected: baseline?.status === "connected",
+            baselineBindingId: baseline?.binding_id ?? null,
+            baselineIdentity: identityFingerprint(baseline?.identity ?? null),
+          };
+        }
+        let updated: PersonalBangumiAccount;
+        try {
+          updated = await bangumiAccountService.connect(credential, { idempotencyKey: key });
+        } catch (caught) {
+          if (
+            !isAmbiguousWriteError(caught) &&
+            pendingConnectRef.current?.key === key
+          ) {
+            pendingConnectRef.current = null;
+          }
+          throw caught;
+        }
+        if (pendingConnectRef.current?.key === key) pendingConnectRef.current = null;
+        if (requestId === mutationSeqRef.current) {
+          setAccessToken("");
+          setTest(updated.last_test);
+          updatePersonalAccount(updated);
+          if (updated.auth.status === "connected") {
+            setAuthFlowOpen(false);
+            message.success("Bangumi 账户已连接。");
+          } else {
+            setTokenError("当前账户尚未连接，请确认绑定状态后重试。");
+          }
+        } else {
+          reload();
+        }
+        return;
+      } else if (provider) {
+        const updated = await providerService.authenticate(
+          provider.id,
+          credential,
+          provider.revision,
+        );
+        setAccessToken("");
+        updateLocalProvider(updated);
+      }
       setAuthFlowOpen(false);
       message.success("Bangumi 账户已连接。");
     } catch (caught) {
-      setTokenError(authenticateErrorMessage(caught));
+      if (requestId === null || requestId === mutationSeqRef.current) {
+        setTokenError(authenticateErrorMessage(caught));
+      }
     } finally {
-      setAuthenticating(false);
+      if (connectRequestId === connectSeqRef.current) setAuthenticating(false);
     }
-  }, [accessToken, message, onProviderChange, provider.id, provider.revision]);
+  }, [
+    accessToken,
+    embedded,
+    message,
+    personalAccount,
+    provider,
+    reload,
+    updateLocalProvider,
+    updatePersonalAccount,
+  ]);
 
   const disconnect = useCallback(async () => {
+    const disconnectRequestId = ++disconnectSeqRef.current;
+    let requestId: number | null = null;
     setDisconnecting(true);
     setActionError(null);
     try {
-      const updated = await providerService.disconnect(provider.id);
-      onProviderChange(updated);
+      if (embedded) {
+        requestId = ++mutationSeqRef.current;
+        let pending = pendingDisconnectRef.current;
+        if (!pending) {
+          const baseline = personalAccount?.auth ?? provider?.auth;
+          pending = {
+            key: newIdempotencyKey(),
+            baselineBindingId: baseline?.binding_id ?? null,
+          };
+          pendingDisconnectRef.current = pending;
+        } else {
+          // Never replay a stale disconnect against a binding that replaced
+          // the one this intent originally targeted.
+          let current: PersonalBangumiAccount;
+          try {
+            current = await bangumiAccountService.get();
+          } catch {
+            if (requestId === mutationSeqRef.current) {
+              setActionError("无法核对当前账户状态，请稍后重试。");
+            }
+            return;
+          }
+          if (requestId !== mutationSeqRef.current) return;
+          if (current.auth.status === "disconnected") {
+            pendingDisconnectRef.current = null;
+            setTest(current.last_test);
+            updatePersonalAccount(current);
+            setAuthFlowOpen(true);
+            message.success("已解除 Bangumi 账户连接。");
+            return;
+          }
+          if (current.auth.binding_id !== pending.baselineBindingId) {
+            pendingDisconnectRef.current = null;
+            setTest(current.last_test);
+            updatePersonalAccount(current);
+            setActionError("账户绑定已变更，当前连接未被解除。请确认后重新操作。");
+            return;
+          }
+        }
+        let updated: PersonalBangumiAccount;
+        try {
+          updated = await bangumiAccountService.disconnect({ idempotencyKey: pending.key });
+        } catch (caught) {
+          if (
+            !isAmbiguousWriteError(caught) &&
+            pendingDisconnectRef.current?.key === pending.key
+          ) {
+            pendingDisconnectRef.current = null;
+          }
+          throw caught;
+        }
+        if (pendingDisconnectRef.current?.key === pending.key) {
+          pendingDisconnectRef.current = null;
+        }
+        if (requestId === mutationSeqRef.current) {
+          setTest(updated.last_test);
+          updatePersonalAccount(updated);
+          if (updated.auth.status === "disconnected") {
+            setAuthFlowOpen(true);
+            message.success("已解除 Bangumi 账户连接。");
+          } else {
+            setActionError("账户当前仍处于连接状态，请确认后重新操作。");
+          }
+        } else {
+          reload();
+        }
+        return;
+      } else if (provider) {
+        const updated = await providerService.disconnect(provider.id);
+        updateLocalProvider(updated);
+      }
       setAuthFlowOpen(true);
       message.success("已解除 Bangumi 账户连接。");
     } catch (caught) {
-      setActionError(providerErrorMessage(caught));
-      onReload();
+      if (requestId === null || requestId === mutationSeqRef.current) {
+        setActionError(providerErrorMessage(caught));
+        if (!embedded) reload();
+      }
     } finally {
-      setDisconnecting(false);
+      if (disconnectRequestId === disconnectSeqRef.current) setDisconnecting(false);
     }
-  }, [message, onProviderChange, onReload, provider.id]);
+  }, [
+    embedded,
+    message,
+    personalAccount,
+    provider,
+    reload,
+    updateLocalProvider,
+    updatePersonalAccount,
+  ]);
 
   const confirmDisconnect = useCallback(() => {
     modal.confirm({
@@ -301,41 +564,60 @@ export function BangumiAccountSourceDetail({
   }, [disconnect, modal]);
 
   const runConnectionCheck = useCallback(async () => {
+    const checkRequestId = ++checkSeqRef.current;
+    let requestId: number | null = null;
     setChecking(true);
     setActionError(null);
     try {
-      const result = await providerService.testConnection(provider.id);
-      setTest(result);
-      if (result.state === "success") message.success("连接正常。");
-      else message.error(connectionTestText(result));
-      onReload();
+      if (embedded) {
+        requestId = ++mutationSeqRef.current;
+        const updated = await bangumiAccountService.test();
+        if (requestId === mutationSeqRef.current) {
+          setTest(updated.last_test);
+          updatePersonalAccount(updated);
+          if (updated.last_test.state === "success") message.success("连接正常。");
+          else message.error(connectionTestText(updated.last_test));
+        } else {
+          reload();
+        }
+      } else if (provider) {
+        const result = await providerService.testConnection(provider.id);
+        setTest(result);
+        if (result.state === "success") message.success("连接正常。");
+        else message.error(connectionTestText(result));
+        reload();
+      }
     } catch (caught) {
-      setActionError(providerErrorMessage(caught));
+      if (requestId === null || requestId === mutationSeqRef.current) {
+        setActionError(providerErrorMessage(caught));
+      }
     } finally {
-      setChecking(false);
+      if (checkRequestId === checkSeqRef.current) setChecking(false);
     }
-  }, [message, onReload, provider.id]);
+  }, [embedded, message, provider, reload, updatePersonalAccount]);
 
   const setSourceEnabled = useCallback(async (enabled: boolean) => {
     setSourceBusy(true);
     setActionError(null);
     try {
+      if (!provider || embedded) return;
       const updated = await providerService.setEnabled(
         provider.id,
         enabled,
         provider.revision,
       );
-      onProviderChange(updated);
+      updateLocalProvider(updated);
       message.success(enabled ? "账户数据源已启用。" : "账户数据源已停用。绑定和快照已保留。");
     } catch (caught) {
       setActionError(providerErrorMessage(caught));
-      onReload();
+      reload();
     } finally {
       setSourceBusy(false);
     }
-  }, [message, onProviderChange, onReload, provider.id, provider.revision]);
+  }, [embedded, message, provider, reload, updateLocalProvider]);
 
-  const currentTest = test ?? provider.last_test ?? null;
+  const currentTest =
+    test ?? (embedded ? personalAccount?.last_test : provider?.last_test) ?? null;
   const capabilities = auth?.capabilities ?? [];
 
   const authMethodPicker = (
@@ -393,7 +675,15 @@ export function BangumiAccountSourceDetail({
             value={accessToken}
             data-testid="data-source-account-token-input"
             onChange={(event) => {
-              setAccessToken(event.target.value);
+              const next = event.target.value;
+              if (
+                pendingConnectRef.current &&
+                pendingConnectRef.current.credential !== next.trim()
+              ) {
+                // An edited credential is a new user intent and needs a new key.
+                pendingConnectRef.current = null;
+              }
+              setAccessToken(next);
               setTokenError(null);
             }}
           />
@@ -430,38 +720,37 @@ export function BangumiAccountSourceDetail({
     </div>
   );
 
-  return (
-    <ConsoleScrollPage width="standard">
-      <IntegrationsBackLink
-        href={DATA_SOURCES_PATH}
-        label="数据源"
-        testId="data-source-back-link"
-      />
+  const content = (
+    <>
       <OnboardingContextBanner slot="bangumi-account" />
-      <ConsolePageHeader
-        title={provider.name}
-        subtitle="连接账户，管理个人收藏及观看进度。"
-      />
+      {!embedded ? (
+        <ConsolePageHeader
+          title={providerName}
+          subtitle="连接账户，管理个人收藏及观看进度。"
+        />
+      ) : null}
 
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col gap-3">
-          <ConsoleSectionHeader title="账户数据源" />
-          <div className="flex flex-wrap items-center gap-3">
-            <Switch
-              checked={provider.enabled}
-              loading={sourceBusy}
-              disabled={sourceBusy}
-              data-testid="data-source-account-enabled"
-              onChange={(enabled) => void setSourceEnabled(enabled)}
-            />
-            <span className="text-sm" style={{ color: "var(--text-primary)" }}>
-              {provider.enabled ? "已启用远程账户读取" : "已停用远程账户读取"}
-            </span>
-            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              停用会阻止新的拉取和后续分页，但保留账户绑定与已保存快照。
-            </span>
-          </div>
-        </section>
+        {!embedded ? (
+          <section className="flex flex-col gap-3">
+            <ConsoleSectionHeader title="账户数据源" />
+            <div className="flex flex-wrap items-center gap-3">
+              <Switch
+                checked={sourceEnabled}
+                loading={sourceBusy}
+                disabled={sourceBusy}
+                data-testid="data-source-account-enabled"
+                onChange={(enabled) => void setSourceEnabled(enabled)}
+              />
+              <span className="text-sm" style={{ color: "var(--text-primary)" }}>
+                {sourceEnabled ? "已启用远程账户读取" : "已停用远程账户读取"}
+              </span>
+              <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                停用会阻止新的拉取和后续分页，但保留账户绑定与已保存快照。
+              </span>
+            </div>
+          </section>
+        ) : null}
 
         <section className="flex flex-col gap-3">
           <ConsoleSectionHeader title="账户连接" />
@@ -702,12 +991,39 @@ export function BangumiAccountSourceDetail({
             >
               <BangumiCollectionSync
                 bindingId={auth.binding_id}
-                sourceEnabled={provider.enabled}
+                sourceEnabled={sourceEnabled}
               />
             </AdvancedSettingsDisclosure>
           </section>
         ) : null}
       </div>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <section
+        className="mb-6 flex flex-col gap-3"
+        aria-label="Bangumi 账户配置"
+        data-testid="personal-bangumi-account"
+      >
+        <ConsoleSectionHeader
+          title="账户配置"
+          meta="仅当前账号；凭据加密保存，不回显"
+        />
+        {content}
+      </section>
+    );
+  }
+
+  return (
+    <ConsoleScrollPage width="standard">
+      <IntegrationsBackLink
+        href={DATA_SOURCES_PATH}
+        label="数据源"
+        testId="data-source-back-link"
+      />
+      {content}
     </ConsoleScrollPage>
   );
 }

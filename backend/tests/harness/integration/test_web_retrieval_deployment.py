@@ -727,3 +727,59 @@ def test_route_responses_never_include_the_key_plaintext(tmp_path: Path) -> None
         for response in (saved, fetched):
             assert _ROUTE_API_KEY not in response.text
             assert "http" not in response.text.lower()
+
+
+def test_settings_view_reads_one_owner_snapshot_and_projects_one_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config, service = _service(tmp_path)
+    saved = service.configure(
+        _owner(),
+        action="save",
+        api_key=_API_KEY,
+        expected_revision=0,
+        parameters={"max_calls_per_run": 3, "max_fetch_urls_per_run": 2},
+    )
+    calls: list[Any] = []
+    original_state = service.state
+
+    def counted_state(owner: Any, *, refresh: bool = False) -> Any:
+        calls.append(owner)
+        return original_state(owner, refresh=refresh)
+
+    monkeypatch.setattr(service, "state", counted_state)
+    view = web_retrieval_settings_view(
+        config, principal_id="user-1", tenant_id="tenant-1", service=service
+    )
+    assert len(calls) == 1
+    assert calls[0] == _owner()
+    assert view["deployment"]["available"] is True
+    assert view["deployment"]["unavailable_reason"] is None
+    assert view["deployment"]["revision"] == saved.revision
+    assert view["deployment"]["max_calls_per_run"] == 3
+    assert view["deployment"]["max_fetch_urls_per_run"] == 2
+    assert view["deployment"]["parameters"]["max_calls_per_run"] == 3
+
+    # Pausing changes availability and limits from the same single read.
+    paused = service.configure(_owner(), action="pause", expected_revision=saved.revision)
+    calls.clear()
+    paused_view = web_retrieval_settings_view(
+        config, principal_id="user-1", tenant_id="tenant-1", service=service
+    )
+    assert len(calls) == 1
+    assert paused_view["deployment"]["revision"] == paused.revision
+    assert paused_view["deployment"]["unavailable_reason"] == "web_retrieval_paused"
+    assert paused_view["deployment"]["available"] is False
+    assert paused_view["deployment"]["max_calls_per_run"] == 3
+    assert paused_view["deployment"]["parameters"]["max_fetch_urls_per_run"] == 2
+
+    # Another account still gets its own empty snapshot with one read; no cache.
+    calls.clear()
+    other = web_retrieval_settings_view(
+        config, principal_id="user-2", tenant_id="tenant-1", service=service
+    )
+    assert len(calls) == 1
+    assert calls[0] != _owner()
+    assert other["deployment"]["owner_managed"] is True
+    assert other["deployment"]["configured"] is False
+    assert other["deployment"]["unavailable_reason"] == "web_retrieval_unconfigured"

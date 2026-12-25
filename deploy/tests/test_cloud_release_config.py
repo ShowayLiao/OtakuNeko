@@ -393,3 +393,45 @@ def test_cloud_scripts_respect_python_bin():
         script = (Path(__file__).parents[1] / "cloud" / name).read_text(encoding="utf-8")
         assert "python3 - " not in script
         assert '"$PYTHON_BIN" - ' in script
+
+
+def test_cloud_provider_proxy_is_explicit_optional_backend_only_setting():
+    compose = read(ROOT / "compose.cloud.yml")
+    assert "OTAKUNEKO_PROVIDER_PROXY: ${OTAKUNEKO_PROVIDER_PROXY:-}" in compose
+    assert "provider clients (TMDB/Bangumi)" in compose
+    backend_block = compose.split("x-backend-cloud-env:", 1)[1].split("x-mcp-sidecar-env:", 1)[0]
+    sidecar_block = compose.split("x-mcp-sidecar-env:", 1)[1].split("services:", 1)[0]
+    assert "OTAKUNEKO_PROVIDER_PROXY:" in backend_block
+    assert "OTAKUNEKO_PROVIDER_PROXY" not in sidecar_block
+    assert "HTTPS_PROXY:" not in compose and "HTTP_PROXY:" not in compose
+    env_example = read(ROOT / ".env.cloud.example")
+    assert "\nOTAKUNEKO_PROVIDER_PROXY=\n" in env_example
+    assert "never logged or forwarded to sidecars" in env_example
+    ps1 = (ROOT / "start_all.ps1").read_bytes().decode("utf-8-sig")
+    sh = read(ROOT / "start_all.sh")
+    assert "'OTAKUNEKO_PROVIDER_PROXY='" in ps1
+    assert "\nOTAKUNEKO_PROVIDER_PROXY=\n" in sh
+
+
+def test_cloud_tmdb_templates_are_personal_byok_only():
+    compose = read(ROOT / "compose.cloud.yml")
+    assert "Cloud server_multi_user IGNORES" in compose
+    assert "OTAKUNEKO_TMDB_READ_ACCESS_TOKEN: ${OTAKUNEKO_TMDB_READ_ACCESS_TOKEN:-}" in compose
+    env_example = read(ROOT / ".env.cloud.example")
+    active = [
+        line.strip()
+        for line in env_example.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert not any(line.startswith("OTAKUNEKO_TMDB_READ_ACCESS_TOKEN=") for line in active)
+    assert "Cloud TMDB credentials are per-account BYOK only" in env_example
+    ps1 = (ROOT / "start_all.ps1").read_bytes().decode("utf-8-sig")
+    sh = read(ROOT / "start_all.sh")
+    assert "'OTAKUNEKO_TMDB_READ_ACCESS_TOKEN='" not in ps1
+    assert "\nOTAKUNEKO_TMDB_READ_ACCESS_TOKEN=" not in sh
+    assert "部署级 OTAKUNEKO_TMDB_READ_ACCESS_TOKEN 在 server_multi_user 下不生效" in ps1
+    assert "OTAKUNEKO_TMDB_READ_ACCESS_TOKEN is ignored in server_multi_user" in sh
+    cloud_runbook = read(ROOT / "docs" / "runbooks" / "cloud-operations.md")
+    assert "Cloud TMDB 仅支持每账号个人 BYOK" in cloud_runbook
+    assert "启动日志仅按变量名告警" in cloud_runbook
+
