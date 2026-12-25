@@ -9,6 +9,7 @@ always derived from real state instead of being hard-coded.
 
 from __future__ import annotations
 
+import hmac
 import logging
 import uuid
 from collections.abc import Iterable, Mapping
@@ -103,6 +104,8 @@ _PROBE_ERROR_CODES = {
     "invalid_response": "invalid_response",
     "provider_unauthorized": "unauthorized",
     "unauthorized": "unauthorized",
+    "proxy_error": "proxy_error",
+    "not_found": "upstream_not_found",
 }
 
 _CAPABILITY_ALIASES = {
@@ -237,6 +240,105 @@ class ProviderManager:
                 "actions": self._online_actions(view, state=view_state),
             },
         }
+
+    # ------------------------------------------------------------------
+    # per-user account self-service (no catalog.manage permission)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _self_service_owner(context: ServiceRequestContext, provider_id: str) -> tuple[str, str]:
+        if provider_id != "bangumi":
+            raise ServiceError("not_found")
+        if (
+            context.principal_kind != "user"
+            or context.delegation_ref is not None
+            or context.authorization_subject_ref != context.principal_id
+            or not context.tenant_id
+            or not context.principal_id
+        ):
+            raise ServiceError("permission_denied")
+        return (context.tenant_id, context.principal_id)
+
+    def _personal_account_payload(
+        self, context: ServiceRequestContext, provider_id: str
+    ) -> dict[str, Any]:
+        owner = self._self_service_owner(context, provider_id)
+        view = self.get_provider(
+            f"{provider_id}.account", authorized=frozenset({provider_id}), owner=owner
+        )
+        auth = view.get("auth")
+        if not isinstance(auth, Mapping):
+            raise ServiceError("not_found")
+        return {
+            "provider": provider_id,
+            "source_id": str(view["source_id"]),
+            "source_enabled": bool(view.get("enabled")),
+            "oauth_available": bool(auth.get("oauth_available")),
+            "oauth_hint": auth.get("oauth_hint"),
+            "auth": dict(auth),
+            "last_test": dict(view.get("last_test") or {}),
+        }
+
+    def personal_account(
+        self, context: ServiceRequestContext, provider_id: str = "bangumi"
+    ) -> dict[str, Any]:
+        """Return only this direct user's own account binding projection."""
+        return self._personal_account_payload(context, provider_id)
+
+    async def connect_personal_account(
+        self,
+        context: ServiceRequestContext,
+        credential: str | None,
+        *,
+        provider_id: str = "bangumi",
+        request_key: str | None = None,
+    ) -> dict[str, Any]:
+        """Bind or re-authorize the caller's own Bangumi account with an Access Token.
+
+        HTTP callers pass the client's Idempotency-Key through so account_sync's
+        durable ledger can replay the same logical operation. The explicit
+        keyword remains optional for trusted direct callers that have no key.
+        """
+        self._self_service_owner(context, provider_id)
+        if self._accounts is None:
+            raise ServiceError("action_unavailable")
+        token = (credential or "").strip()
+        if not token or len(token) > _MAX_CREDENTIAL_LENGTH:
+            raise ServiceError("invalid_credential", message="访问令牌无效")
+        await self._accounts.connect_account(
+            context,
+            provider=provider_id,
+            request_key=request_key if request_key is not None else self._request_key(),
+            access_token=token,
+        )
+        return self._personal_account_payload(context, provider_id)
+
+    async def disconnect_personal_account(
+        self,
+        context: ServiceRequestContext,
+        *,
+        provider_id: str = "bangumi",
+        request_key: str | None = None,
+    ) -> dict[str, Any]:
+        self._self_service_owner(context, provider_id)
+        if self._accounts is None:
+            raise ServiceError("action_unavailable")
+        await self._accounts.disconnect_account(
+            context,
+            provider=provider_id,
+            request_key=request_key if request_key is not None else self._request_key(),
+        )
+        return self._personal_account_payload(context, provider_id)
+
+    async def test_personal_account_connection(
+        self, context: ServiceRequestContext, *, provider_id: str = "bangumi"
+    ) -> dict[str, Any]:
+        owner = self._self_service_owner(context, provider_id)
+        view = self.get_provider(
+            f"{provider_id}.account", authorized=frozenset({provider_id}), owner=owner
+        )
+        await self._test_account_connection(context, view, owner)
+        return self._personal_account_payload(context, provider_id)
 
     # ------------------------------------------------------------------
     # operations
@@ -555,6 +657,11 @@ class ProviderManager:
             await connector.verify_credential(access_token)
         except ProviderError as error:
             if error.kind == "unauthorized":
+                if not await self._tested_credential_is_current(context, provider_id, access_token):
+                    # A reauthorization or disconnect finished while this probe
+                    # was in flight. The old result (especially an unauthorized
+                    # one) must never expire or overwrite the newer binding.
+                    return untested(source_id).action_view()
                 await self._accounts.mark_reauth_required(context, provider=provider_id)
                 return self._record_test(
                     context,
@@ -563,6 +670,8 @@ class ProviderManager:
                     error_code="invalid_credential",
                     message=None,
                 )
+            if not await self._tested_credential_is_current(context, provider_id, access_token):
+                return untested(source_id).action_view()
             return self._record_test(
                 context,
                 source_id,
@@ -572,6 +681,8 @@ class ProviderManager:
             )
         except Exception:  # noqa: BLE001 - connectivity probe boundary
             LOGGER.debug("account source %s probe failed", source_id, exc_info=True)
+            if not await self._tested_credential_is_current(context, provider_id, access_token):
+                return untested(source_id).action_view()
             return self._record_test(
                 context,
                 source_id,
@@ -579,9 +690,31 @@ class ProviderManager:
                 error_code="unavailable",
                 message=None,
             )
+        if not await self._tested_credential_is_current(context, provider_id, access_token):
+            return untested(source_id).action_view()
         return self._record_test(
             context, source_id, state=CONNECTION_TEST_SUCCESS, error_code=None, message=None
         )
+
+    async def _tested_credential_is_current(
+        self,
+        context: ServiceRequestContext,
+        provider_id: str,
+        tested_access_token: str,
+    ) -> bool:
+        """Whether the tested credential still belongs to the current binding.
+
+        Comparing the transient tokens in memory avoids recording a late probe
+        result against a credential that replaced it. Neither token is stored,
+        logged, or returned by this check.
+        """
+
+        assert self._accounts is not None
+        try:
+            current = await self._accounts.access_token_for(context, provider=provider_id)
+        except Exception:  # noqa: BLE001 - stale-result guard must fail closed
+            return False
+        return current is not None and hmac.compare_digest(current, tested_access_token)
 
     def _record_test(
         self,

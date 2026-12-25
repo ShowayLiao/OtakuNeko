@@ -22,8 +22,15 @@ def _upstream_proxy() -> str | None:
     variables cannot rewrite the target. Hosts that reach the public API only
     through a local proxy (common on developer machines) still need egress, so
     the proxy address is read explicitly here instead of via ``trust_env``.
+
+    Deployment-scoped ``OTAKUNEKO_PROVIDER_PROXY`` takes precedence when present
+    in the environment. Setting it explicitly to an empty string disables proxy
+    fallback and forces direct egress (matching Cloud Compose and templates).
     """
 
+    if "OTAKUNEKO_PROVIDER_PROXY" in os.environ:
+        dedicated = os.environ["OTAKUNEKO_PROVIDER_PROXY"].strip()
+        return dedicated or None
     for name in (
         "HTTPS_PROXY",
         "https_proxy",
@@ -145,7 +152,7 @@ class JsonHttpClient:
         owns_client = client is None
         if client is None:
             client = create_provider_http_client()
-        failure: Literal["timeout", "unavailable"] | None = None
+        failure: Literal["timeout", "unavailable", "proxy_error"] | None = None
         response: httpx.Response | None = None
         try:
             response = await client.request(
@@ -159,6 +166,10 @@ class JsonHttpClient:
             )
         except httpx.TimeoutException:
             failure = "timeout"
+        except httpx.ProxyError:
+            # Only a confirmed proxy failure gets this code; DNS/TLS/connect
+            # failures remain in the honest generic unavailable bucket.
+            failure = "proxy_error"
         except httpx.HTTPError:
             failure = "unavailable"
         finally:
@@ -168,6 +179,8 @@ class JsonHttpClient:
             raise ProviderError(failure or "unavailable")
         if 300 <= response.status_code < 400:
             raise ProviderError("unavailable")
+        if response.status_code == 407:
+            raise ProviderError("proxy_error")
         if response.status_code == 429:
             retry_after = response.headers.get("Retry-After")
             try:
@@ -331,6 +344,15 @@ class BangumiReadonlyHttpClient(JsonHttpClient):
                 error_code="timeout",
             )
             raise ProviderError("timeout") from None
+        except httpx.ProxyError:
+            _log_access(
+                source_id=source_id,
+                operation=operation,
+                outcome="error",
+                started=started,
+                error_code="proxy_error",
+            )
+            raise ProviderError("proxy_error") from None
         except httpx.HTTPError:
             _log_access(
                 source_id=source_id,

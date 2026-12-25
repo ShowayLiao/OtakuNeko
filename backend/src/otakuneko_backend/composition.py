@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -361,6 +362,8 @@ def _archive_source_registrations(
     )
 
 
+_logger = logging.getLogger(__name__)
+
 tmdb_owner: ContextVar[str | None] = ContextVar("tmdb_owner", default=None)
 
 
@@ -374,6 +377,13 @@ def build_services(
     personal_source_authority: CurrentSourceAuthority | None = None,
     personal_transcript: TranscriptSearchPort | None = None,
 ) -> BackendServices:
+    if config.deployment_mode == "server_multi_user" and config.tmdb_read_access_token:
+        # Owner-confirmed contract: Cloud uses per-account BYOK TMDB credentials
+        # only. Warn by variable name; never log the value.
+        _logger.warning(
+            "OTAKUNEKO_TMDB_READ_ACCESS_TOKEN is ignored in server_multi_user mode; "
+            "each Cloud account must save its own TMDB credential in the tool."
+        )
     database: SqliteDatabase | PostgresDatabase
     if config.database_backend == "sqlite":
         if config.sqlite_path is None:
@@ -516,7 +526,13 @@ def build_services(
     )
 
     def _tmdb_token() -> str | None:
-        """Read the current TMDB token: encrypted settings store first, then deployment."""
+        """Resolve the token by deployment contract.
+
+        Cloud (server_multi_user): per-account encrypted BYOK only; the deployment
+        environment token and the local-owner tmdb.api record are never read.
+        Local (local_single_user): encrypted tmdb.api record first, then the
+        optional deployment fallback.
+        """
 
         if config.deployment_mode == "server_multi_user":
             owner = tmdb_owner.get()
