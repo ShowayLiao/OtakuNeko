@@ -235,11 +235,19 @@ describe("SettingsShell capability gating", () => {
     expect(screen.getByText("外观设置内容")).toBeTruthy();
     const navs = screen.getAllByRole("navigation", { name: "设置导航" });
     expect(navs.length).toBe(2);
-    for (const nav of navs) {
-      expect(within(nav).getByText("通用设置")).toBeTruthy();
-      expect(within(nav).getByText("AI 与个性化")).toBeTruthy();
-      expect(within(nav).getByText("数据与服务")).toBeTruthy();
+    const desktopNav = screen
+      .getByTestId("settings-nav-appearance")
+      .closest("nav")!;
+    for (const label of ["通用设置", "AI 与个性化", "数据与服务"]) {
+      expect(within(desktopNav).getByText(label)).toBeTruthy();
     }
+    // The mobile rail keeps destinations in one row and drops group headers.
+    const mobileNav = screen.getByTestId("settings-mobile-nav");
+    expect(mobileNav).toBe(navs.find((nav) => nav !== desktopNav));
+    for (const label of ["通用设置", "AI 与个性化", "数据与服务"]) {
+      expect(within(mobileNav).queryByText(label)).toBeNull();
+    }
+    expect(within(mobileNav).getByText("插件与 MCP")).toBeTruthy();
     expect(
       screen.getByTestId("settings-nav-appearance").getAttribute("href"),
     ).toBe("/console/appearance");
@@ -250,7 +258,7 @@ describe("SettingsShell capability gating", () => {
     expect(screen.queryByText("账户与同步")).toBeNull();
   });
 
-  it("keeps unavailable sections visible but not interactive", () => {
+  it("keeps unavailable sections visible on desktop but omits them from the compact mobile rail", () => {
     seedFeatureSnapshot(["data_sources"]);
     render(<SettingsShell>content</SettingsShell>);
 
@@ -260,9 +268,15 @@ describe("SettingsShell capability gating", () => {
       expect(section.getAttribute("aria-disabled")).toBe("true");
       expect(section.getAttribute("href")).toBeNull();
       expect(section.getAttribute("title")).toBe("暂未开放");
-      expect(screen.getByTestId(`settings-nav-mobile-${id}`).tagName).toBe(
-        "SPAN",
-      );
+      expect(screen.queryByTestId(`settings-nav-mobile-${id}`)).toBeNull();
+    }
+    const mobile = screen.getByTestId("settings-mobile-nav");
+    expect(mobile.className).toContain("overflow-x-auto");
+    expect(mobile.className).toContain("items-center");
+    expect(mobile.className).not.toContain("flex-col");
+    expect(mobile.className).not.toContain("flex-wrap");
+    for (const id of ["appearance", "genui", "models", "integrations", "data-sources"]) {
+      expect(screen.getByTestId(`settings-nav-mobile-${id}`).tagName).toBe("A");
     }
   });
 

@@ -2396,6 +2396,38 @@ class PostgresRunJournal(TaskQueryQueuePort):
             ).fetchall()
             return {str(r["run_id"]): _actor_from_row(r) for r in rows}
 
+    async def unfinished_run_owners_for_owner(
+        self,
+        *,
+        tenant_id: str,
+        owner_ref: str,
+    ) -> Mapping[str, CommandActor]:
+        return await self._run(
+            self._unfinished_run_owners_for_owner_sync,
+            tenant_id,
+            owner_ref,
+        )
+
+    def _unfinished_run_owners_for_owner_sync(
+        self,
+        tenant_id: str,
+        owner_ref: str,
+    ) -> Mapping[str, CommandActor]:
+        placeholders = ", ".join("%s" for _ in _TERMINAL_STATUS_VALUES)
+        with self._pool.transaction() as conn:
+            rows = conn.execute(
+                f"""SELECT o.run_id, o.tenant_id, o.principal_id, o.session_id,
+                           o.principal_kind, o.authorization_subject_ref, o.delegation_ref
+                    FROM {_S}.run_owners AS o
+                    JOIN {_S}.runs AS r ON r.run_id = o.run_id
+                    WHERE o.tenant_id = %s
+                      AND COALESCE(o.authorization_subject_ref, o.principal_id) = %s
+                      AND r.status NOT IN ({placeholders})
+                    ORDER BY r.updated_at ASC NULLS LAST, r.run_id ASC""",
+                (tenant_id, owner_ref, *_TERMINAL_STATUS_VALUES),
+            ).fetchall()
+            return {str(r["run_id"]): _actor_from_row(r) for r in rows}
+
     async def load_runs(self, run_ids: tuple[str, ...]) -> Mapping[str, RunState]:
         return await self._run(self._load_runs_sync, run_ids)
 
@@ -2422,6 +2454,22 @@ class PostgresRunJournal(TaskQueryQueuePort):
                 (run_id,),
             ).fetchone()
             return None if row is None else str(row["request_id"])
+
+    async def client_request_ids_for_runs(self, run_ids: tuple[str, ...]) -> Mapping[str, str]:
+        return await self._run(self._client_request_ids_for_runs_sync, run_ids)
+
+    def _client_request_ids_for_runs_sync(self, run_ids: tuple[str, ...]) -> Mapping[str, str]:
+        ids = tuple(dict.fromkeys(run_ids))
+        if not ids:
+            return {}
+        placeholders = ", ".join("%s" for _ in ids)
+        with self._pool.transaction() as conn:
+            rows = conn.execute(
+                f"""SELECT run_id, request_id FROM {_S}.run_admissions
+                    WHERE run_id IN ({placeholders})""",
+                ids,
+            ).fetchall()
+            return {str(r["run_id"]): str(r["request_id"]) for r in rows}
 
     async def request_for_run(self, run_id: str) -> RunRequest | None:
         return await self._run(self._request_for_run_sync, run_id)
@@ -2486,6 +2534,68 @@ class PostgresRunJournal(TaskQueryQueuePort):
                 (actor.tenant_id, actor.owner_ref, session_id),
             ).fetchall()
             return tuple(dict.fromkeys(str(r["run_id"]) for r in rows))
+
+    async def session_repair_snapshot(
+        self, actor: CommandActor
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """Return (runs_needing_admission_repair, terminal_run_ids) in one query."""
+        return await self._run(self._session_repair_snapshot_sync, actor)
+
+    def _session_repair_snapshot_sync(
+        self, actor: CommandActor
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        session_id = actor.require_session_id()
+        with self._pool.transaction() as conn:
+            rows = conn.execute(
+                f"""SELECT admissions.run_id,
+                           sa.phase AS phase,
+                           sa.failure_code AS failure_code,
+                           runs.status AS run_status,
+                           slot.active_run_id AS active_run_id
+                    FROM {_S}.run_admissions AS admissions
+                    JOIN {_S}.run_owners AS owners ON owners.run_id = admissions.run_id
+                    LEFT JOIN {_S}.session_admissions_v2 AS sa ON sa.run_id = admissions.run_id
+                    LEFT JOIN {_S}.runs AS runs ON runs.run_id = admissions.run_id
+                    LEFT JOIN {_S}.session_slots AS slot
+                      ON slot.tenant_id = owners.tenant_id
+                     AND slot.principal_id = COALESCE(
+                         owners.authorization_subject_ref, owners.principal_id
+                     )
+                     AND slot.session_id = owners.session_id
+                    WHERE owners.tenant_id = %s
+                      AND COALESCE(owners.authorization_subject_ref, owners.principal_id) = %s
+                      AND owners.session_id = %s
+                    ORDER BY admissions.run_id""",
+                (actor.tenant_id, actor.owner_ref, session_id),
+            ).fetchall()
+        terminal_statuses = set(_TERMINAL_STATUS_VALUES)
+        needs_admission: list[str] = []
+        terminal: list[str] = []
+        seen: set[str] = set()
+        for row in rows:
+            run_id = str(row["run_id"])
+            if run_id in seen:
+                continue
+            seen.add(run_id)
+            phase = None if row["phase"] is None else str(row["phase"])
+            failure_code = row["failure_code"]
+            status = None if row["run_status"] is None else str(row["run_status"])
+            slot_held = row["active_run_id"] is not None and str(row["active_run_id"]) == run_id
+            is_terminal = status in terminal_statuses
+            if is_terminal:
+                terminal.append(run_id)
+            if phase is None:
+                continue
+            if (
+                phase in {AdmissionPhase.RESERVED.value, AdmissionPhase.USER_RECORDED.value}
+                or (phase == AdmissionPhase.ADMISSION_FAILED.value and failure_code is None)
+                or (
+                    phase == AdmissionPhase.RUN_CREATED.value
+                    and (status is None or (is_terminal and slot_held))
+                )
+            ):
+                needs_admission.append(run_id)
+        return tuple(needs_admission), tuple(terminal)
 
     async def list_unfinished_runs(self) -> tuple[RunState, ...]:
         return await self._run(self._list_unfinished_runs_sync)

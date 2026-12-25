@@ -7,11 +7,11 @@ import { libraryService } from "@/services/v2/library";
 import { planService } from "@/services/v2/plans";
 import { progressService } from "@/services/v2/progress";
 import { settingsService } from "@/services/v2/settings";
-import { trialService } from "@/services/v2/trial";
 import type { OnboardingSettings, OnboardingStep } from "@/services/v2/types";
 import { useApiStore } from "@/store/useApiStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
+import { useTrialStore } from "@/stores/useTrialStore";
 
 export const DEFAULT_ONBOARDING: OnboardingSettings = {
   dismissed: false,
@@ -98,7 +98,7 @@ export interface OnboardingState {
   celebration: StepCelebration | null;
 
   resetForEpoch: (epoch: number) => void;
-  refresh: (options?: { epoch?: number }) => Promise<void>;
+  refresh: (options?: { epoch?: number; forceDerived?: boolean }) => Promise<void>;
   persist: (next: OnboardingSettings) => Promise<void>;
   skipStep: (step: OnboardingStep) => Promise<void>;
   resetSkipped: () => Promise<void>;
@@ -121,6 +121,12 @@ export interface OnboardingState {
 
 let inFlightEpoch: number | null = null;
 let inFlightPromise: Promise<void> | null = null;
+let loadedKey: string | null = null;
+
+function refreshKey(epoch: number): string {
+  const capabilities = useFeatureStore.getState().snapshot?.capabilities;
+  return `${epoch}:${capabilities?.trial_model.available ? 1 : 0}:${capabilities?.personal_tmdb ? 1 : 0}`;
+}
 
 export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   epoch: null,
@@ -138,6 +144,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   resetForEpoch: (epoch) => {
     inFlightEpoch = null;
     inFlightPromise = null;
+    loadedKey = null;
     set({
       epoch,
       loaded: false,
@@ -161,10 +168,34 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
       return;
     }
     if (inFlightPromise && inFlightEpoch === targetEpoch) {
-      return inFlightPromise;
+      const pending = inFlightPromise;
+      const forceDerived = options?.forceDerived === true;
+      return pending.then(() => {
+        const auth = useAuthStore.getState();
+        if (
+          auth.status === "authenticated" &&
+          auth.identityEpoch === targetEpoch &&
+          (forceDerived || (get().loaded && loadedKey !== refreshKey(targetEpoch)))
+        ) {
+          return get().refresh({
+            epoch: targetEpoch,
+            ...(forceDerived ? { forceDerived: true } : {}),
+          });
+        }
+      });
     }
 
     const capabilities = useFeatureStore.getState().snapshot?.capabilities ?? null;
+    const key = refreshKey(targetEpoch);
+    // 同一身份世代、同一能力投影已加载时不重复请求；主动重入引导可绕过。
+    if (
+      options?.forceDerived !== true &&
+      loadedKey === key &&
+      get().loaded &&
+      get().epoch === targetEpoch
+    ) {
+      return;
+    }
     inFlightEpoch = targetEpoch;
 
     const job = (async () => {
@@ -180,12 +211,29 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
           chat_disclosure_ack_version: stored.chat_disclosure_ack_version ?? null,
         };
 
+        // 已关闭或已完成：无需再查收藏、计划、TMDB 与试用状态。
+        if (
+          options?.forceDerived !== true &&
+          (normalized.dismissed || normalized.completed_at !== null)
+        ) {
+          loadedKey = key;
+          set((state) => ({
+            epoch: targetEpoch,
+            loaded: true,
+            onboarding: normalized,
+            welcomeOpen: false,
+            dockExpanded: false,
+            completion: state.completion,
+          }));
+          return;
+        }
+
         const [libraryResult, plansResult, trialResult, tmdbResult] =
           await Promise.allSettled([
             libraryService.listItems({ limit: 1 }),
             planService.list({ limit: 1 }),
             capabilities?.trial_model.available
-              ? trialService.status()
+              ? useTrialStore.getState().load()
               : Promise.resolve(null),
             capabilities?.personal_tmdb
               ? request<{ configured: boolean }>("/tmdb/credential")
@@ -251,6 +299,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
               !normalized.dismissed &&
               !allCoreDone),
         }));
+        loadedKey = key;
       } catch {
         if (useAuthStore.getState().identityEpoch === targetEpoch) {
           set({ loaded: false, epoch: targetEpoch });
@@ -337,7 +386,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
       welcomeOpen: false,
       dockExpanded: true,
     });
-    void get().refresh();
+    void get().refresh({ forceDerived: true });
   },
 
   startGuidedFlow: () => {

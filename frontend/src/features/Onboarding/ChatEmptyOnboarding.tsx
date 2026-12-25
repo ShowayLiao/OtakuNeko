@@ -35,7 +35,7 @@ export function ChatEmptyOnboarding({
       ]
     : [
         `帮我推荐几部适合周末补完的高口碑动画`,
-        `怎么用 OtakuNeko 管理我的每周追番计划？`,
+        `怎么用 NekoMeow 管理我的每周追番计划？`,
         `帮我挑一部轻松下饭的近期新番`,
       ];
 
@@ -46,7 +46,7 @@ export function ChatEmptyOnboarding({
       </span>
 
       <div>
-        <h2 className={styles.chatEmptyTitle}>准备好和 OtakuNeko 聊番了吗？</h2>
+        <h2 className={styles.chatEmptyTitle}>准备好和 NekoMeow 聊番了吗？</h2>
         <p className={styles.chatEmptyDesc}>
           {firstItemTitle
             ? `我可以读取你的收藏（如《${firstItemTitle}》）和周计划，帮你选番排期。`

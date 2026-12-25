@@ -427,7 +427,7 @@ describe("WebRetrievalSettings", () => {
     render(<WebRetrievalSettings />);
 
     expect(await screen.findByText("权限受限")).toBeTruthy();
-    expect(screen.getByText(/只有本机 Owner/)).toBeTruthy();
+    expect(screen.getByText(/不在部署允许使用网页检索的名单中/)).toBeTruthy();
     expect(screen.queryByTestId("web-retrieval-primary")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "暂停使用" }),

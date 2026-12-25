@@ -1,5 +1,5 @@
 import { App } from "antd";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +27,7 @@ vi.mock("@/services/v2/mcp", async (importOriginal) => {
 });
 
 import { McpDetailPage } from "./McpDetailPage";
+import { useFeatureStore } from "@/stores/useFeatureStore";
 
 const MEDIA_TOOLS = [
   "media_search",
@@ -127,6 +128,34 @@ function renderPage(serverId: string) {
   );
 }
 
+/** Legacy data-source management is only reachable by a confirmed local owner. */
+function seedLocalManagement() {
+  const entries = [{ id: "data_sources", version: 1, access: "available" as const }];
+  useFeatureStore.setState({
+    status: "ready",
+    error: null,
+    snapshot: {
+      entries,
+      byId: new Map(entries.map((entry) => [entry.id, entry])),
+      capabilities: {
+        deployment_mode: "local_single_user",
+        personal_tmdb: false,
+        personal_bangumi: false,
+        trial_model: { available: false, paused: false },
+        bangumi_sync: { available: false },
+        personal_background_learning: { available: false },
+        mcp_dynamic_registration: { available: false },
+        web_retrieval: { available: false, billing_mode: "user_self_billed" },
+        conversation_retention_days: 14,
+      },
+      backendKey: "http://localhost:3000",
+      instanceId: null,
+      identityEpoch: 1,
+      stale: false,
+    },
+  });
+}
+
 describe("McpDetailPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -143,6 +172,7 @@ describe("McpDetailPage", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    useFeatureStore.setState({ status: "idle", snapshot: null, error: null });
   });
 
   it("groups Media MCP tools by real local business capability counts", async () => {
@@ -174,6 +204,7 @@ describe("McpDetailPage", () => {
   });
 
   it("shows archive-only Source state without claiming Bangumi API or community tools can use it", async () => {
+    seedLocalManagement();
     mocks.directory.mockResolvedValue(directory({
       server_id: "otakuneko-bangumi",
       origin: "builtin",
@@ -254,6 +285,7 @@ describe("McpDetailPage", () => {
   });
 
   it("labels a TMDB source without token as 缺少 API Token and shows attribution", async () => {
+    seedLocalManagement();
     mocks.directory.mockResolvedValue(
       directory(tmdbServer(), { tmdb_mcp_configured: false }),
     );
@@ -280,6 +312,7 @@ describe("McpDetailPage", () => {
   });
 
   it("labels unregistered and unavailable TMDB sources without claiming they work", async () => {
+    seedLocalManagement();
     mocks.directory.mockResolvedValue(
       directory(
         tmdbServer({
@@ -304,6 +337,7 @@ describe("McpDetailPage", () => {
   });
 
   it("labels a disabled TMDB source as 未启用", async () => {
+    seedLocalManagement();
     mocks.directory.mockResolvedValue(
       directory(
         tmdbServer({
@@ -325,6 +359,7 @@ describe("McpDetailPage", () => {
   });
 
   it("labels an available TMDB source and allowed deployment", async () => {
+    seedLocalManagement();
     mocks.directory.mockResolvedValue(
       directory(
         tmdbServer({
@@ -364,5 +399,177 @@ describe("McpDetailPage", () => {
     expect(await screen.findByTestId("mcp-detail-unregistered")).toBeTruthy();
     const hint = screen.getByTestId("mcp-tmdb-unavailable-hint");
     expect(hint.textContent).toContain("部署未开启");
+  });
+
+  it("embeds personal Bangumi account configuration in cloud mode without dead data-source links", async () => {
+    useFeatureStore.setState({
+      status: "ready",
+      error: null,
+      snapshot: {
+        entries: [],
+        byId: new Map(),
+        capabilities: {
+          deployment_mode: "server_multi_user",
+          personal_tmdb: false,
+          personal_bangumi: true,
+          trial_model: { available: false, paused: false },
+          bangumi_sync: { available: true },
+          personal_background_learning: { available: false },
+          mcp_dynamic_registration: { available: false },
+          web_retrieval: { available: false, billing_mode: "user_self_billed" },
+          conversation_retention_days: 14,
+        },
+        backendKey: "http://localhost:3000",
+        instanceId: null,
+        identityEpoch: 1,
+        stale: false,
+      },
+    });
+    const account = {
+      provider: "bangumi",
+      source_id: "bangumi.account",
+      source_enabled: true,
+      oauth_available: false,
+      oauth_hint: "尚未配置 OAuth 应用",
+      auth: {
+        required: true,
+        status: "disconnected",
+        methods: ["oauth", "access_token"],
+        oauth_available: false,
+        oauth_hint: "尚未配置 OAuth 应用",
+        binding_id: null,
+        identity: null,
+        method: null,
+        credential_status: "missing",
+        credential_expires_at: null,
+        last_checked_at: null,
+        capabilities: [],
+      },
+      last_test: { state: "untested", ok: null, error_code: null, message: null, checked_at: null },
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify(account), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const sources = [
+      ["bangumi.public", "公开 API"],
+      ["bangumi.archive", "Archive"],
+    ].map(([source_id, name]) => ({
+      source_id,
+      name,
+      registered: true,
+      enabled: true,
+      available: true,
+      status: "available",
+      reason: null,
+      capabilities: [],
+      detail_path: `/console/settings/data-sources/${source_id}`,
+      version: null,
+      freshness_seconds: null,
+    }));
+    mocks.directory.mockResolvedValue(
+      directory({
+        server_id: "otakuneko-bangumi",
+        origin: "builtin",
+        status: "connected",
+        name: "Bangumi MCP",
+        description: "Bangumi 平台查询服务",
+        version: "1.0.0",
+        icon: "/icons/bangumi-mcp.svg",
+        tools: [],
+        tool_count: 0,
+        sections: [{ id: "tools", title: "工具", type: "mcp_tools" }],
+        manifest_invalid: false,
+        error_code: null,
+        last_success_at: null,
+        agent_enabled: true,
+        source_dependencies: {
+          provider_id: "bangumi",
+          provider_name: "Bangumi",
+          sources,
+          tools: [],
+        },
+      }),
+    );
+
+    renderPage("otakuneko-bangumi");
+
+    const panel = await screen.findByTestId("personal-bangumi-account");
+    expect(panel.textContent).toContain("仅当前账号；凭据加密保存，不回显");
+    expect(await screen.findByText("未连接账户")).toBeTruthy();
+    expect(screen.getByTestId("mcp-source-dependency-bangumi.public")).toBeTruthy();
+    expect(screen.queryByTestId("mcp-source-manage-bangumi.public")).toBeNull();
+    expect(screen.queryByTestId("mcp-source-manage-bangumi.archive")).toBeNull();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/v2/bangumi/account");
+    expect(init.credentials).toBe("same-origin");
+  });
+
+  it("shows personal TMDB credentials inside the TMDB tool only in cloud mode", async () => {
+    useFeatureStore.setState({
+      status: "ready",
+      error: null,
+      snapshot: {
+        entries: [],
+        byId: new Map(),
+        capabilities: {
+          deployment_mode: "server_multi_user",
+          personal_tmdb: true,
+          trial_model: { available: false, paused: false },
+          bangumi_sync: { available: false },
+          personal_background_learning: { available: false },
+          mcp_dynamic_registration: { available: false },
+          web_retrieval: { available: false, billing_mode: "user_self_billed" },
+          conversation_retention_days: 14,
+        },
+        backendKey: "http://localhost:3000",
+        instanceId: null,
+        identityEpoch: 1,
+        stale: false,
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ configured: false }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    mocks.directory.mockResolvedValue(
+      directory(
+        tmdbServer(
+          {
+            available: true,
+            enabled: true,
+            status: "available",
+            reason: null,
+          },
+          {},
+        ),
+        { tmdb_mcp_configured: true },
+      ),
+    );
+
+    renderPage("otakuneko-tmdb");
+
+    const credential = await screen.findByTestId("tmdb-personal-credential");
+    expect(credential.textContent).toContain("TMDB · 个人检索凭据");
+    await waitFor(() =>
+      expect(screen.getByTestId("tmdb-credential-state").textContent).toBe("未配置"),
+    );
+    expect(screen.getByTestId("mcp-tmdb-personal-credential-note").textContent).toContain(
+      "按账号加密隔离",
+    );
+    expect(screen.queryByTestId("mcp-source-manage-tmdb.api")).toBeNull();
+    expect(screen.queryByTestId("mcp-tmdb-token-hint")).toBeNull();
+    expect(screen.queryByText(/数据源 → TMDB/)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/v2/tmdb/credential");
+    expect(init.method).toBe("GET");
+    expect(init.credentials).toBe("same-origin");
   });
 });

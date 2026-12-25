@@ -79,6 +79,8 @@ class _Upstream:
             return httpx.Response(401, json={"message": "unauthorized"})
         if path.endswith("/v0/search/subjects"):
             return httpx.Response(200, json={"data": [], "total": 0})
+        if path.endswith("/calendar"):
+            return httpx.Response(200, json=[{"weekday": {"id": 1, "en": "Mon"}, "items": []}])
         return httpx.Response(200, json={"data": [], "total": 0})
 
     def requests_to(self, suffix: str) -> list[httpx.Request]:
@@ -298,6 +300,8 @@ def test_public_test_connection_persists_and_detail_never_probes(tmp_path: Path)
         assert payload["error_code"] is None
         assert payload["message"] is None
         assert payload["checked_at"]
+        assert len(upstream.requests_to("/calendar")) == 1
+        assert upstream.requests_to("/v0/search/subjects") == []
 
         probed = len(upstream.requests)
         persisted = _view(client, PUBLIC_ID)["last_test"]

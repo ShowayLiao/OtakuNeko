@@ -1256,20 +1256,28 @@ test("自定义设置：默认外观页、分组导航、未实现项禁用与�
   await expect(page.getByRole("radio", { name: "浅色" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "深色" })).toBeVisible();
 
-  // 固定分组与顺序。
+  // 固定分组与顺序：桌面保留宽侧栏与未实现占位；手机压缩为单行可横滑目的地栏，
+  // 隐藏不可用占位和非必要分组标题，避免占据大量可视高度。
   const visibleNav = page.locator('nav[aria-label="设置导航"]:visible');
-  await expect(visibleNav.getByText("通用设置")).toBeVisible();
-  await expect(visibleNav.getByText("AI 与个性化")).toBeVisible();
+  const mobileViewport = (page.viewportSize()?.width ?? 0) < 768;
+  if (mobileViewport) {
+    await expect(visibleNav.getByText("通用设置")).toHaveCount(0);
+    await expect(visibleNav.getByText("AI 与个性化")).toHaveCount(0);
+    await expect(visibleNav.locator('[aria-disabled="true"]')).toHaveCount(0);
+    await expect(visibleNav.locator('[data-testid^="settings-nav-mobile-"]')).toHaveCount(9);
+    await expect(visibleNav.getByTestId("settings-nav-mobile-appearance")).toHaveAttribute("aria-current", "page");
+    await expectCompactMobileSettingsNav(page, 9);
+  } else {
+    await expect(visibleNav.getByText("通用设置")).toBeVisible();
+    await expect(visibleNav.getByText("AI 与个性化")).toBeVisible();
+    await expect(visibleNav.getByText("数据与服务")).toBeVisible();
 
-  // 未实现项可见但不可交互。
-  const skills = page
-    .locator(
-      '[data-testid="settings-nav-skills"]:visible, [data-testid="settings-nav-mobile-skills"]:visible',
-    )
-    .first();
-  await expect(skills).toHaveAttribute("aria-disabled", "true");
-  await expect(skills).toHaveAttribute("title", "暂未开放");
-  await expect(skills).not.toHaveAttribute("href", /.*/);
+    // 未实现项在桌面可见但不可交互。
+    const skills = visibleNav.getByTestId("settings-nav-skills");
+    await expect(skills).toHaveAttribute("aria-disabled", "true");
+    await expect(skills).toHaveAttribute("title", "暂未开放");
+    await expect(skills).not.toHaveAttribute("href", /.*/);
+  }
 
   await expectNoHorizontalOverflow(page);
   await shot(page, testInfo, "settings-appearance");
@@ -1286,4 +1294,962 @@ test("自定义设置：默认外观页、分组导航、未实现项禁用与�
   await page.getByTestId("settings-back-to-chat").click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("composer-input")).toBeVisible();
+});
+
+/* ---------- Cloud 个人凭据：真实浏览器交互与截图 ---------- */
+
+function builtinPersonalServer(
+  serverId: string,
+  name: string,
+  description: string,
+  icon: string,
+  sourceId: string,
+  sourceName: string,
+): Json {
+  return mediaServer({
+    server_id: serverId,
+    name,
+    description,
+    icon,
+    version: "1.0.0",
+    tools: [],
+    tool_count: 0,
+    sections: [{ id: "tools", title: "工具", type: "mcp_tools" }],
+    source_dependencies: {
+      provider_id: sourceId.split(".")[0],
+      provider_name: sourceName,
+      sources: [
+        {
+          source_id: sourceId,
+          name: sourceName,
+          registered: true,
+          enabled: true,
+          available: true,
+          status: "available",
+          reason: null,
+          capabilities: [],
+          detail_path: `/console/settings/data-sources/${sourceId}`,
+          version: null,
+          freshness_seconds: null,
+        },
+      ],
+      tools: [],
+    },
+    ...(serverId === "otakuneko-bangumi"
+      ? {
+          source_dependencies: {
+            provider_id: "bangumi",
+            provider_name: "Bangumi",
+            sources: ["bangumi.public", "bangumi.archive"].map((sourceId) => ({
+              source_id: sourceId,
+              name: sourceId === "bangumi.public" ? "公开 API" : "Archive",
+              registered: true,
+              enabled: true,
+              available: true,
+              status: "available",
+              reason: null,
+              capabilities: [],
+              detail_path: `/console/settings/data-sources/${sourceId}`,
+              version: null,
+              freshness_seconds: null,
+            })),
+            tools: [],
+          },
+        }
+      : {}),
+  });
+}
+
+test("cloud personal TMDB and Bangumi credentials follow full account lifecycle", async ({ page }, testInfo) => {
+  const tmdbRejectedToken = "eyJ.synthetic-browser-tmdb-rejected-not-real";
+  const tmdbToken1 = "eyJ.synthetic-browser-tmdb-token-one-not-real";
+  const tmdbToken2 = "eyJ.synthetic-browser-tmdb-token-two-not-real";
+  const tmdbToken3 = "eyJ.synthetic-browser-tmdb-token-three-not-real";
+  const bangumiRejectedToken = "synthetic-browser-bangumi-rejected-not-real";
+  const bangumiToken1 = "synthetic-browser-bangumi-token-one-not-real";
+  const bangumiToken2 = "synthetic-browser-bangumi-token-two-not-real";
+  const bangumiToken3 = "synthetic-browser-bangumi-token-three-not-real";
+  const syntheticPassword = "SyntheticBrowserOnly1!";
+  const checkedAt = "2026-12-24T06:00:00Z";
+  const tmdbSecrets = [tmdbRejectedToken, tmdbToken1, tmdbToken2, tmdbToken3];
+  const bangumiSecrets = [bangumiRejectedToken, bangumiToken1, bangumiToken2, bangumiToken3];
+  const allSecrets = [...tmdbSecrets, ...bangumiSecrets];
+  const userA = { user_id: "user-a", tenant_id: "tenant-1", display_name: "Alice A", status: "active" };
+  const userB = { user_id: "user-b", tenant_id: "tenant-1", display_name: "Bob B", status: "active" };
+
+  let activeAccount: "a" | "b" | "logged_out" = "a";
+  const tmdbState: Record<"a" | "b", { configured: boolean }> = { a: { configured: false }, b: { configured: false } };
+  type BangumiState = { connected: boolean; boundToken: string | null; lastTest: Json | null };
+  const bangumiState: Record<"a" | "b", BangumiState> = {
+    a: { connected: false, boundToken: null, lastTest: null },
+    b: { connected: false, boundToken: null, lastTest: null },
+  };
+  const currentKey = (): "a" | "b" => (activeAccount === "b" ? "b" : "a");
+  const recordedTmdbWrites: string[] = [];
+  const recordedBangumiHeaders: string[] = [];
+  const consoleMessages: string[] = [];
+  const apiRequests: Array<{ url: string; path: string; method: string; headers: Record<string, string>; postData: string | null }> = [];
+
+  page.on("console", (message) => consoleMessages.push(message.text()));
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith("/api/v2/")) return;
+    apiRequests.push({
+      url: request.url(),
+      path: url.pathname,
+      method: request.method(),
+      headers: request.headers(),
+      postData: request.postData(),
+    });
+  });
+
+  async function expectNoBrowserSecretPersistence() {
+    const persisted = await page.evaluate(() => {
+      const dump = (storage: Storage) =>
+        Array.from({ length: storage.length }, (_, index) => {
+          const key = storage.key(index) ?? "";
+          return key + "=" + (storage.getItem(key) ?? "");
+        }).join("\n");
+      return dump(window.localStorage) + "\n" + dump(window.sessionStorage);
+    });
+    expect(allSecrets.some((secret) => persisted.includes(secret))).toBe(false);
+    expect(allSecrets.some((secret) => consoleMessages.some((message) => message.includes(secret)))).toBe(false);
+    expect(allSecrets.some((secret) => page.url().includes(secret))).toBe(false);
+    const visibleText = await page.locator("body").innerText();
+    expect(allSecrets.some((secret) => visibleText.includes(secret))).toBe(false);
+  }
+
+  await page.route("**/api/v2/auth/bootstrap", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        mode: "server_multi_user",
+        registration_open: false,
+        auth_methods: ["password"],
+        password_policy: { min_length: 8, max_bytes: 128 },
+        recovery_code_supported: true,
+      }),
+    });
+  });
+  await page.route("**/api/v2/me", async (route) => {
+    if (activeAccount === "logged_out") {
+      await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "authentication_required" } }) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(activeAccount === "a" ? userA : userB) });
+  });
+  await page.route("**/api/v2/auth/session", async (route) => {
+    if (route.request().method() === "DELETE") {
+      activeAccount = "logged_out";
+      await route.fulfill({ status: 204, body: "" });
+      return;
+    }
+    await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "not_found" } }) });
+  });
+  await page.route("**/api/v2/auth/login", async (route) => {
+    const data = JSON.parse(route.request().postData() ?? "{}") as { username?: string; password?: string };
+    if (data.password !== syntheticPassword || (data.username !== "alice" && data.username !== "bob")) {
+      await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid_credentials" } }) });
+      return;
+    }
+    activeAccount = data.username === "alice" ? "a" : "b";
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, user: activeAccount === "a" ? userA : userB }) });
+  });
+  await page.route("**/api/v2/library/stats", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ total: 0, by_media_type: { anime: 0, book: 0, game: 0, manga: 0, movie: 0, music: 0, other: 0, tv: 0 } }),
+    }),
+  );
+  await page.route("**/api/v2/features", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        features: [{ id: "data_sources", version: 1, access: "forbidden" }],
+        deployment_mode: "server_multi_user",
+        personal_tmdb: true,
+        personal_bangumi: true,
+        trial_model: { available: false, paused: false },
+        bangumi_sync: { available: true },
+        personal_background_learning: { available: false },
+        mcp_dynamic_registration: { available: false },
+        web_retrieval: { available: false, billing_mode: "user_self_billed" },
+        conversation_retention_days: 14,
+      }),
+    });
+  });
+  const bangumiServer = builtinPersonalServer(
+    "otakuneko-bangumi",
+    "Bangumi MCP",
+    "Bangumi 平台只读查询、个人收藏同步",
+    "/icons/bangumi-mcp.svg",
+    "bangumi.public",
+    "Bangumi",
+  );
+  const tmdbServer = builtinPersonalServer(
+    "otakuneko-tmdb",
+    "TMDB MCP",
+    "TMDB 影视检索与作品信息",
+    "/icons/tmdb-mcp.svg",
+    "tmdb.api",
+    "TMDB",
+  );
+  await page.route("**/api/v2/mcp/servers**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        directoryPayload([mediaServer(), bangumiServer, tmdbServer], {
+          tmdb_mcp_configured: true,
+          tmdb_server_id: "otakuneko-tmdb",
+        }),
+      ),
+    });
+  });
+  await page.route("**/api/v2/tmdb/credential", async (route) => {
+    if (activeAccount === "logged_out") {
+      await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "authentication_required" } }) });
+      return;
+    }
+    const method = route.request().method();
+    const key = currentKey();
+    if (method === "PUT") {
+      const data = JSON.parse(route.request().postData() ?? "{}") as { token?: unknown };
+      const token = typeof data.token === "string" ? data.token : "";
+      expect(Object.keys(data).length).toBe(1);
+      recordedTmdbWrites.push(token);
+      if (token === tmdbRejectedToken) {
+        await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid_arguments" } }) });
+        return;
+      }
+      if (token === tmdbToken1 || token === tmdbToken2 || token === tmdbToken3) {
+        tmdbState[key].configured = true;
+      }
+    } else if (method === "DELETE") {
+      tmdbState[key].configured = false;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: tmdbState[key].configured }) });
+  });
+  const accountView = (state: BangumiState) => {
+    const connected = state.connected;
+    const renamed = state.boundToken === bangumiToken2;
+    const lastTest = state.lastTest ?? { state: "untested", ok: null, error_code: null, message: null, checked_at: null };
+    return {
+      provider: "bangumi",
+      source_id: "bangumi.account",
+      source_enabled: true,
+      oauth_available: false,
+      oauth_hint: "尚未配置 OAuth 应用",
+      auth: {
+        required: true,
+        status: connected ? "connected" : "disconnected",
+        methods: ["oauth", "access_token"],
+        oauth_available: false,
+        oauth_hint: "尚未配置 OAuth 应用",
+        binding_id: connected ? "binding-synthetic-browser" : null,
+        identity: connected
+          ? {
+              display_name: renamed ? "Synthetic Alice Renamed" : "Synthetic Alice",
+              username: "synthetic_alice",
+              avatar_url: null,
+              external_account_id: "12345",
+            }
+          : null,
+        method: connected ? "access_token" : null,
+        credential_status: connected ? "valid" : "missing",
+        credential_expires_at: null,
+        // Same projection as provider_management._account_auth_view: always
+        // sourced from last_test.checked_at rather than a separate stale field.
+        last_checked_at: lastTest.checked_at,
+        capabilities: [
+          { id: "account.identity.read", label: "读取账户身份", state: connected ? "available" : "pending_authorization", note: null },
+          { id: "collection.write", label: "修改收藏及评分", state: "not_implemented", note: "只读同步，不回写远端" },
+        ],
+      },
+      last_test: lastTest,
+    };
+  };
+  await page.route("**/api/v2/bangumi/account**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (activeAccount === "logged_out") {
+      await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "authentication_required" } }) });
+      return;
+    }
+    const state = bangumiState[currentKey()];
+    if (request.method() === "POST") {
+      if (path.endsWith("/connect")) {
+        const header = request.headers()["x-provider-credential"] ?? null;
+        recordedBangumiHeaders.push(header ?? "");
+        if (header === bangumiRejectedToken) {
+          await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid_credential" } }) });
+          return;
+        }
+        if (header === bangumiToken1 || header === bangumiToken2 || header === bangumiToken3) {
+          state.connected = true;
+          state.boundToken = header;
+          state.lastTest = null;
+        }
+      } else if (path.endsWith("/test")) {
+        state.lastTest = state.connected
+          ? { state: "success", ok: true, error_code: null, message: "连接正常", checked_at: checkedAt }
+          : { state: "failed", ok: false, error_code: "invalid_credential", message: "尚未绑定 Bangumi 账户", checked_at: checkedAt };
+      } else if (path.endsWith("/disconnect")) {
+        state.connected = false;
+        state.boundToken = null;
+        state.lastTest = null;
+      }
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(accountView(state)) });
+  });
+
+  // Start from the real plugin list and click each card's “管理” entry.
+  await page.goto("/console/integrations");
+  await expect(page.getByTestId("tmdb-personal-credential")).toHaveCount(0);
+  const tmdbCardOnList = page.getByTestId("mcp-server-card-otakuneko-tmdb");
+  await expect(tmdbCardOnList).toBeVisible();
+  await expect(page.getByTestId("mcp-server-card-otakuneko-bangumi")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await tmdbCardOnList.getByText("管理", { exact: true }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations/mcp/server/otakuneko-tmdb");
+
+  const tmdbCard = page.getByTestId("tmdb-personal-credential");
+  await expect(tmdbCard).toBeVisible();
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("未配置");
+  const tmdbInput = tmdbCard.getByRole("textbox");
+  await expect(page.getByTestId("mcp-tmdb-attribution")).toHaveText("This product uses the TMDB API but is not endorsed or certified by TMDB.");
+  await tmdbInput.fill(tmdbRejectedToken);
+  await tmdbCard.getByRole("button", { name: /保.存/ }).click();
+  await expect(tmdbCard.getByText("Token 格式无效，请粘贴完整的 API Read Access Token。")).toBeVisible();
+  expect((await tmdbInput.inputValue()) === tmdbRejectedToken).toBe(true);
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("未配置");
+
+  await tmdbInput.fill(tmdbToken1);
+  await tmdbCard.getByRole("button", { name: /保.存/ }).click();
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
+  await expect(tmdbCard.getByText("凭据已保存，仅当前账号使用。")).toBeVisible();
+  expect(await tmdbInput.inputValue()).toBe("");
+  await expect(page.getByTestId("mcp-tmdb-personal-credential-note")).toContainText("按账号加密隔离");
+  await expect(page.getByTestId("mcp-source-manage-tmdb.api")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-tmdb-token-hint")).toHaveCount(0);
+  await expectNoBrowserSecretPersistence();
+  await expectNoHorizontalOverflow(page);
+  await resetConsoleScroll(page);
+  await shot(page, testInfo, "cloud-tmdb-personal-credential");
+
+  await tmdbInput.fill(tmdbToken2);
+  await tmdbCard.getByRole("button", { name: /保.存/ }).click();
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
+  expect(await tmdbInput.inputValue()).toBe("");
+  expect(recordedTmdbWrites.length === 3).toBe(true);
+
+  // Reload only exposes configuration state, never the saved credential.
+  await page.reload();
+  await expect(page.getByTestId("media-back-link")).toBeVisible();
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
+  await expect(tmdbCard.getByRole("textbox")).toHaveValue("");
+  await expectNoBrowserSecretPersistence();
+
+  // Return to the list, re-enter, then remove and save again.
+  await page.getByTestId("media-back-link").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations");
+  await page.getByTestId("mcp-server-card-otakuneko-tmdb").getByText("管理", { exact: true }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations/mcp/server/otakuneko-tmdb");
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
+  await tmdbCard.getByRole("button", { name: /移.除/ }).click();
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("未配置");
+  await expect(tmdbCard.getByText("凭据已移除。")).toBeVisible();
+  await expect(tmdbCard.getByRole("button", { name: /移.除/ })).toHaveCount(0);
+  await tmdbCard.getByRole("textbox").fill(tmdbToken3);
+  await tmdbCard.getByRole("button", { name: /保.存/ }).click();
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
+
+  // Navigate to Bangumi through the list's real “管理” entry.
+  await page.getByTestId("media-back-link").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations");
+  await page.getByTestId("mcp-server-card-otakuneko-bangumi").getByText("管理", { exact: true }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations/mcp/server/otakuneko-bangumi");
+  const bangumiPanel = page.getByTestId("personal-bangumi-account");
+  await expect(bangumiPanel).toBeVisible();
+  await expect(page.getByTestId("data-source-account-disconnected")).toHaveText("未连接账户");
+  const methodPicker = page.getByTestId("data-source-account-method");
+  await methodPicker.getByText("OAuth 授权", { exact: true }).click();
+  await expect(page.getByTestId("data-source-account-oauth-start")).toBeDisabled();
+  await expect(page.getByTestId("data-source-account-oauth-hint")).toContainText("尚未配置");
+  await methodPicker.getByText("Access Token", { exact: true }).click();
+  const bangumiInput = page.getByLabel("Bangumi Access Token");
+  await bangumiInput.fill(bangumiRejectedToken);
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-token-error")).toContainText("Token 无效或已过期");
+  expect((await bangumiInput.inputValue()) === bangumiRejectedToken).toBe(true);
+  await expect(page.getByTestId("data-source-account-identity")).toHaveCount(0);
+
+  await bangumiInput.fill(bangumiToken1);
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-identity")).toContainText("Synthetic Alice");
+  await expect(page.getByTestId("data-source-account-identity")).toContainText("@synthetic_alice");
+  await expect(page.locator('[data-testid="data-source-account-token-input"]')).toHaveCount(0);
+  await expect(page.getByTestId("data-source-account-oauth-start")).toHaveCount(0);
+  await page.getByTestId("data-source-account-reauth").click();
+  await expect(page.getByTestId("data-source-account-token-input")).toBeVisible();
+  expect(await page.getByLabel("Bangumi Access Token").inputValue()).toBe("");
+  await page.getByTestId("data-source-account-reauth").click();
+  await expect(page.locator('[data-testid="data-source-account-token-input"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "个人收藏同步" })).toBeVisible();
+  let panelText = await bangumiPanel.innerText();
+  expect(panelText.includes("尚未进行连接测试")).toBe(true);
+
+  await page.getByTestId("data-source-account-check").click();
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText("连接正常");
+  const expectedChecked = await page.evaluate((iso) => new Date(iso).toLocaleString("zh-CN", { hour12: false }), checkedAt);
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText(expectedChecked);
+  panelText = await bangumiPanel.innerText();
+  expect(panelText.includes("尚未进行连接测试")).toBe(false);
+  expect(panelText.includes(expectedChecked)).toBe(true);
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText("连接正常");
+  await expectNoBrowserSecretPersistence();
+  await expect(page.getByTestId("mcp-source-manage-bangumi.public")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-source-manage-bangumi.archive")).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+
+  // Reload keeps the backend projection coherent: checked time and status agree.
+  await page.reload();
+  await expect(page.getByTestId("personal-bangumi-account")).toBeVisible();
+  await expect(page.getByTestId("data-source-account-identity")).toContainText("Synthetic Alice");
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText("连接正常");
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText(expectedChecked);
+  panelText = await page.getByTestId("personal-bangumi-account").innerText();
+  expect(panelText.includes("尚未进行连接测试")).toBe(false);
+  expect(panelText.includes(expectedChecked)).toBe(true);
+  await expectNoBrowserSecretPersistence();
+  await expectCompactMobileSettingsNav(page, 7);
+  await resetConsoleScroll(page);
+  await expectPointerReachable(page, page.getByTestId("data-source-account-identity"));
+  await shot(page, testInfo, "cloud-bangumi-personal-account");
+
+  // Replace credential through the real re-authorization flow.
+  await page.getByTestId("data-source-account-reauth").click();
+  const replaceInput = page.getByLabel("Bangumi Access Token");
+  await expect(replaceInput).toBeVisible();
+  expect(await replaceInput.inputValue()).toBe("");
+  await replaceInput.fill(bangumiToken2);
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-identity")).toContainText("Synthetic Alice Renamed");
+  await expect(page.locator('[data-testid="data-source-account-token-input"]')).toHaveCount(0);
+  await page.getByTestId("data-source-account-check").click();
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText("连接正常");
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText(expectedChecked);
+  await expectNoBrowserSecretPersistence();
+
+  // Disconnect: confirmation dialog, disconnected state, then reconnect again for A/B isolation.
+  await page.getByTestId("data-source-account-disconnect").click();
+  await clickDialogPrimary(await expectDialog(page));
+  await expect(page.getByTestId("data-source-account-disconnected")).toHaveText("未连接账户");
+  await expect(page.getByTestId("data-source-account-identity")).toHaveCount(0);
+  await expect(page.getByTestId("data-source-account-check-status")).toHaveCount(0);
+  await expect(page.getByTestId("data-source-account-token-input")).toBeVisible();
+  expect(await page.getByLabel("Bangumi Access Token").inputValue()).toBe("");
+  await page.getByLabel("Bangumi Access Token").fill(bangumiToken3);
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-identity")).toContainText("Synthetic Alice");
+  await page.getByTestId("data-source-account-check").click();
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText("连接正常");
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText(expectedChecked);
+  await expectNoBrowserSecretPersistence();
+
+  // Account A logs out while it owns configured credentials.
+  const logoutCurrent = async (displayName: string) => {
+    await page.getByRole("button", { name: new RegExp(displayName + ".*账户与设置") }).click();
+    await page.getByRole("button", { name: /退出登录/ }).click();
+    await expect(page.getByRole("button", { name: /^登录$/ })).toBeVisible();
+  };
+  const loginAs = async (displayName: string, username: string) => {
+    await page.getByRole("button", { name: /^登录$/ }).click();
+    const dialog = await expectDialog(page);
+    await dialog.getByPlaceholder("输入用户名").fill(username);
+    await dialog.getByLabel("密码").fill(syntheticPassword);
+    await dialog.getByRole("button", { name: /登.录/ }).click();
+    await expect(page.getByRole("button", { name: new RegExp(displayName + ".*账户与设置") })).toBeVisible();
+  };
+  await logoutCurrent("Alice A");
+  await expect(page.getByTestId("data-source-account-identity")).toHaveCount(0);
+  await expectNoBrowserSecretPersistence();
+  await loginAs("Bob B", "bob");
+  // Re-login remounts the panel; B must not inherit A's connected identity/test.
+  await expect(page.getByTestId("data-source-account-disconnected")).toHaveText("未连接账户");
+  await expect(page.getByTestId("data-source-account-identity")).toHaveCount(0);
+  await expect(page.getByTestId("data-source-account-check-status")).toHaveCount(0);
+  await expect(page.getByTestId("personal-bangumi-account")).not.toContainText("Synthetic Alice");
+  await expectNoBrowserSecretPersistence();
+
+  await page.getByTestId("media-back-link").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations");
+  await page.getByTestId("mcp-server-card-otakuneko-tmdb").getByText("管理", { exact: true }).click();
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("未配置");
+  await expect(page.getByTestId("tmdb-personal-credential").getByRole("textbox")).toHaveValue("");
+  await expectNoBrowserSecretPersistence();
+
+  // Switch back to A: server-side per-account state returns, never leaked through browser storage.
+  await logoutCurrent("Bob B");
+  await loginAs("Alice A", "alice");
+  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
+  await expect(page.getByTestId("tmdb-personal-credential").getByRole("textbox")).toHaveValue("");
+  await expectNoBrowserSecretPersistence();
+  await page.getByTestId("media-back-link").click();
+  await page.getByTestId("mcp-server-card-otakuneko-bangumi").getByText("管理", { exact: true }).click();
+  await expect(page.getByTestId("data-source-account-identity")).toContainText("Synthetic Alice");
+  await expect(page.getByTestId("data-source-account-check-status")).toContainText("连接正常");
+  await expectNoBrowserSecretPersistence();
+
+  // Network-level credential placement checks across the whole browser session.
+  for (const request of apiRequests) {
+    const headerValues = Object.entries(request.headers).map(([name, value]) => name + ":" + value);
+    const headerText = headerValues.join("\n");
+    const posted = request.postData ?? "";
+    const isTmdbWrite = request.method === "PUT" && request.path === "/api/v2/tmdb/credential";
+    const isBangumiConnect = request.method === "POST" && request.path === "/api/v2/bangumi/account/connect";
+    for (const secret of tmdbSecrets) {
+      expect(request.url.includes(secret)).toBe(false);
+      expect(headerText.includes(secret)).toBe(false);
+      if (!isTmdbWrite) expect(posted.includes(secret)).toBe(false);
+    }
+    for (const secret of bangumiSecrets) {
+      expect(request.url.includes(secret)).toBe(false);
+      expect(posted.includes(secret)).toBe(false);
+      expect(headerText.includes(secret)).toBe(isBangumiConnect && request.headers["x-provider-credential"] === secret);
+    }
+  }
+  const tmdbWrites = apiRequests.filter((request) => request.method === "PUT" && request.path === "/api/v2/tmdb/credential");
+  expect(tmdbWrites.length).toBe(4);
+  tmdbWrites.forEach((request, index) => {
+    const data = JSON.parse(request.postData ?? "{}") as { token?: string };
+    expect(data.token === tmdbSecrets[index] && Object.keys(data).length === 1).toBe(true);
+  });
+  const bangumiConnectRequests = apiRequests.filter((request) => request.headers["x-provider-credential"] !== undefined);
+  expect(bangumiConnectRequests.length).toBe(4);
+  expect(bangumiConnectRequests.every((request) => request.method === "POST" && request.path === "/api/v2/bangumi/account/connect")).toBe(true);
+  expect(recordedTmdbWrites.length).toBe(4);
+  expect(recordedTmdbWrites.every((token, index) => token === tmdbSecrets[index])).toBe(true);
+  expect(recordedBangumiHeaders.length).toBe(4);
+  expect(recordedBangumiHeaders.every((token, index) => token === bangumiSecrets[index])).toBe(true);
+  expect(apiRequests.some((request) => request.method === "DELETE" && request.path === "/api/v2/tmdb/credential")).toBe(true);
+  await expectNoBrowserSecretPersistence();
+});
+
+/* ---------- Compact mobile settings navigation layout guards ---------- */
+
+async function resetConsoleScroll(page: Page) {
+  await page.locator("main").last().evaluate((main) => {
+    for (const element of [main, ...Array.from(main.querySelectorAll<HTMLElement>("*"))]) {
+      if (element.scrollHeight > element.clientHeight + 1) element.scrollTop = 0;
+    }
+  });
+  await page.waitForTimeout(80);
+}
+
+async function expectCompactMobileSettingsNav(page: Page, expectedItems: number) {
+  if ((page.viewportSize()?.width ?? 0) >= 768) return;
+  const nav = page.getByTestId("settings-mobile-nav");
+  await expect(nav).toBeVisible();
+  const layout = await page.evaluate(() => {
+    const rail = document.querySelector<HTMLElement>('[data-testid="settings-mobile-nav"]');
+    const mains = Array.from(document.querySelectorAll<HTMLElement>("main"));
+    const main = mains[mains.length - 1];
+    if (!rail || !main) return null;
+    const items = Array.from(rail.querySelectorAll<HTMLElement>('[data-testid^="settings-nav-mobile-"]'));
+    const railRect = rail.getBoundingClientRect();
+    const mainRect = main.getBoundingClientRect();
+    const active = rail.querySelector<HTMLElement>('[aria-current="page"]');
+    const activeRect = active?.getBoundingClientRect();
+    return {
+      height: railRect.height,
+      top: railRect.top,
+      bottom: railRect.bottom,
+      mainTop: mainRect.top,
+      rows: new Set(items.map((item) => Math.round(item.getBoundingClientRect().top))).size,
+      itemCount: items.length,
+      disabledCount: items.filter((item) => item.getAttribute("aria-disabled") === "true").length,
+      overflowX: getComputedStyle(rail).overflowX,
+      position: getComputedStyle(rail).position,
+      viewportHeight: window.innerHeight,
+      scrollsHorizontally: rail.scrollWidth > rail.clientWidth,
+      activeFullyVisible: Boolean(activeRect && activeRect.left >= railRect.left - 1 && activeRect.right <= railRect.right + 1),
+    };
+  });
+  expect(layout).not.toBeNull();
+  if (!layout) return;
+  expect(layout.height).toBeLessThanOrEqual(54);
+  expect(layout.height / layout.viewportHeight).toBeLessThan(0.08);
+  expect(layout.rows).toBe(1);
+  // Only reachable destinations are rendered: unavailable placeholders and
+  // server-disabled optional features never consume mobile rail space.
+  expect(layout.itemCount).toBe(expectedItems);
+  expect(layout.disabledCount).toBe(0);
+  expect(layout.overflowX).toMatch(/auto|scroll/);
+  expect(["fixed", "sticky"]).not.toContain(layout.position);
+  expect(layout.top + layout.height).toBeLessThanOrEqual(layout.mainTop + 1);
+  expect(Math.abs(layout.mainTop - layout.bottom)).toBeLessThanOrEqual(1);
+  expect(layout.activeFullyVisible).toBe(true);
+}
+
+async function expectPointerReachable(page: Page, locator: Locator) {
+  await locator.scrollIntoViewIfNeeded();
+  await expect(locator).toBeVisible();
+  const probe = await locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const x = Math.min(Math.max(rect.left + rect.width / 2, 1), window.innerWidth - 1);
+    const y = Math.min(Math.max(rect.top + Math.min(rect.height / 2, 24), 1), window.innerHeight - 1);
+    const hit = document.elementFromPoint(x, y);
+    const mains = Array.from(document.querySelectorAll("main"));
+    const mainRect = mains[mains.length - 1]?.getBoundingClientRect();
+    return {
+      hitInside: hit === element || (hit !== null && element.contains(hit)),
+      top: rect.top,
+      bottom: rect.bottom,
+      mainTop: mainRect?.top ?? 0,
+      mainBottom: mainRect?.bottom ?? window.innerHeight,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  expect(probe.hitInside).toBe(true);
+  expect(probe.top).toBeGreaterThanOrEqual(probe.mainTop - 1);
+  expect(probe.bottom).toBeLessThanOrEqual(Math.min(probe.mainBottom, probe.viewportHeight) + 1);
+}
+
+/* ---------- Second review: stable Bangumi operations and stats invalidation ---------- */
+
+interface RemediationBangumiState {
+  connected: boolean;
+  token: string | null;
+  mode: "normal" | "drop_before_server" | "drop_after_server";
+  connectRequests: { key: string | null; credential: string | null }[];
+  disconnectRequests: { key: string | null }[];
+  getCount: number;
+}
+
+async function mockRemediationBangumi(
+  page: Page,
+  initial: Partial<RemediationBangumiState> = {},
+): Promise<RemediationBangumiState> {
+  const state: RemediationBangumiState = {
+    connected: false,
+    token: null,
+    mode: "normal",
+    connectRequests: [],
+    disconnectRequests: [],
+    getCount: 0,
+    ...initial,
+  };
+  await page.route("**/api/v2/features", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        features: [{ id: "data_sources", version: 1, access: "forbidden" }],
+        deployment_mode: "server_multi_user",
+        personal_tmdb: false,
+        personal_bangumi: true,
+        trial_model: { available: false, paused: false },
+        bangumi_sync: { available: true },
+        personal_background_learning: { available: false },
+        mcp_dynamic_registration: { available: false },
+        web_retrieval: { available: false, billing_mode: "user_self_billed" },
+        conversation_retention_days: 14,
+      }),
+    }),
+  );
+  await page.route("**/api/v2/mcp/servers**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        directoryPayload([
+          mediaServer(),
+          builtinPersonalServer(
+            "otakuneko-bangumi",
+            "Bangumi MCP",
+            "Bangumi personal collection",
+            "/icons/bangumi-mcp.svg",
+            "bangumi.public",
+            "Bangumi",
+          ),
+        ]),
+      ),
+    }),
+  );
+  const view = () => {
+    const connected = state.connected;
+    const renamed = state.token === "synthetic-browser-token-two";
+    return {
+      provider: "bangumi",
+      source_id: "bangumi.account",
+      source_enabled: true,
+      oauth_available: false,
+      oauth_hint: "OAuth unavailable in synthetic test",
+      auth: {
+        required: true,
+        status: connected ? "connected" : "disconnected",
+        methods: ["oauth", "access_token"],
+        oauth_available: false,
+        oauth_hint: "OAuth unavailable in synthetic test",
+        binding_id: connected ? "binding-synthetic-browser" : null,
+        identity: connected
+          ? {
+              display_name: renamed ? "Synthetic Alice Renamed" : "Synthetic Alice",
+              username: renamed ? "synthetic_alice_renamed" : "synthetic_alice",
+              avatar_url: null,
+              external_account_id: renamed ? "12346" : "12345",
+            }
+          : null,
+        method: connected ? "access_token" : null,
+        credential_status: connected ? "valid" : "missing",
+        credential_expires_at: null,
+        last_checked_at: null,
+        capabilities: [],
+      },
+      last_test: { state: "untested", ok: null, error_code: null, message: null, checked_at: null },
+    };
+  };
+  await page.route("**/api/v2/bangumi/account**", async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    const method = request.method();
+    if (method === "GET") {
+      state.getCount += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(view()),
+      });
+      return;
+    }
+    if (pathname.endsWith("/connect")) {
+      const key = request.headers()["idempotency-key"] ?? null;
+      const credential = request.headers()["x-provider-credential"] ?? null;
+      state.connectRequests.push({ key, credential });
+      if (state.mode === "drop_before_server") {
+        await route.abort("failed");
+        return;
+      }
+      state.connected = true;
+      state.token = credential;
+      if (state.mode === "drop_after_server") {
+        await route.abort("failed");
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(view()),
+      });
+      return;
+    }
+    if (pathname.endsWith("/disconnect")) {
+      state.disconnectRequests.push({ key: request.headers()["idempotency-key"] ?? null });
+      if (state.mode === "drop_before_server") {
+        await route.abort("failed");
+        return;
+      }
+      state.connected = false;
+      state.token = null;
+      if (state.mode === "drop_after_server") {
+        await route.abort("failed");
+        return;
+      }
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(view()),
+    });
+  });
+  return state;
+}
+
+test("R02B: lost binding response reconciles current state before any blind write", async ({
+  page,
+}) => {
+  const state = await mockRemediationBangumi(page);
+  const token = "synthetic-browser-token-one";
+  await page.goto("/console/integrations/mcp/server/otakuneko-bangumi");
+  await expect(page.getByTestId("personal-bangumi-account")).toBeVisible();
+  await page.getByTestId("data-source-account-method").getByText("Access Token", { exact: true }).click();
+  await page.getByLabel("Bangumi Access Token").fill(token);
+  state.mode = "drop_after_server";
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-token-error")).toBeVisible();
+  expect(state.connectRequests).toHaveLength(1);
+  expect(state.connectRequests[0].credential).toBe(token);
+  expect(state.connectRequests[0].key).toBeTruthy();
+  expect(state.connected).toBe(true);
+
+  const getsAfterFailure = state.getCount;
+  state.mode = "normal";
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-identity")).toContainText("Synthetic Alice");
+  // The authoritative GET showed the completed binding; no second write was sent.
+  expect(state.connectRequests).toHaveLength(1);
+  expect(state.getCount).toBeGreaterThan(getsAfterFailure);
+  const persisted = await page.evaluate(() => ({
+    local: JSON.stringify(window.localStorage),
+    session: JSON.stringify(window.sessionStorage),
+  }));
+  expect(persisted.local.includes(token)).toBe(false);
+  expect(persisted.session.includes(token)).toBe(false);
+});
+
+test("R02B: unresolved retry reuses the key and a new credential gets a new key", async ({
+  page,
+}) => {
+  const state = await mockRemediationBangumi(page);
+  const tokenOne = "synthetic-browser-token-one";
+  const tokenTwo = "synthetic-browser-token-two";
+  await page.goto("/console/integrations/mcp/server/otakuneko-bangumi");
+  await expect(page.getByTestId("personal-bangumi-account")).toBeVisible();
+  await page.getByTestId("data-source-account-method").getByText("Access Token", { exact: true }).click();
+  await page.getByLabel("Bangumi Access Token").fill(tokenOne);
+
+  // The first attempt never reached the server. Retrying the same intent sends
+  // the identical Idempotency-Key after a GET confirms nothing was bound.
+  state.mode = "drop_before_server";
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-token-error")).toBeVisible();
+  const getAfterFirstFailure = state.getCount;
+  state.mode = "normal";
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-identity")).toContainText("Synthetic Alice");
+  expect(state.getCount).toBeGreaterThan(getAfterFirstFailure);
+  expect(state.connectRequests).toHaveLength(2);
+  const bindKey = state.connectRequests[0].key;
+  expect(bindKey).toBeTruthy();
+  expect(state.connectRequests[1].key).toBe(bindKey);
+
+  // Reauthorization with a new credential is a new operation/key. Its first
+  // attempt is lost before the server; retrying keeps that new stable key.
+  await page.getByTestId("data-source-account-reauth").click();
+  await page.getByLabel("Bangumi Access Token").fill(tokenTwo);
+  state.mode = "drop_before_server";
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-token-error")).toBeVisible();
+  state.mode = "normal";
+  await page.getByTestId("data-source-account-token-submit").click();
+  await expect(page.getByTestId("data-source-account-identity")).toContainText(
+    "Synthetic Alice Renamed",
+  );
+  expect(state.connectRequests).toHaveLength(4);
+  const reauthKey = state.connectRequests[2].key;
+  expect(reauthKey).toBeTruthy();
+  expect(reauthKey).not.toBe(bindKey);
+  expect(state.connectRequests[3].key).toBe(reauthKey);
+});
+
+test("R10: confirmed Bangumi import refresh raises avatar stats from 10 to 15", async ({
+  page,
+}) => {
+  const state = await mockRemediationBangumi(page, {
+    connected: true,
+    token: "synthetic-browser-token-one",
+  });
+  const statsState = { total: 10, anime: 10 };
+  const statsCalls: number[] = [];
+  let applyRequests = 0;
+  let resultRequests = 0;
+  const plan = {
+    preview_id: "preview-synthetic-1",
+    snapshot_id: "snapshot-synthetic-1",
+    plan_digest: "synthetic-plan-digest",
+    strategy: "import_only",
+    completeness: "complete",
+    summary: {
+      importable_items: 5,
+      existing_items: 0,
+      manual_items: 0,
+      unchanged_fields: 0,
+    },
+  };
+  const receipt = {
+    operation_id: "operation-synthetic-1",
+    preview_id: "preview-synthetic-1",
+    status: "completed",
+    imported_items: 5,
+    skipped_items: 0,
+    failed_items: 0,
+    pending_items: 0,
+    total_items: 5,
+  };
+  await page.route("**/api/v2/library/stats", (route) => {
+    statsCalls.push(statsState.total);
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        total: statsState.total,
+        by_media_type: { anime: statsState.anime },
+      }),
+    });
+  });
+  await page.route("**/api/v2/account-bindings/*/collection-sync/plans", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(plan),
+    }),
+  );
+  await page.route("**/api/v2/collection-sync/plans/**", async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (request.method() === "POST" && pathname.endsWith("/apply")) {
+      applyRequests += 1;
+      // The server committed the five items, then the response was interrupted.
+      statsState.total = 15;
+      statsState.anime = 15;
+      await route.abort("failed");
+      return;
+    }
+    if (request.method() === "GET" && pathname.endsWith("/result")) {
+      resultRequests += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(receipt),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...plan, section: "importable", items: [], next_cursor: null }),
+    });
+  });
+
+  expect(state.connected).toBe(true);
+  await page.goto("/console/integrations/mcp/server/otakuneko-bangumi");
+  await expect(page.getByTestId("personal-bangumi-account")).toBeVisible();
+  const trigger = page.getByRole("button", { name: /Owner.*账户与设置/ });
+  await trigger.click();
+  await expect(page.getByText("10", { exact: true })).toBeVisible();
+  expect(statsCalls).toEqual([10]);
+  await trigger.click();
+  await expect(page.getByText("10", { exact: true })).toBeHidden();
+
+  await page.getByRole("button", { name: "个人收藏同步" }).click();
+  await page.getByTestId("data-source-sync-plan-start").click();
+  await expect(page.getByTestId("data-source-sync-plan-summary")).toBeVisible();
+  const applyButton = page.getByTestId("data-source-sync-apply");
+  await expect(applyButton).toBeEnabled();
+  await applyButton.click();
+  // The apply response is lost; the receipt lookup confirms five imports and
+  // that is what invalidates the cached header aggregate.
+  await expect(page.getByTestId("data-source-sync-result")).toContainText("已导入 5 条");
+  await expect.poll(() => resultRequests).toBe(1);
+  expect(applyRequests).toBe(1);
+  expect(statsCalls).toEqual([10]);
+
+  await trigger.click();
+  await expect(page.getByText("15", { exact: true })).toBeVisible();
+  expect(statsCalls).toEqual([10, 15]);
 });

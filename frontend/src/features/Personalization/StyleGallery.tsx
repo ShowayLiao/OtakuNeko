@@ -104,7 +104,7 @@ export function StyleGallery() {
                       className="shrink-0"
                       type={active ? "text" : "default"}
                       data-testid={`style-use-${builtin.id}`}
-                      style={active ? { color: token.colorPrimary } : undefined}
+                      style={active ? { color: token.colorPrimaryText } : undefined}
                       onClick={() => activate(builtin.id)}
                     >
                       {active ? "已保存" : "使用"}
@@ -201,7 +201,7 @@ function CustomStyleCard({
             size="small"
             type={active ? "text" : "default"}
             data-testid={`style-use-${profile.id}`}
-            style={active ? { color: token.colorPrimary } : undefined}
+            style={active ? { color: token.colorPrimaryText } : undefined}
             onClick={onActivate}
           >
             {active ? "已保存" : "使用"}

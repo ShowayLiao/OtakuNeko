@@ -344,6 +344,13 @@ export const PROVIDER_ERROR_MESSAGES: Record<string, string> = {
   upstream_auth_failed: "上游凭据无效或已过期，请更新后重试。",
   upstream_unavailable: "上游服务暂时不可用，请稍后重试。",
   upstream_timeout: "上游服务响应超时，请稍后重试。",
+  timeout: "连接测试超时：上游服务响应超时，请检查网络或稍后重试。",
+  provider_timeout: "连接测试超时：上游服务响应超时，请检查网络或稍后重试。",
+  unavailable: "无法连接上游服务，请检查出站网络、DNS、TLS 或稍后重试。",
+  proxy_error: "上游代理连接失败，请检查部署的出站代理配置。",
+  invalid_response: "上游返回了无法识别的响应，请稍后重试。",
+  unauthorized: "上游拒绝了当前凭据，请检查凭据或授权状态。",
+  upstream_not_found: "上游服务接口不可用，请稍后重试。",
 };
 
 /** 把 API 错误转换成简洁中文提示，不透出响应原文。 */

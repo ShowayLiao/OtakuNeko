@@ -189,6 +189,23 @@ class LibraryQueryService:
             top_tags=tuple((str(name), int(count)) for name, count in raw["top_tags"]),
         )
 
+    async def media_type_stats(self, context: ServiceRequestContext) -> dict[str, Any]:
+        """Return lightweight owner-scoped counts for the header summary."""
+        owner = _owner(context)
+        with self.repositories.transaction() as tx:
+            check_context_access(
+                tx,
+                context,
+                tenant_id=context.tenant_id,
+                owner_id=owner,
+                scope="library.read",
+            )
+            raw = tx.library_media_type_counts(context.tenant_id, owner)
+        by_media_type = {
+            media_type: int(raw.get(media_type, 0)) for media_type in sorted(MEDIA_TYPES)
+        }
+        return {"total": sum(by_media_type.values()), "by_media_type": by_media_type}
+
     async def media_batch(
         self, context: ServiceRequestContext, media_ids: tuple[str, ...]
     ) -> tuple[MediaMetadata, ...]:

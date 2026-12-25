@@ -101,6 +101,123 @@ def begin_idempotent_write(
     arguments: Any,
     internal_scope: str | None = None,
 ) -> dict[str, Any] | None:
+    """Claim a new write intent or return an already completed result.
+
+    A fresh intent is recorded as ``in_progress`` before any business write.
+    Callers that must consult the ledger before an external read-only
+    preflight use :func:`completed_idempotent_write` first, then still call
+    this function inside their local write transaction to claim the intent.
+    """
+
+    digest = _validated_idempotency_digest(
+        context,
+        request_key=request_key,
+        arguments=arguments,
+        internal_scope=internal_scope,
+    )
+    claimed = repositories.claim_idempotency(
+        context.tenant_id,
+        context.principal_id,
+        context.authorization_subject_ref,
+        context.delegation_ref,
+        action,
+        request_key,
+        digest,
+    )
+    if claimed:
+        return None
+    return _replay_existing_idempotency(
+        repositories,
+        context,
+        action=action,
+        request_key=request_key,
+        digest=digest,
+    )
+
+
+def completed_idempotent_write(
+    repositories: Any,
+    context: ServiceRequestContext,
+    *,
+    action: str,
+    request_key: str,
+    arguments: Any,
+    internal_scope: str | None = None,
+) -> dict[str, Any] | None:
+    """Read-only ledger check usable before an external preflight.
+
+    Returns the recorded result only for an already completed, identical
+    intent. Same-key different intent still conflicts; an existing
+    ``in_progress`` record still reports ``request_in_progress``. A missing
+    record returns ``None`` without claiming anything, so failed external
+    validation never strands an idempotency key.
+    """
+
+    digest = _validated_idempotency_digest(
+        context,
+        request_key=request_key,
+        arguments=arguments,
+        internal_scope=internal_scope,
+    )
+    prior = repositories.get_idempotency(
+        context.tenant_id,
+        context.principal_id,
+        context.authorization_subject_ref,
+        context.delegation_ref,
+        action,
+        request_key,
+    )
+    if prior is None:
+        return None
+    return _validate_replay(prior, digest)
+
+
+def existing_idempotent_write(
+    repositories: Any,
+    context: ServiceRequestContext,
+    *,
+    action: str,
+    request_key: str,
+) -> dict[str, Any] | None:
+    """Return a completed result for an operation whose intent depends on state.
+
+    Used when the original request target cannot be reconstructed from the
+    current state (for example disconnecting when no binding is current after
+    the first attempt already revoked one). Authorization and key shape are
+    still revalidated; an in-progress record is never treated as completed.
+    """
+
+    _validate_idempotency_context(context, request_key, internal_scope=None)
+    prior = repositories.get_idempotency(
+        context.tenant_id,
+        context.principal_id,
+        context.authorization_subject_ref,
+        context.delegation_ref,
+        action,
+        request_key,
+    )
+    if prior is None:
+        return None
+    return _completed_replay_result(prior)
+
+
+def _validated_idempotency_digest(
+    context: ServiceRequestContext,
+    *,
+    request_key: str,
+    arguments: Any,
+    internal_scope: str | None,
+) -> str:
+    _validate_idempotency_context(context, request_key, internal_scope=internal_scope)
+    return request_digest(_stable_idempotency_arguments(arguments, internal_scope))
+
+
+def _validate_idempotency_context(
+    context: ServiceRequestContext,
+    request_key: str,
+    *,
+    internal_scope: str | None,
+) -> None:
     if not isinstance(request_key, str) or not 1 <= len(request_key) <= 128:
         raise ServiceError("invalid_request_key")
     if (
@@ -115,18 +232,16 @@ def begin_idempotent_write(
         raise ServiceError("authentication_required")
     if context.principal_kind == "system" and not context.delegation_ref:
         raise ServiceError("permission_denied")
-    digest = request_digest(_stable_idempotency_arguments(arguments, internal_scope))
-    claimed = repositories.claim_idempotency(
-        context.tenant_id,
-        context.principal_id,
-        context.authorization_subject_ref,
-        context.delegation_ref,
-        action,
-        request_key,
-        digest,
-    )
-    if claimed:
-        return None
+
+
+def _replay_existing_idempotency(
+    repositories: Any,
+    context: ServiceRequestContext,
+    *,
+    action: str,
+    request_key: str,
+    digest: str,
+) -> dict[str, Any]:
     prior = repositories.get_idempotency(
         context.tenant_id,
         context.principal_id,
@@ -137,8 +252,16 @@ def begin_idempotent_write(
     )
     if prior is None:
         raise ServiceError("request_in_progress")
+    return _validate_replay(prior, digest)
+
+
+def _validate_replay(prior: dict[str, Any], digest: str) -> dict[str, Any]:
     if prior["request_digest"] != digest:
         raise ServiceError("request_key_reused")
+    return _completed_replay_result(prior)
+
+
+def _completed_replay_result(prior: dict[str, Any]) -> dict[str, Any]:
     if prior["status"] != "completed" or prior["result_json"] is None:
         raise ServiceError("request_in_progress")
     raw_result = prior["result_json"]

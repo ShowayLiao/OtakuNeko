@@ -38,7 +38,13 @@ x-backend-cloud-env: &backend-cloud-env
   OTAKUNEKO_MCP_TMDB_URL: ${OTAKUNEKO_MCP_TMDB_URL:-http://127.0.0.1:8003/mcp}
   OTAKUNEKO_TMDB_READ_ALLOWED: ${OTAKUNEKO_TMDB_READ_ALLOWED:-false}
   OTAKUNEKO_TMDB_AGENT_ALLOWED: ${OTAKUNEKO_TMDB_AGENT_ALLOWED:-false}
+  # Local single-user fallback only. Cloud server_multi_user IGNORES a non-empty
+  # value here (startup logs a warning by variable name, never the value):
+  # every Cloud account must save its own TMDB credential in the TMDB tool.
   OTAKUNEKO_TMDB_READ_ACCESS_TOKEN: ${OTAKUNEKO_TMDB_READ_ACCESS_TOKEN:-}
+  # Optional trusted deployment egress proxy for provider clients (TMDB/Bangumi)
+  # only. Never logged; leave empty for direct egress. Do not pass host proxy vars.
+  OTAKUNEKO_PROVIDER_PROXY: ${OTAKUNEKO_PROVIDER_PROXY:-}
   OTAKUNEKO_BANGUMI_ENABLED: ${OTAKUNEKO_BANGUMI_ENABLED:-false}
   OTAKUNEKO_BANGUMI_CLIENT_ID: ${OTAKUNEKO_BANGUMI_CLIENT_ID:-}
   OTAKUNEKO_BANGUMI_CLIENT_SECRET: ${OTAKUNEKO_BANGUMI_CLIENT_SECRET:-}

@@ -337,7 +337,7 @@ export default function CollectionPage() {
           </div>
 
           {error ? (
-            <div role="alert" style={{ padding: '48px 0', textAlign: 'center', color: '#d4380d' }}>
+            <div role="alert" style={{ padding: '48px 0', textAlign: 'center', color: 'var(--ds-error)' }}>
               {error}
             </div>
           ) : null}

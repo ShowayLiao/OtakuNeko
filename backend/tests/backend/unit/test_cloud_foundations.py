@@ -11,9 +11,14 @@ import pytest
 
 from harness_adapters.model.credentials import use_model_credential
 from harness_adapters.model.targets import use_model_target
+from harness_application.identity import AuthenticatedIdentity
 from harness_application.sessions.service import SessionService
 from harness_application.sessions.sqlite_transcript import SQLiteTranscript
-from harness_application.sessions.transcript import TranscriptEntry
+from harness_application.sessions.transcript import (
+    SessionReadState,
+    TranscriptEntry,
+    TranscriptSessionSummary,
+)
 from harness_core.contracts.context import (
     ContextMessage,
     MessageRole,
@@ -305,13 +310,13 @@ def test_concurrency_guard_per_user_global_release_and_ttl():
     guard = RunConcurrencyGuard(
         max_per_user=1, max_global=2, clock=lambda: now[0], lease_ttl_seconds=30.0
     )
-    first = guard.acquire("alice")
+    first = guard.acquire(tenant_id="tenant-1", owner_ref="alice")
     with pytest.raises(CloudConcurrencyExceeded) as denied:
-        guard.acquire("alice")
+        guard.acquire(tenant_id="tenant-1", owner_ref="alice")
     assert denied.value.reason == "per_user_limit"
-    second = guard.acquire("bob")
+    second = guard.acquire(tenant_id="tenant-1", owner_ref="bob")
     with pytest.raises(CloudConcurrencyExceeded) as global_denied:
-        guard.acquire("carol")
+        guard.acquire(tenant_id="tenant-1", owner_ref="carol")
     assert global_denied.value.reason == "global_limit"
     guard.release(first)
     guard.release(first)
@@ -362,6 +367,80 @@ def test_sqlite_transcript_last_activity_drives_session_retention(tmp_path: Path
         assert service._session_expired("session-1") is True
     finally:
         store.close()
+
+
+def test_session_listing_and_summaries_check_owner_expiry_and_read_state_once():
+    class _Transcript:
+        def __init__(self) -> None:
+            self.last_activity_calls: list[str] = []
+            self.owner_calls: list[str] = []
+            self.read_state_calls: list[str] = []
+
+        def list_sessions(self, *, owner_ref: str, tenant_id: str):
+            assert (owner_ref, tenant_id) == ("user-1", "tenant-1")
+            return (
+                TranscriptSessionSummary(
+                    session_id="active", owner_ref=owner_ref, created_at="2026-01-20T00:00:00+00:00"
+                ),
+                TranscriptSessionSummary(
+                    session_id="expired",
+                    owner_ref=owner_ref,
+                    created_at="2026-01-01T00:00:00+00:00",
+                ),
+            )
+
+        def last_activity_at(self, session_id: str) -> str:
+            self.last_activity_calls.append(session_id)
+            return (
+                "2026-01-20T00:00:00+00:00"
+                if session_id == "active"
+                else "2026-01-01T00:00:00+00:00"
+            )
+
+        def owner(self, session_id: str):
+            self.owner_calls.append(session_id)
+            return ("user-1", "tenant-1")
+
+        def read_state(self, session_id: str, *, tenant_id: str, principal_id: str):
+            assert (tenant_id, principal_id) == ("tenant-1", "user-1")
+            self.read_state_calls.append(session_id)
+            return SessionReadState(
+                session_id=session_id,
+                read_position=0,
+                max_position=1,
+                unread_count=1,
+                unread_run_id="run-1",
+            )
+
+    transcript = _Transcript()
+    service = object.__new__(SessionService)
+    service._transcript = transcript
+    service._conversation_retention_days = 14
+    service._retention_clock = lambda: datetime(2026, 1, 24, tzinfo=UTC)
+    service._run_projections = None
+    identity = AuthenticatedIdentity(
+        principal_id="user-1",
+        principal_kind="user",
+        tenant_id="tenant-1",
+        roles=frozenset(),
+        scopes=frozenset({"session:read"}),
+        capability_allowlist=frozenset(),
+        policy_version="test",
+    )
+
+    visible = asyncio.run(service.list_sessions(identity))
+    assert [item.session_id for item in visible] == ["active"]
+    assert transcript.last_activity_calls == ["active", "expired"]
+    assert transcript.owner_calls == ["active"]
+
+    transcript.last_activity_calls.clear()
+    transcript.owner_calls.clear()
+    summaries = asyncio.run(service.list_session_summaries(identity))
+    assert [item.session_id for item in summaries] == ["active"]
+    assert summaries[0].read_state.unread_run_id == "run-1"
+    assert transcript.last_activity_calls == ["active", "expired"]
+    assert transcript.owner_calls == ["active"]
+    assert transcript.read_state_calls == ["active"]
 
 
 def test_managed_trial_gateway_reserves_settles_usage_and_marks_missing_usage_pending(

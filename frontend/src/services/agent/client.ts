@@ -411,6 +411,7 @@ export const WEB_RETRIEVAL_LAST_OUTCOME_LABELS: Record<
 const WEB_RETRIEVAL_CONFIG_ERROR_COPY: Record<string, string> = {
   revision_mismatch: "配置已被其他页面更新，请刷新后重试。",
   permission_denied: "当前账号无权修改网页检索设置。",
+  web_retrieval_not_authorized: "当前账号不在网页检索授权名单。",
   web_retrieval_disabled: "部署已禁用网页检索，暂时无法配置。",
   web_retrieval_unconfigured: "尚未配置网页检索，请先保存密钥。",
   invalid_arguments: "检索参数或密钥格式不正确，请检查后重试。",

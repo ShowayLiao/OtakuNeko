@@ -2644,6 +2644,38 @@ class SQLiteRunJournal(TaskQueryQueuePort):
             for row in rows
         }
 
+    async def unfinished_run_owners_for_owner(
+        self,
+        *,
+        tenant_id: str,
+        owner_ref: str,
+    ) -> Mapping[str, CommandActor]:
+        """Owner/tenant-scoped unfinished Runs joined to their admission owners."""
+
+        placeholders = ", ".join("?" for _ in _TERMINAL_STATUS_VALUES)
+        rows = self._read_connection.execute(
+            f"""SELECT o.run_id, o.tenant_id, o.principal_id, o.session_id, o.principal_kind,
+                       o.authorization_subject_ref, o.delegation_ref
+                FROM run_owners AS o
+                JOIN runs AS r ON r.run_id = o.run_id
+                WHERE o.tenant_id = ?
+                  AND COALESCE(o.authorization_subject_ref, o.principal_id) = ?
+                  AND r.status NOT IN ({placeholders})
+                ORDER BY r.run_id""",
+            (tenant_id, owner_ref, *_TERMINAL_STATUS_VALUES),
+        ).fetchall()
+        return {
+            str(row["run_id"]): CommandActor(
+                tenant_id=row["tenant_id"],
+                principal_id=row["principal_id"],
+                session_id=row["session_id"],
+                principal_kind=row["principal_kind"],
+                authorization_subject_ref=row["authorization_subject_ref"],
+                delegation_ref=row["delegation_ref"],
+            )
+            for row in rows
+        }
+
     async def load_runs(self, run_ids: tuple[str, ...]) -> Mapping[str, RunState]:
         """Batch Run state load for status reconciliation (one indexed query)."""
 
@@ -2664,6 +2696,17 @@ class SQLiteRunJournal(TaskQueryQueuePort):
             "SELECT request_id FROM run_admissions WHERE run_id = ?", (run_id,)
         ).fetchone()
         return None if row is None else str(row["request_id"])
+
+    async def client_request_ids_for_runs(self, run_ids: tuple[str, ...]) -> Mapping[str, str]:
+        ids = tuple(dict.fromkeys(run_ids))
+        if not ids:
+            return {}
+        placeholders = ",".join("?" for _ in ids)
+        rows = self._read_connection.execute(
+            f"SELECT run_id, request_id FROM run_admissions WHERE run_id IN ({placeholders})",
+            ids,
+        ).fetchall()
+        return {str(row["run_id"]): str(row["request_id"]) for row in rows}
 
     async def request_for_run(self, run_id: str) -> RunRequest | None:
         return self._sync_request_for_run(run_id)
@@ -2717,6 +2760,67 @@ class SQLiteRunJournal(TaskQueryQueuePort):
             (actor.tenant_id, actor.owner_ref, session_id),
         ).fetchall()
         return tuple(dict.fromkeys(row["run_id"] for row in rows))
+
+    async def session_repair_snapshot(
+        self, actor: CommandActor
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """Return (runs_needing_admission_repair, terminal_run_ids) in one read query."""
+        return self._sync_session_repair_snapshot(actor)
+
+    def _sync_session_repair_snapshot(
+        self, actor: CommandActor
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        session_id = actor.require_session_id()
+        rows = self._read_connection.execute(
+            """SELECT admissions.run_id,
+                      sa.phase AS phase,
+                      sa.failure_code AS failure_code,
+                      runs.status AS run_status,
+                      slot.active_run_id AS active_run_id
+               FROM run_admissions AS admissions
+               JOIN run_owners AS owners ON owners.run_id = admissions.run_id
+               LEFT JOIN session_admissions_v2 AS sa ON sa.run_id = admissions.run_id
+               LEFT JOIN runs AS runs ON runs.run_id = admissions.run_id
+               LEFT JOIN session_slots AS slot
+                 ON slot.tenant_id = owners.tenant_id
+                AND slot.principal_id = COALESCE(
+                    owners.authorization_subject_ref, owners.principal_id
+                )
+                AND slot.session_id = owners.session_id
+               WHERE owners.tenant_id = ?
+                 AND COALESCE(owners.authorization_subject_ref, owners.principal_id) = ?
+                 AND owners.session_id = ?
+               ORDER BY admissions.rowid""",
+            (actor.tenant_id, actor.owner_ref, session_id),
+        ).fetchall()
+        terminal_statuses = set(_TERMINAL_STATUS_VALUES)
+        needs_admission: list[str] = []
+        terminal: list[str] = []
+        seen: set[str] = set()
+        for row in rows:
+            run_id = str(row["run_id"])
+            if run_id in seen:
+                continue
+            seen.add(run_id)
+            phase = None if row["phase"] is None else str(row["phase"])
+            failure_code = row["failure_code"]
+            status = None if row["run_status"] is None else str(row["run_status"])
+            slot_held = row["active_run_id"] is not None and str(row["active_run_id"]) == run_id
+            is_terminal = status in terminal_statuses
+            if is_terminal:
+                terminal.append(run_id)
+            if phase is None:
+                continue
+            if (
+                phase in {AdmissionPhase.RESERVED.value, AdmissionPhase.USER_RECORDED.value}
+                or (phase == AdmissionPhase.ADMISSION_FAILED.value and failure_code is None)
+                or (
+                    phase == AdmissionPhase.RUN_CREATED.value
+                    and (status is None or (is_terminal and slot_held))
+                )
+            ):
+                needs_admission.append(run_id)
+        return tuple(needs_admission), tuple(terminal)
 
     # -- Host supervision surface (CONTRACTS 搂8.8) -------------------------
 

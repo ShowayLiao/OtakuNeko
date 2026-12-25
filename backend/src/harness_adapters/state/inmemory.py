@@ -150,6 +150,11 @@ class InMemoryRunJournal:
     async def load_run(self, run_id: str) -> RunState | None:
         return self._runs.get(run_id)
 
+    async def load_runs(self, run_ids: tuple[str, ...]) -> dict[str, RunState]:
+        return {
+            run_id: self._runs[run_id] for run_id in dict.fromkeys(run_ids) if run_id in self._runs
+        }
+
     async def accept_fact(self, fact: LoopFactRecord) -> LoopFactRecord:
         if fact.fact_sequence != 0:
             raise JournalError("AcceptFact requests must not assign fact_sequence")
