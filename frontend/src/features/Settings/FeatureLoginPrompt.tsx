@@ -16,12 +16,12 @@ export function FeatureLoginPrompt() {
   const { token } = theme.useToken();
   const [loginOpen, setLoginOpen] = useState(false);
 
-  const handleLoginSuccess = () => {
-    // 重新确认身份后刷新能力快照；Feature Access 会从
+  const handleLoginSuccess = (signedInUser?: import('@/services/v2/types').User) => {
+    // 发布登录响应中的身份后刷新能力快照；Feature Access 会从
     // authentication_required 变为 available（若当前身份确有权限）。
     void useAuthStore
       .getState()
-      .refreshAfterSignIn()
+      .refreshAfterSignIn(signedInUser)
       .then(() => useFeatureStore.getState().refresh());
   };
 

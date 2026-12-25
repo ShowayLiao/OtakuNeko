@@ -21,7 +21,7 @@ import {
   queueNewChatIntent,
 } from "@/features/MediaAssist/chatReference";
 import { ApiError } from "@/services/v2/http";
-import { invalidateGenuiSupport } from "@/services/agent/genuiCapability";
+import { invalidateGenuiSupport, resolveGenuiSupport } from "@/services/agent/genuiCapability";
 import { useApiStore } from "@/store/useApiStore";
 import { useChatModelStore } from "@/store/useChatModelStore";
 import useRunExecutionStore from "@/stores/useRunExecutionStore";
@@ -1005,6 +1005,39 @@ describe("ChatPage identity lifecycle", () => {
     ]);
   });
 
+  it("does not force another GenUI capability POST when the same model config is republished", async () => {
+    vi.mocked(resolveGenuiSupport).mockResolvedValue({
+      supported: false,
+      specVersions: [],
+      specVersion: null,
+    });
+    vi.mocked(agentClient.listSessions).mockResolvedValueOnce([
+      { session_id: "session-a", created_at: null },
+    ]);
+    render(<ChatPage />);
+    await waitFor(() =>
+      expect(
+        (screen.getByTestId("composer-send-reference") as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(resolveGenuiSupport).mock.calls.length).toBeGreaterThan(0),
+    );
+    const baseline = vi.mocked(resolveGenuiSupport).mock.calls.length;
+    const firstTarget = vi.mocked(resolveGenuiSupport).mock.calls[0][0];
+
+    // A feature/trial refresh or API-config object republish with identical
+    // endpoint/name is not a model switch.
+    act(() => {
+      seedModelSelection();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(resolveGenuiSupport).toHaveBeenCalledTimes(baseline);
+    expect(vi.mocked(resolveGenuiSupport).mock.calls[0][0]).toEqual(firstTarget);
+  });
+
   it("invalidates cached GenUI capability and keeps the draft on genui_unavailable", async () => {
     vi.mocked(agentClient.listSessions).mockResolvedValueOnce([
       { session_id: "session-a", created_at: null },
@@ -1543,6 +1576,65 @@ describe("ChatPage identity lifecycle", () => {
           .every((node) => node.textContent === "session-a"),
       ).toBe(true),
     );
+  });
+
+  it("does not replay a succeeded Run whose timeline is already cached on session return", async () => {
+    vi.mocked(agentClient.listSessions).mockResolvedValueOnce([
+      { session_id: "session-a", created_at: null },
+      { session_id: "session-b", created_at: null },
+    ]);
+    vi.mocked(agentClient.getTranscript).mockImplementation(async (sessionId) => [
+      {
+        entry_id: `${sessionId}-assistant`,
+        run_id: `run-${sessionId.slice(-1)}`,
+        turn_id: `run-${sessionId.slice(-1)}`,
+        attempt_no: 1,
+        role: "assistant",
+        content: `answer ${sessionId}`,
+      },
+    ]);
+    vi.mocked(agentClient.getRunStatus).mockImplementation(async (sessionId) =>
+      status(`run-${sessionId.slice(-1)}`, { status: "succeeded" }),
+    );
+    const replay = vi.fn(async (sessionId: string, runId: string, options: WatchRunOptions) => {
+      options.onEvent?.(toolEvent("model.started", runId, 1, { model_call_id: `model-${runId}` }));
+      options.onEvent?.(
+        toolEvent("model.completed", runId, 2, {
+          model_call_id: `model-${runId}`,
+          decision: "final",
+          latency_ms: 24,
+        }),
+      );
+      return status(runId, { status: "succeeded", last_durable_sequence: 2 });
+    });
+    vi.mocked(agentClient.watchRun).mockImplementation(replay);
+
+    render(<ChatPage />);
+    await waitFor(() =>
+      expect(screen.getAllByTestId("active-session").every((node) => node.textContent === "session-a")).toBe(true),
+    );
+    await waitFor(() => expect(agentClient.watchRun).toHaveBeenCalledWith("session-a", "run-a", expect.any(Object)));
+    await waitFor(() => expect(screen.getByTestId("activity-step")).toBeTruthy());
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Open session-b" })[0]!);
+    await waitFor(() =>
+      expect(screen.getAllByTestId("active-session").every((node) => node.textContent === "session-b")).toBe(true),
+    );
+    await waitFor(() => expect(agentClient.watchRun).toHaveBeenCalledWith("session-b", "run-b", expect.any(Object)));
+    await waitFor(() => expect(screen.getByText("answer session-b")).toBeTruthy());
+    const replaysBeforeReturn = replay.mock.calls.filter(([sessionId]) => sessionId === "session-a").length;
+    expect(replaysBeforeReturn).toBe(1);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Open session-a" })[0]!);
+    await waitFor(() =>
+      expect(screen.getAllByTestId("active-session").every((node) => node.textContent === "session-a")).toBe(true),
+    );
+    await waitFor(() => expect(screen.getByText("answer session-a")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("activity-step").textContent).toContain("整理最终回复"),
+    );
+    expect(replay.mock.calls.filter(([sessionId]) => sessionId === "session-a")).toHaveLength(1);
+    expect(replay.mock.calls.filter(([sessionId]) => sessionId === "session-b")).toHaveLength(1);
   });
 
   it("sends Full Access for one Run and resets the next Run selection", async () => {

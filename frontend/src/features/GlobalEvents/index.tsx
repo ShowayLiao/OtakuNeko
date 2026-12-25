@@ -130,6 +130,7 @@ function sleep(milliseconds: number, signal: AbortSignal): Promise<void> {
  */
 export function GlobalEventsProvider({ children }: { children: ReactNode }) {
   const identityEpoch = useAuthStore((state) => state.identityEpoch);
+  const authStatus = useAuthStore((state) => state.status);
   const pathname = usePathname();
   const router = useRouter();
   const { openSession } = useChatNavigation();
@@ -160,6 +161,11 @@ export function GlobalEventsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Anonymous visitors have no application events to recover. Starting the
+    // stream here caused a continuous snapshot/watch 401 loop. The cleanup
+    // below aborts the old subscription on logout or expiry; a later login
+    // starts a fresh stream for the new identity epoch.
+    if (authStatus !== "authenticated") return;
     const controller = new AbortController();
     const signal = controller.signal;
     let disposed = false;
@@ -323,7 +329,7 @@ export function GlobalEventsProvider({ children }: { children: ReactNode }) {
       unsubscribeConnection();
       window.clearInterval(timer);
     };
-  }, [handleOpenSession, identityEpoch]);
+  }, [authStatus, handleOpenSession, identityEpoch]);
 
   return (
     <>

@@ -1,5 +1,6 @@
 import { request } from './http';
 import type { IdempotencyOptions, QueryParams } from './http';
+import { notifyLibraryContentChanged } from './library';
 import type {
   CollectionSyncPlanSectionPage,
   CollectionSyncPlanSummary,
@@ -8,6 +9,13 @@ import type {
 } from './types';
 
 const DEFAULT_SECTION_LIMIT = 20;
+
+function notifyConfirmedImport(result: CollectionSyncResult): void {
+  // Only a receipt with actually completed imports proves the collection
+  // count changed. Preview, cancellation, pending-with-zero and failed reads
+  // stay silent so the cached aggregate is not invalidated spuriously.
+  if (result.imported_items > 0) notifyLibraryContentChanged();
+}
 
 /**
  * One-shot Bangumi collection import: create a plan (snapshot + merge preview +
@@ -39,21 +47,27 @@ export const collectionSyncService = {
     );
   },
 
-  applyPlan(
+  async applyPlan(
     previewId: string,
     planDigest: string,
     options: IdempotencyOptions = {},
   ): Promise<CollectionSyncResult> {
-    return request<CollectionSyncResult>(
+    const result = await request<CollectionSyncResult>(
       `/collection-sync/plans/${encodeURIComponent(previewId)}/apply`,
       { method: 'POST', body: { plan_digest: planDigest }, ...options },
     );
+    notifyConfirmedImport(result);
+    return result;
   },
 
-  getPlanResult(previewId: string, requestKey: string): Promise<CollectionSyncResult> {
-    return request<CollectionSyncResult>(
+  async getPlanResult(previewId: string, requestKey: string): Promise<CollectionSyncResult> {
+    // Reconciliation after an interrupted apply is also a confirmed business
+    // success when the receipt reports imported items.
+    const result = await request<CollectionSyncResult>(
       `/collection-sync/plans/${encodeURIComponent(previewId)}/result`,
       { query: { request_key: requestKey } },
     );
+    notifyConfirmedImport(result);
+    return result;
   },
 };

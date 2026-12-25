@@ -17,7 +17,7 @@
   border: 1px solid var(--ds-accent-border);
   border-radius: 12px;
   background: var(--ds-accent-bg);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .masterCopy {
@@ -241,7 +241,7 @@
 }
 
 .footnoteLink {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

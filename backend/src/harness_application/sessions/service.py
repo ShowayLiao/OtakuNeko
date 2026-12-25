@@ -370,18 +370,56 @@ class SessionService:
         return ref
 
     async def list_sessions(
-        self, identity: AuthenticatedIdentity
+        self,
+        identity: AuthenticatedIdentity,
+        *,
+        limit: int | None = None,
+        after: tuple[str | None, str] | None = None,
     ) -> tuple[TranscriptSessionSummary, ...]:
-        """List owner-scoped Sessions, preserving legacy unknown creation times."""
+        """List owner-scoped Sessions with batched retention checks and optional cutoff."""
 
+        if limit is not None and limit < 1:
+            raise ValueError("limit must be positive")
         sessions = self._transcript.list_sessions(
             owner_ref=identity.owner_ref,
             tenant_id=identity.tenant_id,
         )
-        visible = [session for session in sessions if not self._session_expired(session.session_id)]
-        for session in visible:
-            self._require_session(identity, session.session_id)
+        if after is not None:
+            after_created_at, after_session_id = after
+            after_index = next(
+                (
+                    index
+                    for index, session in enumerate(sessions)
+                    if session.session_id == after_session_id
+                    and session.created_at == after_created_at
+                ),
+                None,
+            )
+            if after_index is None:
+                raise ValueError("invalid session cursor")
+            cursor_session = sessions[after_index]
+            if self._session_expired(cursor_session.session_id):
+                raise ValueError("invalid session cursor")
+            sessions = sessions[after_index + 1 :]
+        if not sessions:
+            return ()
+        activities: Mapping[str, str | None] | None = None
+        if self._conversation_retention_days > 0:
+            batch_getter = getattr(self._transcript, "last_activities", None)
+            if callable(batch_getter):
+                activities = batch_getter(tuple(session.session_id for session in sessions))
+        visible: list[TranscriptSessionSummary] = []
+        for session in sessions:
+            if activities is not None:
+                if self._activity_expired(activities.get(session.session_id)):
+                    continue
+            elif self._session_expired(session.session_id):
+                continue
+            self._require_session(identity, session.session_id, allow_expired=True)
             await self._require_delegated_read(identity, session.session_id)
+            visible.append(session)
+            if limit is not None and len(visible) >= limit:
+                break
         return tuple(visible)
 
     async def title_generation_source(
@@ -1789,21 +1827,99 @@ class SessionService:
 
         if limit < 1:
             raise ValueError("limit must be positive")
+        # This is a principal-wide history read: a delegated actor must still
+        # hold session:read and a current grant even when no Runs match.
+        await self._require_current_search_delegation(identity)
+        owners = await self._admission.unfinished_run_owners_for_owner(
+            tenant_id=identity.tenant_id,
+            owner_ref=identity.owner_ref,
+        )
+        states = await self._load_owned_run_states(owners)
         views: list[SessionRunView] = []
-        for state in await self._journal.list_unfinished_runs():
+        for state in states:
             if len(views) >= limit:
                 break
-            owner = await self._admission.owner_for_run(state.run_id)
-            if (
-                owner is None
-                or owner.owner_ref != identity.owner_ref
-                or owner.tenant_id != identity.tenant_id
-            ):
+            owner = owners.get(state.run_id)
+            if owner is None:
                 continue
             session_id = owner.session_id
             if not session_id:
                 # Session-less Task Runs have no Session projection; they must not
                 # break the global active-run listing.
+                continue
+            # User-visible active Runs follow exactly the same resource policy as
+            # a single Run read: the Session must still belong to the actor and
+            # not be retention-expired, and the per-Run delegation check must pass.
+            # Inaccessible candidates are omitted; they must never come back via
+            # this list after a Session expires.
+            session_owner = self._transcript.owner(session_id)
+            if session_owner != (identity.owner_ref, identity.tenant_id):
+                continue
+            if self._session_expired(session_id):
+                continue
+            await self._require_delegated_read(identity, session_id, state.run_id)
+            admission = await self._admission.get_admission(state.run_id)
+            views.append(
+                SessionRunView(
+                    session_id=session_id,
+                    run_id=state.run_id,
+                    state=state,
+                    steps=(),
+                    admission_phase=None if admission is None else admission.phase,
+                    admission_failure_code=None if admission is None else admission.failure_code,
+                )
+            )
+        return tuple(views)
+
+    async def list_active_run_ids_for_reconciliation(
+        self, identity: AuthenticatedIdentity
+    ) -> frozenset[str]:
+        """Authoritative unfinished Run ids owned by the actor for lease safety.
+
+        This is deliberately NOT the user-visible listing. Concurrency leases
+        must remain held while an owned Run is unfinished even if its Session is
+        retention-expired, a delegation was revoked, or it is a session-less
+        Task Run. Applying read-policy filters here could release a live lease
+        and over-admit concurrent work.
+        """
+
+        active: set[str] = set()
+        owners = await self._admission.unfinished_run_owners_for_owner(
+            tenant_id=identity.tenant_id,
+            owner_ref=identity.owner_ref,
+        )
+        for state in await self._load_owned_run_states(owners):
+            owner = owners.get(state.run_id)
+            if owner is not None and owner.tenant_id == identity.tenant_id:
+                active.add(state.run_id)
+        return frozenset(active)
+
+    async def list_owned_active_runs(
+        self, identity: AuthenticatedIdentity, *, limit: int = 100
+    ) -> tuple[SessionRunView, ...]:
+        """Owner-scoped authoritative active Runs for trusted lifecycle/control callers.
+
+        Unlike list_active_runs this intentionally does not apply retention or
+        delegation read policy. It is only for account deletion cancellation and
+        local control-plane inspection, never for direct user API projections.
+        """
+
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        owners = await self._admission.unfinished_run_owners_for_owner(
+            tenant_id=identity.tenant_id,
+            owner_ref=identity.owner_ref,
+        )
+        states = await self._load_owned_run_states(owners)
+        views: list[SessionRunView] = []
+        for state in states:
+            if len(views) >= limit:
+                break
+            owner = owners.get(state.run_id)
+            if owner is None:
+                continue
+            session_id = owner.session_id
+            if not session_id:
                 continue
             admission = await self._admission.get_admission(state.run_id)
             views.append(
@@ -1817,6 +1933,26 @@ class SessionService:
                 )
             )
         return tuple(views)
+
+    async def _load_owned_run_states(
+        self, owners: Mapping[str, CommandActor]
+    ) -> tuple[RunState, ...]:
+        """Load only the unfinished states already scoped to one owner/tenant."""
+
+        if not owners:
+            return ()
+        run_ids = tuple(owners)
+        loader = getattr(self._journal, "load_runs", None)
+        if callable(loader):
+            loaded = await loader(run_ids)
+            states = [loaded[run_id] for run_id in run_ids if run_id in loaded]
+        else:
+            states = []
+            for run_id in run_ids:
+                state = await self._journal.load_run(run_id)
+                if state is not None:
+                    states.append(state)
+        return tuple(state for state in states if state.status not in TERMINAL_RUN_STATUSES)
 
     async def _authorize_run_read(
         self,
@@ -1908,8 +2044,33 @@ class SessionService:
         # durable final answer whose assistant entry was lost to a transient
         # commit failure. Repair is write-free once state is healthy, and it is
         # not on the SSE/status hot path (those use get_run_view).
-        await self._repair_session_state(session_id)
+        await self._repair_session_state(session_id, publish_readable_events=False)
         return self._transcript.snapshot(session_id)
+
+    async def get_transcript_page(
+        self,
+        identity: AuthenticatedIdentity,
+        session_id: str,
+        *,
+        offset: int = 0,
+        limit: int = 20,
+    ) -> tuple[tuple[TranscriptEntry, ...], bool]:
+        """Read one bounded user/assistant page with targeted abnormal-only repair."""
+        if offset < 0 or limit < 1:
+            raise ValueError("offset must be non-negative and limit must be positive")
+        self._require_session(identity, session_id)
+        await self._require_delegated_read(identity, session_id)
+        await self._repair_session_state(session_id, publish_readable_events=False)
+        pager = getattr(self._transcript, "snapshot_page", None)
+        if callable(pager):
+            page, has_more = pager(session_id, offset=offset, limit=limit)
+            return tuple(page), bool(has_more)
+        visible = [
+            entry
+            for entry in self._transcript.snapshot(session_id)
+            if entry.role.value in {"user", "assistant"}
+        ]
+        return tuple(visible[offset : offset + limit]), offset + limit < len(visible)
 
     # -- Application events, session summaries and unread projections --------
 
@@ -1966,24 +2127,54 @@ class SessionService:
         return head, earliest
 
     async def list_session_summaries(
-        self, identity: AuthenticatedIdentity
+        self,
+        identity: AuthenticatedIdentity,
+        *,
+        limit: int | None = None,
+        after: tuple[str | None, str] | None = None,
     ) -> tuple[SessionSummaryView, ...]:
-        """Session listing enriched with live Run activity and unread projection."""
+        """Session listing enriched with bounded live Run activity and unread projection."""
 
-        summaries = await self.list_sessions(identity)
+        summaries = await self.list_sessions(identity, limit=limit, after=after)
         session_ids = tuple(summary.session_id for summary in summaries)
-        last_runs: Mapping[str, RunActivityProjection] = {}
+        last_runs: dict[str, RunActivityProjection] = {}
         if self._run_projections is not None and session_ids:
-            last_runs = await self._run_projections.latest_runs_for_sessions(
-                tenant_id=identity.tenant_id,
-                principal_id=identity.owner_ref,
-                session_ids=session_ids,
-            )
+            for offset in range(0, len(session_ids), 100):
+                chunk = session_ids[offset : offset + 100]
+                last_runs.update(
+                    await self._run_projections.latest_runs_for_sessions(
+                        tenant_id=identity.tenant_id,
+                        principal_id=identity.owner_ref,
+                        session_ids=chunk,
+                    )
+                )
         views: list[SessionSummaryView] = []
         terminal = {status.value for status in TERMINAL_RUN_STATUSES}
+        read_states_batch = getattr(self._transcript, "read_states", None)
+        read_states: dict[str, SessionReadState] = {}
+        if callable(read_states_batch):
+            for offset in range(0, len(session_ids), 100):
+                chunk = session_ids[offset : offset + 100]
+                read_states.update(
+                    read_states_batch(
+                        chunk,
+                        tenant_id=identity.tenant_id,
+                        principal_id=identity.owner_ref,
+                    )
+                )
+        else:
+            read_states = {
+                session_id: self._transcript.read_state(
+                    session_id,
+                    tenant_id=identity.tenant_id,
+                    principal_id=identity.owner_ref,
+                )
+                for session_id in session_ids
+            }
+        # list_sessions already checked ownership, retention, and current
+        # delegation for every visible summary. Repeating those checks here
+        # doubled owner/expiry/delegation queries on every snapshot request.
         for summary in summaries:
-            self._require_session(identity, summary.session_id)
-            await self._require_delegated_read(identity, summary.session_id)
             last_run = last_runs.get(summary.session_id)
             active_run_id = (
                 None if last_run is None or last_run.status in terminal else last_run.run_id
@@ -1996,11 +2187,7 @@ class SessionService:
                     fallback_title=summary.fallback_title,
                     last_run=last_run,
                     active_run_id=active_run_id,
-                    read_state=self._transcript.read_state(
-                        summary.session_id,
-                        tenant_id=identity.tenant_id,
-                        principal_id=identity.owner_ref,
-                    ),
+                    read_state=read_states[summary.session_id],
                 )
             )
         return tuple(views)
@@ -2149,6 +2336,50 @@ class SessionService:
         ):
             raise SessionAccessDenied("run does not exist in the actor's session scope")
         return await self._admission.client_request_id_for_run(run_id)
+
+    async def get_client_request_ids(
+        self,
+        identity: AuthenticatedIdentity,
+        session_id: str,
+        run_ids: tuple[str, ...] | list[str],
+    ) -> dict[str, str | None]:
+        """Resolve a transcript page's user-run admission keys with one snapshot.
+
+        Each distinct run still gets its delegation and authoritative admission
+        ownership checks; only the repeated full Transcript scans are removed.
+        """
+        self._require_session(identity, session_id)
+        unique_ids = tuple(dict.fromkeys(run_ids))
+        if not unique_ids:
+            return {}
+        user_run_lookup = getattr(self._transcript, "user_run_ids", None)
+        if callable(user_run_lookup):
+            user_runs: frozenset[str] = user_run_lookup(session_id, unique_ids)
+        else:
+            entries = self._transcript.snapshot(session_id)
+            user_runs = frozenset(
+                entry.run_id for entry in entries if entry.role is MessageRole.USER
+            )
+        results: dict[str, str | None] = {}
+        for run_id in unique_ids:
+            await self._require_delegated_read(identity, session_id, run_id)
+            if run_id not in user_runs:
+                raise SessionAccessDenied("run does not exist in the actor's session scope")
+        owners = await self._admission.owners_for_runs(unique_ids)
+        request_ids = await self._admission.client_request_ids_for_runs(unique_ids)
+        for run_id in unique_ids:
+            owner = owners.get(run_id)
+            if owner is None:
+                results[run_id] = None
+                continue
+            if (
+                owner.require_session_id() != session_id
+                or owner.owner_ref != identity.owner_ref
+                or owner.tenant_id != identity.tenant_id
+            ):
+                raise SessionAccessDenied("run does not exist in the actor's session scope")
+            results[run_id] = request_ids.get(run_id)
+        return results
 
     async def search_transcript_context(
         self,
@@ -2457,7 +2688,9 @@ class SessionService:
         for session_id in self._transcript.session_ids():
             await self._repair_session_state(session_id)
 
-    async def _repair_session_state(self, session_id: str) -> None:
+    async def _repair_session_state(
+        self, session_id: str, *, publish_readable_events: bool = True
+    ) -> None:
         owner = self._transcript.owner(session_id)
         if owner is None:
             return
@@ -2467,6 +2700,64 @@ class SessionService:
             principal_id=owner_ref,
             session_id=session_id,
         )
+        repair_snapshot = getattr(self._admission, "session_repair_snapshot", None)
+        assistant_lookup = getattr(self._transcript, "assistant_run_ids", None)
+        if callable(repair_snapshot) and callable(assistant_lookup):
+            needs_admission, terminal_runs = await repair_snapshot(actor)
+            existing_assistants: frozenset[str] = assistant_lookup(session_id)
+            missing_assistants = tuple(
+                run_id for run_id in terminal_runs if run_id not in existing_assistants
+            )
+            if not needs_admission and not missing_assistants and not publish_readable_events:
+                # Healthy history fast path: zero writes and zero full snapshots.
+                return
+            user_entry_ids: set[str] | None = None
+            for run_id in needs_admission:
+                admission = await self._admission.get_admission(run_id)
+                if admission is None:
+                    continue
+                state = await self._journal.load_run(run_id)
+                if state is not None:
+                    await self._admission.complete(
+                        actor,
+                        run_id=run_id,
+                        terminal=state.status in TERMINAL_RUN_STATUSES,
+                        run_missing=False,
+                    )
+                    continue
+                if admission.phase is AdmissionPhase.ADMISSION_FAILED:
+                    await self._admission.mark_admission_failed(
+                        run_id,
+                        failure_code=admission.failure_code or "admission_failed",
+                    )
+                elif admission.phase is AdmissionPhase.RUN_CREATED:
+                    await self._admission.mark_admission_failed(
+                        run_id,
+                        failure_code="run_state_missing",
+                    )
+                elif admission.phase is AdmissionPhase.RESERVED:
+                    if user_entry_ids is None:
+                        user_entry_ids = {
+                            entry.entry_id for entry in self._transcript.snapshot(session_id)
+                        }
+                    if f"{run_id}:user" in user_entry_ids:
+                        await self._admission.mark_user_recorded(run_id)
+            for run_id in missing_assistants:
+                answer = await self._journal.load_final_answer(run_id)
+                if answer is not None and answer.content.strip():
+                    await self._commit_assistant_turn(
+                        session_id,
+                        run_id,
+                        answer.content,
+                        generate_title=False,
+                        interactive_ui_version=await self._interactive_ui_version_for_run(run_id),
+                    )
+            if publish_readable_events:
+                for run_id in terminal_runs:
+                    if run_id in existing_assistants:
+                        await self._record_result_readable(session_id, run_id)
+            return
+
         entries = {entry.entry_id: entry for entry in self._transcript.snapshot(session_id)}
         for run_id in await self._admission.list_run_ids(actor):
             admission = await self._admission.get_admission(run_id)
@@ -2493,7 +2784,9 @@ class SessionService:
                 )
             elif admission.phase is AdmissionPhase.RESERVED and f"{run_id}:user" in entries:
                 await self._admission.mark_user_recorded(run_id)
-        await self._repair_assistant_entries(session_id, entries)
+        await self._repair_assistant_entries(
+            session_id, entries, publish_readable_events=publish_readable_events
+        )
 
     @staticmethod
     def _retry_target(request: RunRequest) -> str | None:
@@ -2676,6 +2969,8 @@ class SessionService:
         self,
         session_id: str,
         entries: dict[str, TranscriptEntry],
+        *,
+        publish_readable_events: bool = True,
     ) -> None:
         owner = self._transcript.owner(session_id)
         if owner is None:
@@ -2688,9 +2983,10 @@ class SessionService:
         )
         for run_id in await self._admission.list_run_ids(actor):
             if f"{run_id}:assistant" in entries:
-                # The answer is already readable; make sure its readable event was
-                # published (it may have been lost to a crash after the append).
-                await self._record_result_readable(session_id, run_id)
+                if publish_readable_events:
+                    # The answer is already readable; make sure its readable event was
+                    # published (it may have been lost to a crash after the append).
+                    await self._record_result_readable(session_id, run_id)
                 continue
             state = await self._journal.load_run(run_id)
             if state is None or state.status not in TERMINAL_RUN_STATUSES:
@@ -3386,14 +3682,8 @@ class SessionService:
         if not self._execution_ready():
             raise ExecutionUnavailable("this Host does not hold the Journal execution lease")
 
-    def _session_expired(self, session_id: str) -> bool:
-        if self._conversation_retention_days <= 0:
-            return False
-        getter = getattr(self._transcript, "last_activity_at", None)
-        if not callable(getter):
-            return False
-        last_activity = getter(session_id)
-        if not last_activity:
+    def _activity_expired(self, last_activity: str | None) -> bool:
+        if self._conversation_retention_days <= 0 or not last_activity:
             return False
         try:
             parsed = datetime.fromisoformat(str(last_activity).replace("Z", "+00:00"))
@@ -3405,6 +3695,14 @@ class SessionService:
             days=self._conversation_retention_days
         )
         return parsed.astimezone(UTC) <= cutoff
+
+    def _session_expired(self, session_id: str) -> bool:
+        if self._conversation_retention_days <= 0:
+            return False
+        getter = getattr(self._transcript, "last_activity_at", None)
+        if not callable(getter):
+            return False
+        return self._activity_expired(getter(session_id))
 
     def _require_session(
         self, identity: AuthenticatedIdentity, session_id: str, *, allow_expired: bool = False

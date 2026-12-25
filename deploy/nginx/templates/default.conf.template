@@ -55,6 +55,49 @@ server {
     # 5 MiB attachment ceiling plus JSON/multipart envelope.
     client_max_body_size 8m;
 
+    # Compress compressible API JSON and text assets on the edge. SSE locations
+    # explicitly keep gzip off via sse_proxy.conf; private JSON is never placed
+    # in a shared proxy cache. Small responses stay uncompressed.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types
+        application/json
+        application/javascript
+        application/xml
+        application/rss+xml
+        text/css
+        text/javascript
+        text/plain
+        image/svg+xml;
+
+    # Framework content-hashed static assets are safe for long-lived immutable
+    # browser caching. HTML/RSC and unhashed public icons stay on the default
+    # Next.js policy so deployments never pin an old shell or stale icon URL.
+    location ^~ /_next/static/ {
+        proxy_pass $otakuneko_frontend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $otakuneko_upstream_host;
+        proxy_set_header X-Real-IP "";
+        proxy_set_header X-Client-IP "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header X-Forwarded-Proto "";
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Otakuneko-Proxy-Secret "";
+        proxy_set_header X-Otakuneko-Client-Ip "";
+        proxy_set_header X-Otakuneko-Client-Address "";
+        proxy_set_header X-Otakuneko-Frontend-Proxy-Secret "";
+        proxy_set_header X-Otakuneko-Forwarded-By "";
+        proxy_read_timeout 60s;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
     # --- strict entry limits: auth (register / login / recover) -----------
     location = /api/v2/auth/register {
         limit_req zone=auth_zone burst=5 nodelay;

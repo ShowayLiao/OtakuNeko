@@ -2,6 +2,7 @@
 rem OtakuNeko local launcher (Windows wrapper).
 rem All logic lives in start_all.ps1 (UTF-8 with BOM) to avoid batch-code-page issues.
 rem Usage: double-click for the menu, or run: start_all.bat local|docker|cloud-preview|restart|stop|check
+rem Local cloud: cloud-update | cloud-frontend | cloud-backend | cloud-dev
 setlocal
 chcp 65001 >nul
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0start_all.ps1" %*

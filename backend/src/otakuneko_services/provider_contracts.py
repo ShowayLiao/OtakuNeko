@@ -31,6 +31,7 @@ class ProviderError(Exception):
             "unauthorized",
             "not_found",
             "invalid_response",
+            "proxy_error",
             "unsupported",
             "storage_policy_blocked",
             "source_disabled",

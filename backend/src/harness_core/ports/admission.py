@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
@@ -65,7 +66,24 @@ class RunAdmissionPort(Protocol):
 
     async def owner_for_run(self, run_id: str) -> CommandActor | None: ...
 
+    async def owners_for_runs(self, run_ids: tuple[str, ...]) -> Mapping[str, CommandActor]:
+        """Batch owner lookup for a bounded page of Runs."""
+        ...
+
+    async def unfinished_run_owners_for_owner(
+        self,
+        *,
+        tenant_id: str,
+        owner_ref: str,
+    ) -> Mapping[str, CommandActor]:
+        """Unfinished Runs owned by one trusted ``(tenant, subject)`` scope."""
+        ...
+
     async def client_request_id_for_run(self, run_id: str) -> str | None: ...
+
+    async def client_request_ids_for_runs(self, run_ids: tuple[str, ...]) -> Mapping[str, str]:
+        """Batch admission request-id lookup for a bounded page of Runs."""
+        ...
 
     async def request_for_run(self, run_id: str) -> RunRequest | None:
         """Return the admitted request, or ``None`` when it was never stored."""

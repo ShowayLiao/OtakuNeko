@@ -49,6 +49,19 @@ export interface CollectCandidate {
   expected_revision?: number;
 }
 
+export interface LibraryMediaTypeStats {
+  total: number;
+  by_media_type: Record<string, number>;
+}
+
+export const LIBRARY_CONTENT_CHANGED_EVENT = "otakuneko:library-content-changed";
+
+export function notifyLibraryContentChanged(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(LIBRARY_CONTENT_CHANGED_EVENT));
+  }
+}
+
 export interface LibraryHistoryParams {
   media_id?: string;
   after_sequence?: number;
@@ -69,6 +82,11 @@ export const libraryService = {
     return request<LibraryPage>("/library/items", { query });
   },
 
+  /** Lightweight owner-scoped counts; never downloads the collection DTOs. */
+  stats(): Promise<LibraryMediaTypeStats> {
+    return request<LibraryMediaTypeStats>("/library/stats");
+  },
+
   createLocalMedia(
     input: {
       title: string;
@@ -84,15 +102,17 @@ export const libraryService = {
     });
   },
 
-  addItem(
+  async addItem(
     input: AddLibraryItem,
     options: IdempotencyOptions = {},
   ): Promise<LibraryItem> {
-    return request<LibraryItem>("/library/items", {
+    const result = await request<LibraryItem>("/library/items", {
       method: "POST",
       body: input,
       ...options,
     });
+    notifyLibraryContentChanged();
+    return result;
   },
 
   updateItem(
@@ -110,28 +130,31 @@ export const libraryService = {
     );
   },
 
-  removeItem(
+  async removeItem(
     itemId: string,
     expectedRevision: number,
     options: IdempotencyOptions = {},
   ): Promise<void> {
-    return request<void>(`/library/items/${encodeURIComponent(itemId)}`, {
+    await request<void>(`/library/items/${encodeURIComponent(itemId)}`, {
       method: "DELETE",
       body: { expected_revision: expectedRevision },
       ...options,
     });
+    notifyLibraryContentChanged();
   },
 
   /** Materialize a provider candidate on demand and add it to the personal library. */
-  collectCandidate(
+  async collectCandidate(
     input: CollectCandidate,
     options: IdempotencyOptions = {},
   ): Promise<CollectedMedia> {
-    return request<CollectedMedia>("/library/collect", {
+    const result = await request<CollectedMedia>("/library/collect", {
       method: "POST",
       body: input,
       ...options,
     });
+    notifyLibraryContentChanged();
+    return result;
   },
 
   history(params: LibraryHistoryParams = {}): Promise<LibraryHistoryPage> {

@@ -64,6 +64,7 @@ class InMemoryRunAdmission:
         self._requests_by_run: dict[str, RunRequest] = {}
         self._admissions: dict[str, AdmissionState] = {}
         self._deleting: set[tuple[str, str, str]] = set()
+        self._terminal_runs: set[str] = set()
 
     async def begin_session_delete(self, actor: CommandActor) -> None:
         session_id = actor.require_session_id()
@@ -104,6 +105,7 @@ class InMemoryRunAdmission:
         self._fingerprints_by_run[run_id] = fingerprint
         self._request_ids_by_run[run_id] = command.request.client_request_id
         self._requests_by_run[run_id] = command.request
+        self._terminal_runs.discard(run_id)
         self._admissions[run_id] = AdmissionState(
             run_id=run_id,
             phase=AdmissionPhase.RESERVED,
@@ -175,6 +177,8 @@ class InMemoryRunAdmission:
             self._admissions[run_id] = replace(state, phase=AdmissionPhase.RUN_CREATED)
         if terminal and self._active.get(scope) == run_id:
             del self._active[scope]
+        if terminal:
+            self._terminal_runs.add(run_id)
 
     def _require_admission(self, run_id: str) -> AdmissionState:
         state = self._admissions.get(run_id)
@@ -185,8 +189,40 @@ class InMemoryRunAdmission:
     async def owner_for_run(self, run_id: str) -> CommandActor | None:
         return self._owners.get(run_id)
 
+    async def owners_for_runs(self, run_ids: tuple[str, ...]) -> dict[str, CommandActor]:
+        return {
+            run_id: self._owners[run_id]
+            for run_id in dict.fromkeys(run_ids)
+            if run_id in self._owners
+        }
+
+    async def unfinished_run_owners_for_owner(
+        self,
+        *,
+        tenant_id: str,
+        owner_ref: str,
+    ) -> dict[str, CommandActor]:
+        result: dict[str, CommandActor] = {}
+        for run_id, owner in self._owners.items():
+            admission = self._admissions.get(run_id)
+            if (
+                owner.tenant_id == tenant_id
+                and owner.owner_ref == owner_ref
+                and run_id not in self._terminal_runs
+                and (admission is None or admission.phase is not AdmissionPhase.ADMISSION_FAILED)
+            ):
+                result[run_id] = owner
+        return result
+
     async def client_request_id_for_run(self, run_id: str) -> str | None:
         return self._request_ids_by_run.get(run_id)
+
+    async def client_request_ids_for_runs(self, run_ids: tuple[str, ...]) -> dict[str, str]:
+        return {
+            run_id: self._request_ids_by_run[run_id]
+            for run_id in dict.fromkeys(run_ids)
+            if run_id in self._request_ids_by_run
+        }
 
     async def request_for_run(self, run_id: str) -> RunRequest | None:
         return self._requests_by_run.get(run_id)

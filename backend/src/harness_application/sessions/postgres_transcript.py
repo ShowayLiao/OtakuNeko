@@ -398,6 +398,40 @@ class PostgresTranscript:
                 return str(max(str(last), str(created)))
             return None if (last or created) is None else str(last or created)
 
+    def last_activities(self, session_ids: tuple[str, ...]) -> dict[str, str | None]:
+        """Batch equivalent of last_activity_at for bounded session pages."""
+        ids = tuple(dict.fromkeys(session_ids))
+        if not ids:
+            return {}
+        output: dict[str, str | None] = {}
+        with self._pool.transaction() as conn:
+            for start in range(0, len(ids), 200):
+                chunk = ids[start : start + 200]
+                placeholders = ",".join("%s" for _ in chunk)
+                rows = conn.execute(
+                    f"""SELECT session.session_id AS session_id,
+                               session.created_at AS created_at,
+                               MAX(outbox.committed_at) AS last_committed_at
+                        FROM {_S}.application_sessions AS session
+                        LEFT JOIN {_S}.transcript_outbox AS outbox
+                          ON outbox.session_id = session.session_id
+                         AND outbox.event_type = 'conversation.message_committed'
+                        WHERE session.session_id IN ({placeholders})
+                        GROUP BY session.session_id, session.created_at""",
+                    chunk,
+                ).fetchall()
+                for row in rows:
+                    last = row["last_committed_at"]
+                    created = row["created_at"]
+                    if last and created:
+                        value: str | None = str(max(str(last), str(created)))
+                    else:
+                        value = None if (last or created) is None else str(last or created)
+                    output[str(row["session_id"])] = value
+        for session_id in ids:
+            output.setdefault(session_id, None)
+        return output
+
     def session_ids(self) -> tuple[str, ...]:
         with self._pool.transaction() as conn:
             rows = conn.execute(
@@ -986,6 +1020,68 @@ class PostgresTranscript:
             ).fetchall()
             return tuple(_entry_from_row(row) for row in rows)
 
+    def snapshot_page(
+        self, session_id: str, *, offset: int = 0, limit: int = 20
+    ) -> tuple[tuple[TranscriptEntry, ...], bool]:
+        """Bounded user/assistant transcript page pushed down to PostgreSQL."""
+        if offset < 0 or limit < 1:
+            raise ValueError("offset must be non-negative and limit must be positive")
+        with self._pool.transaction() as conn:
+            exists = conn.execute(
+                f"SELECT 1 FROM {_S}.application_sessions WHERE session_id = %s",
+                (session_id,),
+            ).fetchone()
+            if exists is None:
+                raise KeyError(f"unknown session {session_id!r}")
+            rows = conn.execute(
+                f"SELECT {_entry_columns()} FROM {_S}.transcript_entries "
+                "WHERE session_id = %s AND role IN ('user', 'assistant') "
+                "ORDER BY position ASC LIMIT %s OFFSET %s",
+                (session_id, limit + 1, offset),
+            ).fetchall()
+            page = tuple(_entry_from_row(row) for row in rows[:limit])
+            return page, len(rows) > limit
+
+    def user_run_ids(self, session_id: str, run_ids: tuple[str, ...]) -> frozenset[str]:
+        """Return the subset of run_ids that have a user entry in this session."""
+        ids = tuple(dict.fromkeys(run_ids))
+        if not ids:
+            return frozenset()
+        found: set[str] = set()
+        with self._pool.transaction() as conn:
+            exists = conn.execute(
+                f"SELECT 1 FROM {_S}.application_sessions WHERE session_id = %s",
+                (session_id,),
+            ).fetchone()
+            if exists is None:
+                raise KeyError(f"unknown session {session_id!r}")
+            for start in range(0, len(ids), 200):
+                chunk = ids[start : start + 200]
+                placeholders = ",".join("%s" for _ in chunk)
+                rows = conn.execute(
+                    f"SELECT DISTINCT run_id FROM {_S}.transcript_entries "
+                    f"WHERE session_id = %s AND role = 'user' AND run_id IN ({placeholders})",
+                    (session_id, *chunk),
+                ).fetchall()
+                found.update(str(row["run_id"]) for row in rows)
+        return frozenset(found)
+
+    def assistant_run_ids(self, session_id: str) -> frozenset[str]:
+        """Return run_ids that already have their canonical assistant entry."""
+        with self._pool.transaction() as conn:
+            exists = conn.execute(
+                f"SELECT 1 FROM {_S}.application_sessions WHERE session_id = %s",
+                (session_id,),
+            ).fetchone()
+            if exists is None:
+                raise KeyError(f"unknown session {session_id!r}")
+            rows = conn.execute(
+                f"SELECT run_id FROM {_S}.transcript_entries "
+                "WHERE session_id = %s AND entry_id = run_id || ':assistant'",
+                (session_id,),
+            ).fetchall()
+            return frozenset(str(row["run_id"]) for row in rows)
+
     def entries_for_run(self, session_id: str, run_id: str) -> tuple[TranscriptEntry, ...]:
         with self._pool.transaction() as conn:
             rows = conn.execute(
@@ -1039,6 +1135,68 @@ class PostgresTranscript:
                 ),
                 updated_at=updated_at,
             )
+
+    def read_states(
+        self, session_ids: tuple[str, ...], *, tenant_id: str, principal_id: str
+    ) -> dict[str, SessionReadState]:
+        """Batch unread projection in one transaction for one bounded Session page."""
+        ids = tuple(dict.fromkeys(session_ids))
+        if not ids:
+            return {}
+        placeholders = ",".join("%s" for _ in ids)
+        with self._pool.transaction() as conn:
+            owned_rows = conn.execute(
+                f"SELECT s.session_id AS session_id, "
+                f"COALESCE(r.read_position, 0) AS read_position, "
+                f"r.updated_at AS updated_at FROM {_S}.application_sessions s "
+                f"LEFT JOIN {_S}.session_read_state r ON r.session_id=s.session_id "
+                f"AND r.tenant_id=%s AND r.principal_id=%s "
+                f"WHERE s.session_id IN ({placeholders}) AND s.tenant_id=%s AND s.principal_id=%s",
+                (tenant_id, principal_id, *ids, tenant_id, principal_id),
+            ).fetchall()
+            owned = {str(row["session_id"]): row for row in owned_rows}
+            missing = next((session_id for session_id in ids if session_id not in owned), None)
+            if missing is not None:
+                raise KeyError(f"unknown session {missing!r}")
+            entry_rows = conn.execute(
+                f"SELECT e.session_id AS session_id, COALESCE(MAX(e.position), 0) AS max_position, "
+                f"COALESCE(SUM(CASE WHEN e.role='assistant' AND e.position > "
+                f"COALESCE(r.read_position, 0) THEN 1 ELSE 0 END), 0) AS unread_count "
+                f"FROM {_S}.transcript_entries e LEFT JOIN {_S}.session_read_state r "
+                f"ON r.session_id=e.session_id AND r.tenant_id=%s AND r.principal_id=%s "
+                f"WHERE e.session_id IN ({placeholders}) GROUP BY e.session_id",
+                (tenant_id, principal_id, *ids),
+            ).fetchall()
+            entry_stats = {
+                str(row["session_id"]): (int(row["max_position"]), int(row["unread_count"]))
+                for row in entry_rows
+            }
+            newest_rows = conn.execute(
+                f"SELECT session_id, run_id FROM ("
+                f"SELECT e.session_id AS session_id, e.run_id AS run_id, "
+                f"ROW_NUMBER() OVER (PARTITION BY e.session_id ORDER BY e.position DESC) AS rn "
+                f"FROM {_S}.transcript_entries e LEFT JOIN {_S}.session_read_state r "
+                f"ON r.session_id=e.session_id AND r.tenant_id=%s AND r.principal_id=%s "
+                f"WHERE e.session_id IN ({placeholders}) AND e.role='assistant' "
+                f"AND e.position > COALESCE(r.read_position, 0)"
+                f") ranked WHERE rn=1",
+                (tenant_id, principal_id, *ids),
+            ).fetchall()
+            newest = {str(row["session_id"]): str(row["run_id"]) for row in newest_rows}
+        output: dict[str, SessionReadState] = {}
+        for session_id in ids:
+            row = owned[session_id]
+            updated_at = row["updated_at"]
+            max_position, unread_count = entry_stats.get(session_id, (0, 0))
+            output[session_id] = SessionReadState(
+                session_id=session_id,
+                read_position=int(row["read_position"]),
+                max_position=max_position,
+                unread_count=unread_count,
+                unread_run_id=newest.get(session_id),
+                updated_at=None if updated_at is None else str(updated_at),
+            )
+        return output
 
     def mark_read(
         self,

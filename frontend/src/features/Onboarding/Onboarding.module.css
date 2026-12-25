@@ -37,7 +37,7 @@
   border-radius: var(--ds-radius-pill);
   border: 1px solid var(--ds-accent-border);
   background: var(--ds-accent-bg);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -91,7 +91,7 @@
   height: 32px;
   border-radius: var(--ds-radius-md);
   background: var(--ds-accent-bg);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .featureCard h3 {
@@ -175,7 +175,7 @@
   gap: 6px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .iconCloseBtn {
@@ -267,7 +267,7 @@
 .stepIndexActive {
   border-color: var(--ds-accent-border);
   background: var(--ds-accent-bg);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .roadmapCopy {
@@ -292,7 +292,7 @@
   flex: none;
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   white-space: nowrap;
 }
 
@@ -371,7 +371,7 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .dockPanel {
@@ -537,7 +537,7 @@
 .contextBannerIcon {
   flex: none;
   margin-top: 2px;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .contextBannerSuccess .contextBannerIcon {
@@ -570,7 +570,7 @@
   border-radius: var(--ds-radius-pill);
   border: 1px solid var(--ds-accent-border);
   background: var(--ds-surface-main);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -614,7 +614,7 @@
 
 .exampleChip:hover {
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 /* ---- 双通道对比卡（Step 3 Cloud） ---- */
@@ -693,7 +693,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 500;
   text-decoration: none;
 }
@@ -720,7 +720,7 @@
   height: 44px;
   border-radius: var(--ds-radius-xl);
   background: var(--ds-accent-bg);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .chatEmptyTitle {
@@ -762,7 +762,7 @@
 .promptChip:hover {
   border-color: var(--ds-accent-border);
   background: var(--ds-accent-bg);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 /* ---- 轻微主题脉冲环（替代旧蓝框 outline） ---- */

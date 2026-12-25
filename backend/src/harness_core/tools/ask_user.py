@@ -127,7 +127,8 @@ def ask_user_definition() -> CapabilityDefinition:
         description=(
             "Ask the user one or more structured questions and pause the current run "
             "until they answer. Use only when the request cannot be completed without "
-            "a decision from the user."
+            "a decision from the user. Must be called alone in its own turn, never "
+            "alongside other tool calls."
         ),
         input_schema=_INPUT_SCHEMA,
         output_schema=_OUTPUT_SCHEMA,
