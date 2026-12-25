@@ -27,6 +27,7 @@ vi.mock("@/services/v2/mcp", async (importOriginal) => {
 });
 
 import { McpDetailPage } from "./McpDetailPage";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
 
 const MEDIA_TOOLS = [
@@ -402,6 +403,7 @@ describe("McpDetailPage", () => {
   });
 
   it("embeds personal Bangumi account configuration in cloud mode without dead data-source links", async () => {
+    useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
     useFeatureStore.setState({
       status: "ready",
       error: null,
