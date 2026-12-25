@@ -122,4 +122,6 @@ def test_provider_proxy_explicit_deployment_setting_takes_precedence(
     monkeypatch.setenv("OTAKUNEKO_PROVIDER_PROXY", "  http://provider.invalid:8080  ")
     assert _upstream_proxy() == "http://provider.invalid:8080"
     monkeypatch.setenv("OTAKUNEKO_PROVIDER_PROXY", "   ")
+    assert _upstream_proxy() is None
+    monkeypatch.delenv("OTAKUNEKO_PROVIDER_PROXY", raising=False)
     assert _upstream_proxy() == "http://ambient.invalid:7890"

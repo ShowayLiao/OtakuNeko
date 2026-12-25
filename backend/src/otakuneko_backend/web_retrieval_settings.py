@@ -268,7 +268,19 @@ def web_retrieval_settings_view(
         and web_retrieval_principal_allowed(config, principal_id)
         else None
     )
-    reason = _unavailable_reason_from_snapshot(config, principal_id=principal_id, snapshot=snapshot)
+    if service is None:
+        if not config.web_retrieval_allowed:
+            reason: str | None = WEB_RETRIEVAL_DISABLED_CODE
+        elif not web_retrieval_principal_allowed(config, principal_id):
+            reason = WEB_RETRIEVAL_NOT_AUTHORIZED_CODE
+        else:
+            reason = (
+                None if web_retrieval_api_key() is not None else WEB_RETRIEVAL_UNCONFIGURED_CODE
+            )
+    else:
+        reason = _unavailable_reason_from_snapshot(
+            config, principal_id=principal_id, snapshot=snapshot
+        )
     parameters = snapshot.parameters if snapshot is not None else default_web_retrieval_parameters()
     effective_calls, effective_fetch = _effective_limits_from_snapshot(config, snapshot)
     configured = snapshot is not None and snapshot.credential_configured
