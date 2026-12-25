@@ -17,6 +17,8 @@
 | `deploy/cloud/release.sh` | `deploy <sha>` 发布编排：预检、强制备份、拉取不可变镜像、Expand-only 迁移守卫、滚动、`/readyz`、DB 校验、冒烟、保存状态。 |
 | `deploy/cloud/rollback.sh` | 回退到指定 `sha-<prev>` 并验证登录、业务数据完整性与体验额度/账本一致性。 |
 | `deploy/cloud/smoke.sh` | 默认只读 `health` 冒烟；`synthetic` 仅用于隔离预发布环境，绝不调用付费模型。 |
+| `deploy/cloud/issue-invites.sh` | 方案 A 体验邀请码宿主机封装脚本：调用容器内 `otakuneko-trial-admin issue` 签发有状态短码 `NEKO-XXXX-XXXX`、导出 `0600` 发放登记 CSV/JSON 并检查全局预算是否为 0。 |
+| `manage_invites.bat` / `scripts/manage_invites.ps1` / `deploy/cloud/manage-invites.sh` | 交互式体验邀请码管理台（数字菜单）：支持安全隐藏输入配置 `OTAKUNEKO_TRIAL_MODEL_API_KEY`（自动重载 backend+MCP）、配置档位/全站预算、交互签发短码、查批次、单码/整批作废、暂停/恢复与封禁。 |
 | `deploy/cloud/loadtest.js` | k6 单机负载基线脚本（10 / 25 / 50 并发流式 SSE + 业务读 + 体验码兑换/扣费模拟）；仅资产，**NOT RUN**。 |
 | `.github/workflows/cloud-release.yml` | 全门禁通过后才发布不可变 `ghcr.io/<owner>/otakuneko-{backend,frontend}:sha-<git_sha>`。 |
 
@@ -68,7 +70,9 @@ chmod 600 .env.cloud
 - `OTAKUNEKO_WEB_RETRIEVAL_KEY` 预留可空，非空时必须是 32 字节 urlsafe-base64 密钥。
 - 纯 BYOK 部署设置 `OTAKUNEKO_TRIAL_ENABLED=false`，可留空邀请码密钥、试用 API Key 和试用配置。默认开启试用时需要以下配置。
 - 体验通道：`OTAKUNEKO_INVITE_TOKEN_SECRET`、`OTAKUNEKO_TRIAL_MODEL_API_KEY`（DeepSeek 独立子 Key + 上游平台硬限额；不得把 API Key 写入 profile JSON）。`OTAKUNEKO_TRIAL_PROFILES_JSON` 也由 `release.sh` 要求非空。
-- 可选外部数据源（按需启用，未启用可留空）：`OTAKUNEKO_TMDB_READ_ACCESS_TOKEN`（`OTAKUNEKO_TMDB_READ_ALLOWED`/`OTAKUNEKO_TMDB_AGENT_ALLOWED` 默认 false）、`OTAKUNEKO_BANGUMI_CLIENT_ID` / `OTAKUNEKO_BANGUMI_CLIENT_SECRET` / `OTAKUNEKO_BANGUMI_REDIRECT_URI`（`OTAKUNEKO_BANGUMI_ENABLED=false` 默认关闭）。可选值不参与发布强制校验。
+- 可选外部数据源：`OTAKUNEKO_TMDB_READ_ALLOWED` / `OTAKUNEKO_TMDB_AGENT_ALLOWED`（默认 false）只控制部署许可；**Cloud TMDB 仅支持每账号个人 BYOK**，用户在「插件与 MCP → otakuneko-tmdb → 管理 → 个人检索凭据」保存自己的 Token，密文按账号隔离。`OTAKUNEKO_TMDB_READ_ACCESS_TOKEN` 仅适用于 `local_single_user`，在 `server_multi_user` 被忽略；如误设非空值，后端启动日志仅按变量名告警、不输出值，也不会回退读取 `tmdb.api` 的 local-owner 记录。
+- 可选 Provider 出站代理：`OTAKUNEKO_PROVIDER_PROXY`（仅传给 backend 的 provider 客户端；默认留空直连，不读取宿主机隐式代理，不写入日志，不传给 MCP sidecar）。容器内必须使用容器可达地址。
+- 可选 Bangumi OAuth：`OTAKUNEKO_BANGUMI_CLIENT_ID` / `OTAKUNEKO_BANGUMI_CLIENT_SECRET` / `OTAKUNEKO_BANGUMI_REDIRECT_URI`（`OTAKUNEKO_BANGUMI_ENABLED=false` 默认关闭）。个人 Bangumi 账户在工具内用 Access Token 绑定。可选值不参与发布强制校验。
 
 `release.sh`/`rollback.sh` 只解析 `.env.cloud` 的键值，不 `source` 执行它；渲染后的 `docker compose config` 含密钥，只写入 `0600` 临时文件，失败时也不会打印。不要用 `bash -x` 运行发布/回滚脚本。`.env.cloud.example` 为 `OTAKUNEKO_SOURCE_CREDENTIAL_KEY` 提供 `REPLACE_WITH_...` 占位符；发布前生成 32 字节 urlsafe-base64 值填入，占位符会被 `release.sh` 拒绝。
 
@@ -263,7 +267,72 @@ k6 run --summary-export .artifacts/cloud/load-summary.json \
 
 注意：Nginx 入口对认证（register/login/recover 5r/m，burst 5）与 `/api/v2/trial/redeem`（5r/m，burst 3）按真实 TCP 对端 IP 限流。若从单一 IP 直接经生产同款 Nginx 发起 25/50 个并发登录或兑换，会先触发入口 429，这属于限流生效而非后端容量；隔离压测应在经 Owner 授权的 fixture 前门/独立源地址/预置会话下执行，并如实记录压测拓扑与是否绕过入口限流，报告还需记录 CPU、内存、PG 连接池（`/readyz` 的 `postgres_pool`/`harness_postgres_pool` 指标）与 P50/P95/P99、错误率，方可固化线上参数。隔离 fixture 端点、离线模型、k6 运行及负载报告均为待办；**NOT RUN**。
 
-## 12. 本次交付的验证边界与待办
+## 12. 体验邀请码发放与预算管理（RFC-04）
+
+当前 Cloud 采用 **纯服务端 CLI（方案 A）** 管理体验邀请码，不在公网暴露管理员发码接口。支持两种码形态并存：
+
+- **有状态短码（推荐，`NEKO-XXXX-XXXX`）**：通过 `otakuneko-trial-admin issue`（或宿主机脚本 `deploy/cloud/issue-invites.sh`）签发，数据库表 `trial_invite_codes` 仅保存以 `OTAKUNEKO_INVITE_TOKEN_SECRET` 计算的 HMAC-SHA256 摘要，永不落盘明文；支持批次防碰撞校验与批次使用率查询。
+- **离线加密码（兼容，`otk1.<base64url>`）**：通过 `otakuneko-trial-admin mint` 离线签发，不依赖数据库，仍可在前端正常兑换。
+
+### 12.1 首次开启必须先设置全站预算
+
+数据库迁移初始化后，`trial_global_control` 的 `total_budget_micro` 与 `daily_budget_micro` 均为 **0**。未设置预算前，用户虽然能兑换成功，但首次聊天调用会触发 402 `trial_global_budget_exhausted`。上线或预发布首次放码前，必须先配置全站总预算与每日预算（低于上游 DeepSeek 子 Key 硬限额）：
+
+```bash
+docker compose --env-file .env.cloud -f compose.cloud.yml exec backend \
+  otakuneko-trial-admin set-budget --total-cny 100 --daily-cny 20
+```
+
+### 12.2 批次命名、签发与发放清单
+
+- **批次命名规范**：统一使用 `<渠道>_<YYYYMMDD>_<两位序号>`（如 `wx_20261224_01`、`discord_20261224_01`）。推荐直接传 `--channel <渠道>` 由服务端按库内记录自动分配递增序号，杜绝复用同一 `--batch` 导致 `code_id` 碰撞。
+- **交互式数字菜单管理台（最省事，Windows 双击 / Linux SSH 通用）**：
+  - Windows 双击仓库根目录的 `manage_invites.bat`（或运行 `.\manage_invites.bat`，生产环境用 `.\manage_invites.bat -Target production`）；
+  - Linux / macOS 宿主机运行 `bash deploy/cloud/manage-invites.sh`（支持 `--preview` / `--production`）。
+  - 进入后按数字菜单即可自行完成：隐藏输入并保存 `OTAKUNEKO_TRIAL_MODEL_API_KEY`（并自动重载 `backend` 与 4 个共享网络 MCP sidecar）、调整模型档位与全站/每日预算、交互式签发 `NEKO-XXXX-XXXX` 短码并导出 `.local/trial-manifests/<batch>.csv`、查看批次消耗、单码/整批作废、暂停/恢复与封禁。
+
+- **通过宿主机脚本签发（适合非交互批量/自动化）**：
+
+```bash
+bash deploy/cloud/issue-invites.sh \
+  --channel wx --count 20 --budget-cny 2 --profile deepseek_chat --expires-days 30
+```
+
+  脚本会调用容器内 `otakuneko-trial-admin issue`，自动把 `0600` 权限的 JSON 清单与带 `recipient,channel,notes` 列的发放登记 CSV 写入 `--out-dir`（默认 `.local/trial-manifests`，位于 `.gitignore` 中）；若检测到全局预算为 0 会在 stderr 输出告警。**生成的清单含可兑换明文邀请码，严禁提交到 Git 或通过公开渠道明文留存。**
+
+- **本地 `cloud-preview` 一键出码**：在已启动 `start_all.bat cloud-preview` / `cloud-dev` 后，运行：
+
+```powershell
+start_all.bat cloud-invite -Count 3 -BudgetCny 5 -Channel preview
+```
+
+  若本地预览预算为 0，启动器会自动初始化为总额 ¥100 / 日额 ¥20 并签发短码，同时在 `.local/trial-manifests/` 写入本地 CSV 清单。
+
+### 12.3 常用运维巡检与止损命令
+
+```bash
+# 查看全站预算、活跃账户与已签发短码统计（不含明文与哈希）
+docker compose --env-file .env.cloud -f compose.cloud.yml exec backend \
+  otakuneko-trial-admin report
+
+# 按批次查看短码签发/已兑换/已作废/已过期/剩余可用数量
+docker compose --env-file .env.cloud -f compose.cloud.yml exec backend \
+  otakuneko-trial-admin batches
+
+# 按渠道批次一键整批作废（泄露止损，不影响其他批次）
+docker compose --env-file .env.cloud -f compose.cloud.yml exec backend \
+  otakuneko-trial-admin revoke --batch wx_20261224_01 --reason "channel leak"
+
+# 作废单张邀请码 / 紧急全局暂停 / 恢复
+docker compose --env-file .env.cloud -f compose.cloud.yml exec backend \
+  otakuneko-trial-admin revoke --code-id wx_20261224_01_0003 --reason "manual revoke"
+docker compose --env-file .env.cloud -f compose.cloud.yml exec backend \
+  otakuneko-trial-admin pause
+docker compose --env-file .env.cloud -f compose.cloud.yml exec backend \
+  otakuneko-trial-admin resume
+```
+
+## 13. 本次交付的验证边界与待办
 
 - 已执行（静态）：见 [Cloud-RFC06-Implementation-2026-12-22.md](../reports/Cloud-RFC06-Implementation-2026-12-22.md) 中的实际命令、退出码和结果。
 - **NOT RUN（不得声称通过）**：GitHub Actions 实际运行/镜像推送、首次 TLS 签发与续期、真实 `release.sh deploy`、真实 `rollback.sh`、备份/恢复演练、systemd timer、告警采集/Webhook 投递、隔离预发布 E2E、k6 压测、任何生产部署或变更。
