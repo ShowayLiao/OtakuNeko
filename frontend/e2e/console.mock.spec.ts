@@ -1247,7 +1247,7 @@ test("自定义设置：默认外观页、分组导航、未实现项禁用与�
   await page.goto("/console");
   await expect(page).toHaveURL(/\/console\/appearance$/);
   await expect(page.getByTestId("settings-back-to-chat")).toBeVisible();
-  await expect(page.getByText("自定义设置")).toBeVisible();
+  await expect(page.getByTestId("settings-shell-title")).toHaveText("设置");
 
   // 默认进入外观设置，沿用现有显示模式与主题色配置。
   await expect(page.getByRole("heading", { name: "外观" })).toBeVisible();
@@ -1270,7 +1270,9 @@ test("自定义设置：默认外观页、分组导航、未实现项禁用与�
   } else {
     await expect(visibleNav.getByText("通用设置")).toBeVisible();
     await expect(visibleNav.getByText("AI 与个性化")).toBeVisible();
+    await expect(visibleNav.getByText("扩展")).toBeVisible();
     await expect(visibleNav.getByText("数据与服务")).toBeVisible();
+    await expect(visibleNav.getByText("账号与隐私")).toBeVisible();
 
     // 未实现项在桌面可见但不可交互。
     const skills = visibleNav.getByTestId("settings-nav-skills");
