@@ -1115,6 +1115,17 @@ function Start-Local {
     Write-Host '  （Key 只保存在当前页面内存，刷新后需重输）。'
 }
 
+function Get-CloudPreviewProject {
+    # 主工作树沿用原有数据卷。链接工作树各自生成数据库密码，不能共用同一个 Compose 项目。
+    $project = 'otakuneko-cloud-preview'
+    if (-not (Test-Path -LiteralPath (Join-Path $Root '.git') -PathType Leaf)) { return $project }
+    $pathBytes = [Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).ToLowerInvariant())
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $digest = $sha.ComputeHash($pathBytes) } finally { $sha.Dispose() }
+    $suffix = [BitConverter]::ToString($digest, 0, 6).Replace('-', '').ToLowerInvariant()
+    return "$project-$suffix"
+}
+
 function Ensure-CloudLocalEnv {
     $envPath = Join-Path $Root '.env.cloud-local'
     if (Test-Path -LiteralPath $envPath) { return }
@@ -1263,7 +1274,9 @@ function Start-CloudPreview([string]$Action) {
         throw '需要 Docker Compose v2（docker compose 子命令）。'
     }
     Write-Host ''
-    $compose = @('compose', '-p', 'otakuneko-cloud-preview', '--env-file', '.env.cloud-local',
+    $project = Get-CloudPreviewProject
+    Write-Info "本地预览项目: $project（按工作树隔离数据卷）"
+    $compose = @('compose', '-p', $project, '--env-file', '.env.cloud-local',
         '-f', 'compose.cloud.yml', '-f', 'compose.cloud-preview.yml')
     $dev = $Action -eq 'cloud-dev'
     if ($dev) {
@@ -1277,7 +1290,7 @@ function Start-CloudPreview([string]$Action) {
     if ($Action -in @('cloud-frontend','cloud-backend')) {
         $running = @(& docker @compose ps --status running --services)
         if ($LASTEXITCODE -ne 0) { throw '无法确认预览状态。' }
-        $devContainer = & docker ps -aq --filter 'label=com.docker.compose.project=otakuneko-cloud-preview' --filter 'label=otakuneko.preview.dev=true'
+        $devContainer = & docker ps -aq --filter "label=com.docker.compose.project=$project" --filter 'label=otakuneko.preview.dev=true'
         if ($LASTEXITCODE -ne 0 -or $devContainer -or $running -notcontains 'nginx' -or $running -notcontains 'backend' -or $running -notcontains 'frontend') {
             throw '单独更新需要运行中的普通预览。请先退出开发监听并执行 start_all.bat cloud-update。'
         }
@@ -1308,8 +1321,8 @@ function Start-CloudPreview([string]$Action) {
         if ($Action -in @('cloud-preview','cloud-dev')) { Open-Browser -Port $httpsPort }
     } else {
         Write-Warn "300 秒内 $url 未就绪。请运行以下命令查看状态和日志："
-        Write-Host '  docker compose --env-file .env.cloud-local -f compose.cloud.yml -f compose.cloud-preview.yml ps'
-        Write-Host '  docker compose --env-file .env.cloud-local -f compose.cloud.yml -f compose.cloud-preview.yml logs --tail 100 backend frontend nginx'
+        Write-Host "  docker $compose ps"
+        Write-Host "  docker $compose logs --tail 100 backend frontend nginx"
         throw 'cloud-preview 前端 HTTPS 未就绪，请确认本地证书受信任且容器health正常。'
     }
 
@@ -1317,9 +1330,9 @@ function Start-CloudPreview([string]$Action) {
     Write-Host "  前端: $url  （必须使用 localhost HTTPS，仅回环监听）"
     Write-Host "  入口: HTTP http://localhost:$httpPort -> HTTPS 跳转"
     Write-Host '  模式: server_multi_user（开放注册、关闭本机免密登录、Cloud 限流/并发/配额策略）'
-    Write-Host '  数据: 独立项目 otakuneko-cloud-preview 的命名卷（不影响 .local、compose.local.yml 或 /srv/otakuneko）'
+    Write-Host "  数据: 独立项目 $project 的命名卷（不影响 .local、compose.local.yml 或 /srv/otakuneko）"
     Write-Host '  密钥: 全部来自 .env.cloud-local（首次运行已生成随机值；体验模型为占位配置）'
-    Write-Host '  日志: docker compose --env-file .env.cloud-local -f compose.cloud.yml -f compose.cloud-preview.yml logs -f --tail 100'
+    Write-Host "  日志: docker $compose logs -f --tail 100"
     Write-Host '  停止: start_all.bat stop（保留独立数据卷）'
     if ($dev) {
         Write-Info '后端重启时请求可能短暂返回 502/503。修改依赖或构建配置后请重新运行 cloud-dev。'
@@ -1432,9 +1445,10 @@ function Stop-Services {
     if (-not (Test-Path -LiteralPath (Join-Path $Root 'compose.cloud.yml')) -or -not (Test-Path -LiteralPath (Join-Path $Root 'compose.cloud-preview.yml'))) {
         throw '缺少 compose.cloud.yml 或 compose.cloud-preview.yml，无法停止 cloud-preview。'
     }
-    & docker compose --env-file '.env.cloud-local' -f 'compose.cloud.yml' -f 'compose.cloud-preview.yml' down
+    $project = Get-CloudPreviewProject
+    & docker compose -p $project --env-file '.env.cloud-local' -f 'compose.cloud.yml' -f 'compose.cloud-preview.yml' down
     if ($LASTEXITCODE -ne 0) { throw '停止 cloud-preview 服务失败，请检查上方输出。' }
-    Write-Ok 'cloud-preview 服务已停止（独立数据卷 otakuneko-cloud-preview_* 保留，可再次启动）。'
+    Write-Ok "cloud-preview 服务已停止（独立数据卷 ${project}_* 保留，可再次启动）。"
 }
 
 function Show-ToolStatus([string]$Name) {
@@ -1537,7 +1551,7 @@ function Invoke-Check {
     Write-Host '  --- Cloud 本地联调 (cloud-preview) ---'
     $cloudLocalPath = Join-Path $Root '.env.cloud-local'
     if (Test-Path -LiteralPath $cloudLocalPath) {
-        Write-Host '  [OK]   .env.cloud-local 已生成（独立项目 otakuneko-cloud-preview，独立数据卷）'
+        Write-Host "  [OK]   .env.cloud-local 已生成（独立项目 $(Get-CloudPreviewProject)，独立数据卷）"
         Write-Host '  [提示] 默认回环入口: https://localhost:8443 / http://localhost:8080'
         Write-Host '  [提示] 启动或重建: start_all.bat cloud-preview；停止: start_all.bat stop（保留数据卷）'
     } else {
