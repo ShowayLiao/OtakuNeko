@@ -1161,3 +1161,47 @@ def test_start_all_ps1_parses_under_windows_powershell_when_available() -> None:
         timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_interactive_invite_manager_scripts_contract_and_powershell_parse() -> None:
+    bat = (REPO_ROOT / "manage_invites.bat").read_text(encoding="utf-8")
+    assert r"scripts\manage_invites.ps1" in bat and "%*" in bat
+
+    ps1_bytes = (REPO_ROOT / "scripts" / "manage_invites.ps1").read_bytes()
+    assert ps1_bytes.startswith(b"\xef\xbb\xbf"), (
+        "scripts/manage_invites.ps1 must stay UTF-8 BOM for Windows PowerShell 5.1"
+    )
+    ps1 = ps1_bytes.decode("utf-8-sig")
+    sh = (REPO_ROOT / "deploy" / "cloud" / "manage-invites.sh").read_text(encoding="utf-8")
+
+    for text, label in ((ps1, "scripts/manage_invites.ps1"), (sh, "deploy/cloud/manage-invites.sh")):
+        for needle in (
+            "OTAKUNEKO_TRIAL_MODEL_API_KEY",
+            "otakuneko-trial-admin",
+            "mcp-media",
+            "mcp-bangumi",
+            "mcp-tmdb",
+            "mcp-personal",
+            "NEKO-XXXX-XXXX",
+        ):
+            assert needle in text, f"{label} missing {needle!r}"
+    assert "-AsSecureString" in ps1
+    assert "read -r -s" in sh
+
+    powershell = shutil.which("powershell.exe") if os.name == "nt" else None
+    if powershell:
+        cmd = (
+            "$errors = $null; $tokens = $null; "
+            "[System.Management.Automation.Language.Parser]::ParseFile('%s', [ref]$tokens, [ref]$errors) | Out-Null; "
+            "if ($errors -and $errors.Count -gt 0) { $errors | ForEach-Object { Write-Output $_.Message }; exit 1 }"
+            % str(REPO_ROOT / "scripts" / "manage_invites.ps1")
+        )
+        result = subprocess.run(
+            [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd],
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            timeout=60,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr

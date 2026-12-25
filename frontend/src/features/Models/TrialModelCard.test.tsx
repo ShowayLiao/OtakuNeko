@@ -109,11 +109,11 @@ describe("TrialModelCard", () => {
 
     render(<TrialModelCard />);
     await waitFor(() =>
-      expect(screen.getByPlaceholderText("输入体验邀请码（otk1.…）")).toBeTruthy(),
+      expect(screen.getByPlaceholderText("输入体验邀请码（NEKO-XXXX-XXXX）")).toBeTruthy(),
     );
 
     fireEvent.change(screen.getByLabelText("体验邀请码"), {
-      target: { value: "otk1.testcode" },
+      target: { value: "NEKO-2345-6789" },
     });
     fireEvent.click(screen.getByRole("button", { name: "兑换体验额度" }));
 
@@ -147,6 +147,28 @@ describe("TrialModelCard", () => {
 
     await waitFor(() =>
       expect(screen.getByText("邀请码无效，请核对后重试。")).toBeTruthy(),
+    );
+  });
+
+  it("maps invite_code_limit_reached error returned by backend", async () => {
+    setCaps(CLOUD_CAPS);
+    mocks.status.mockResolvedValueOnce(UNBOUND_TRIAL);
+    mocks.redeem.mockRejectedValueOnce(
+      new ApiError(409, "invite_code_limit_reached", "redeem"),
+    );
+
+    render(<TrialModelCard />);
+    await waitFor(() => expect(screen.getByLabelText("体验邀请码")).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText("体验邀请码"), {
+      target: { value: "NEKO-ABCD-EFGH" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "兑换体验额度" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("当前账号已绑定过体验邀请码（单人限领一次）。"),
+      ).toBeTruthy(),
     );
   });
 });

@@ -37,8 +37,13 @@ function redeemErrorMessage(error: unknown): string {
       return "该邀请码已作废。";
     case "invite_code_already_used":
       return "该邀请码已被使用。";
+    case "invite_code_limit_reached":
     case "trial_user_limit_reached":
       return "当前账号已绑定过体验邀请码（单人限领一次）。";
+    case "trial_profile_unavailable":
+      return "该邀请码对应的体验模型档位当前不可用，请联系管理员核对。";
+    case "trial_profile_mismatch":
+      return "当前账号已绑定其他体验模型档位，无法混用。";
     case "trial_service_paused":
       return "官方体验服务已暂停，请稍后再试或配置下方个人模型。";
     case "trial_service_disabled":
@@ -200,7 +205,7 @@ export function TrialModelCard() {
                 aria-label="体验邀请码"
                 className="max-w-[360px] flex-1"
                 disabled={submitting || paused || loadStatus === "loading"}
-                placeholder="输入体验邀请码（otk1.…）"
+                placeholder="输入体验邀请码（NEKO-XXXX-XXXX）"
                 value={code}
                 onChange={(event) => {
                   setError(null);

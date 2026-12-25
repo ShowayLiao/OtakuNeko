@@ -9,11 +9,14 @@ not open a database.  Database commands honour `OTAKUNEKO_DB_BACKEND`,
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import os
+import stat
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, TextIO
@@ -186,6 +189,59 @@ def _close_database(database: Any) -> None:
         close()
 
 
+def _format_micro_cny(micro: int) -> str:
+    amount = (Decimal(micro) / _MICRO_PER_CNY).normalize()
+    text = format(amount, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def _write_sensitive_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    if os.name != "nt":
+        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+
+
+def _render_distribution_csv(result: Mapping[str, Any], channel: str | None) -> str:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(
+        [
+            "cid",
+            "code",
+            "batch",
+            "profile",
+            "budget_cny",
+            "expires_at",
+            "recipient",
+            "channel",
+            "notes",
+        ]
+    )
+    budget_cny = _format_micro_cny(int(result["budget_micro"]))
+    batch = str(result["batch"])
+    profile = str(result["profile"])
+    expires_at = "" if result.get("expires_at") is None else str(result["expires_at"])
+    channel_value = channel or ""
+    for item in result["codes"]:
+        writer.writerow(
+            [
+                item["cid"],
+                item["code"],
+                batch,
+                profile,
+                budget_cny,
+                expires_at,
+                "",
+                channel_value,
+                "",
+            ]
+        )
+    return buffer.getvalue()
+
+
 def _add_dsn_alias(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--dsn", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
 
@@ -198,7 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dsn", default=None, help="PostgreSQL DSN override (or sqlite:///path)")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    mint = subparsers.add_parser("mint", help="offline mint invite tokens")
+    mint = subparsers.add_parser("mint", help="offline mint otk1 invite tokens")
     _add_dsn_alias(mint)
     mint.add_argument("--batch", required=True)
     mint.add_argument("--count", required=True, type=int)
@@ -208,6 +264,43 @@ def build_parser() -> argparse.ArgumentParser:
     mint.add_argument("--profile", required=True)
     mint.add_argument("--expires-days", type=int, default=None)
     mint.add_argument("--out", default=None, help="optional JSON manifest path")
+
+    issue = subparsers.add_parser(
+        "issue",
+        help="issue stateful short invite codes (NEKO-XXXX-XXXX) and persist keyed hashes",
+    )
+    _add_dsn_alias(issue)
+    batch_group = issue.add_mutually_exclusive_group(required=True)
+    batch_group.add_argument("--batch", help="explicit unique batch id (e.g. wx_20261224_01)")
+    batch_group.add_argument(
+        "--channel",
+        help="channel name to auto-allocate <channel>_<YYYYMMDD>_<NN> batch id",
+    )
+    issue.add_argument("--count", required=True, type=int)
+    issue_budget = issue.add_mutually_exclusive_group(required=True)
+    issue_budget.add_argument("--budget-cny")
+    issue_budget.add_argument("--budget-micro", type=int)
+    issue.add_argument("--profile", required=True)
+    issue.add_argument("--expires-days", type=int, default=None)
+    issue.add_argument(
+        "--allow-unconfigured-profile",
+        action="store_true",
+        help="allow issuing for a profile not present in OTAKUNEKO_TRIAL_PROFILES_JSON",
+    )
+    issue.add_argument("--out", default=None, help="optional JSON manifest path (keep secret)")
+    issue.add_argument(
+        "--csv",
+        default=None,
+        help="optional CSV distribution ledger path with recipient/notes columns (keep secret)",
+    )
+    issue.add_argument("--json", action="store_true", help="emit JSON result on stdout")
+
+    batches = subparsers.add_parser(
+        "batches",
+        help="list aggregate status for issued short-code batches (no secrets)",
+    )
+    _add_dsn_alias(batches)
+    batches.add_argument("--batch", default=None, help="optional batch id filter")
 
     revoke = subparsers.add_parser("revoke", help="revoke invite code ids or a batch prefix")
     _add_dsn_alias(revoke)
@@ -281,6 +374,8 @@ def _dispatch(service: TrialService, args: argparse.Namespace) -> Any:
         if args.user_id:
             return service.ban_user(args.user_id)
         return service.ban_code(args.code_id, reason=args.reason)
+    if command == "batches":
+        return {"batches": service.list_batches(batch_id=args.batch)}
     if command == "report":
         return service.report(date=args.date)
     raise ValueError(f"unknown command: {command}")
@@ -338,12 +433,71 @@ def main(
                     "expires_at": expires_at,
                     "codes": [{"cid": code["cid"], "token": code["token"]} for code in codes],
                 }
-                Path(args.out).write_text(
+                _write_sensitive_text(
+                    Path(args.out),
                     json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-                    encoding="utf-8",
                 )
             for issued in codes:
                 print(f"{issued['cid']} {issued['token']}", file=out)
+            return 0
+        if args.command == "issue":
+            if args.budget_cny is not None:
+                budget_micro = cny_to_micro(args.budget_cny)
+            else:
+                budget_micro = args.budget_micro
+            if budget_micro is None or budget_micro <= 0:
+                raise ValueError("budget must be positive")
+            expires_dt: datetime | None = None
+            if args.expires_days is not None:
+                if args.expires_days < 1:
+                    raise ValueError("--expires-days must be a positive integer")
+                moment = _utc(utc_now() if now is None else now)
+                expires_dt = moment + timedelta(days=args.expires_days)
+            dsn = getattr(args, "dsn", None)
+            service, database = _load_service(source_env, dsn=dsn, now=now)
+            try:
+                issued_result = service.issue_short_codes(
+                    batch=args.batch,
+                    channel=args.channel,
+                    count=args.count,
+                    profile=args.profile,
+                    budget_micro=budget_micro,
+                    expires_at=expires_dt,
+                    allow_unconfigured_profile=bool(args.allow_unconfigured_profile),
+                    now=now,
+                )
+            finally:
+                _close_database(database)
+            if args.out:
+                _write_sensitive_text(
+                    Path(args.out),
+                    json.dumps(issued_result, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                )
+                print(
+                    f"note: wrote sensitive manifest to {args.out}; keep it out of git",
+                    file=err,
+                )
+            if args.csv:
+                _write_sensitive_text(
+                    Path(args.csv),
+                    _render_distribution_csv(issued_result, args.channel),
+                )
+                print(
+                    f"note: wrote sensitive CSV ledger to {args.csv}; keep it out of git",
+                    file=err,
+                )
+            if not issued_result["global_budget_configured"]:
+                print(
+                    "warning: global trial budget is 0; run "
+                    "'otakuneko-trial-admin set-budget --total-cny <TOTAL> --daily-cny <DAILY>' "
+                    "before users start chatting",
+                    file=err,
+                )
+            if args.json:
+                print(json.dumps(issued_result, ensure_ascii=False, sort_keys=True), file=out)
+            else:
+                for entry in issued_result["codes"]:
+                    print(f"{entry['cid']} {entry['code']}", file=out)
             return 0
         dsn = getattr(args, "dsn", None)
         service, database = _load_service(source_env, dsn=dsn, now=now)
@@ -354,7 +508,8 @@ def main(
         print(json.dumps(result, ensure_ascii=False, sort_keys=True), file=out)
         return 0
     except ServiceError as exc:
-        print(f"error: {exc.code}", file=err)
+        detail = f": {exc.message}" if exc.message and exc.message != exc.code else ""
+        print(f"error: {exc.code}{detail}", file=err)
         return 2
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=err)

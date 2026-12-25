@@ -198,3 +198,46 @@ def test_account_deletion_erases_owned_data_and_keeps_redeemed_code_spent(tmp_pa
         reused = client.post("/api/v2/trial/redeem", json={"code": code})
         assert reused.status_code == 409
         assert reused.json()["error"]["code"] == "invite_code_already_used"
+
+
+def test_managed_trial_http_short_code_redeem_and_user_limit_error_code(tmp_path: Path) -> None:
+    app = create_app(config=_trial_config(tmp_path))
+    with _client(app) as client:
+        issued = app.state.backend_services.trial.issue_short_codes(
+            channel="beta",
+            count=2,
+            profile="deepseek_chat",
+            budget_micro=2_000_000,
+        )
+        first_code = issued["codes"][0]["code"]
+        second_code = issued["codes"][1]["code"]
+        assert first_code.startswith("NEKO-")
+
+        registered = client.post(
+            "/api/v2/auth/register",
+            json={"username": "shortuser", "password": "CorrectHorse1"},
+        )
+        assert registered.status_code == 201, registered.text
+
+        # Case-insensitive and whitespace-tolerant redemption.
+        redeemed = client.post("/api/v2/trial/redeem", json={"code": f"  {first_code.lower()}  "})
+        assert redeemed.status_code == 200, redeemed.text
+        payload = redeemed.json()
+        assert payload["bound"] is True
+        assert payload["available_micro"] == 2_000_000
+        assert first_code not in json.dumps(payload)
+
+        # Second code for the same user hits invite_code_limit_reached (HTTP 409).
+        second_attempt = client.post("/api/v2/trial/redeem", json={"code": second_code})
+        assert second_attempt.status_code == 409
+        assert second_attempt.json()["error"]["code"] == "invite_code_limit_reached"
+
+        # Another account cannot reuse the already redeemed short code.
+        other = client.post(
+            "/api/v2/auth/register",
+            json={"username": "shortuser2", "password": "CorrectHorse1"},
+        )
+        assert other.status_code == 201, other.text
+        reused = client.post("/api/v2/trial/redeem", json={"code": first_code})
+        assert reused.status_code == 409
+        assert reused.json()["error"]["code"] == "invite_code_already_used"
