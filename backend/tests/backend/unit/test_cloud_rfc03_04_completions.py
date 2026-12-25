@@ -308,6 +308,49 @@ def test_run_concurrency_guard_reconciles_only_target_user() -> None:
     assert guard.active_for_owner(tenant_id="tenant-1", owner_ref="user-b") == 1
 
 
+def test_managed_trial_estimate_tokens_serializes_tool_definitions_and_calls(
+    tmp_path: Path,
+) -> None:
+    from harness_core.contracts.context import (
+        AssistantToolCall,
+        ContextMessage,
+        SourceKind,
+        SourceRef,
+        TrustLabel,
+    )
+    from harness_core.contracts.tools import ToolDefinitionProjection
+
+    service, _db, _user_id = _make_trial_service(tmp_path)
+    gateway = ManagedTrialModelGateway(_StubGateway([]), trial=service)
+    tool_def = ToolDefinitionProjection(
+        capability_id="media.search",
+        capability_version="1.0.0",
+        action_id="search",
+        description="Search media catalog",
+        input_schema={"type": "object", "properties": {"query": {"type": "string"}}},
+    )
+    call = AssistantToolCall(call_id="tc-1", capability_id="media.search")
+    base_request = _sample_request("mc-est-1")
+    rich_request = replace(
+        base_request,
+        model_call_id="mc-est-2",
+        messages=(
+            *base_request.messages,
+            ContextMessage(
+                role=MessageRole.ASSISTANT,
+                content="",
+                trust=TrustLabel.UNTRUSTED_DATA,
+                source=SourceRef(kind=SourceKind.MODEL_OUTPUT, ref_id="m1"),
+                assistant_tool_calls=(call,),
+            ),
+        ),
+        tool_definitions=(tool_def,),
+    )
+    base_tokens = gateway._estimate_input_tokens(base_request)
+    rich_tokens = gateway._estimate_input_tokens(rich_request)
+    assert rich_tokens > base_tokens
+
+
 def test_session_retention_cleaner_purges_expired_and_preserves_business_and_trial(
     tmp_path: Path,
 ) -> None:
