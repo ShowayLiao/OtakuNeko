@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | Draft · 待 Owner 与相关模块评审（未批准实施，未修改现行接受契约） |
+| 状态 | Draft → 待合并（2026-12-25 Owner 已确认本稿与 U1–U7 口径；不授予代码越权实施或对外发布权限） |
 | 日期 | 2026-12-25 |
 | 基线 | `origin/main` `c57fc72faff3135486862e06ca24a8b4b7c934f1` |
 | 关联议题 | [#67 总设计与实施协调](https://github.com/ShowayLiao/OtakuNeko/issues/67) · [#58 对话式新手引导](https://github.com/ShowayLiao/OtakuNeko/issues/58) · [#59 体验升级 14 项](https://github.com/ShowayLiao/OtakuNeko/issues/59) · [#60 设置中心统一](https://github.com/ShowayLiao/OtakuNeko/issues/60) · [#62 全量设置工具化](https://github.com/ShowayLiao/OtakuNeko/issues/62) |
@@ -52,7 +52,7 @@
 
 | `target_id` | 现有路由 / 弹窗 | 现有组件（`origin/main`） | 持久化与现行保存语义 | 可见条件 / Feature | AI 可编辑草稿字段（初版提案） | 预览方式 | 仅限本人操作 | 帮扶 ID / 引导步骤 | 阶段 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `general.appearance` | `/console/appearance` | `features/Settings/AppearanceSettings.tsx` | `appearance`、`primaryColor` 即时写 `localStorage`（`APP_THEME_APPEARANCE`、`APP_PRIMARY_COLOR`）；`theme` 同步 PATCH `/settings`（**当前未读回覆盖本地，`primaryColor` 未入库**） | 始终可见 | `appearance`（`light`/`dark`/`system`）、`primaryColor`（预设色枚举） | 内存态覆盖 CSS Token/主题，零存储与网络写入，可撤销 | 最终确认应用 | `help.appearance` / 引导① `appearance` | **P2** |
+| `general.appearance` | `/console/appearance` | `features/Settings/AppearanceSettings.tsx` | **现状**：`appearance`、`primaryColor` 即时写全局 `localStorage`（`APP_THEME_APPEARANCE`、`APP_PRIMARY_COLOR`），`theme` 同步 PATCH `/settings` 且不读回。**U1 已定案**：复用既有 `settings` 表新增 `primary_color` 键，认证后同步服务端与本地（无新建表迁移） | 始终可见 | `appearance`（`light`/`dark`/`system`）、`primaryColor`（预设色枚举） | 内存态覆盖 CSS Token/主题，零存储与网络写入，可撤销 | 最终确认应用 | `help.appearance` / 引导① `appearance` | **P2** |
 | `general.external_links` | `/console/settings/external-links` | `features/Settings/ExternalLinksSettings.tsx` | `localStorage`（`otakuneko.external-links.v1`），纯本地跳转配置 | 始终可见 | `items[].enabled`、`items[].pinned`、排序、新增/编辑非内置项草稿（校验模板变量与协议白名单） | 列表差异 + 示例作品 URL 预览，不写存储 | 删除/恢复默认、最终确认应用 | `help.external_links` | P5 |
 | `general.external_links.editor` | 弹窗（新增/编辑） | 同上内嵌弹窗 | 同上 | 始终可见 | 名称、模式（搜索/直达）、URL 模板、适用类型（拒绝 `javascript:` 等非 HTTP(S)） | 示例作品链接实时预览 | 确认保存、删除 | `help.external_links` | P5 |
 | `general.genui` | `/console/settings/genui` | `features/Settings/GenuiSettings.tsx` | `localStorage`（`nkn:genui:prefs:v1`），即时写入 | 始终可见 | `enabled`、`displayMode`、`density`、`images`、`defaultLayout`、`animations` | 差异说明与轻量样式预览 | 确认应用 | `help.genui` | P5 |
@@ -171,7 +171,7 @@
 
 | 模块 | 当前 `origin/main` 行为（实查） | P1/P2/P3 整改要求 |
 | --- | --- | --- |
-| 外观（`LobeProvider.tsx` + `AppearanceSettings.tsx`） | `setAppearance` / `setPrimaryColor` 直接写 `localStorage`；`AppearanceSettings` 立即 PATCH `/settings` 的 `theme`，**且不从服务端读回 `theme`，`primaryColor` 未入库** | 1) 为 `LobeProvider` 增加不落盘的内存态 `previewOverride`（取消/关闭/卸载自动还原）；2) 手动设置中心保留即时生效语义；3) 对话草稿模式下改为显式「确认应用」后才写入；4) P2/P3 评审 `primaryColor` 是否新增服务端设置键与双端读回规则（见 §10 未决项 U1） |
+| 外观（`LobeProvider.tsx` + `AppearanceSettings.tsx`） | `setAppearance` / `setPrimaryColor` 直接写 `localStorage`；`AppearanceSettings` 立即 PATCH `/settings` 的 `theme`，**且不从服务端读回 `theme`，`primaryColor` 未入库** | 1) 为 `LobeProvider` 增加不落盘的内存态 `previewOverride`（取消/关闭/卸载自动还原）；2) 手动设置中心保留即时生效语义；3) 对话草稿模式下改为显式「确认应用」后才写入；4) **U1 已定案**：复用 `settings` 表新增 `primary_color` 键并在认证后同步服务端与本地（切号不串色） |
 | 模型服务商（`ProviderSettingsPage.tsx` + `useApiStore.ts`） | 任何字段变更即调 `setProviderConfig` 自动写入 `localStorage`（本地）/ 按 `user_id` 分桶的 `sessionStorage`（云端） | 拆出受控表单草稿状态；对话内与「需保存」编辑模式禁止按键直写 store，仅在点击保存/确认应用后落盘；`apiKey` 永远不进 AI 草稿 |
 | 外部链接（`ExternalLinksSettings.tsx`） | `otakuneko.external-links.v1` 版本化 `localStorage`（保存时写入） | 复用其弹窗表单；AI 仅可编辑草稿，确认后走同一校验与存储函数 |
 | GenUI 显示（`GenuiSettings.tsx`） | `nkn:genui:prefs:v1` 即时写 `localStorage` | 控件层解耦为受控值 + `onChange`，手动页保持即时生效，对话卡片走草稿 → 确认应用 |
@@ -292,7 +292,7 @@ flowchart TD
 3. **模型接入与体验邀请码规则（衔接 `RFC-05-A` §2.2）**：
    - 个人模型：保存后自动发起一次最小探测；失败留在原表单并定位原因；修改配置后旧探测响应作废（世代/请求标识比对）；**普通响应成功不代表已验证工具调用能力**。
    - 体验邀请码：一次提交串行完成「① 校验并绑定 → ② 资格预检 → ③ 服务端解析绑定模型并经正常计量链路探测一次真实响应」。① 失败不发模型请求；② 成功但 ③ 失败**保留有效绑定**，「重测连接」仅重跑 ③，**绝不重复兑换**。
-   - **费用口径**：提交前明确说明个人模型或体验额度消耗；体验探测是否计费/减免由现有额度与计量契约裁决（见 §10 未决项 U3），在未获裁决前不得向用户承诺「完全免费」。
+   - **费用口径（U3 已定案）**：提交前明确说明个人模型或体验额度消耗；体验邀请码绑定后的首次最小响应探测**走现有正常最小计量**（`max_tokens` 极小），不绕开账本，也不向用户承诺「完全免费」。
 
 ---
 
@@ -325,17 +325,17 @@ flowchart TD
 
 ---
 
-## 10. 未决项与影响范围（待 P0 评审拍板）
+## 10. 决策记录（U1–U7 已由 Owner 于 2026-12-25 确认）
 
-| 编号 | 未决问题 | 备选方案 | 影响范围 | 阻塞阶段 |
+| 编号 | 议题 | 已确认结论（2026-12-25） | 实施影响与备注 | 对应阶段 |
 | --- | --- | --- | --- | --- |
-| **U1** | `primaryColor`（品牌色）与 `appearance` 是否统一持久化到服务端 `/settings` 并在挂载时读回？ | A：保持 `primaryColor` 仅 `localStorage`、`theme` 服务端单写（现状）；B：新增 `primary_color` 设置键并定义云端/本机冲突优先级 | 跨设备一致性、P2「刷新仅保留最终确认值」与 `settings.py` 迁移 | **P2**（不阻塞 P1-A/B/C） |
-| **U2** | `SettingsEditGrant` 的存储介质与 TTL？ | A：短期进程内（仅单 Worker，不支持跨进程重启）；B：服务端 DB 表（SQLite + PG，支持跨重启与多 Worker 撤权，推荐） | P2 并发/恢复语义与迁移脚本 | **P2** |
-| **U3** | 体验邀请码首次绑定后的「真实响应探测」如何计费？ | A：走正常体验额度扣减（可能耗尽边界体验）；B：绑定后首次受限最小探测单独计为系统额度/豁免一次（需改计量账本并明确上限） | 体验模型账本、#58 A4/A5 费用告知 | **P3 / P4** |
-| **U4** | `docs/58-conversational-onboarding-rfc` 分支上的 `RFC-05-A` 第四稿如何处置？ | A：保留原分支由 Owner 决定是否更新并合并；B：新建 PR 按本文 §3 同步修订 `RFC-05-A` 并合入 `main` | 文档权威单一来源 | **P4 前** |
-| **U5** | #59 第 03 项云端协议的运营者信息、联系邮箱、对话清理期限生效配置、同意凭证保存期限与注销后处置 | 见 [RFC-59 账号生命周期](RFC-59-account-lifecycle.md) §3/§4 | 公网部署与 P1-C 后端版本校验 | **P1-C / 公网发布前** |
-| **U6** | #59 第 13 项清除个人数据是否保留个人设置/集成绑定、备份到期与注销后无会话查询渠道 | 见 [RFC-59 账号生命周期](RFC-59-account-lifecycle.md) §4/§5 | P5-13 删除范围与迁移 | **P5-13** |
-| **U7** | 云端模式下 `useApiStore` 个人模型参数是否仍留在 `sessionStorage` 还是迁入草稿+服务端？ | A：仅在内存态分离草稿，确认后写回既有 `useApiStore`（最小改动）；B：另建服务端非敏感参数存储 | P3 模型设置跨刷新一致性 | **P3** |
+| **U1** | `primaryColor`（品牌色）与 `appearance` 持久化 | **选 B**：复用现有 `settings` 表新增 `primary_color` 键，认证后同步服务端与本地（无新建表迁移）；`LobeProvider` 加纯内存 `previewOverride` 实现零副作用预览 | 解决云端切号串色，满足刷新仅留最终确认值 | **P2** |
+| **U2** | `SettingsEditGrant` 的存储介质与 TTL | **选 B**：服务端 DB 表持久化（SQLite + PG）+ 15 分钟短 TTL；仅存元数据（ID/版本/字段白名单/TTL/撤权态），**草稿明文与凭据不入库** | 支持重启与多 Worker 撤权，满足仓库硬约束 | **P2** |
+| **U3** | 体验邀请码绑定后的首次「真实响应探测」计费 | **选 A**：走现有正常最小计量（`max_tokens` 极小），提交前明示会消耗极少体验额度 | 不绕开账本，零额外豁免防刷复杂度；不承诺「完全免费」 | **P3 / P4** |
+| **U4** | `docs/58-conversational-onboarding-rfc` 分支 `RFC-05-A` 处置 | 本 PR 合并后，按本文 §3 修订 `RFC-05-A` 工具章节并合入 `main` | 保持 `main` 上设计权威唯一来源（本 PR 不改动该分支） | **P4 前** |
+| **U5** | #59 第 03 项云端协议版本、运营者、联系邮箱与对话清理期限 | 由服务端公开配置接口下发协议版本/运营者/联系邮箱/清理期（未开启明确显示「未启用」），配最小同意记录表 `(user_id, terms_version, privacy_version, accepted_at, scene)`；本地版默认关闭勾选 | 公网发布前填写真实署名与联系邮箱；不阻塞 P1-C 离线开发 | **P1-C / 公网发布前** |
+| **U6** | #59 第 13 项清除个人数据范围 | 保留账号与语言/外观偏好；清除业务数据与服务端第三方凭据/绑定（避免删后同步回填），二次确认弹窗逐项明示 | 备份到期与注销后无会话查询渠道随 P5-13 专项 PR 细化并单独审批 | **P5-13** |
+| **U7** | 云端 `useApiStore` 个人模型参数存储 | **选 A**：沿用 `useApiStore` 按 `user_id` 隔离的 `sessionStorage`，仅在 UI 层拆出内存草稿 | 遵循 BYOK 凭据前端持有（`ADR-0011`），最小改动 | **P3** |
 
 ---
 
@@ -344,6 +344,6 @@ flowchart TD
 - [x] 共享设计文档覆盖 #67 §二全部 8 项决策，核对 `origin/main` 实际组件与 PR #61 报告
 - [x] 提供 5 分组设置目录与覆盖清单初版（标明路由、组件、存储语义、权限、AI 可编辑字段、预览、阶段）
 - [x] 提供工具契约、三模式权限矩阵、`SettingsEditGrant` 生命周期与状态转换图
-- [x] 明确需修订的 Contract / ADR 清单、P1 三线并行边界、回退方案与 U1–U7 未决项影响范围
-- [x] 配套 [ADR-0051 草案](../adr/ADR-0051-settings-tool-delegation-and-confirmation.md) 标为 `Proposed`，未修改已接受契约、未改动代码
-- [ ] 待 Owner 与模块评审确认（未决项 U1–U7 拍板、是否批准进入 P1）
+- [x] 明确需修订的 Contract / ADR 清单、P1 三线并行边界、回退方案与 U1–U7 决策记录
+- [x] 配套 [ADR-0051 草案](../adr/ADR-0051-settings-tool-delegation-and-confirmation.md) 标为 `Proposed`（Owner 已确认设计方向；待 P2 实施与自动化测试证据补齐后转 `Accepted`）
+- [x] Owner 已于 2026-12-25 确认 U1–U7 决议并批准推进 P0 合并（合并前仍须核对远端 CI 与基线状态）

@@ -1,6 +1,6 @@
 # ADR-0051: 对话内设置唤起、临时草稿编辑授权与强制双重确认
 
-- **Status:** Proposed
+- **Status:** Proposed（2026-12-25 Owner 已确认设计方向与 U1–U2 方案；待 P2 实施与验收证据补齐后转 `Accepted`）
 - **Date:** 2026-12-25
 - **Related Issues:** `#67`, `#62`, `#60`, `#59`, `#58`
 - **Design:** [`docs/design/RFC-67-settings-conversation-onboarding.md`](../design/RFC-67-settings-conversation-onboarding.md)
@@ -59,12 +59,13 @@
 
 - **正向收益**：工具面极简（仅 2 个通用工具），覆盖全量设置且可静态检查遗漏；在 `full_access` 模式下仍能防止 AI 静默修改用户配置或越权操作。
 - **工程成本**：P2 前需解耦外观与模型服务商的既有自动保存逻辑，在 `LobeProvider` 增加零副作用内存预览覆层，并在后端实现 `SettingsEditGrant` 的签发、校验、撤销与审计记录（不含敏感值）。
-- **待定事项**：`SettingsEditGrant` 持久化方案（推荐 SQLite + PG 表以支持跨重启与多 Worker 撤权，见 RFC-67 未决项 U2）；`primaryColor` 是否新增服务端字段（U1）；新手引导是否启用草稿协助（默认保持手动，P4 前再评审）。
+- **已确认事项（2026-12-25 Owner 确认）**：`SettingsEditGrant` 采用服务端 DB 表持久化（SQLite + PG）+ 15 分钟短 TTL，仅存元数据（不存草稿明文或凭据，U2）；`primaryColor` 复用 `settings` 表新增 `primary_color` 键并在认证后同步服务端与本地（U1）。
+- **待定事项**：新手引导是否启用草稿协助（默认保持手动，P4 前再评审）。
 
 ## Acceptance Criteria (before marking Accepted)
 
-1. Owner 明确确认本 ADR 与 RFC-67 中影响 P2 的未决项（U1、U2）。
-2. P2 实施后以自动化测试与离线 E2E 证明：
+1. [x] Owner 明确确认本 ADR 与 RFC-67 中影响 P2 的决议（U1、U2，2026-12-25）。
+2. [ ] P2 实施后以自动化测试与离线 E2E 证明：
    - `manual`、`auto`、`full_access` 三模式下无 Grant 调用 `edit_settings` 均被服务端拒绝；
    - 无用户点击「确认应用」时，多轮 AI 预览对 `localStorage`、服务端配置、外部请求写入次数均为 0；
    - 超时、关闭、切会话、切号、撤权、伪造字段、跨草稿、历史重放、重复提交、迟到响应均不能越权或重复生效；
