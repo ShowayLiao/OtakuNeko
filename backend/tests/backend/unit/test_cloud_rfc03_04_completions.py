@@ -479,9 +479,16 @@ def test_managed_trial_task_rejects_mixed_key_and_unbound_user(tmp_path: Path) -
         base_url=ORIGIN,
         headers={"Origin": ORIGIN, "X-Otakuneko-Proxy-Secret": PROXY_SECRET},
     ) as client:
+        legal = client.get("/api/v2/auth/legal").json()
         reg = client.post(
             "/api/v2/auth/register",
-            json={"username": "taskuser", "password": "CorrectHorse1"},
+            json={
+                "username": "taskuser",
+                "password": "CorrectHorse1",
+                "legal_accepted": True,
+                "terms_version": legal["terms_version"],
+                "privacy_version": legal["privacy_version"],
+            },
         )
         assert reg.status_code == 201
         mixed = client.post(

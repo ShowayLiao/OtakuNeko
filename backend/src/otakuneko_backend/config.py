@@ -35,6 +35,9 @@ DEFAULT_ATTACHMENT_QUOTA_BYTES = 200 * 1024 * 1024
 DEFAULT_CLOUD_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024
 DEFAULT_CLOUD_ATTACHMENT_QUOTA_BYTES = 20 * 1024 * 1024
 DEFAULT_CLOUD_ATTACHMENT_GLOBAL_QUOTA_BYTES = 5 * 1024 * 1024 * 1024
+DEFAULT_LEGAL_TERMS_VERSION = "2026-12-25.v1"
+DEFAULT_LEGAL_PRIVACY_VERSION = "2026-12-25.v1"
+DEFAULT_LEGAL_OPERATOR_NAME = "NekoMeow 项目维护者（个人非营利）"
 DEPLOYMENT_MODES = frozenset({"local_single_user", "server_multi_user"})
 
 
@@ -172,6 +175,12 @@ class BackendConfig:
     # Localhost-only HTTPS development preview of Cloud policy. Never enabled
     # by the production compose file; local auth remains forbidden either way.
     cloud_preview_enabled: bool = False
+    # Cloud legal agreement metadata (RFC-67 U5). Published read-only via
+    # GET /api/v2/auth/legal and enforced on Cloud login/register only.
+    legal_terms_version: str = DEFAULT_LEGAL_TERMS_VERSION
+    legal_privacy_version: str = DEFAULT_LEGAL_PRIVACY_VERSION
+    legal_operator_name: str = DEFAULT_LEGAL_OPERATOR_NAME
+    legal_contact_email: str = ""
 
     @classmethod
     def from_env(cls, *, personal_sidecar: bool = False) -> BackendConfig:
@@ -390,6 +399,33 @@ class BackendConfig:
             ) from error
         if conversation_retention_days < 0:
             raise ValueError("OTAKUNEKO_CONVERSATION_RETENTION_DAYS must be non-negative")
+        legal_terms_version = os.environ.get(
+            "OTAKUNEKO_LEGAL_TERMS_VERSION", DEFAULT_LEGAL_TERMS_VERSION
+        ).strip()
+        legal_privacy_version = os.environ.get(
+            "OTAKUNEKO_LEGAL_PRIVACY_VERSION", DEFAULT_LEGAL_PRIVACY_VERSION
+        ).strip()
+        for env_name, version_value in (
+            ("OTAKUNEKO_LEGAL_TERMS_VERSION", legal_terms_version),
+            ("OTAKUNEKO_LEGAL_PRIVACY_VERSION", legal_privacy_version),
+        ):
+            if (
+                not version_value
+                or len(version_value) > 64
+                or any(ch.isspace() or ord(ch) < 32 for ch in version_value)
+            ):
+                raise ValueError(
+                    f"{env_name} must be a non-empty identifier (<= 64 chars, no whitespace)"
+                )
+        legal_operator_name = (
+            os.environ.get("OTAKUNEKO_LEGAL_OPERATOR_NAME", DEFAULT_LEGAL_OPERATOR_NAME).strip()
+            or DEFAULT_LEGAL_OPERATOR_NAME
+        )
+        if len(legal_operator_name) > 128:
+            raise ValueError("OTAKUNEKO_LEGAL_OPERATOR_NAME must be <= 128 characters")
+        legal_contact_email = os.environ.get("OTAKUNEKO_LEGAL_CONTACT_EMAIL", "").strip()
+        if len(legal_contact_email) > 254:
+            raise ValueError("OTAKUNEKO_LEGAL_CONTACT_EMAIL must be <= 254 characters")
         raw_per_user = os.environ.get("OTAKUNEKO_MAX_CONCURRENT_RUNS_PER_USER")
         if raw_per_user is None:
             max_concurrent_runs_per_user: int | None = 1 if server_mode else None
@@ -777,6 +813,10 @@ class BackendConfig:
                 trial_max_codes_per_user=trial_max_codes_per_user,
                 trial_model_api_key=trial_model_api_key,
                 cloud_preview_enabled=cloud_preview_enabled,
+                legal_terms_version=legal_terms_version,
+                legal_privacy_version=legal_privacy_version,
+                legal_operator_name=legal_operator_name,
+                legal_contact_email=legal_contact_email,
             )
         dsn = os.environ.get("OTAKUNEKO_POSTGRES_DSN")
         if not dsn:
@@ -866,4 +906,8 @@ class BackendConfig:
             trial_max_codes_per_user=trial_max_codes_per_user,
             trial_model_api_key=trial_model_api_key,
             cloud_preview_enabled=cloud_preview_enabled,
+            legal_terms_version=legal_terms_version,
+            legal_privacy_version=legal_privacy_version,
+            legal_operator_name=legal_operator_name,
+            legal_contact_email=legal_contact_email,
         )

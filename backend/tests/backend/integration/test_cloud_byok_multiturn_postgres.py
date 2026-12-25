@@ -209,12 +209,16 @@ def _proxy_client(app: Any) -> TestClient:
 
 
 def _register(client: TestClient, username: str) -> str:
+    legal = client.get("/api/v2/auth/legal").json()
     response = client.post(
         "/api/v2/auth/register",
         json={
             "username": username,
             "password": "CorrectHorse1!",
             "display_name": username,
+            "legal_accepted": True,
+            "terms_version": legal["terms_version"],
+            "privacy_version": legal["privacy_version"],
         },
     )
     assert response.status_code == 201, response.text

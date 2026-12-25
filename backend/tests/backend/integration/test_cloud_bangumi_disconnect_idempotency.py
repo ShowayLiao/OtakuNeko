@@ -180,9 +180,16 @@ def test_old_connection_probe_result_cannot_expire_a_reauthorized_binding(
 
     async def scenario() -> None:
         async with _async_client(app) as alice:
+            legal = (await alice.get("/api/v2/auth/legal")).json()
             registered = await alice.post(
                 "/api/v2/auth/register",
-                json={"username": _username("stale_probe"), "password": "CorrectHorse1"},
+                json={
+                    "username": _username("stale_probe"),
+                    "password": "CorrectHorse1",
+                    "legal_accepted": True,
+                    "terms_version": legal["terms_version"],
+                    "privacy_version": legal["privacy_version"],
+                },
             )
             assert registered.status_code == 201, registered.text
             connected = await _async_connect(alice, TOKEN, "initial-probe-binding")
@@ -249,9 +256,16 @@ def test_concurrent_tabs_connect_disconnect_and_empty_retry_are_serialized(
 
     async def scenario() -> None:
         async with _async_client(app) as tab_one:
+            legal = (await tab_one.get("/api/v2/auth/legal")).json()
             registered = await tab_one.post(
                 "/api/v2/auth/register",
-                json={"username": _username("concurrent_tabs"), "password": "CorrectHorse1"},
+                json={
+                    "username": _username("concurrent_tabs"),
+                    "password": "CorrectHorse1",
+                    "legal_accepted": True,
+                    "terms_version": legal["terms_version"],
+                    "privacy_version": legal["privacy_version"],
+                },
             )
             assert registered.status_code == 201, registered.text
             session_cookie = tab_one.cookies.get("otakuneko_session")
