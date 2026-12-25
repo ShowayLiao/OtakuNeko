@@ -186,6 +186,7 @@ describe('LoginModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '登录' }));
 
     await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledTimes(1));
+    expect(onLoginSuccess).toHaveBeenCalledWith(cloudUser);
     expect(mocks.login).toHaveBeenCalledWith({ username: 'alice_01', password: 'Login-Password-123' });
     expect(mocks.loginLocal).not.toHaveBeenCalled();
     expect(mocks.setup).not.toHaveBeenCalled();
@@ -227,6 +228,7 @@ describe('LoginModal', () => {
       await screen.findByText(recoveryCode);
       expect(mocks.register).toHaveBeenCalledWith({ username: 'new_user', password: 'Register-Password-123' });
       expect(onLoginSuccess).toHaveBeenCalledTimes(1);
+      expect(onLoginSuccess).toHaveBeenCalledWith(cloudUser);
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByText(/恢复码仅显示一次/)).toBeTruthy();
       expect(storageContains(window.localStorage, recoveryCode)).toBe(false);

@@ -19,6 +19,7 @@ import LoginModal from '../Modal/LoginModal';
 import ImportModal from '../Modal/ImportModal';
 import { dashboardService, type DashboardStats } from '@/services/dashboard';
 import { useAuthStore } from '@/stores/useAuthStore';
+import type { User as SignedInUser } from '@/services/v2/types';
 import { openOnboardingChecklist } from '@/features/Onboarding/OnboardingChecklist';
 import { getIdentityPresentation, type IdentityState } from './identityPresentation';
 
@@ -84,9 +85,12 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
   const identityEpoch = useAuthStore((state) => state.identityEpoch);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [stats, setStats] = useState<{ epoch: number; data: DashboardStats } | null>(
-    null,
-  );
+  const [stats, setStats] = useState<{
+    epoch: number;
+    revision: number;
+    data: DashboardStats;
+  } | null>(null);
+  const [statsRevision, setStatsRevision] = useState(0);
   const [popoverOpen, setPopoverOpen] = useState(false);
 
   // 应用身份由 Auth Store 统一管理，这里只负责展示。
@@ -94,14 +98,35 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
     void useAuthStore.getState().ensureLoaded();
   }, []);
 
+  // 收藏内容变化时，dashboardService 会清除聚合并递增版本；这里同步丢弃
+  // 菜单内旧快照，打开状态立即重新拉取，关闭状态等下次打开再拉取。
+  useEffect(
+    () =>
+      dashboardService.subscribe(() => {
+        setStats(null);
+        setStatsRevision((revision) => revision + 1);
+      }),
+    [],
+  );
+
   // 统计数据按身份世代归档：身份一旦变化，旧数据自然不再展示。
   useEffect(() => {
     if (status !== 'authenticated') return;
+    // 只在用户打开头像菜单时加载计数，避免每个页面挂载 Header 都遍历全库。
+    if (!popoverOpen) return;
+    if (stats?.epoch === identityEpoch && stats.revision === statsRevision) return;
     let cancelled = false;
+    const requestVersion = dashboardService.version();
     dashboardService
       .getStats()
       .then((data) => {
-        if (!cancelled) setStats({ epoch: identityEpoch, data });
+        // 失效前发起、之后才返回的响应不得覆盖新统计。
+        if (
+          !cancelled &&
+          dashboardService.version() === requestVersion
+        ) {
+          setStats({ epoch: identityEpoch, revision: statsRevision, data });
+        }
       })
       .catch((err: unknown) => {
         console.error('Error fetching stats:', err);
@@ -109,14 +134,17 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
     return () => {
       cancelled = true;
     };
-  }, [identityEpoch, status]);
+  }, [identityEpoch, popoverOpen, stats?.epoch, stats?.revision, statsRevision, status]);
 
   // 登录成功：Auth Store 会更新身份、递增 identityEpoch 并通知其他模块。
-  const handleLoginSuccess = () => {
-    void useAuthStore.getState().refreshAfterSignIn();
+  const handleLoginSuccess = (signedInUser?: SignedInUser) => {
+    void useAuthStore.getState().refreshAfterSignIn(signedInUser);
   };
 
   const handleLogout = () => {
+    // Drop the account menu immediately so a mobile popover cannot cover the
+    // next screen or keep the previous account's cached profile visible.
+    setPopoverOpen(false);
     void useAuthStore
       .getState()
       .logout()

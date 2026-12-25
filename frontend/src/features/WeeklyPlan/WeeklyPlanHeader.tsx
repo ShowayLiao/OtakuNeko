@@ -30,12 +30,12 @@ export function WeeklyPlanHeader({
           <CalendarDays
             size={20}
             className="flex-none"
-            style={{ color: token.colorPrimary }}
+            style={{ color: token.colorPrimaryText }}
             aria-hidden="true"
           />
           <span
             className="whitespace-nowrap text-xl font-bold font-sans leading-none tracking-tight"
-            style={{ color: token.colorPrimary }}
+            style={{ color: token.colorPrimaryText }}
           >
             周计划
           </span>

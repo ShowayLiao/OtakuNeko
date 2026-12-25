@@ -17,6 +17,8 @@ from otakuneko_services.account_credentials import (
 from otakuneko_services.context import (
     begin_idempotent_write,
     check_context_access,
+    completed_idempotent_write,
+    existing_idempotent_write,
     finish_idempotent_write,
 )
 from otakuneko_services.contracts import (
@@ -750,42 +752,73 @@ class AccountSyncService:
         *,
         request_key: str,
     ) -> BindingView:
-        arguments = {"binding_id": binding_id}
         with self.store.transaction() as tx:
-            self._access(tx, context, "sync.authorize")
+            owner = self._access(tx, context, "sync.authorize")
             binding = self._binding(tx, context, binding_id)
-            replay = begin_idempotent_write(
+            self._lock_account_scope(tx, context.tenant_id, owner, str(binding["provider"]))
+            binding = self._binding(tx, context, binding_id)
+            return self._revoke_binding_in_transaction(
                 tx,
                 context,
-                action="account.binding.revoke",
+                binding_id=binding_id,
                 request_key=request_key,
-                arguments=arguments,
+                binding=binding,
             )
-            if replay is not None:
-                replay_binding_id = replay.get("binding_id")
-                if replay_binding_id != binding_id:
-                    raise ServiceError("invalid_idempotency_result")
-                row = self._binding(tx, context, binding_id)
-                return _binding_view(row)
-            if binding["status"] != "revoked":
-                tx.revoke_binding(binding_id, utc_now().isoformat())
-            credential_ref = binding.get("credential_ref")
-            if self.credentials is not None and isinstance(credential_ref, str) and credential_ref:
-                with suppress(ServiceError):
-                    self.credentials.delete(credential_ref, executor=tx)
-                tx.clear_binding_credential(binding_id, utc_now().isoformat())
-            row = tx.get_binding(binding_id)
-            if row is None:
-                raise ServiceError("not_found")
-            finish_idempotent_write(
-                tx,
-                context,
-                action="account.binding.revoke",
-                request_key=request_key,
-                arguments=arguments,
-                result={"binding_id": binding_id},
-            )
+
+    def _revoke_binding_in_transaction(
+        self,
+        tx: Any,
+        context: ServiceRequestContext,
+        *,
+        binding_id: str,
+        request_key: str,
+        binding: Mapping[str, Any] | None = None,
+    ) -> BindingView:
+        arguments = {"binding_id": binding_id}
+        replay = begin_idempotent_write(
+            tx,
+            context,
+            action="account.binding.revoke",
+            request_key=request_key,
+            arguments=arguments,
+        )
+        if replay is not None:
+            replay_binding_id = replay.get("binding_id")
+            if replay_binding_id != binding_id:
+                raise ServiceError("invalid_idempotency_result")
+            row = self._binding(tx, context, binding_id)
             return _binding_view(row)
+        current = binding if binding is not None else self._binding(tx, context, binding_id)
+        if current["status"] != "revoked":
+            tx.revoke_binding(binding_id, utc_now().isoformat())
+        credential_ref = current.get("credential_ref")
+        if self.credentials is not None and isinstance(credential_ref, str) and credential_ref:
+            with suppress(ServiceError):
+                self.credentials.delete(credential_ref, executor=tx)
+            tx.clear_binding_credential(binding_id, utc_now().isoformat())
+        row = tx.get_binding(binding_id)
+        if row is None:
+            raise ServiceError("not_found")
+        finish_idempotent_write(
+            tx,
+            context,
+            action="account.binding.revoke",
+            request_key=request_key,
+            arguments=arguments,
+            result={"binding_id": binding_id},
+        )
+        return _binding_view(row)
+
+    @staticmethod
+    def _lock_account_scope(
+        tx: Any,
+        tenant_id: str,
+        owner_id: str,
+        provider: str,
+    ) -> None:
+        lock = getattr(tx, "lock_account_scope", None)
+        if callable(lock):
+            lock(tenant_id, owner_id, provider)
 
     async def connect_account(
         self,
@@ -804,10 +837,46 @@ class AccountSyncService:
 
         if not access_token:
             raise ServiceError("invalid_credential")
-        connector = self._connector(provider)
+        # Bind the ledger fingerprint to the submitted credential without storing
+        # it in plaintext. Reusing one Idempotency-Key with a different token is
+        # a different business intent and must conflict, not replay silently.
+        credential_fingerprint = hashlib.sha256(access_token.encode("utf-8")).hexdigest()
+        arguments = {"provider": provider, "credential_fingerprint": credential_fingerprint}
+        # Identity authorization and the durable intent are both local checks.
+        # A completed identical request is replayed before the read-only
+        # upstream token verification, so losing the first response cannot
+        # turn an already-persisted binding into a misleading provider error.
         with self.store.transaction() as tx:
             self._access(tx, context, "sync.authorize")
-        external_account_id, profile = await self._connector_identity(connector, access_token)
+            replay_result = completed_idempotent_write(
+                tx,
+                context,
+                action="account.binding.connect",
+                request_key=request_key,
+                arguments=arguments,
+            )
+            if replay_result is not None:
+                return self._completed_connect_view(tx, context, provider, replay_result)
+        connector = self._connector(provider)
+        try:
+            external_account_id, profile = await self._connector_identity(connector, access_token)
+        except ServiceError:
+            # A concurrent identical request may have completed while this
+            # read-only verification was failing upstream. Prefer its durable
+            # success over a now-stale provider error; otherwise surface the
+            # original error and leave the key unclaimed for a later retry.
+            with self.store.transaction() as tx:
+                self._access(tx, context, "sync.authorize")
+                replay_result = completed_idempotent_write(
+                    tx,
+                    context,
+                    action="account.binding.connect",
+                    request_key=request_key,
+                    arguments=arguments,
+                )
+                if replay_result is not None:
+                    return self._completed_connect_view(tx, context, provider, replay_result)
+            raise
         scopes = list(connector.descriptor().account_scopes)
         credential = AccountCredential(
             provider=provider,
@@ -817,9 +886,9 @@ class AccountSyncService:
             external_account_id=external_account_id,
             obtained_at=utc_now().isoformat(),
         )
-        arguments = {"provider": provider}
         with self.store.transaction() as tx:
             owner = self._access(tx, context, "sync.authorize")
+            self._lock_account_scope(tx, context.tenant_id, owner, provider)
             replay_result = begin_idempotent_write(
                 tx,
                 context,
@@ -828,17 +897,7 @@ class AccountSyncService:
                 arguments=arguments,
             )
             if replay_result is not None:
-                replay_binding_id = replay_result.get("binding_id")
-                if not isinstance(replay_binding_id, str):
-                    raise ServiceError("invalid_idempotency_result")
-                row = self._binding(tx, context, replay_binding_id)
-                if row["provider"] != provider:
-                    raise ServiceError("invalid_idempotency_result")
-                try:
-                    _, stored = self._stored_credential(row)
-                except ServiceError:
-                    stored = None
-                return _binding_view(row, credential=stored)
+                return self._completed_connect_view(tx, context, provider, replay_result)
             now = utc_now().isoformat()
             existing = tx.get_current_binding(context.tenant_id, owner, provider)
             if existing is not None:
@@ -885,6 +944,25 @@ class AccountSyncService:
                 result={"binding_id": binding_id},
             )
             return _binding_view(row, credential=credential)
+
+    def _completed_connect_view(
+        self,
+        tx: Any,
+        context: ServiceRequestContext,
+        provider: str,
+        replay_result: Mapping[str, Any],
+    ) -> BindingView:
+        replay_binding_id = replay_result.get("binding_id")
+        if not isinstance(replay_binding_id, str):
+            raise ServiceError("invalid_idempotency_result")
+        row = self._binding(tx, context, replay_binding_id)
+        if row["provider"] != provider:
+            raise ServiceError("invalid_idempotency_result")
+        try:
+            _, stored = self._stored_credential(row)
+        except ServiceError:
+            stored = None
+        return _binding_view(row, credential=stored)
 
     async def _connector_identity(
         self,
@@ -988,10 +1066,65 @@ class AccountSyncService:
 
         with self.store.transaction() as tx:
             owner = self._access(tx, context, "sync.authorize")
+            self._lock_account_scope(tx, context.tenant_id, owner, provider)
+            # A disconnect is identified by the binding it targeted (or by
+            # "no binding was current"). Look up a completed operation before
+            # reading today's binding: a delayed retry must neither revoke a
+            # binding created afterwards nor treat an already completed revoke
+            # as a different request merely because it is no longer current.
+            prior_result = existing_idempotent_write(
+                tx,
+                context,
+                action="account.binding.revoke",
+                request_key=request_key,
+            )
+            if prior_result is not None:
+                original_binding_id = prior_result.get("binding_id")
+                if original_binding_id is None:
+                    if prior_result.get("provider") != provider:
+                        raise ServiceError("request_key_reused")
+                    return None
+                if not isinstance(original_binding_id, str):
+                    raise ServiceError("invalid_idempotency_result")
+                original_row = self._binding(tx, context, original_binding_id)
+                if original_row["provider"] != provider:
+                    raise ServiceError("request_key_reused")
+                current = tx.get_current_binding(context.tenant_id, owner, provider)
+                if current is None:
+                    return _binding_view(original_row)
+                if str(current["binding_id"]) != original_binding_id:
+                    raise ServiceError("request_key_reused")
+                return _binding_view(current)
             row = tx.get_current_binding(context.tenant_id, owner, provider)
-        if row is None:
-            return None
-        return await self.revoke_binding(context, str(row["binding_id"]), request_key=request_key)
+            if row is None:
+                arguments = {"provider": provider, "binding_id": None}
+                replay = begin_idempotent_write(
+                    tx,
+                    context,
+                    action="account.binding.revoke",
+                    request_key=request_key,
+                    arguments=arguments,
+                )
+                if replay is not None:
+                    if replay.get("binding_id") is not None or replay.get("provider") != provider:
+                        raise ServiceError("invalid_idempotency_result")
+                    return None
+                finish_idempotent_write(
+                    tx,
+                    context,
+                    action="account.binding.revoke",
+                    request_key=request_key,
+                    arguments=arguments,
+                    result={"provider": provider, "binding_id": None},
+                )
+                return None
+            return self._revoke_binding_in_transaction(
+                tx,
+                context,
+                binding_id=str(row["binding_id"]),
+                request_key=request_key,
+                binding=row,
+            )
 
     async def access_token_for(
         self, context: ServiceRequestContext, *, provider: str

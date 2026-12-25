@@ -185,9 +185,12 @@ OTAKUNEKO_MCP_PERSONAL_URL=http://127.0.0.1:8004/mcp
 OTAKUNEKO_MCP_TMDB_URL=http://127.0.0.1:8003/mcp
 
 # Optional external sources disabled in local preview.
+# Cloud preview TMDB credentials are per-account BYOK only. The deployment-level
+# OTAKUNEKO_TMDB_READ_ACCESS_TOKEN is ignored in server_multi_user; do not generate it.
+# Optional provider-only (TMDB/Bangumi) egress proxy; leave empty for direct egress.
+OTAKUNEKO_PROVIDER_PROXY=
 OTAKUNEKO_TMDB_READ_ALLOWED=true
 OTAKUNEKO_TMDB_AGENT_ALLOWED=true
-OTAKUNEKO_TMDB_READ_ACCESS_TOKEN=
 OTAKUNEKO_BANGUMI_ENABLED=false
 OTAKUNEKO_BANGUMI_CLIENT_ID=
 OTAKUNEKO_BANGUMI_CLIENT_SECRET=

@@ -19,7 +19,7 @@ const STEP_ROUTE: Record<GuideStep, string> = {
   library: "/collections",
   plan: "/Timetable",
   model: "/console/models",
-  tmdb: "/console/integrations",
+  tmdb: "/console/integrations/mcp/server/otakuneko-tmdb",
 };
 
 /**

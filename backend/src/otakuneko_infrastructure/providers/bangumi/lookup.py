@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from typing import Any
@@ -62,6 +63,45 @@ class BangumiLookup:
 
     def _headers(self) -> dict[str, str]:
         return {"User-Agent": self.user_agent, "Accept": "application/json"}
+
+    async def connection_probe(self) -> str | None:
+        """Lightweight read-only connectivity probe for the fixed public API.
+
+        Uses the existing allowlisted GET /calendar endpoint instead of a real
+        empty-keyword, all-types subject search. Only status and response shape
+        are inspected; the payload is never returned to callers or logs.
+        """
+        self._ensure_source_enabled()
+        response = await self.http.request_bounded(
+            "GET",
+            f"{self.base_url}/calendar",
+            params=None,
+            json=None,
+            headers=self._headers(),
+            max_bytes=128 * 1024,
+            source_id="bangumi.public",
+            operation="connection_probe",
+        )
+        status = response.status_code
+        if status == 407:
+            raise ProviderError("proxy_error")
+        if status == 429:
+            raise ProviderError("rate_limited")
+        if status in (401, 403):
+            raise ProviderError("unauthorized")
+        if status == 404:
+            raise ProviderError("not_found")
+        if status >= 500:
+            raise ProviderError("unavailable")
+        if status != 200 or response.body is None:
+            raise ProviderError("invalid_response")
+        try:
+            data = json.loads(response.body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise ProviderError("invalid_response") from None
+        if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
+            raise ProviderError("invalid_response")
+        return self.base_url
 
     async def search(self, request: ProviderSearchRequest) -> ProviderSearchPage:
         self._ensure_source_enabled()

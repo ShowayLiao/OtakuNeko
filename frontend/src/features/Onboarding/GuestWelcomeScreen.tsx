@@ -28,17 +28,17 @@ export function GuestWelcomeScreen() {
     setModalOpen(true);
   };
 
-  const handleLoginSuccess = () => {
-    void useAuthStore.getState().refreshAfterSignIn();
+  const handleLoginSuccess = (signedInUser?: import('@/services/v2/types').User) => {
+    void useAuthStore.getState().refreshAfterSignIn(signedInUser);
   };
 
   const title = isCloud
     ? registrationOpen
       ? "把本周想看的番，轻松排进周计划"
-      : "欢迎来到 OtakuNeko"
+      : "欢迎来到 NekoMeow"
     : localInitialized
       ? "欢迎回来"
-      : "欢迎使用 OtakuNeko 本地版";
+      : "欢迎使用 NekoMeow 本地版";
 
   const subtitle = isCloud
     ? "管理追番收藏、同步进度，再用 AI 帮你发现下一部好作品。无需邀请码即可注册追番。"
@@ -51,7 +51,7 @@ export function GuestWelcomeScreen() {
       <div className={styles.guestCard}>
         <span className={styles.guestBadge}>
           <Sparkles size={13} aria-hidden="true" />
-          {isCloud ? "OtakuNeko · 云端体验版" : "OtakuNeko · 本机工作区"}
+          {isCloud ? "NekoMeow · 云端体验版" : "NekoMeow · 本机工作区"}
         </span>
 
         <div className="flex flex-col items-center gap-2.5">

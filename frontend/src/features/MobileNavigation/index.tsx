@@ -82,6 +82,23 @@ export function MobileNavigationProvider({
     return () => cancelAnimationFrame(frame);
   }, [pathname, isMobile, closeDrawer]);
 
+  const prefetchedRoutes = useRef(new Set<string>());
+  const prefetchRoute = useCallback(
+    (href: string) => {
+      if (pathname === href || prefetchedRoutes.current.has(href)) return;
+      prefetchedRoutes.current.add(href);
+      router.prefetch(href);
+    },
+    [pathname, router],
+  );
+
+  // Mobile browsers have no hover intent: prefetch the four small navigation
+  // shells only after the user opens the drawer, never on initial page load.
+  useEffect(() => {
+    if (!isOpen || !isMobile) return;
+    for (const route of routes) prefetchRoute(route.href);
+  }, [isMobile, isOpen, prefetchRoute]);
+
   const handleNavigate = (href: string) => {
     closeDrawer();
     router.push(href);
@@ -153,6 +170,8 @@ export function MobileNavigationProvider({
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
                 title={label}
+                onPointerEnter={() => prefetchRoute(href)}
+                onFocus={() => prefetchRoute(href)}
                 className="flex min-h-14 w-full min-w-0 flex-col items-center justify-center rounded-lg px-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
                 style={{
                   marginTop: isSettings ? "auto" : undefined,

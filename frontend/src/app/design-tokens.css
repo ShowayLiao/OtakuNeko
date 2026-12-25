@@ -41,6 +41,11 @@
   --ds-accent: var(--ant-color-primary, #0072f5);
   --ds-accent-hover: var(--ant-color-primary-hover, #3a8bf7);
   --ds-accent-active: var(--ant-color-primary-active, #005bbd);
+  /* 强调色用作中性底上的文字/图标时使用经对比度校正的前景色；
+     用作实心填充背景时，前景使用配对的 --ds-accent-foreground。 */
+  --ds-accent-text: var(--accent-text, var(--ant-color-primary-text, #0072f5));
+  --ds-accent-text-hover: var(--accent-text-hover, #005bbd);
+  --ds-accent-text-active: var(--accent-text-active, #004a9c);
   --ds-accent-foreground: var(--accent-foreground, #ffffff);
   --ds-accent-bg: var(--ant-color-primary-bg, #eaf1ff);
   --ds-accent-border: var(--ant-color-primary-border, #a3c7fa);

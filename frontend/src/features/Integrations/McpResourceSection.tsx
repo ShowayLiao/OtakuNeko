@@ -82,7 +82,7 @@ function ResourceItem({ item }: { item: McpResourceItemView }) {
           {href ? (
             <span
               className="mt-2 inline-block text-sm font-medium"
-              style={{ color: token.colorPrimary }}
+              style={{ color: token.colorPrimaryText }}
             >
               查看详情 →
             </span>

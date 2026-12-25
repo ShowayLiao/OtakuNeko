@@ -122,6 +122,13 @@ async function bootUi(page: Page, mode: MockMode = "pending", guest = false) {
       await json(route, { user_id: "owner-1", tenant_id: "local", display_name: "Owner", status: "active" });
       return;
     }
+    if (method === "GET" && path === "/api/v2/library/stats") {
+      await json(route, {
+        total: 0,
+        by_media_type: { anime: 0, book: 0, game: 0, manga: 0, movie: 0, music: 0, other: 0, tv: 0 },
+      });
+      return;
+    }
     if (method === "GET" && ["/api/v2/library/items", "/api/v2/plans"].includes(path)) {
       await json(route, { items: [], next_cursor: null });
       return;

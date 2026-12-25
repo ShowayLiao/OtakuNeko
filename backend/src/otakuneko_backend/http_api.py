@@ -65,6 +65,7 @@ from otakuneko_backend.web_retrieval_deployment import web_retrieval_owner
 from otakuneko_backend.web_retrieval_settings import (
     WebRetrievalAgentDependencies,
     make_web_retrieval_authorizer,
+    web_retrieval_principal_allowed,
     web_retrieval_settings_view,
 )
 from otakuneko_infrastructure.providers.http import create_provider_http_client
@@ -1503,8 +1504,16 @@ def _console_origin(request: Request, config: BackendConfig) -> str:
     return str(request.base_url).rstrip("/")
 
 
-def _authorization_redirect(origin: str, *, error_code: str | None = None) -> Response:
-    """302 back to the data-source page; only the outcome and a fixed code."""
+_BANGUMI_TOOL_RETURN_PATH = "/console/integrations/mcp/server/otakuneko-bangumi"
+
+
+def _authorization_redirect(
+    origin: str,
+    *,
+    error_code: str | None = None,
+    return_path: str = _AUTHORIZATION_RETURN_PATH,
+) -> Response:
+    """302 back to the data-source or tool page; only the outcome and a fixed code."""
 
     if error_code is None:
         query = "provider_authorization=success"
@@ -1513,7 +1522,7 @@ def _authorization_redirect(origin: str, *, error_code: str | None = None) -> Re
     return Response(
         status_code=302,
         headers={
-            "Location": f"{origin}{_AUTHORIZATION_RETURN_PATH}?{query}",
+            "Location": f"{origin}{return_path}?{query}",
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
         },
@@ -2274,6 +2283,53 @@ def create_app(
             policy_version="backend-browser-agent-v1",
         )
 
+    def agent_identity_revalidator(request: Request) -> Callable[[], Awaitable[Any]]:
+        """Build a loop-safe, session-only revalidator for an already opened SSE.
+
+        Only the cookie token and delegation reference are captured; the worker
+        thread never touches the Request or ContextVars. Session revocation,
+        user disablement, expiry and delegation validity are all rechecked by
+        principal_from_session. Tool capability settings are deliberately not
+        recomputed: SSE reads never consume capability_allowlist.
+        """
+
+        from harness_application.identity import AuthenticatedIdentity
+
+        token = request.cookies.get(SESSION_COOKIE_NAME)
+        delegation_ref = request.headers.get("x-delegation-ref")
+        stream_scopes = browser_agent_scopes | (
+            frozenset({"debug:capture:read"}) if agent_debug_capture_enabled else frozenset()
+        )
+
+        async def revalidate() -> Any:
+            if not token:
+                raise HTTPException(401, detail="unauthenticated")
+            try:
+                principal = await asyncio.to_thread(
+                    runtime_services.identity.principal_from_session,
+                    token,
+                    delegation_ref=delegation_ref,
+                )
+            except ServiceError as error:
+                if error.code == "authentication_required":
+                    raise HTTPException(401, detail="unauthenticated") from None
+                raise HTTPException(404, detail="not_found") from None
+            if principal.principal_kind not in {"user", "system"}:
+                raise HTTPException(401, detail="unauthenticated")
+            return AuthenticatedIdentity(
+                principal_id=principal.principal_id,
+                principal_kind=principal.principal_kind,  # type: ignore[arg-type]
+                authorization_subject_ref=principal.authorization_subject_ref,
+                delegation_ref=principal.delegation_ref,
+                tenant_id=principal.tenant_id,
+                roles=frozenset(),
+                scopes=principal.scopes | stream_scopes,
+                capability_allowlist=frozenset(),
+                policy_version="backend-browser-agent-v1",
+            )
+
+        return revalidate
+
     async def agent_payload(request: Request) -> dict[str, Any]:
         try:
             return await _payload(request)
@@ -2465,10 +2521,13 @@ def create_app(
         username = _required_string(data, "username")
         password = _required_string(data, "password")
         _auth_rate_limit(request, username)
-        token = runtime_services.identity.login_with_password(username, password)
-        user = await runtime_services.users.get_me(
-            runtime_services.identity.context_from_session(token)
+        # Argon2id verification and the surrounding password/session transactions
+        # are blocking; keep them off the single asyncio event loop.
+        token = await asyncio.to_thread(
+            runtime_services.identity.login_with_password, username, password
         )
+        context = await asyncio.to_thread(runtime_services.identity.context_from_session, token)
+        user = await runtime_services.users.get_me(context)
         return _session_response(
             request,
             {"authenticated": True, "user": _json_value(user)},
@@ -2611,7 +2670,9 @@ def create_app(
                     policy_version="account-deletion",
                 )
                 # Best-effort cancel any active Runs for this user before erasing data.
-                for active in await agent_composition.sessions.list_active_runs(actor, limit=100):
+                for active in await agent_composition.sessions.list_owned_active_runs(
+                    actor, limit=100
+                ):
                     if (
                         active.state is not None
                         and active.state.status not in TERMINAL_RUN_STATUSES
@@ -2709,6 +2770,14 @@ def create_app(
 
     async def oauth_start(request: Request) -> Response:
         context = _context(request, runtime_services)
+        # OAuth is only for a direct, logged-in user's own account; delegated or
+        # system contexts must never start a binding owned by somebody else.
+        if (
+            context.principal_kind != "user"
+            or context.delegation_ref is not None
+            or context.authorization_subject_ref != context.principal_id
+        ):
+            raise ServiceError("permission_denied")
         flow = runtime_services.bangumi_oauth
         if flow is None:
             raise ServiceError("provider_capability_unavailable")
@@ -2717,11 +2786,26 @@ def create_app(
 
     async def oauth_callback(request: Request) -> Response:
         origin = _console_origin(request, runtime_config)
+        return_path = (
+            _BANGUMI_TOOL_RETURN_PATH
+            if runtime_config.deployment_mode == "server_multi_user"
+            else _AUTHORIZATION_RETURN_PATH
+        )
         flow = runtime_services.bangumi_oauth
         if flow is None:
-            return _authorization_redirect(origin, error_code="provider_capability_unavailable")
+            return _authorization_redirect(
+                origin,
+                error_code="provider_capability_unavailable",
+                return_path=return_path,
+            )
         try:
             context = _context(request, runtime_services)
+            if (
+                context.principal_kind != "user"
+                or context.delegation_ref is not None
+                or context.authorization_subject_ref != context.principal_id
+            ):
+                raise ServiceError("permission_denied")
             grant = await flow.complete(
                 context,
                 state=request.query_params.get("state", ""),
@@ -2754,8 +2838,8 @@ def create_app(
                     access_token=grant.access_token,
                 )
         except ServiceError as error:
-            return _authorization_redirect(origin, error_code=error.code)
-        return _authorization_redirect(origin)
+            return _authorization_redirect(origin, error_code=error.code, return_path=return_path)
+        return _authorization_redirect(origin, return_path=return_path)
 
     async def _authorized_providers(context: ServiceRequestContext) -> frozenset[str]:
         bindings = await runtime_services.account_sync.list_bindings(context)
@@ -2975,6 +3059,14 @@ def create_app(
             after=params.get("after"),
         )
         return _json_response(result)
+
+    async def library_stats(request: Request) -> Response:
+        return _json_response(
+            await runtime_services.library_query.media_type_stats(
+                _context(request, runtime_services)
+            ),
+            headers={"Cache-Control": "no-store"},
+        )
 
     async def library_lookup(request: Request) -> Response:
         data = await _payload(request)
@@ -3338,14 +3430,17 @@ def create_app(
 
     async def web_retrieval_configure(request: Request) -> Response:
         # Saving a provider Key is a credential-channel operation: it must not
-        # travel over a plaintext non-loopback channel, and only the local owner
-        # may manage it.
+        # travel over a plaintext non-loopback channel. Every direct user owns
+        # only their own per-account deployment, including Cloud accounts; this
+        # check is intentionally independent from the data-source local-owner
+        # permission and never grants catalog.manage.
         _require_secure_credential_channel(request, runtime_config)
         data = await _payload(request)
         _only_keys(data, {"expected_revision", "action", "api_key", "parameters"})
         context = _context(request, runtime_services)
-        if not _can_manage_data_sources(context, runtime_services):
-            raise ServiceError("permission_denied")
+        owner = web_retrieval_owner(**_web_retrieval_owner_kwargs(context))
+        if not web_retrieval_principal_allowed(runtime_config, owner.owner_id):
+            raise ServiceError("web_retrieval_not_authorized")
         service = runtime_services.web_retrieval_deployments
         if service is None:
             raise ServiceError("web_retrieval_disabled")
@@ -3354,7 +3449,6 @@ def create_app(
         parameters = data.get("parameters")
         if parameters is not None and not isinstance(parameters, dict):
             raise ServiceError("invalid_arguments")
-        owner = web_retrieval_owner(**_web_retrieval_owner_kwargs(context))
         service.configure(
             owner,
             action=action,
@@ -3369,6 +3463,50 @@ def create_app(
                 **_web_retrieval_owner_kwargs(context),
             )
         )
+
+    def _require_personal_bangumi_mode() -> None:
+        if runtime_config.deployment_mode != "server_multi_user":
+            raise ServiceError("not_found")
+
+    async def bangumi_account_get(request: Request) -> Response:
+        _require_personal_bangumi_mode()
+        return _json_response(
+            runtime_services.provider_manager.personal_account(_context(request, runtime_services)),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    async def bangumi_account_connect(request: Request) -> Response:
+        _require_personal_bangumi_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        # The token travels only in a transient header and is never returned.
+        data = await _payload(request)
+        _only_keys(data, set())
+        result = await runtime_services.provider_manager.connect_personal_account(
+            _context(request, runtime_services),
+            request.headers.get("x-provider-credential"),
+            request_key=_request_key(request),
+        )
+        return _json_response(result, headers={"Cache-Control": "no-store"})
+
+    async def bangumi_account_disconnect(request: Request) -> Response:
+        _require_personal_bangumi_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        data = await _payload(request)
+        _only_keys(data, set())
+        result = await runtime_services.provider_manager.disconnect_personal_account(
+            _context(request, runtime_services),
+            request_key=_request_key(request),
+        )
+        return _json_response(result, headers={"Cache-Control": "no-store"})
+
+    async def bangumi_account_test(request: Request) -> Response:
+        _require_personal_bangumi_mode()
+        data = await _payload(request)
+        _only_keys(data, set())
+        result = await runtime_services.provider_manager.test_personal_account_connection(
+            _context(request, runtime_services)
+        )
+        return _json_response(result, headers={"Cache-Control": "no-store"})
 
     async def bindings_list(request: Request) -> Response:
         return _json_response(
@@ -4533,6 +4671,7 @@ def create_app(
         ),
         Route("/api/v2/library/media", create_local_media, methods=["POST"]),
         Route("/api/v2/library/items", library_list, methods=["GET"]),
+        Route("/api/v2/library/stats", library_stats, methods=["GET"]),
         Route("/api/v2/library/items", library_add, methods=["POST"]),
         Route("/api/v2/library/lookup", library_lookup, methods=["POST"]),
         Route("/api/v2/library/items/{item_id:str}", library_update, methods=["PATCH"]),
@@ -4585,6 +4724,10 @@ def create_app(
             web_retrieval_configure,
             methods=["PATCH"],
         ),
+        Route("/api/v2/bangumi/account", bangumi_account_get, methods=["GET"]),
+        Route("/api/v2/bangumi/account/connect", bangumi_account_connect, methods=["POST"]),
+        Route("/api/v2/bangumi/account/disconnect", bangumi_account_disconnect, methods=["POST"]),
+        Route("/api/v2/bangumi/account/test", bangumi_account_test, methods=["POST"]),
         Route("/api/v2/account-bindings", bindings_list, methods=["GET"]),
         Route("/api/v2/account-bindings", binding_create, methods=["POST"]),
         Route("/api/v2/account-bindings/{binding_id:str}/revoke", binding_revoke, methods=["POST"]),
@@ -4759,6 +4902,9 @@ def create_app(
             "personal_tmdb": runtime_config.deployment_mode == "server_multi_user"
             and runtime_config.tmdb_read_allowed
             and runtime_services.source_credentials is not None,
+            "personal_bangumi": runtime_config.deployment_mode == "server_multi_user"
+            and runtime_config.bangumi_enabled
+            and runtime_services.account_sync.credentials is not None,
             "trial_model": {
                 "available": trial_available,
                 "paused": trial_paused,
@@ -4804,6 +4950,7 @@ def create_app(
             agent_route_factory(
                 sessions=selected_agent_sessions,
                 identity=agent_identity,
+                identity_revalidator=agent_identity_revalidator,
                 payload_reader=agent_payload,
                 cursor_key=cursor_signing_key,
                 writes_enabled=agent_writes,

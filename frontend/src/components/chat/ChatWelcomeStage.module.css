@@ -320,7 +320,7 @@
   border-radius: var(--ds-radius-pill, 999px);
   background: color-mix(in srgb, var(--ds-accent-bg) 82%, transparent);
   border: 1px solid color-mix(in srgb, var(--ds-accent-border) 55%, transparent);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 11px;
   line-height: 1.45;
   font-weight: 500;
@@ -348,7 +348,7 @@
 
 .card:hover .cardArrow,
 .card:focus-visible .cardArrow {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   opacity: 1;
   transform: translate(2px, -2px);
 }
@@ -447,7 +447,7 @@
   border-radius: 24px;
   font-weight: 600;
   font-size: 13px;
-  color: white;
+  color: var(--ds-accent-foreground);
   background: var(--ds-accent);
 }
 
