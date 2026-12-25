@@ -113,6 +113,19 @@ describe("PersonalBangumiAccount", () => {
     expect(mocks.get).not.toHaveBeenCalled();
   });
 
+  it("waits for initial auth hydration before mounting the token form", async () => {
+    useAuthStore.setState({ status: "idle", identityEpoch: 0 });
+    renderPanel();
+    expect(screen.getByTestId("personal-bangumi-loading")).toBeTruthy();
+    expect(mocks.get).not.toHaveBeenCalled();
+
+    act(() => {
+      useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
+    });
+    expect(await screen.findByTestId("personal-bangumi-account")).toBeTruthy();
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+  });
+
   it("loads own state, shows OAuth-disabled explanation, binds with Access Token, and never echoes it", async () => {
     const token = "synthetic-personal-bangumi-ui-token";
     mocks.connect.mockResolvedValue(view({ connected: true }));
