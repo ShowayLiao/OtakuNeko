@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { theme } from "antd";
-import { ArrowLeft, Settings2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { NekoWordmark } from "@/components/brand";
 import { Header } from "@/components/header/Header";
 import { ConsoleEmptyHint } from "@/features/AIConsole/ConsolePage";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
+import { SettingsPawsCat } from "./components/SettingsPawsCat";
 import { FeatureLoginPrompt } from "./FeatureLoginPrompt";
 import {
   activeSettingsSection,
@@ -18,24 +20,50 @@ import {
   visibleSettingsGroups,
   type SettingsSection,
 } from "./nav";
+import styles from "./SettingsShell.module.css";
+
+/** 03-Paws.svg 单轮动画时长（秒），用于播放结束后回归静止态。 */
+const PAWS_CYCLE_MS = 4500;
 
 /**
- * 自定义设置壳层：共享顶部 Header + 二级导航 + 主内容区。
+ * 自定义设置壳层：共享顶部 Header + 5 分组侧栏导航（约 220px）+ 主内容区。
  *
- * 顶部复用全局 Header 组件（与「我的收藏」等页面一致），标题与图标取主题色；
- * 二级导航与内容区分别读 surface-sidebar / surface-main，深色模式由根节点
- * data-appearance 驱动同一批 token，页面内部不再自行铺大面积背景。
+ * - 顶栏：左侧 NekoMeow 动态字标 + 细分隔线 + 「设置」；右侧「返回对话」与账号入口。
+ * - 桌面侧栏选中态：浅主题色圆角底 + 加深文字与线性图标 + `03-Paws.svg` 趴趴猫
+ *   （前爪跨选中栏底边约 4px；默认静止，悬停/键盘聚焦播放最多一轮，尊重减少动态效果）。
+ * - 移动端保持单行可横滑 `settings-mobile-nav`，不渲染分组标题、不可用占位或小猫装饰，
+ *   兼容既有 R01 紧凑布局守卫。
  *
- * 注意：导航项的 text-* / bg-* 颜色 utility 必须带 `!`（important）。antd
- * 注入的 `:where(.css-...) a { color: var(--ant-color-link) }` 及链接的
- * `background-color: transparent` 是未分层样式，而 Tailwind utilities 位于
- * @layer 内；未分层规则优先于分层规则，否则链接会变成主题色、选中底色不生效。
+ * 注意：导航项的 text-* / bg-* 颜色 utility 及 CSS Module 需保留 `!important`
+ * 覆盖 antd 未分层的 `:where(.css-...) a { color: ... }` 规则。
  */
 
-function navItemClass(active: boolean) {
-  return `transition-[color,background-color,box-shadow] duration-[var(--ds-motion-fast)] ease-[var(--ds-ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 ${
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return false;
+    }
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduced(query.matches);
+    sync();
+    query.addEventListener?.("change", sync);
+    return () => query.removeEventListener?.("change", sync);
+  }, []);
+
+  return reduced;
+}
+
+function mobileNavItemClass(active: boolean) {
+  return `transition-[color,background-color] duration-[var(--ds-motion-fast)] ease-[var(--ds-ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 ${
     active
-      ? "bg-(--surface-selected)! font-medium text-[var(--text-primary)]! shadow-[var(--shadow-selected)]"
+      ? styles.mobileNavItemActive
       : "text-[var(--text-secondary)]! hover:bg-(--surface-hover)! hover:text-[var(--text-primary)]!"
   }`;
 }
@@ -43,14 +71,58 @@ function navItemClass(active: boolean) {
 function DesktopNavItem({
   section,
   active,
+  reducedMotion,
 }: {
   section: SettingsSection;
   active: boolean;
+  reducedMotion: boolean;
 }) {
   const { token } = theme.useToken();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [playKey, setPlayKey] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const Icon = section.icon;
-  const baseClass =
-    "flex min-h-9 items-center gap-2.5 rounded-[10px] px-3 text-sm";
+  // 预留右侧小猫宽度（right 15px + width 30px），切换栏目时文字不抖动、不挤压。
+  const baseClass = `flex items-center gap-2.5 pl-3 pr-[50px] ${styles.navItem}`;
+
+  const clearTimer = () => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearTimer();
+  }, []);
+
+  useEffect(() => {
+    if (!active || reducedMotion) {
+      clearTimer();
+    }
+  }, [active, reducedMotion]);
+
+  const isPlaying = active && !reducedMotion && playing;
+
+  const startOnce = () => {
+    if (!active || reducedMotion) return;
+    clearTimer();
+    setPlayKey((value) => value + 1);
+    setPlaying(true);
+    timerRef.current = setTimeout(() => {
+      setPlaying(false);
+      timerRef.current = null;
+    }, PAWS_CYCLE_MS);
+  };
+
+  const stopIfIdle = (nextHovered: boolean, nextFocused: boolean) => {
+    if (!nextHovered && !nextFocused) {
+      clearTimer();
+      setPlaying(false);
+    }
+  };
 
   if (section.availability === "unavailable" || !section.href) {
     return (
@@ -58,10 +130,10 @@ function DesktopNavItem({
         aria-disabled="true"
         data-testid={`settings-nav-${section.id}`}
         title="暂未开放"
-        className={`${baseClass} cursor-not-allowed`}
+        className={`${baseClass} cursor-not-allowed ${styles.navItemDisabled}`}
         style={{ color: token.colorTextQuaternary }}
       >
-        <Icon size={16} aria-hidden="true" />
+        <Icon size={16} aria-hidden="true" className="shrink-0" />
         <span className="min-w-0 truncate">{section.label}</span>
       </span>
     );
@@ -72,10 +144,36 @@ function DesktopNavItem({
       href={section.href}
       aria-current={active ? "page" : undefined}
       data-testid={`settings-nav-${section.id}`}
-      className={`${baseClass} ${navItemClass(active)}`}
+      className={`${baseClass} transition-[color,background-color] duration-[var(--ds-motion-fast)] ease-[var(--ds-ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 ${
+        active ? styles.navItemActive : styles.navItemIdle
+      }`}
+      onMouseEnter={() => {
+        setHovered(true);
+        startOnce();
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+        stopIfIdle(false, focused);
+      }}
+      onFocus={() => {
+        setFocused(true);
+        startOnce();
+      }}
+      onBlur={() => {
+        setFocused(false);
+        stopIfIdle(hovered, false);
+      }}
     >
-      <Icon size={16} aria-hidden="true" />
+      <Icon size={16} aria-hidden="true" className="shrink-0" />
       <span className="min-w-0 truncate">{section.label}</span>
+      {active && (
+        <SettingsPawsCat
+          playing={isPlaying}
+          playKey={playKey}
+          reducedMotion={reducedMotion}
+          className={styles.pawsCat}
+        />
+      )}
     </Link>
   );
 }
@@ -112,7 +210,7 @@ function MobileNavItem({
       href={section.href}
       aria-current={active ? "page" : undefined}
       data-testid={`settings-nav-mobile-${section.id}`}
-      className={`${baseClass} ${navItemClass(active)}`}
+      className={`${baseClass} ${mobileNavItemClass(active)}`}
     >
       <Icon size={14} aria-hidden="true" />
       <span>{section.label}</span>
@@ -123,9 +221,9 @@ function MobileNavItem({
 export function SettingsShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { token } = theme.useToken();
   const activeSection = activeSettingsSection(pathname);
   const mobileNavRef = useRef<HTMLElement | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   const status = useFeatureStore((state) => state.status);
   const snapshot = useFeatureStore((state) => state.snapshot);
@@ -141,8 +239,13 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     ? (snapshot?.byId.get(requiredFeature)?.access ?? null)
     : null;
   const webOff = snapshot?.capabilities?.web_retrieval.available === false;
-  const navigationGroups = visibleSettingsGroups(settingsGroups, getFeatureAccess).map(group=>({
-    ...group, sections: group.sections.map(section=>webOff && section.id==="web-retrieval" ? {...section, availability:"unavailable" as const} : section)
+  const navigationGroups = visibleSettingsGroups(settingsGroups, getFeatureAccess).map((group) => ({
+    ...group,
+    sections: group.sections.map((section) =>
+      webOff && section.id === "web-retrieval"
+        ? { ...section, availability: "unavailable" as const }
+        : section,
+    ),
   }));
   const blocked = webOff && pathname === "/console/settings/web-retrieval";
 
@@ -213,22 +316,28 @@ export function SettingsShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col">
+    <div className={`flex h-full min-h-0 w-full flex-col ${styles.shell}`}>
       <Header
         leftArea={
           <div className="flex min-w-0 items-center gap-2.5">
-            <Settings2
-              size={20}
+            <NekoWordmark
+              height={20}
+              play={reducedMotion ? "still" : "loop"}
+              decorative
+              className="hidden shrink-0 sm:inline-flex"
+            />
+            <span
               aria-hidden="true"
-              className="hidden shrink-0 md:block"
-              style={{ color: token.colorPrimaryText }}
+              className="hidden h-4 w-px shrink-0 sm:block"
+              style={{ background: "var(--ds-border-subtle)" }}
             />
             {/* 页面自身的标题由各设置页面渲染；工具栏标题不是标题层级。 */}
             <span
-              className="truncate text-lg font-bold font-sans tracking-tight md:text-xl"
-              style={{ color: token.colorPrimaryText }}
+              data-testid="settings-shell-title"
+              className="truncate text-[16px] font-semibold tracking-tight md:text-[17px]"
+              style={{ color: "var(--ds-text-primary)" }}
             >
-              自定义设置
+              设置
             </span>
           </div>
         }
@@ -251,26 +360,23 @@ export function SettingsShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-0 flex-1">
         <nav
           aria-label="设置导航"
-          className="hidden w-52 shrink-0 flex-col gap-5 overflow-y-auto border-r p-3 md:flex"
-          style={{
-            borderColor: "var(--border-subtle)",
-            background: "var(--surface-sidebar)",
-          }}
+          className={`hidden shrink-0 flex-col gap-5 overflow-y-auto border-r p-3 md:flex ${styles.sidebar}`}
         >
           {navigationGroups.map((group) => (
             <div key={group.id}>
               <p
-                className="mb-1 px-3 text-xs"
+                className="mb-1 px-3 text-[12px] font-medium"
                 style={{ color: "var(--text-secondary)" }}
               >
                 {group.label}
               </p>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-1">
                 {group.sections.map((section) => (
                   <DesktopNavItem
                     key={section.id}
                     section={section}
                     active={section.id === activeSection}
+                    reducedMotion={reducedMotion}
                   />
                 ))}
               </div>
@@ -283,14 +389,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
             ref={mobileNavRef}
             aria-label="设置导航"
             data-testid="settings-mobile-nav"
-            className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5 md:hidden"
-            style={{
-              borderColor: "var(--border-subtle)",
-              background: "var(--surface-sidebar)",
-              scrollbarWidth: "none",
-              maskImage:
-                "linear-gradient(to right, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)",
-            }}
+            className={`flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5 md:hidden ${styles.mobileNav}`}
           >
             {/* Compact mobile rail: one scrollable row of reachable destinations.
                 Unimplemented placeholders stay on the spacious desktop sidebar. */}

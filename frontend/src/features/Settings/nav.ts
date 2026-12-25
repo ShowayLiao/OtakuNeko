@@ -8,7 +8,9 @@ import {
   HardDrive,
   LayoutGrid,
   Palette,
+  ShieldCheck,
   Sparkles,
+  UserRound,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -28,7 +30,16 @@ export const SETTINGS_DATA_SOURCES_PATH = "/console/settings/data-sources";
 /** 「AI 与个性化」下的付费网页检索设置页。 */
 export const SETTINGS_WEB_RETRIEVAL_PATH = "/console/settings/web-retrieval";
 
-export type SettingsGroupId = "general" | "ai" | "data";
+/**
+ * 5 分组设置目录（对齐 RFC-67 §1.1）：
+ * 通用设置 / AI 与个性化 / 扩展 / 数据与服务 / 账号与隐私。
+ */
+export type SettingsGroupId =
+  | "general"
+  | "ai"
+  | "extensions"
+  | "data"
+  | "account";
 
 /**
  * available 表示前端是否已经实现该设置页面；可选业务功能是否展示还要看
@@ -39,6 +50,8 @@ export type SettingsAvailability = "available" | "unavailable";
 
 export interface SettingsSection {
   id: string;
+  /** 对应 RFC-67 §1.2 稳定 target_id（唯一共享给导航、对话跳转、工具校验与引导）。 */
+  targetId: string;
   label: string;
   group: SettingsGroupId;
   icon: LucideIcon;
@@ -58,7 +71,7 @@ export interface SettingsGroup {
   sections: SettingsSection[];
 }
 
-/** 左侧导航的固定分组、名称与顺序。 */
+/** 左侧导航的固定分组、名称与顺序（5 组）。 */
 export const settingsGroups: SettingsGroup[] = [
   {
     id: "general",
@@ -66,6 +79,7 @@ export const settingsGroups: SettingsGroup[] = [
     sections: [
       {
         id: "appearance",
+        targetId: "general.appearance",
         label: "外观",
         group: "general",
         icon: Palette,
@@ -74,6 +88,7 @@ export const settingsGroups: SettingsGroup[] = [
       },
       {
         id: "external-links",
+        targetId: "general.external_links",
         label: "外部链接",
         group: "general",
         icon: ExternalLink,
@@ -82,6 +97,7 @@ export const settingsGroups: SettingsGroup[] = [
       },
       {
         id: "genui",
+        targetId: "general.genui",
         label: "GenUI 显示",
         group: "general",
         icon: LayoutGrid,
@@ -96,6 +112,7 @@ export const settingsGroups: SettingsGroup[] = [
     sections: [
       {
         id: "models",
+        targetId: "ai.models",
         label: "模型管理",
         group: "ai",
         icon: Cpu,
@@ -104,6 +121,7 @@ export const settingsGroups: SettingsGroup[] = [
       },
       {
         id: "styles",
+        targetId: "ai.styles",
         label: "语气与风格",
         group: "ai",
         icon: Sparkles,
@@ -112,6 +130,7 @@ export const settingsGroups: SettingsGroup[] = [
       },
       {
         id: "memory",
+        targetId: "ai.memory",
         label: "记忆与个性化",
         group: "ai",
         icon: Eye,
@@ -120,24 +139,33 @@ export const settingsGroups: SettingsGroup[] = [
       },
       {
         id: "web-retrieval",
+        targetId: "ai.web_retrieval",
         label: "网页检索",
         group: "ai",
         icon: Globe,
         availability: "available",
         href: SETTINGS_WEB_RETRIEVAL_PATH,
       },
+    ],
+  },
+  {
+    id: "extensions",
+    label: "扩展",
+    sections: [
       {
         id: "integrations",
+        targetId: "extensions.integrations",
         label: "插件与 MCP",
-        group: "ai",
+        group: "extensions",
         icon: Blocks,
         availability: "available",
         href: "/console/integrations",
       },
       {
         id: "skills",
+        targetId: "extensions.skills",
         label: "技能管理",
-        group: "ai",
+        group: "extensions",
         icon: Wrench,
         availability: "unavailable",
       },
@@ -149,6 +177,7 @@ export const settingsGroups: SettingsGroup[] = [
     sections: [
       {
         id: "data-sources",
+        targetId: "data.sources",
         label: "数据源",
         group: "data",
         icon: Database,
@@ -158,9 +187,32 @@ export const settingsGroups: SettingsGroup[] = [
       },
       {
         id: "storage",
+        targetId: "data.storage",
         label: "存储管理",
         group: "data",
         icon: HardDrive,
+        availability: "unavailable",
+      },
+    ],
+  },
+  {
+    id: "account",
+    label: "账号与隐私",
+    sections: [
+      {
+        id: "account-profile",
+        targetId: "account.profile",
+        label: "账号与安全",
+        group: "account",
+        icon: UserRound,
+        availability: "unavailable",
+      },
+      {
+        id: "account-legal",
+        targetId: "account.legal",
+        label: "协议与隐私说明",
+        group: "account",
+        icon: ShieldCheck,
         availability: "unavailable",
       },
     ],

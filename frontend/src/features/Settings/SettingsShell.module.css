@@ -1,0 +1,64 @@
+.shell {
+  --settings-font-sans:
+    "Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "PingFang SC",
+    "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--settings-font-sans);
+}
+
+.sidebar {
+  width: 220px;
+  border-color: var(--border-subtle);
+  background: var(--surface-sidebar);
+}
+
+.navItem {
+  position: relative;
+  min-height: 40px;
+  border-radius: var(--ds-radius-md);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.navItemActive {
+  background-color: var(--ds-accent-bg) !important;
+  color: var(--ds-accent-text) !important;
+  font-weight: 600;
+}
+
+.navItemIdle {
+  color: var(--text-secondary) !important;
+}
+
+.navItemIdle:hover {
+  background-color: var(--surface-hover) !important;
+  color: var(--text-primary) !important;
+}
+
+.navItemDisabled {
+  color: var(--ds-text-tertiary);
+}
+
+.mobileNav {
+  border-color: var(--border-subtle);
+  background: var(--surface-sidebar);
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black 18px,
+    black calc(100% - 18px),
+    transparent 100%
+  );
+}
+
+.mobileNavItemActive {
+  background-color: var(--ds-accent-bg) !important;
+  color: var(--ds-accent-text) !important;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pawsCat svg g {
+    animation: none !important;
+  }
+}
