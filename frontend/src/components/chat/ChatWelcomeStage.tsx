@@ -12,6 +12,7 @@ import styles from "./ChatWelcomeStage.module.css";
 interface ChatWelcomeStageProps {
   onLogin?: () => void;
   expired?: boolean;
+  isCloud?: boolean;
   /** Prefill the Composer with the interactive-card prompt (never sends). */
   onComposeGenuiDraft?: () => void;
   /** Prefill the Composer with a starter prompt (never sends). */
@@ -98,7 +99,7 @@ function FourPointStar({ className }: { className: string }) {
 }
 
 export default function ChatWelcomeStage({
-  onLogin, expired,
+  onLogin, expired, isCloud,
   onComposeGenuiDraft,
   onPrefillDraft,
 }: ChatWelcomeStageProps) {
@@ -179,7 +180,9 @@ export default function ChatWelcomeStage({
           onBlur={() => setActiveCardId(null)}>
           <NekoMascot action="letter" play={activeCardId === "login" ? "loop" : "still"} size={42} decorative />
           <span className={styles.cardBody}>
-            <span className={styles.cardTitle}>{expired ? "登录已过期" : "用本机账户开始聊天"}</span>
+            <span className={styles.cardTitle}>
+              {expired ? "登录已过期" : isCloud ? "登录 NekoMeow 开始聊天" : "用本机账户开始聊天"}
+            </span>
             <span className={styles.cardDesc}>保存会话，随时查看你的收藏与进度</span>
           </span>
           <span className={styles.loginAction}>{expired ? "重新登录" : "去登录"} →</span>

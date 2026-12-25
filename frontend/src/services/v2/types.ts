@@ -76,12 +76,34 @@ export interface PasswordPolicy {
   max_bytes: number;
 }
 
+export interface CloudLegalSummary {
+  required: boolean;
+  terms_version: string;
+  privacy_version: string;
+}
+
+export interface LegalRetentionInfo {
+  status: "enabled" | "disabled";
+  days: number;
+}
+
+export interface LegalDocumentInfo {
+  mode: AuthMode;
+  required: boolean;
+  terms_version: string | null;
+  privacy_version: string | null;
+  operator_name: string | null;
+  contact_email: string | null;
+  conversation_retention: LegalRetentionInfo;
+}
+
 export interface CloudAuthBootstrap {
   mode: "server_multi_user";
   registration_open: boolean;
   auth_methods: string[];
   password_policy: PasswordPolicy;
   recovery_code_supported: boolean;
+  legal?: CloudLegalSummary;
 }
 
 export type AuthBootstrap = LocalAuthBootstrap | CloudAuthBootstrap;
@@ -89,6 +111,9 @@ export type AuthBootstrap = LocalAuthBootstrap | CloudAuthBootstrap;
 export interface PasswordLoginInput {
   username: string;
   password: string;
+  legal_accepted?: boolean;
+  terms_version?: string;
+  privacy_version?: string;
 }
 
 export interface PasswordLoginResult {
@@ -100,6 +125,9 @@ export interface PasswordRegisterInput {
   username: string;
   password: string;
   display_name?: string;
+  legal_accepted?: boolean;
+  terms_version?: string;
+  privacy_version?: string;
 }
 
 export interface PasswordRegisterResult {
