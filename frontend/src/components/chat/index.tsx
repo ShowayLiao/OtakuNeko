@@ -741,7 +741,17 @@ function rememberRunUsage(
   setRunUsages: Dispatch<SetStateAction<Map<string, RunUsageState>>>,
   runId: string,
   event: AgentEventEnvelope,
+  cache?: Map<string, RunUsageState>,
+  sessionId?: string,
 ): void {
+  const cacheKey = sessionId ? `${sessionId}:${runId}` : null;
+  if (cache && cacheKey) {
+    const previous = cache.get(cacheKey) ?? emptyRunUsage(runId);
+    const next = applyModelCallEvent(previous, event);
+    if (next !== previous) {
+      cache.set(cacheKey, next);
+    }
+  }
   setRunUsages((current) => {
     const previous = current.get(runId) ?? emptyRunUsage(runId);
     const next = applyModelCallEvent(previous, event);
@@ -852,7 +862,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const workingTokenRef = useRef<number | null>(null);
   const cancellationTokenRef = useRef<number | null>(null);
   const runActivitiesRef = useRef<Map<string, ChatActivity[]>>(new Map());
-  // 当前页面按 Run 保存公开用量摘要；Session 切换时清空，由 durable 重放重建。
+  // 同一身份世代内缓存已终态 Run 的公开用量摘要（按 sessionId:runId 隔离），
+  // 切换会话 A→B→A 跳过二次 watchRun 时同步恢复 run-usage-status；切换身份立即清空。
+  const runUsageCacheRef = useRef<Map<string, RunUsageState>>(new Map());
+  // 当前页面按 Run 保存公开用量摘要；Session 切换时清空，由缓存或 durable 重放重建。
   const [runUsages, setRunUsages] = useState<Map<string, RunUsageState>>(
     () => new Map(),
   );
@@ -1344,7 +1357,13 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
               // read-only summary readable for a moment before dismissing it.
               requestResolvedInteractionDismiss();
               rememberActivity(runActivitiesRef.current, runId, event);
-              rememberRunUsage(setRunUsages, runId, event);
+              rememberRunUsage(
+                setRunUsages,
+                runId,
+                event,
+                runUsageCacheRef.current,
+                sessionId,
+              );
               if (typeof event.sequence === "number") {
                 useRunExecutionStore.getState().applyDurableEvent({
                   runId,
@@ -1454,10 +1473,12 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       // cached steps to the authoritative transcript that just replaced the
       // optimistic messages. Active, failed or uncached Runs still replay.
       const cachedRun = useRunExecutionStore.getState().runs.get(runId);
+      const cachedUsage = runUsageCacheRef.current.get(`${sessionId}:${runId}`);
       if (
         cachedRun?.sessionId === sessionId &&
         cachedRun.status === "succeeded" &&
-        cachedRun.activities.length > 0
+        cachedRun.activities.length > 0 &&
+        cachedUsage !== undefined
       ) {
         const stillCurrent =
           !identity.controller.signal.aborted &&
@@ -1466,6 +1487,12 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           (restoreGeneration === undefined ||
             restoreGenerationRef.current === restoreGeneration);
         if (!stillCurrent) return;
+        setRunUsages((current) => {
+          if (current.get(runId) === cachedUsage) return current;
+          const updated = new Map(current);
+          updated.set(runId, cachedUsage);
+          return updated;
+        });
         setMessages((current) =>
           applyActivityTerminalStatus(
             mergeRunActivities(current, runId, cachedRun.activities),
@@ -1510,7 +1537,13 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             // partially replayed timeline would advertise an unknown result for
             // a Run whose outcome the journal already knows.
             rememberActivity(runActivitiesRef.current, runId, event);
-            rememberRunUsage(setRunUsages, runId, event);
+            rememberRunUsage(
+              setRunUsages,
+              runId,
+              event,
+              runUsageCacheRef.current,
+              sessionId,
+            );
           },
         });
         if (!isCurrentReplay()) return;
@@ -1888,6 +1921,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     setActiveRun(null);
     setMessages([]);
     runActivitiesRef.current.clear();
+    runUsageCacheRef.current.clear();
     setRunUsages(new Map());
     setSessions([]);
     setLoading(false);
