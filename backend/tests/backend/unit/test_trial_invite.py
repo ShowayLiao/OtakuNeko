@@ -20,10 +20,13 @@ from otakuneko_services.trial import (
     VerifiedInviteVoucher,
     calculate_usage_micro,
     estimate_reservation_micro,
+    generate_short_invite_code,
+    hash_short_invite_code,
     load_trial_profiles,
     load_trial_profiles_from_env,
     minimum_next_reserve_micro,
     mint_invite_token,
+    normalize_short_invite_code,
     parse_invite_token_secret,
     verify_invite_token,
 )
@@ -516,3 +519,35 @@ def test_mint_invite_batch_is_offline_and_cli_mint_outputs_cids_and_tokens(
         == 2
     )
     assert "OTAKUNEKO_INVITE_TOKEN_SECRET" in missing.getvalue()
+
+
+def test_short_invite_code_generation_normalization_and_keyed_hashing() -> None:
+    generated = [generate_short_invite_code() for _ in range(32)]
+    assert len(set(generated)) == 32
+    for code in generated:
+        assert code.startswith("NEKO-")
+        assert len(code) == 14
+        assert normalize_short_invite_code(code) == code
+        body = code[5:].replace("-", "")
+        for ambiguous in ("0", "1", "I", "L", "O"):
+            assert ambiguous not in body
+
+    sample = generated[0]
+    assert normalize_short_invite_code(f"  {sample.lower()}  ") == sample
+    assert normalize_short_invite_code(sample.replace("-", " - ")) == sample
+    for bad in ("", "NEKO-0000-0000", "NEKO-1111-IIII", "otk1.abc", "NEKO-ABCD-EFG", None, 42):
+        assert normalize_short_invite_code(bad) is None
+
+    digest_a = hash_short_invite_code(SECRET_BYTES, sample)
+    digest_a_lower = hash_short_invite_code(SECRET_BYTES.hex(), f" {sample.lower()} ")
+    digest_b = hash_short_invite_code(bytes(32), sample)
+    assert len(digest_a) == 64
+    assert digest_a == digest_a_lower
+    assert digest_a != digest_b
+    assert sample not in digest_a
+    assert AeadInviteCodeVerifier(SECRET_BYTES).hash_short_code(sample) == digest_a
+
+    with pytest.raises(InviteTokenError) as captured:
+        hash_short_invite_code(SECRET_BYTES, "NEKO-0000-0000")
+    assert captured.value.code == "invalid_invite_code"
+    assert "NEKO-0000-0000" not in str(captured.value)

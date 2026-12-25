@@ -444,3 +444,90 @@ class TrialRepository(BusinessRepositories):
     def redemption_count(self) -> int:
         row = self.execute("SELECT COUNT(*) AS n FROM trial_redemptions").fetchone()
         return 0 if row is None else int(row["n"])
+
+    def list_all_redemption_code_ids(self) -> set[str]:
+        rows = self.execute("SELECT code_id FROM trial_redemptions").fetchall()
+        return {str(row["code_id"]) for row in rows}
+
+    # -- stateful short invite codes ---------------------------------------
+    @staticmethod
+    def _normalize_invite_code(row: Any | None) -> dict[str, Any] | None:
+        value = _dict(row)
+        if value is None:
+            return None
+        value["code_id"] = str(value["code_id"])
+        value["batch_id"] = str(value["batch_id"])
+        value["model_profile"] = str(value["model_profile"])
+        value["budget_micro"] = _int(value["budget_micro"])
+        value["expires_at"] = _iso(value["expires_at"])
+        value["created_at"] = _iso(value["created_at"])
+        return value
+
+    def insert_invite_code(
+        self,
+        code_id: str,
+        batch_id: str,
+        code_hash: str,
+        model_profile: str,
+        budget_micro: int,
+        expires_at: str | None,
+        created_at: str,
+    ) -> None:
+        self.execute(
+            "INSERT INTO trial_invite_codes("
+            "code_id,batch_id,code_hash,model_profile,budget_micro,expires_at,created_at"
+            ") VALUES(?,?,?,?,?,?,?)",
+            (
+                code_id,
+                batch_id,
+                code_hash,
+                model_profile,
+                int(budget_micro),
+                None if expires_at is None else self._date(expires_at),
+                self._date(created_at),
+            ),
+        )
+
+    def get_invite_code_by_hash(self, code_hash: str) -> dict[str, Any] | None:
+        row = self.execute(
+            "SELECT code_id,batch_id,model_profile,budget_micro,expires_at,created_at "
+            "FROM trial_invite_codes WHERE code_hash=?",
+            (code_hash,),
+        ).fetchone()
+        return self._normalize_invite_code(row)
+
+    def batch_exists(self, batch_id: str) -> bool:
+        row = self.execute(
+            "SELECT 1 AS present FROM trial_invite_codes WHERE batch_id=? LIMIT 1",
+            (batch_id,),
+        ).fetchone()
+        return row is not None
+
+    def list_batch_ids(self) -> list[str]:
+        rows = self.execute(
+            "SELECT DISTINCT batch_id FROM trial_invite_codes ORDER BY batch_id"
+        ).fetchall()
+        return [str(row["batch_id"]) for row in rows]
+
+    def list_invite_codes(self, batch_id: str | None = None) -> list[dict[str, Any]]:
+        if batch_id is None:
+            rows = self.execute(
+                "SELECT code_id,batch_id,model_profile,budget_micro,expires_at,created_at "
+                "FROM trial_invite_codes ORDER BY created_at, code_id"
+            ).fetchall()
+        else:
+            rows = self.execute(
+                "SELECT code_id,batch_id,model_profile,budget_micro,expires_at,created_at "
+                "FROM trial_invite_codes WHERE batch_id=? ORDER BY code_id",
+                (batch_id,),
+            ).fetchall()
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            normalized = self._normalize_invite_code(row)
+            if normalized is not None:
+                result.append(normalized)
+        return result
+
+    def invite_code_count(self) -> int:
+        row = self.execute("SELECT COUNT(*) AS n FROM trial_invite_codes").fetchone()
+        return 0 if row is None else int(row["n"])

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import hashlib
 import io
 import json
@@ -1208,6 +1209,7 @@ def test_sqlite_trial_schema_is_strict_and_enforces_checks(tmp_path: Path) -> No
             if str(row["name"]).startswith("trial_") or row["name"] == "revoked_invite_codes"
         }
     expected_tables = {
+        "trial_invite_codes",
         "trial_redemptions",
         "trial_accounts",
         "trial_ledger_entries",
@@ -1524,3 +1526,239 @@ def test_trial_admin_cli_database_commands_against_real_sqlite(tmp_path: Path) -
     assert code == 2
     assert payload is None
     assert "trial_ledger_settled" in stderr
+
+
+def test_stateful_short_codes_issue_redeem_revoke_expiry_and_batch_collision(
+    tmp_path: Path,
+) -> None:
+    harness = TrialHarness(tmp_path)
+    harness.set_budget()
+
+    # Channel auto-allocates <channel>_<YYYYMMDD>_<NN> without collision.
+    first_batch = harness.service.issue_short_codes(
+        channel="wx",
+        count=3,
+        profile="deepseek_chat",
+        budget_micro=2_000_000,
+        expires_at=harness.clock() + timedelta(days=7),
+    )
+    assert first_batch["batch"] == "wx_20261221_01"
+    assert first_batch["global_budget_configured"] is True
+    assert len(first_batch["codes"]) == 3
+    first_codes = first_batch["codes"]
+    assert [c["cid"] for c in first_codes] == [
+        "wx_20261221_01_0001",
+        "wx_20261221_01_0002",
+        "wx_20261221_01_0003",
+    ]
+
+    second_batch = harness.service.issue_short_codes(
+        channel="wx",
+        count=1,
+        profile="deepseek_chat",
+        budget_micro=1_000_000,
+    )
+    assert second_batch["batch"] == "wx_20261221_02"
+
+    # Reusing an existing explicit batch id is rejected before inserting any rows.
+    _expect_error(
+        "invite_batch_already_exists",
+        harness.service.issue_short_codes,
+        batch="wx_20261221_01",
+        count=1,
+        profile="deepseek_chat",
+        budget_micro=1_000_000,
+    )
+    # Unconfigured profile is rejected by default.
+    _expect_error(
+        "trial_profile_unavailable",
+        harness.service.issue_short_codes,
+        batch="bad_profile_01",
+        count=1,
+        profile="deepseek-chat",
+        budget_micro=1_000_000,
+    )
+
+    # Empty profiles config also rejects unless allow_unconfigured_profile=True.
+    empty_profile_service = TrialService(
+        harness.repositories,
+        TrialRepository,
+        verifier=AeadInviteCodeVerifier(SECRET),
+        profiles=(),
+        enabled=True,
+    )
+    _expect_error(
+        "trial_profile_unavailable",
+        empty_profile_service.issue_short_codes,
+        batch="empty_profiles_01",
+        count=1,
+        profile="deepseek_chat",
+        budget_micro=1_000_000,
+    )
+
+    # Plaintext short codes are never persisted in SQLite.
+    stored_rows = harness.query("SELECT * FROM trial_invite_codes")
+    assert len(stored_rows) == 4
+    serialized_db = json.dumps(stored_rows)
+    for item in first_codes + second_batch["codes"]:
+        assert item["code"] not in serialized_db
+
+    # Case-insensitive + whitespace-tolerant redemption succeeds and shares the same ledger.
+    alice = harness.create_user("Alice")
+    redeemed = harness.service.redeem(alice, f"  {first_codes[0]['code'].lower()}  ")
+    assert redeemed["bound"] is True
+    assert redeemed["granted_micro"] == 2_000_000
+    _assert_safe(redeemed, first_codes[0]["code"])
+
+    # Unknown short code of valid format fails with invalid_invite_code.
+    bob = harness.create_user("Bob")
+    _expect_error("invalid_invite_code", harness.service.redeem, bob, "NEKO-2345-6789")
+
+    # Single-code revocation blocks that code while leaving sibling codes intact.
+    harness.service.revoke_code(first_codes[1]["cid"], "leaked")
+    _expect_error("invite_code_revoked", harness.service.redeem, bob, first_codes[1]["code"])
+
+    # Batch summary reflects redeemed/revoked/available accurately without secrets or hashes.
+    batches = harness.service.list_batches()
+    by_batch = {b["batch"]: b for b in batches}
+    assert by_batch["wx_20261221_01"]["issued"] == 3
+    assert by_batch["wx_20261221_01"]["redeemed"] == 1
+    assert by_batch["wx_20261221_01"]["revoked"] == 1
+    assert by_batch["wx_20261221_01"]["expired"] == 0
+    assert by_batch["wx_20261221_01"]["available"] == 1
+    assert "code_hash" not in json.dumps(batches)
+    for item in first_codes:
+        assert item["code"] not in json.dumps(batches)
+
+    # Expiry blocks redemption after expires_at and updates batch counts.
+    harness.clock.set(harness.clock() + timedelta(days=8))
+    _expect_error("invite_code_expired", harness.service.redeem, bob, first_codes[2]["code"])
+    expired_summary = harness.service.list_batches(batch_id="wx_20261221_01")[0]
+    assert expired_summary["expired"] == 1
+    assert expired_summary["available"] == 0
+
+    # Batch prefix revocation also revokes stateful short codes.
+    harness.service.revoke_batch_prefix("wx_20261221_02", "channel recall")
+    _expect_error(
+        "invite_code_revoked",
+        harness.service.redeem,
+        bob,
+        second_batch["codes"][0]["code"],
+    )
+
+
+def test_stateful_short_code_concurrent_redemption_only_succeeds_once(tmp_path: Path) -> None:
+    harness = TrialHarness(tmp_path)
+    harness.set_budget()
+    issued = harness.service.issue_short_codes(
+        channel="race",
+        count=1,
+        profile="deepseek_chat",
+        budget_micro=1_000_000,
+    )
+    short_code = issued["codes"][0]["code"]
+    users = [harness.create_user(f"Racer{i}") for i in range(6)]
+    barrier = threading.Barrier(len(users))
+
+    def worker(uid: str) -> str:
+        barrier.wait()
+        try:
+            harness.service.redeem(uid, short_code)
+            return "ok"
+        except ServiceError as exc:
+            return exc.code
+
+    with ThreadPoolExecutor(max_workers=len(users)) as pool:
+        outcomes = list(pool.map(worker, users))
+    assert outcomes.count("ok") == 1
+    assert outcomes.count("invite_code_already_used") == len(users) - 1
+
+
+def test_trial_admin_cli_issue_and_batches_commands(tmp_path: Path) -> None:
+    harness = TrialHarness(tmp_path)
+    env = {
+        "OTAKUNEKO_DB_BACKEND": "sqlite",
+        "OTAKUNEKO_SQLITE_PATH": str(harness.path),
+        "OTAKUNEKO_INVITE_TOKEN_SECRET": SECRET.hex(),
+        "OTAKUNEKO_TRIAL_PROFILES_JSON": json.dumps(
+            {
+                "deepseek_chat": {
+                    "display_name": "DeepSeek Chat",
+                    "model_name": "deepseek-chat",
+                    "endpoint": "https://api.example.invalid/v1",
+                    "upstream_api_key": UPSTREAM_KEY,
+                    "cache_hit_micro_per_1m": 100_000,
+                    "cache_miss_micro_per_1m": 1_000_000,
+                    "output_micro_per_1m": 2_000_000,
+                    "max_output_tokens": 1024,
+                }
+            }
+        ),
+        "OTAKUNEKO_TRIAL_ENABLED": "true",
+    }
+
+    manifest_json = tmp_path / "manifests" / "batch.json"
+    manifest_csv = tmp_path / "manifests" / "batch.csv"
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    exit_code = trial_admin_main(
+        [
+            "issue",
+            "--channel",
+            "discord",
+            "--count",
+            "2",
+            "--budget-cny",
+            "2.5",
+            "--profile",
+            "deepseek_chat",
+            "--expires-days",
+            "14",
+            "--out",
+            str(manifest_json),
+            "--csv",
+            str(manifest_csv),
+        ],
+        env=env,
+        stdout=stdout,
+        stderr=stderr,
+        now=harness.clock(),
+    )
+    assert exit_code == 0, stderr.getvalue()
+    # Global budget is still 0, so CLI warns operator on stderr.
+    assert "global trial budget is 0" in stderr.getvalue()
+    lines = stdout.getvalue().strip().splitlines()
+    assert len(lines) == 2
+    assert lines[0].startswith("discord_20261221_01_0001 NEKO-")
+    assert SECRET.hex() not in stdout.getvalue()
+    assert UPSTREAM_KEY not in stdout.getvalue()
+
+    manifest = json.loads(manifest_json.read_text(encoding="utf-8"))
+    assert manifest["batch"] == "discord_20261221_01"
+    assert manifest["budget_micro"] == 2_500_000
+    assert manifest["global_budget_configured"] is False
+
+    rows = list(csv.DictReader(io.StringIO(manifest_csv.read_text(encoding="utf-8"))))
+    assert len(rows) == 2
+    assert rows[0]["cid"] == "discord_20261221_01_0001"
+    assert rows[0]["budget_cny"] == "2.5"
+    assert rows[0]["channel"] == "discord"
+    assert "recipient" in rows[0] and "notes" in rows[0]
+
+    batches_out = io.StringIO()
+    batches_err = io.StringIO()
+    assert (
+        trial_admin_main(
+            ["batches"],
+            env=env,
+            stdout=batches_out,
+            stderr=batches_err,
+            now=harness.clock(),
+        )
+        == 0
+    )
+    batches_payload = json.loads(batches_out.getvalue())
+    assert batches_payload["batches"][0]["batch"] == "discord_20261221_01"
+    assert batches_payload["batches"][0]["issued"] == 2
+    assert batches_payload["batches"][0]["available"] == 2
+    assert rows[0]["code"] not in batches_out.getvalue()

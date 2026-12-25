@@ -10,9 +10,13 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
+import hmac
 import json
 import math
 import os
+import re
+import secrets
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -32,6 +36,16 @@ TOKEN_VERSION = 1
 _NONCE_BYTES = 12
 _TAG_BYTES = 16
 INVITE_TOKEN_AAD = b"otakuneko-trial-invite:otk1:v1"
+SHORT_CODE_PREFIX = "NEKO"
+# Unambiguous uppercase characters (omits 0, 1, I, L, O) for human-friendly short codes.
+SHORT_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+SHORT_CODE_HASH_DOMAIN = b"otakuneko-trial-short-code:v1:"
+_SHORT_CODE_RE = re.compile(
+    rf"^{SHORT_CODE_PREFIX}-[{SHORT_CODE_ALPHABET}]{{4}}-[{SHORT_CODE_ALPHABET}]{{4}}$"
+)
+_BATCH_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$")
+_CHANNEL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+_MAX_ISSUE_COUNT = 10_000
 _REQUIRED_PAYLOAD_KEYS = frozenset({"v", "cid", "profile", "budget_micro"})
 _ALLOWED_PAYLOAD_KEYS = _REQUIRED_PAYLOAD_KEYS | {"exp"}
 _B64URL_ALPHABET = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
@@ -522,6 +536,39 @@ def _voucher_from_payload(
     return VerifiedInviteVoucher(cid=cid, profile=profile, budget_micro=budget_micro, exp=exp)
 
 
+def normalize_short_invite_code(raw_code: Any) -> str | None:
+    """Normalize a human-entered short invite code (`NEKO-XXXX-XXXX`) or return None."""
+
+    if not isinstance(raw_code, str):
+        return None
+    compact = re.sub(r"\s+", "", raw_code).upper()
+    if not _SHORT_CODE_RE.fullmatch(compact):
+        return None
+    return compact
+
+
+def generate_short_invite_code() -> str:
+    """Generate a cryptographically random `NEKO-XXXX-XXXX` invite code."""
+
+    part1 = "".join(secrets.choice(SHORT_CODE_ALPHABET) for _ in range(4))
+    part2 = "".join(secrets.choice(SHORT_CODE_ALPHABET) for _ in range(4))
+    return f"{SHORT_CODE_PREFIX}-{part1}-{part2}"
+
+
+def hash_short_invite_code(secret: str | bytes | bytearray, raw_code: str) -> str:
+    """Compute a keyed HMAC-SHA256 hex digest for a canonical short invite code."""
+
+    key = parse_invite_token_secret(secret)
+    canonical = normalize_short_invite_code(raw_code)
+    if canonical is None:
+        raise InviteTokenError("invalid_invite_code")
+    return hmac.new(
+        key,
+        SHORT_CODE_HASH_DOMAIN + canonical.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 class AeadInviteCodeVerifier:
     """Default InviteCodeVerifier using AES-256-GCM and `otk1` envelope."""
 
@@ -542,6 +589,9 @@ class AeadInviteCodeVerifier:
 
     def __repr__(self) -> str:
         return "AeadInviteCodeVerifier(<redacted>)"
+
+    def hash_short_code(self, raw_code: str) -> str:
+        return hash_short_invite_code(self._key, raw_code)
 
     def mint(
         self,
@@ -818,6 +868,70 @@ class TrialService:
         redeemed_at = None if latest is None else latest["redeemed_at"]
         return self._status_payload(account, paused, redeemed_at=redeemed_at)
 
+    def _redeem_verified_in_tx(
+        self,
+        repo: Any,
+        *,
+        user_id: str,
+        cid: str,
+        profile_id: str,
+        budget_micro: int,
+        now_iso: str,
+    ) -> dict[str, Any]:
+        revocations = repo.list_revoked_codes()
+        if _code_is_revoked(revocations, cid):
+            raise ServiceError("invite_code_revoked")
+        if repo.get_redemption(cid) is not None:
+            raise ServiceError("invite_code_already_used")
+        if repo.count_redemptions_for_user(user_id) >= self._settings.max_codes_per_user:
+            raise ServiceError("invite_code_limit_reached")
+        try:
+            repo.insert_redemption(cid, user_id, profile_id, budget_micro, now_iso)
+        except Exception as exc:
+            if _unique_violation(exc):
+                raise ServiceError("invite_code_already_used") from exc
+            raise
+        account = repo.get_account(user_id, for_update=True)
+        if account is None:
+            repo.insert_account(
+                user_id,
+                profile_id,
+                budget_micro,
+                0,
+                0,
+                "active",
+                now_iso,
+            )
+            account = {
+                "user_id": user_id,
+                "model_profile": profile_id,
+                "total_granted_micro": budget_micro,
+                "spent_micro": 0,
+                "reserved_micro": 0,
+                "status": "active",
+                "updated_at": now_iso,
+            }
+        else:
+            if account["model_profile"] != profile_id:
+                raise ServiceError("trial_profile_mismatch")
+            new_granted = int(account["total_granted_micro"]) + budget_micro
+            status = str(account["status"])
+            if status == "exhausted":
+                status = self._status_after_balance(
+                    profile_id,
+                    new_granted,
+                    int(account["spent_micro"]),
+                    int(account["reserved_micro"]),
+                    status,
+                )
+            account["total_granted_micro"] = new_granted
+            account["status"] = status
+            account["updated_at"] = now_iso
+            repo.save_account(account, now_iso)
+        control = repo.get_control(for_update=False)
+        paused = bool(control["paused"]) if control is not None else False
+        return self._status_payload(account, paused, redeemed_at=now_iso)
+
     def redeem(
         self,
         user_id: str,
@@ -834,6 +948,44 @@ class TrialService:
         if not isinstance(raw_code, str) or not raw_code.strip():
             raise ServiceError("invalid_invite_code")
         moment = self._now(now)
+        now_iso = moment.isoformat()
+
+        short_hasher = getattr(self._verifier, "hash_short_code", None)
+        canonical_short = normalize_short_invite_code(raw_code)
+        if canonical_short is not None and callable(short_hasher):
+            try:
+                code_hash = str(short_hasher(canonical_short))
+            except (InviteTokenError, ValueError, TypeError) as exc:
+                raise ServiceError("invalid_invite_code") from exc
+            with self._repositories.transaction() as tx:
+                repo = self._repo(tx)
+                repo.begin_immediate()
+                repo.lock_user(user_id)
+                user_status = repo.get_user_status(user_id)
+                if user_status is None or user_status != "active":
+                    raise ServiceError("authentication_required")
+                record = repo.get_invite_code_by_hash(code_hash)
+                if record is None:
+                    raise ServiceError("invalid_invite_code")
+                cid = str(record["code_id"])
+                profile_id = str(record["model_profile"])
+                budget_micro = int(record["budget_micro"])
+                expires_raw = record.get("expires_at")
+                if expires_raw is not None:
+                    expires_dt = _parse_utc_timestamp(expires_raw)
+                    if moment >= expires_dt:
+                        raise ServiceError("invite_code_expired")
+                if profile_id not in self._profiles:
+                    raise ServiceError("trial_profile_unavailable")
+                return self._redeem_verified_in_tx(
+                    repo,
+                    user_id=user_id,
+                    cid=cid,
+                    profile_id=profile_id,
+                    budget_micro=budget_micro,
+                    now_iso=now_iso,
+                )
+
         try:
             voucher = self._verifier.verify(raw_code)
         except InviteTokenError as exc:
@@ -865,7 +1017,6 @@ class TrialService:
             raise ServiceError("invite_code_expired")
         if profile_id not in self._profiles:
             raise ServiceError("trial_profile_unavailable")
-        now_iso = moment.isoformat()
         with self._repositories.transaction() as tx:
             repo = self._repo(tx)
             repo.begin_immediate()
@@ -873,59 +1024,238 @@ class TrialService:
             user_status = repo.get_user_status(user_id)
             if user_status is None or user_status != "active":
                 raise ServiceError("authentication_required")
-            revocations = repo.list_revoked_codes()
-            if _code_is_revoked(revocations, cid):
-                raise ServiceError("invite_code_revoked")
-            if repo.get_redemption(cid) is not None:
-                raise ServiceError("invite_code_already_used")
-            if repo.count_redemptions_for_user(user_id) >= self._settings.max_codes_per_user:
-                raise ServiceError("invite_code_limit_reached")
-            try:
-                repo.insert_redemption(cid, user_id, profile_id, budget_micro, now_iso)
-            except Exception as exc:
-                if _unique_violation(exc):
-                    raise ServiceError("invite_code_already_used") from exc
-                raise
-            account = repo.get_account(user_id, for_update=True)
-            if account is None:
-                repo.insert_account(
-                    user_id,
-                    profile_id,
-                    budget_micro,
-                    0,
-                    0,
-                    "active",
-                    now_iso,
-                )
-                account = {
-                    "user_id": user_id,
-                    "model_profile": profile_id,
-                    "total_granted_micro": budget_micro,
-                    "spent_micro": 0,
-                    "reserved_micro": 0,
-                    "status": "active",
-                    "updated_at": now_iso,
-                }
+            return self._redeem_verified_in_tx(
+                repo,
+                user_id=user_id,
+                cid=cid,
+                profile_id=profile_id,
+                budget_micro=budget_micro,
+                now_iso=now_iso,
+            )
+
+    def issue_short_codes(
+        self,
+        *,
+        batch: str | None = None,
+        channel: str | None = None,
+        count: int,
+        profile: str,
+        budget_micro: int,
+        expires_at: datetime | int | None = None,
+        allow_unconfigured_profile: bool = False,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Issue stateful `NEKO-XXXX-XXXX` invite codes and persist only their keyed hashes."""
+
+        short_hasher = getattr(self._verifier, "hash_short_code", None)
+        if not callable(short_hasher):
+            raise ServiceError(
+                "trial_verifier_unavailable",
+                message="OTAKUNEKO_INVITE_TOKEN_SECRET is required to issue short invite codes",
+            )
+        if (batch is None) == (channel is None):
+            raise ServiceError(
+                "invalid_request",
+                message="exactly one of batch or channel must be provided",
+            )
+        if not _is_int(count) or count < 1 or count > _MAX_ISSUE_COUNT:
+            raise ServiceError(
+                "invalid_request",
+                message=f"count must be an integer between 1 and {_MAX_ISSUE_COUNT}",
+            )
+        try:
+            profile_id = _require_text(profile, "profile", max_length=128, allow_star=False)
+        except ValueError as exc:
+            raise ServiceError("invalid_request", message=str(exc)) from None
+        if not allow_unconfigured_profile and profile_id not in self._profiles:
+            configured = ", ".join(sorted(self._profiles)) or "none"
+            raise ServiceError(
+                "trial_profile_unavailable",
+                message=f"profile {profile_id!r} is not configured (available: {configured})",
+            )
+        if not _is_int(budget_micro) or budget_micro <= 0 or budget_micro > _MAX_BIGINT:
+            raise ServiceError(
+                "invalid_request",
+                message="budget_micro must be a positive integer",
+            )
+        moment = self._now(now)
+        now_iso = moment.isoformat()
+        expires_iso: str | None = None
+        if expires_at is not None:
+            if isinstance(expires_at, datetime):
+                expires_dt = _coerce_utc(expires_at)
+            elif _is_int(expires_at) and expires_at > 0 and expires_at <= _MAX_BIGINT:
+                expires_dt = datetime.fromtimestamp(expires_at, tz=UTC)
             else:
-                if account["model_profile"] != profile_id:
-                    raise ServiceError("trial_profile_mismatch")
-                new_granted = int(account["total_granted_micro"]) + budget_micro
-                status = str(account["status"])
-                if status == "exhausted":
-                    status = self._status_after_balance(
-                        profile_id,
-                        new_granted,
-                        int(account["spent_micro"]),
-                        int(account["reserved_micro"]),
-                        status,
+                raise ServiceError(
+                    "invalid_request",
+                    message="expires_at must be a UTC datetime or positive integer Unix timestamp",
+                )
+            if expires_dt <= moment:
+                raise ServiceError(
+                    "invalid_request",
+                    message="expires_at must be in the future",
+                )
+            expires_iso = expires_dt.isoformat()
+
+        normalized_batch: str | None = None
+        normalized_channel: str | None = None
+        if batch is not None:
+            if not isinstance(batch, str) or not _BATCH_ID_RE.fullmatch(batch.strip()):
+                raise ServiceError(
+                    "invalid_request",
+                    message="batch must match [A-Za-z0-9][A-Za-z0-9_-]{0,119}",
+                )
+            normalized_batch = batch.strip()
+        else:
+            assert channel is not None
+            candidate_channel = channel.strip().lower() if isinstance(channel, str) else ""
+            if not _CHANNEL_ID_RE.fullmatch(candidate_channel):
+                raise ServiceError(
+                    "invalid_request",
+                    message="channel must match [a-z0-9][a-z0-9-]{0,31}",
+                )
+            normalized_channel = candidate_channel
+
+        issued_codes: list[dict[str, str]] = []
+        with self._repositories.transaction() as tx:
+            repo = self._repo(tx)
+            repo.begin_immediate()
+            existing_redemptions = repo.list_all_redemption_code_ids()
+            if normalized_batch is not None:
+                batch_id = normalized_batch
+                if repo.batch_exists(batch_id) or any(
+                    code_id.startswith(f"{batch_id}_") for code_id in existing_redemptions
+                ):
+                    raise ServiceError(
+                        "invite_batch_already_exists",
+                        message=f"batch {batch_id!r} already exists; choose a new batch id",
                     )
-                account["total_granted_micro"] = new_granted
-                account["status"] = status
-                account["updated_at"] = now_iso
-                repo.save_account(account, now_iso)
+            else:
+                assert normalized_channel is not None
+                date_stamp = moment.strftime("%Y%m%d")
+                prefix = f"{normalized_channel}_{date_stamp}_"
+                existing_batches = set(repo.list_batch_ids())
+                seq = 1
+                while True:
+                    candidate = f"{prefix}{seq:02d}"
+                    if candidate not in existing_batches and not any(
+                        code_id.startswith(f"{candidate}_") for code_id in existing_redemptions
+                    ):
+                        batch_id = candidate
+                        break
+                    seq += 1
+                    if seq > 9999:
+                        raise ServiceError(
+                            "invite_batch_already_exists",
+                            message=f"exhausted batch sequence for {prefix}",
+                        )
+
+            width = max(4, len(str(count)))
+            seen_hashes: set[str] = set()
+            for index in range(1, count + 1):
+                cid = f"{batch_id}_{index:0{width}d}"
+                if len(cid) > 128:
+                    raise ServiceError(
+                        "invalid_request",
+                        message="generated code_id exceeds 128 characters; use a shorter batch id",
+                    )
+                plaintext: str | None = None
+                code_hash: str | None = None
+                for _attempt in range(16):
+                    candidate_code = generate_short_invite_code()
+                    candidate_hash = str(short_hasher(candidate_code))
+                    if (
+                        candidate_hash not in seen_hashes
+                        and repo.get_invite_code_by_hash(candidate_hash) is None
+                    ):
+                        plaintext = candidate_code
+                        code_hash = candidate_hash
+                        seen_hashes.add(candidate_hash)
+                        break
+                if plaintext is None or code_hash is None:
+                    raise RuntimeError("failed to generate unique short invite code")
+                try:
+                    repo.insert_invite_code(
+                        cid,
+                        batch_id,
+                        code_hash,
+                        profile_id,
+                        budget_micro,
+                        expires_iso,
+                        now_iso,
+                    )
+                except Exception as exc:
+                    if _unique_violation(exc):
+                        raise ServiceError(
+                            "invite_batch_already_exists",
+                            message=f"code id {cid!r} already exists",
+                        ) from exc
+                    raise
+                issued_codes.append({"cid": cid, "code": plaintext})
+
             control = repo.get_control(for_update=False)
-            paused = bool(control["paused"]) if control is not None else False
-            return self._status_payload(account, paused, redeemed_at=now_iso)
+            total_budget = int(control["total_budget_micro"]) if control is not None else 0
+            daily_budget = int(control["daily_budget_micro"]) if control is not None else 0
+
+        return {
+            "batch": batch_id,
+            "profile": profile_id,
+            "budget_micro": budget_micro,
+            "expires_at": expires_iso,
+            "created_at": now_iso,
+            "count": count,
+            "global_budget_configured": total_budget > 0 and daily_budget > 0,
+            "total_budget_micro": total_budget,
+            "daily_budget_micro": daily_budget,
+            "codes": issued_codes,
+        }
+
+    def list_batches(
+        self,
+        *,
+        batch_id: str | None = None,
+        now: datetime | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return aggregate status for issued stateful short-code batches (no secrets/hashes)."""
+
+        moment = self._now(now)
+        with self._repositories.transaction() as tx:
+            repo = self._repo(tx)
+            rows = repo.list_invite_codes(batch_id=batch_id)
+            redeemed_ids = repo.list_all_redemption_code_ids()
+            revocations = repo.list_revoked_codes()
+        grouped: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            bid = str(row["batch_id"])
+            entry = grouped.get(bid)
+            if entry is None:
+                entry = {
+                    "batch": bid,
+                    "profile": str(row["model_profile"]),
+                    "budget_micro": int(row["budget_micro"]),
+                    "expires_at": row["expires_at"],
+                    "created_at": row["created_at"],
+                    "issued": 0,
+                    "redeemed": 0,
+                    "revoked": 0,
+                    "expired": 0,
+                    "available": 0,
+                }
+                grouped[bid] = entry
+            entry["issued"] += 1
+            cid = str(row["code_id"])
+            if cid in redeemed_ids:
+                entry["redeemed"] += 1
+            elif _code_is_revoked(revocations, cid):
+                entry["revoked"] += 1
+            elif row["expires_at"] is not None and moment >= _parse_utc_timestamp(
+                row["expires_at"]
+            ):
+                entry["expired"] += 1
+            else:
+                entry["available"] += 1
+        return list(grouped.values())
 
     # -- reservation lifecycle --------------------------------------------
     def reserve(
@@ -1532,6 +1862,7 @@ class TrialService:
             account_counts = repo.account_counts()
             ledger_counts = repo.ledger_status_counts()
             redemptions = repo.redemption_count()
+            issued_short_codes = repo.invite_code_count()
             revoked_count = len(repo.list_revoked_codes())
             historical_rows: list[dict[str, Any]] | None = None
             if date is not None and control is not None and date != control["daily_date_utc"]:
@@ -1599,9 +1930,19 @@ class TrialService:
             "accounts": accounts_summary,
             "account_counts": dict(accounts_summary),
             "redemptions": redemptions,
+            "issued_short_codes": issued_short_codes,
             "revoked_codes": revoked_count,
             "ledger": ledger_summary,
         }
+
+
+def _parse_utc_timestamp(value: Any) -> datetime:
+    if isinstance(value, datetime):
+        return _coerce_utc(value)
+    if isinstance(value, str):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return _coerce_utc(parsed)
+    raise ValueError("timestamp is not a datetime or ISO text")
 
 
 def _date_from_iso(value: str) -> str:
