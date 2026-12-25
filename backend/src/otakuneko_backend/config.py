@@ -105,9 +105,12 @@ class BackendConfig:
     attachment_max_bytes: int = DEFAULT_ATTACHMENT_MAX_BYTES
     attachment_quota_bytes: int = DEFAULT_ATTACHMENT_QUOTA_BYTES
     # Read-only TMDB source. TMDB API use is only enabled when the deployment
-    # explicitly opts in; source enablement additionally requires an API Read
-    # Access Token, either typed on the data-source settings page (stored as
-    # ciphertext) or supplied here as the deployment-level fallback.
+    # explicitly opts in. Owner-confirmed credential contract:
+    # * local_single_user: token saved on the local data-source page (ciphertext),
+    #   otherwise this optional deployment-level fallback.
+    # * server_multi_user: per-account BYOK only (key tmdb.<principal_id>).
+    #   This field is NOT a Cloud fallback; a non-empty env value is ignored and
+    #   startup logs a warning containing only the variable name.
     tmdb_read_allowed: bool = False
     tmdb_read_access_token: str | None = field(default=None, repr=False)
     # Agent access to the TMDB read surface is a separate deployment opt-in. It

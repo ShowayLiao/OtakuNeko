@@ -87,7 +87,7 @@ def web_retrieval_owner_for_context(
     )
 
 
-def _principal_allowed(config: BackendConfig, principal_id: str) -> bool:
+def web_retrieval_principal_allowed(config: BackendConfig, principal_id: str) -> bool:
     allowed = config.web_retrieval_principals
     return not allowed or "*" in allowed or principal_id in allowed
 
@@ -129,7 +129,7 @@ def web_retrieval_unavailable_reason(
 
     if not config.web_retrieval_allowed:
         return WEB_RETRIEVAL_DISABLED_CODE
-    if not _principal_allowed(config, principal_id):
+    if not web_retrieval_principal_allowed(config, principal_id):
         return WEB_RETRIEVAL_NOT_AUTHORIZED_CODE
     if service is None:
         return None if web_retrieval_api_key() is not None else WEB_RETRIEVAL_UNCONFIGURED_CODE
@@ -141,11 +141,40 @@ def web_retrieval_unavailable_reason(
         delegation_ref=delegation_ref,
     )
     snapshot = web_retrieval_snapshot(config, owner=owner, service=service)
+    return _unavailable_reason_from_snapshot(config, principal_id=principal_id, snapshot=snapshot)
+
+
+def _unavailable_reason_from_snapshot(
+    config: BackendConfig,
+    *,
+    principal_id: str,
+    snapshot: WebRetrievalDeploymentSnapshot | None,
+) -> str | None:
+    """Derive the deployment verdict from one already-loaded owner snapshot."""
+
+    if not config.web_retrieval_allowed:
+        return WEB_RETRIEVAL_DISABLED_CODE
+    if not web_retrieval_principal_allowed(config, principal_id):
+        return WEB_RETRIEVAL_NOT_AUTHORIZED_CODE
     if snapshot is None or not snapshot.credential_configured:
         return WEB_RETRIEVAL_UNCONFIGURED_CODE
     if not snapshot.enabled:
         return WEB_RETRIEVAL_PAUSED_CODE
     return None
+
+
+def _effective_limits_from_snapshot(
+    config: BackendConfig, snapshot: WebRetrievalDeploymentSnapshot | None
+) -> tuple[int, int]:
+    if snapshot is not None:
+        parameters = snapshot.parameters
+        return (
+            min(max(parameters.max_calls_per_run, 1), MAX_RUN_EXTERNAL_CALLS),
+            min(max(parameters.max_fetch_urls_per_run, 1), MAX_RUN_FETCH_URLS),
+        )
+    configured = config.web_retrieval_max_calls_per_run
+    calls = configured if configured >= 1 else MAX_RUN_EXTERNAL_CALLS
+    return min(calls, MAX_RUN_EXTERNAL_CALLS), MAX_RUN_FETCH_URLS
 
 
 def make_web_retrieval_authorizer(
@@ -183,15 +212,7 @@ def web_retrieval_effective_limits(
     """
 
     snapshot = web_retrieval_snapshot(config, owner=owner, service=service)
-    if snapshot is not None:
-        parameters = snapshot.parameters
-        return (
-            min(max(parameters.max_calls_per_run, 1), MAX_RUN_EXTERNAL_CALLS),
-            min(max(parameters.max_fetch_urls_per_run, 1), MAX_RUN_FETCH_URLS),
-        )
-    configured = config.web_retrieval_max_calls_per_run
-    calls = configured if configured >= 1 else MAX_RUN_EXTERNAL_CALLS
-    return min(calls, MAX_RUN_EXTERNAL_CALLS), MAX_RUN_FETCH_URLS
+    return _effective_limits_from_snapshot(config, snapshot)
 
 
 def web_retrieval_call_limit(
@@ -236,20 +257,32 @@ def web_retrieval_settings_view(
         if service is not None
         else None
     )
-    reason = web_retrieval_unavailable_reason(
-        config,
-        principal_id=principal_id,
-        tenant_id=tenant_id,
-        principal_kind=principal_kind,
-        authorization_subject_ref=authorization_subject_ref,
-        delegation_ref=delegation_ref,
-        service=service,
+    # One owner-scoped read feeds availability, parameters, attribution and
+    # effective limits. This removes three separate state(owner) reads in one
+    # response and makes every projected field come from the same revision.
+    snapshot = (
+        web_retrieval_snapshot(config, owner=owner, service=service)
+        if service is not None
+        and owner is not None
+        and config.web_retrieval_allowed
+        and web_retrieval_principal_allowed(config, principal_id)
+        else None
     )
-    snapshot = web_retrieval_snapshot(config, owner=owner, service=service)
+    if service is None:
+        if not config.web_retrieval_allowed:
+            reason: str | None = WEB_RETRIEVAL_DISABLED_CODE
+        elif not web_retrieval_principal_allowed(config, principal_id):
+            reason = WEB_RETRIEVAL_NOT_AUTHORIZED_CODE
+        else:
+            reason = (
+                None if web_retrieval_api_key() is not None else WEB_RETRIEVAL_UNCONFIGURED_CODE
+            )
+    else:
+        reason = _unavailable_reason_from_snapshot(
+            config, principal_id=principal_id, snapshot=snapshot
+        )
     parameters = snapshot.parameters if snapshot is not None else default_web_retrieval_parameters()
-    effective_calls, effective_fetch = web_retrieval_effective_limits(
-        config, owner=owner, service=service
-    )
+    effective_calls, effective_fetch = _effective_limits_from_snapshot(config, snapshot)
     configured = snapshot is not None and snapshot.credential_configured
     return {
         "schema_version": "2.0",

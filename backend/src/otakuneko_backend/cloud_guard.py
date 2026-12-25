@@ -73,7 +73,8 @@ class RateLimiter:
 @dataclass(frozen=True, slots=True)
 class ConcurrencyLease:
     lease_id: int
-    user_id: str
+    tenant_id: str
+    owner_ref: str
 
 
 class CloudConcurrencyExceeded(Exception):
@@ -88,7 +89,13 @@ class CloudConcurrencyExceeded(Exception):
 
 
 class RunConcurrencyGuard:
-    """Process-local precise active-Run counting with try/finally release."""
+    """Process-local precise active-Run counting with try/finally release.
+
+    Per-user Cloud concurrency belongs to the authorized subject named by the
+    trusted ``(tenant_id, owner_ref)`` scope, not to the authenticated actor.
+    A delegate acts for that subject, so its Runs, the subject's direct Runs,
+    lease reconciliation and the durable Run owner all share one quota.
+    """
 
     def __init__(
         self,
@@ -107,8 +114,8 @@ class RunConcurrencyGuard:
         self._max_global = max_global
         self._ttl = lease_ttl_seconds
         self._clock = clock
-        self._leases: dict[int, tuple[str, float]] = {}
-        self._by_user: dict[str, set[int]] = defaultdict(set)
+        self._leases: dict[int, tuple[tuple[str, str], float]] = {}
+        self._by_owner: dict[tuple[str, str], set[int]] = defaultdict(set)
         self._by_run: dict[str, ConcurrencyLease] = {}
         self._next_id = 1
         self._lock = threading.Lock()
@@ -119,10 +126,10 @@ class RunConcurrencyGuard:
             self._prune_locked()
             return len(self._leases)
 
-    def active_for_user(self, user_id: str) -> int:
+    def active_for_owner(self, *, tenant_id: str, owner_ref: str) -> int:
         with self._lock:
             self._prune_locked()
-            return len(self._by_user.get(user_id, ()))
+            return len(self._by_owner.get((tenant_id, owner_ref), ()))
 
     def _prune_locked(self) -> None:
         now = self._clock()
@@ -136,39 +143,40 @@ class RunConcurrencyGuard:
         lease = self._leases.pop(lease_id, None)
         if lease is None:
             return
-        user_id, _ = lease
-        user_leases = self._by_user.get(user_id)
-        if user_leases is None:
+        owner_key, _ = lease
+        owner_leases = self._by_owner.get(owner_key)
+        if owner_leases is None:
             return
-        user_leases.discard(lease_id)
-        if not user_leases:
-            self._by_user.pop(user_id, None)
+        owner_leases.discard(lease_id)
+        if not owner_leases:
+            self._by_owner.pop(owner_key, None)
         for run_id, bound in list(self._by_run.items()):
             if bound.lease_id == lease_id:
                 self._by_run.pop(run_id, None)
 
-    def acquire(self, user_id: str) -> ConcurrencyLease:
-        if not user_id:
-            raise ValueError("user_id is required")
+    def acquire(self, *, tenant_id: str, owner_ref: str) -> ConcurrencyLease:
+        if not tenant_id or not owner_ref:
+            raise ValueError("tenant_id and owner_ref are required")
+        owner_key = (tenant_id, owner_ref)
         with self._lock:
             self._prune_locked()
             if self._max_global is not None and len(self._leases) >= self._max_global:
                 raise CloudConcurrencyExceeded("global_limit")
             if (
                 self._max_per_user is not None
-                and len(self._by_user.get(user_id, ())) >= self._max_per_user
+                and len(self._by_owner.get(owner_key, ())) >= self._max_per_user
             ):
                 raise CloudConcurrencyExceeded("per_user_limit")
             lease_id = self._next_id
             self._next_id += 1
-            self._leases[lease_id] = (user_id, self._clock() + self._ttl)
-            self._by_user[user_id].add(lease_id)
-            return ConcurrencyLease(lease_id, user_id)
+            self._leases[lease_id] = (owner_key, self._clock() + self._ttl)
+            self._by_owner[owner_key].add(lease_id)
+            return ConcurrencyLease(lease_id, tenant_id, owner_ref)
 
     def bind_run(self, run_id: str, lease: ConcurrencyLease) -> None:
         with self._lock:
             current = self._leases.get(lease.lease_id)
-            if current is None or current[0] != lease.user_id:
+            if current is None or current[0] != (lease.tenant_id, lease.owner_ref):
                 return
             self._by_run[run_id] = lease
 
@@ -178,15 +186,22 @@ class RunConcurrencyGuard:
             if bound is not None:
                 self._release_locked(bound.lease_id)
 
-    def reconcile_user_runs(self, user_id: str, active_run_ids: set[str] | frozenset[str]) -> int:
-        """Release one user's run-bound leases whose runs are no longer active."""
+    def reconcile_owner_runs(
+        self,
+        *,
+        tenant_id: str,
+        owner_ref: str,
+        active_run_ids: set[str] | frozenset[str],
+    ) -> int:
+        """Release one authorized subject's leases whose Runs are no longer active."""
 
         released = 0
+        owner_key = (tenant_id, owner_ref)
         with self._lock:
             stale_runs = [
                 run_id
                 for run_id, bound in self._by_run.items()
-                if bound.user_id == user_id and run_id not in active_run_ids
+                if (bound.tenant_id, bound.owner_ref) == owner_key and run_id not in active_run_ids
             ]
             for run_id in stale_runs:
                 bound = self._by_run.pop(run_id, None)
@@ -211,12 +226,12 @@ class RunConcurrencyGuard:
     def release(self, lease: ConcurrencyLease) -> None:
         with self._lock:
             current = self._leases.get(lease.lease_id)
-            if current is not None and current[0] == lease.user_id:
+            if current is not None and current[0] == (lease.tenant_id, lease.owner_ref):
                 self._release_locked(lease.lease_id)
 
     @contextmanager
-    def hold(self, user_id: str) -> Iterator[ConcurrencyLease]:
-        lease = self.acquire(user_id)
+    def hold(self, *, tenant_id: str, owner_ref: str) -> Iterator[ConcurrencyLease]:
+        lease = self.acquire(tenant_id=tenant_id, owner_ref=owner_ref)
         try:
             yield lease
         finally:

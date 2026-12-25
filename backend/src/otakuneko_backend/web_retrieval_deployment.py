@@ -16,9 +16,8 @@ Design invariants:
 * pause keeps the encrypted credential, resume re-enables it, explicit removal
   deletes it, and there is no silent fallback to an environment key, the model
   credential or another principal's key;
-* one service instance keeps a per-process snapshot so trust decisions and the
-  request-time credential resolution see saves immediately without rebuilding
-  the Host; HTTP reads refresh from the database so multiple tabs agree.
+* reads are always scoped to the requested owner and loaded from the database;
+  no process-wide snapshot is shared between accounts or tabs.
 """
 
 from __future__ import annotations
@@ -332,7 +331,6 @@ class WebRetrievalDeploymentService:
         self._cipher_factory = cipher_factory
         self._clock = clock
         self._credentials: EncryptedCredentialStore | None = None
-        self._snapshot: WebRetrievalDeploymentSnapshot | None = None
 
     # -- credentials -------------------------------------------------------
 
@@ -397,36 +395,15 @@ class WebRetrievalDeploymentService:
     def snapshot_for(
         self, owner: WebRetrievalOwner, *, refresh: bool = False
     ) -> WebRetrievalDeploymentSnapshot:
-        cached = self._snapshot
-        if (
-            cached is not None
-            and not refresh
-            and (cached.tenant_id == owner.tenant_id and cached.owner_id == owner.owner_id)
-        ):
-            return cached
+        # Always read the owner-scoped row. A process-wide single slot could
+        # serve another account's stale facts or let one account overwrite the
+        # cache observed by another. ``refresh`` is retained for callers but the
+        # read is always authoritative.
+        del refresh
         row = self._row(owner)
         if row is None:
             raise ServiceError("web_retrieval_unconfigured")
-        snapshot = self._snapshot_from_row(owner, row)
-        self._snapshot = snapshot
-        return snapshot
-
-    def try_snapshot(self) -> WebRetrievalDeploymentSnapshot | None:
-        return self._snapshot
-
-    def refresh(self) -> WebRetrievalDeploymentSnapshot | None:
-        cached = self._snapshot
-        if cached is None:
-            return None
-        row = self._row(WebRetrievalOwner(tenant_id=cached.tenant_id, owner_id=cached.owner_id))
-        if row is None:
-            self._snapshot = None
-            return None
-        snapshot = self._snapshot_from_row(
-            WebRetrievalOwner(tenant_id=cached.tenant_id, owner_id=cached.owner_id), row
-        )
-        self._snapshot = snapshot
-        return snapshot
+        return self._snapshot_from_row(owner, row)
 
     @staticmethod
     def _snapshot_from_row(
@@ -540,7 +517,6 @@ class WebRetrievalDeploymentService:
                     last_outcome=None,
                     updated_at=now,
                 )
-                self._snapshot = snapshot
                 return snapshot
             if action == "pause":
                 if current is None:
@@ -575,7 +551,6 @@ class WebRetrievalDeploymentService:
                     last_outcome=_decode_outcome(current.get("last_outcome_json")),
                     updated_at=now,
                 )
-                self._snapshot = snapshot
                 return snapshot
             if action == "resume":
                 if current is None or current["credential_id"] is None:
@@ -608,7 +583,6 @@ class WebRetrievalDeploymentService:
                     last_outcome=_decode_outcome(current.get("last_outcome_json")),
                     updated_at=now,
                 )
-                self._snapshot = snapshot
                 return snapshot
             # save / replace_key
             if (
@@ -705,7 +679,6 @@ class WebRetrievalDeploymentService:
                 ),
                 updated_at=now,
             )
-            self._snapshot = snapshot
             return snapshot
 
     def record_outcome(
@@ -727,8 +700,6 @@ class WebRetrievalDeploymentService:
                 "updated_at = ? WHERE deployment_id = ? AND revision = ?",
                 (encoded, now, snapshot.deployment_id, snapshot.revision),
             )
-        if self._snapshot is not None and self._snapshot.deployment_id == snapshot.deployment_id:
-            self._snapshot = None
 
 
 __all__ = [

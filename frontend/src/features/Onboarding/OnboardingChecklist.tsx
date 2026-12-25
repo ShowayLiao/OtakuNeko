@@ -26,21 +26,19 @@ export function OnboardingChecklist() {
   const epoch = useAuthStore((s) => s.identityEpoch);
   const authStatus = useAuthStore((s) => s.status);
   const capabilities = useFeatureStore((s) => s.snapshot?.capabilities ?? null);
+  const trialAvailable = Boolean(capabilities?.trial_model.available);
+  const personalTmdb = Boolean(capabilities?.personal_tmdb);
 
   useEffect(() => {
-    const store = useOnboardingStore.getState();
-    store.resetForEpoch(epoch);
+    useOnboardingStore.getState().resetForEpoch(epoch);
+  }, [epoch]);
+
+  // 登录与能力投影合并为一次派生；store 在同一身份/能力下短路或复用进行中的请求。
+  useEffect(() => {
     if (authStatus === "authenticated") {
-      void store.refresh({ epoch });
-    }
-  }, [epoch, authStatus]);
-
-  // 能力快照就绪后补一次派生（确保 trial_model / personal_tmdb 状态准确）。
-  useEffect(() => {
-    if (authStatus === "authenticated" && capabilities) {
       void useOnboardingStore.getState().refresh({ epoch });
     }
-  }, [authStatus, capabilities, epoch]);
+  }, [authStatus, epoch, personalTmdb, trialAvailable]);
 
   useEffect(() => {
     const handleOpen = () => useOnboardingStore.getState().openFromMenu();

@@ -22,6 +22,10 @@ services:
       dockerfile: business/Dockerfile
     environment:
       OTAKUNEKO_CLOUD_PREVIEW: "true"
+      # Local preview defaults only. Keep the personal MCP restrictions intact.
+      OTAKUNEKO_BANGUMI_ENABLED: "${OTAKUNEKO_PREVIEW_BANGUMI_ENABLED:-true}"
+      OTAKUNEKO_WEB_RETRIEVAL_ALLOWED: "${OTAKUNEKO_PREVIEW_WEB_RETRIEVAL_ALLOWED:-true}"
+      OTAKUNEKO_TRIAL_ENABLED: "${OTAKUNEKO_PREVIEW_TRIAL_ENABLED:-true}"
       OTAKUNEKO_PUBLIC_ORIGIN: https://localhost:${OTAKUNEKO_PREVIEW_HTTPS_PORT:-8443}
     volumes: !override
       - cloud-preview-attachments:/data/attachments

@@ -53,8 +53,12 @@ export interface AuthStore {
   ensureLoaded: () => Promise<void>;
   /** Force a fresh `/me` check (reconnect, manual retry). */
   refresh: () => Promise<void>;
-  /** Called after the login modal created a session: always publishes the change. */
-  refreshAfterSignIn: () => Promise<void>;
+  /**
+   * Called after the login modal created a session: always publishes the change.
+   * Cloud login/register already returned the authoritative user, so passing it
+   * avoids a redundant /me round trip while still invalidating older loads.
+   */
+  refreshAfterSignIn: (signedInUser?: User) => Promise<void>;
   logout: () => Promise<void>;
   /** Confirm a business-API 401 and expire the session if it is really invalid. */
   handleUnauthorized: () => Promise<void>;
@@ -77,6 +81,8 @@ interface LoadOptions {
    * clear the freshly created session.
    */
   force?: boolean;
+  /** Server-returned user from a just-completed Cloud login/registration. */
+  signedInUser?: User;
 }
 
 export const useAuthStore = create<AuthStore>((set, get) => {
@@ -91,7 +97,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
 
     try {
       await get().ensureBootstrap();
-      const user = await authService.me();
+      const user = options.signedInUser ?? (await authService.me());
       if (requestGeneration !== generation) return;
 
       const current = get();
@@ -196,7 +202,12 @@ export const useAuthStore = create<AuthStore>((set, get) => {
 
     refresh: () => load(),
 
-    refreshAfterSignIn: () => load({ announceSignIn: true, force: true }),
+    refreshAfterSignIn: (signedInUser?: User) =>
+      load({
+        announceSignIn: true,
+        force: true,
+        ...(signedInUser ? { signedInUser } : {}),
+      }),
 
     logout: async () => {
       const requestGeneration = ++generation;

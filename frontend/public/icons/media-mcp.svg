@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Media MCP">
-  <rect width="32" height="32" rx="8" fill="#5B6CFF"/>
-  <path d="M12.5 9.8v12.4L22.6 16 12.5 9.8Z" fill="#FFFFFF"/>
+  <rect x="4.5" y="8" width="22.5" height="17" rx="5" fill="#DCE8FF" stroke="#20212B" stroke-width="1.8"/>
+  <path d="M13 12.2v8.8l7.6-4.4L13 12.2Z" fill="#2C70FF" stroke="#20212B" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M25.6 4.4c.45 1.85.95 2.35 2.8 2.8-1.85.45-2.35.95-2.8 2.8-.45-1.85-.95-2.35-2.8-2.8 1.85-.45 2.35-.95 2.8-2.8Z" fill="#FFE28C" stroke="#20212B" stroke-width="1.35" stroke-linejoin="round"/>
 </svg>

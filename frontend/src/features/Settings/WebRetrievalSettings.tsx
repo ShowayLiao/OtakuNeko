@@ -471,9 +471,9 @@ export function WebRetrievalSettings() {
       case "not_authorized":
         return {
           type: "warning" as const,
-          title: "当前账号无管理权限",
+          title: "当前账号未获授权",
           description:
-            "只有本机 Owner 可以配置网页检索。当前状态下无法保存参数或更换密钥。",
+            "当前账号不在部署允许使用网页检索的名单中，无法保存参数或更换密钥；如需使用请联系部署管理员。",
         };
       case "paused":
         return {

@@ -554,9 +554,19 @@ def test_oauth_state_is_session_bound_one_use_and_keeps_refresh_token_private(
 def test_provider_egress_reads_the_configured_proxy_explicitly(monkeypatch):
     from otakuneko_infrastructure.providers.http import _upstream_proxy
 
+    monkeypatch.delenv("OTAKUNEKO_PROVIDER_PROXY", raising=False)
     monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:7890")
     assert _upstream_proxy() == "http://127.0.0.1:7890"
 
+    # Explicitly empty OTAKUNEKO_PROVIDER_PROXY forces direct egress.
+    monkeypatch.setenv("OTAKUNEKO_PROVIDER_PROXY", "")
+    assert _upstream_proxy() is None
+
+    # Explicit non-empty value overrides ambient proxy vars.
+    monkeypatch.setenv("OTAKUNEKO_PROVIDER_PROXY", "http://127.0.0.1:8899")
+    assert _upstream_proxy() == "http://127.0.0.1:8899"
+
+    monkeypatch.delenv("OTAKUNEKO_PROVIDER_PROXY", raising=False)
     for name in (
         "HTTPS_PROXY",
         "https_proxy",

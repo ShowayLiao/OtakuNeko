@@ -160,7 +160,7 @@ function ButtonNodeView({
       title={disabled ? "当前卡片不可提交" : node.label}
       className={`inline-flex h-9 w-fit items-center justify-center rounded-full border px-4 text-[13px] font-medium transition-colors ${
         node.variant === "primary"
-          ? "border-[var(--ant-color-primary)] bg-[var(--ant-color-primary)] text-white disabled:border-[var(--ant-color-border)] disabled:bg-[var(--ant-color-fill-secondary)] disabled:text-[var(--ant-color-text-quaternary)]"
+          ? "border-[var(--ant-color-primary)] bg-[var(--ant-color-primary)] text-[var(--ds-accent-foreground)] disabled:border-[var(--ant-color-border)] disabled:bg-[var(--ant-color-fill-secondary)] disabled:text-[var(--ant-color-text-quaternary)]"
           : "border-[var(--ant-color-border)] bg-[var(--ant-color-bg-container)] text-[var(--ant-color-text)] disabled:opacity-60"
       } ${disabled ? "cursor-not-allowed" : "hover:opacity-90"}`}
       onClick={() => {

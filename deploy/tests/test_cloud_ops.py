@@ -1138,7 +1138,8 @@ def test_start_all_dual_mode_contract_in_both_shells() -> None:
     # interactive menus expose the mode in both shells
     assert '3) MODE="cloud-preview"' in sh
     assert "'3' { $script:Mode = 'cloud-preview'; return }" in ps1
-    assert "'cloud-preview' { Start-CloudPreview }" in ps1
+    assert "'11' { $script:Mode = 'cloud-dev'; return }" in ps1
+    assert "('cloud-preview','cloud-update','cloud-frontend','cloud-backend','cloud-dev') } { Start-CloudPreview $_ }" in ps1
     assert "cloud-preview) run_cloud_preview ;;" in sh
 
 

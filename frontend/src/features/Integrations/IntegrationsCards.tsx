@@ -66,7 +66,7 @@ function ManageHint({ testId }: { testId?: string }) {
     <span
       data-testid={testId}
       className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium"
-      style={{ color: token.colorPrimary }}
+      style={{ color: token.colorPrimaryText }}
     >
       管理
       <ChevronRight size={15} aria-hidden="true" />
@@ -119,6 +119,7 @@ export function IntegrationCard({
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
             style={{
               background: "var(--surface-hover)",
+              border: "1px solid var(--border-subtle)",
               color: "var(--text-secondary)",
             }}
           >
@@ -192,10 +193,11 @@ export function DiagnosticCard({ server }: { server: McpCatalogServerView }) {
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
               style={{
                 background: "var(--surface-hover)",
+                border: "1px solid var(--border-subtle)",
                 color: "var(--text-secondary)",
               }}
             >
-              <ServerIcon server={server} />
+              <ServerIcon server={server} size={20} />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">

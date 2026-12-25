@@ -375,9 +375,9 @@ def test_production_agent_identity_defaults_to_empty_capabilities(tmp_path: Path
     observed: list[frozenset[str]] = []
     original = service.list_sessions
 
-    async def capture_identity(identity):
+    async def capture_identity(identity, **kwargs):
         observed.append(identity.capability_allowlist)
-        return await original(identity)
+        return await original(identity, **kwargs)
 
     service.list_sessions = capture_identity  # type: ignore[method-assign]
     app = create_app(

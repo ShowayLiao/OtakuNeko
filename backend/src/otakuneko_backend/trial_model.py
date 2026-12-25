@@ -176,7 +176,15 @@ class ManagedTrialModelGateway(ModelGateway):
             tokens += self._estimator.message_wrapper_tokens + self._estimator.count(
                 message.content
             )
-        tokens += self._estimator.json(request.tool_definitions)
+            if message.assistant_tool_calls:
+                tokens += self._estimator.json(
+                    [call.to_dict() for call in message.assistant_tool_calls]
+                )
+        serialized_tools = [
+            definition.to_dict() if hasattr(definition, "to_dict") else definition
+            for definition in request.tool_definitions
+        ]
+        tokens += self._estimator.json(serialized_tools)
         return max(1, tokens + self._estimator.margin(tokens))
 
     async def _reserve(self, context: TrialCallContext, request: ModelRequest) -> str:

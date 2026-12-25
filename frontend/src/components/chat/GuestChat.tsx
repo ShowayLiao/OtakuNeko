@@ -70,7 +70,7 @@ export default function GuestChat({ expired, text, onChange }: {
         </div>
       </div>
       <LoginModal isOpen={open} onClose={() => setOpen(false)}
-        onLoginSuccess={() => void useAuthStore.getState().refreshAfterSignIn()} />
+        onLoginSuccess={(signedInUser) => void useAuthStore.getState().refreshAfterSignIn(signedInUser)} />
     </div>
   );
 }

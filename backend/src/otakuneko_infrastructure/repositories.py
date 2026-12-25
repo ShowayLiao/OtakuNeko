@@ -890,6 +890,16 @@ class BusinessRepositories:
             "top_tags": [(str(row["name"]), int(row["count"])) for row in tag_rows],
         }
 
+    def library_media_type_counts(self, tenant_id: str, owner_id: str) -> dict[str, int]:
+        """Owner-scoped Library counts by media type using one aggregate query."""
+        rows = self.execute(
+            "SELECT m.media_type AS media_type,COUNT(*) AS count FROM library_items li "
+            "JOIN media_items m ON m.media_id=li.media_id "
+            "WHERE li.tenant_id=? AND li.owner_id=? GROUP BY m.media_type ORDER BY m.media_type",
+            (tenant_id, self._id(owner_id)),
+        ).fetchall()
+        return {str(row["media_type"]): int(row["count"]) for row in rows}
+
     def list_visible_media(
         self,
         tenant_id: str,
