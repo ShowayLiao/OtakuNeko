@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { theme } from "antd";
@@ -90,7 +90,7 @@ function MobileNavItem({
   const { token } = theme.useToken();
   const Icon = section.icon;
   const baseClass =
-    "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs";
+    "inline-flex min-h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px]";
 
   if (section.availability === "unavailable" || !section.href) {
     return (
@@ -125,6 +125,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { token } = theme.useToken();
   const activeSection = activeSettingsSection(pathname);
+  const mobileNavRef = useRef<HTMLElement | null>(null);
 
   const status = useFeatureStore((state) => state.status);
   const snapshot = useFeatureStore((state) => state.snapshot);
@@ -162,6 +163,17 @@ export function SettingsShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (shouldLeave) router.replace(SETTINGS_ROOT);
   }, [shouldLeave, router]);
+
+  // Keep the active mobile destination visible in the single-row rail without
+  // touching window scroll or desktop navigation.
+  useEffect(() => {
+    const active = mobileNavRef.current?.querySelector<HTMLElement>(
+      '[aria-current="page"]',
+    );
+    if (active && typeof active.scrollIntoView === "function") {
+      active.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+  }, [activeSection, pathname]);
 
   let content = blocked ? null : children;
   if (isOptionalRoute) {
@@ -209,12 +221,12 @@ export function SettingsShell({ children }: { children: ReactNode }) {
               size={20}
               aria-hidden="true"
               className="hidden shrink-0 md:block"
-              style={{ color: token.colorPrimary }}
+              style={{ color: token.colorPrimaryText }}
             />
             {/* 页面自身的标题由各设置页面渲染；工具栏标题不是标题层级。 */}
             <span
               className="truncate text-lg font-bold font-sans tracking-tight md:text-xl"
-              style={{ color: token.colorPrimary }}
+              style={{ color: token.colorPrimaryText }}
             >
               自定义设置
             </span>
@@ -268,30 +280,30 @@ export function SettingsShell({ children }: { children: ReactNode }) {
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <nav
+            ref={mobileNavRef}
             aria-label="设置导航"
-            className="flex shrink-0 flex-col gap-1.5 overflow-x-auto border-b px-2 py-2 md:hidden"
+            data-testid="settings-mobile-nav"
+            className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5 md:hidden"
             style={{
               borderColor: "var(--border-subtle)",
               background: "var(--surface-sidebar)",
+              scrollbarWidth: "none",
+              maskImage:
+                "linear-gradient(to right, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)",
             }}
           >
-            {navigationGroups.map((group) => (
-              <div key={group.id} className="flex flex-wrap items-center gap-1">
-                <span
-                  className="shrink-0 px-1 text-[11px]"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  {group.label}
-                </span>
-                {group.sections.map((section) => (
-                  <MobileNavItem
-                    key={section.id}
-                    section={section}
-                    active={section.id === activeSection}
-                  />
-                ))}
-              </div>
-            ))}
+            {/* Compact mobile rail: one scrollable row of reachable destinations.
+                Unimplemented placeholders stay on the spacious desktop sidebar. */}
+            {navigationGroups
+              .flatMap((group) => group.sections)
+              .filter((section) => section.availability === "available" && section.href)
+              .map((section) => (
+                <MobileNavItem
+                  key={section.id}
+                  section={section}
+                  active={section.id === activeSection}
+                />
+              ))}
           </nav>
 
           <main

@@ -1,4 +1,5 @@
 "use client";
+import { useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { MessageSquare, Grid, CalendarDays, Settings } from 'lucide-react';
 import { ActionIcon, Flexbox, SideNav } from '@lobehub/ui';
@@ -11,7 +12,7 @@ const activeNavStyle = (active: boolean) =>
         background: 'var(--ds-accent-bg)',
         border: '1px solid var(--ds-accent-border)',
         borderRadius: 'var(--ds-radius-lg)',
-        color: 'var(--ds-accent)',
+        color: 'var(--ds-accent-text)',
       }
     : {
         border: '1px solid transparent',
@@ -28,6 +29,12 @@ export const DesktopSidebar = () => {
     pathname?.startsWith('/console') || pathname?.startsWith('/settings'),
   );
 
+  const prefetchedRoutes = useRef(new Set<string>());
+  const prefetchRoute = (key: string) => {
+    if (key === activeKey || prefetchedRoutes.current.has(key)) return;
+    prefetchedRoutes.current.add(key);
+    router.prefetch(key);
+  };
   const handleSelect = (key: string) => {
     router.push(key);
   };
@@ -45,6 +52,8 @@ export const DesktopSidebar = () => {
             active={activeKey === '/'}
             icon={MessageSquare}
             onClick={() => handleSelect('/')}
+            onMouseEnter={() => prefetchRoute('/')}
+            onFocus={() => prefetchRoute('/')}
             size="large"
             style={activeNavStyle(activeKey === '/')}
             aria-label="对话"
@@ -55,6 +64,8 @@ export const DesktopSidebar = () => {
             icon={Grid}
             data-guide="library"
             onClick={() => handleSelect('/collections')}
+            onMouseEnter={() => prefetchRoute('/collections')}
+            onFocus={() => prefetchRoute('/collections')}
             size="large"
             style={activeNavStyle(activeKey === '/collections')}
             aria-label="收藏"
@@ -65,6 +76,8 @@ export const DesktopSidebar = () => {
             icon={CalendarDays}
             data-guide="plan"
             onClick={() => handleSelect('/Timetable')}
+            onMouseEnter={() => prefetchRoute('/Timetable')}
+            onFocus={() => prefetchRoute('/Timetable')}
             size="large"
             style={activeNavStyle(activeKey === '/Timetable')}
             aria-label="周计划"
@@ -83,6 +96,8 @@ export const DesktopSidebar = () => {
             active={isSettingsActive}
             icon={Settings}
             onClick={() => handleSelect(SETTINGS_APPEARANCE_PATH)}
+            onMouseEnter={() => prefetchRoute(SETTINGS_APPEARANCE_PATH)}
+            onFocus={() => prefetchRoute(SETTINGS_APPEARANCE_PATH)}
             size="large"
             style={activeNavStyle(isSettingsActive)}
             aria-label="自定义设置"

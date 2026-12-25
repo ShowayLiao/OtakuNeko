@@ -134,7 +134,7 @@ export function FindWorksPanel({
             <a
               href={`/console/settings/data-sources/${activeSourceState.source_id}`}
               className="font-medium hover:underline"
-              style={{ color: 'var(--ds-accent)' }}
+              style={{ color: 'var(--ds-accent-text)' }}
             >
               前往数据源开启 →
             </a>

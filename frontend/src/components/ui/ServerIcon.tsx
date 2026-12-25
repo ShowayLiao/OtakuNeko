@@ -27,7 +27,7 @@ export function ServerIcon({ server, size = 22 }: ServerIconProps) {
         alt=""
         width={size}
         height={size}
-        style={{ width: size, height: size }}
+        style={{ width: size, height: size, display: "block", flexShrink: 0, objectFit: "contain" }}
       />
     );
   }

@@ -146,9 +146,9 @@ export function OnboardingDock() {
           <div className={styles.dockHeader}>
             <span className={styles.dockTitle}>
               {allCoreResolved ? (
-                <Sparkles size={15} style={{ color: "var(--ds-accent)" }} aria-hidden="true" />
+                <Sparkles size={15} style={{ color: "var(--ds-accent-text)" }} aria-hidden="true" />
               ) : (
-                <Compass size={15} style={{ color: "var(--ds-accent)" }} aria-hidden="true" />
+                <Compass size={15} style={{ color: "var(--ds-accent-text)" }} aria-hidden="true" />
               )}
               {allCoreResolved
                 ? completedCount === 3
@@ -269,7 +269,7 @@ export function OnboardingDock() {
                         actionLabel={completion.tmdbConfigured ? "管理" : "去配置"}
                         onAction={() => {
                           setDockExpanded(false);
-                          router.push("/console/integrations");
+                          router.push("/console/integrations/mcp/server/otakuneko-tmdb");
                         }}
                       />
                       <div className="px-2 pb-1">

@@ -7,7 +7,7 @@ import { NekoMascot, NekoWordmark } from '@/components/brand';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { authService } from '@/services/v2/auth';
 import { ApiError } from '@/services/v2/http';
-import type { AuthBootstrap } from '@/services/v2/types';
+import type { AuthBootstrap, User } from '@/services/v2/types';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 
@@ -32,7 +32,8 @@ export type LoginModalInitialMode = 'login' | 'setup' | 'register';
 interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onLoginSuccess: () => void;
+  /** Cloud login/register pass the server-returned user; local auth passes none. */
+  onLoginSuccess: (signedInUser?: User) => void;
   /** Optional pre-fetched deployment bootstrap; otherwise fetched on open. */
   bootstrap?: AuthBootstrap;
   /** Optional initial mode hint when opened from the guest welcome screen. */
@@ -296,10 +297,10 @@ export default function LoginModal({
   const submitCloud = async (generation: number): Promise<void> => {
     try {
       if (mode === 'login') {
-        await authService.login({ username: username.trim(), password });
+        const result = await authService.login({ username: username.trim(), password });
         setPassword('');
-        // 会话已建立，身份由 onLoginSuccess（auth store）重新确认。
-        onLoginSuccess();
+        // The Cloud login response already carries the authoritative user.
+        onLoginSuccess(result.user);
         if (generation === requestGeneration.current) handleClose();
       } else if (mode === 'register') {
         const result = await authService.register({ username: username.trim(), password });
@@ -309,7 +310,7 @@ export default function LoginModal({
           setRecoveryOrigin('register');
           setMode('recovery_code');
         }
-        onLoginSuccess();
+        onLoginSuccess(result.user);
       } else if (mode === 'recover') {
         const result = await authService.recover({
           username: username.trim(),

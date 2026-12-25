@@ -50,6 +50,7 @@ function parseCapabilities(response: FeatureListResponse): DeploymentCapabilitie
   return {
     deployment_mode: response.deployment_mode,
     personal_tmdb: response.personal_tmdb,
+    personal_bangumi: response.personal_bangumi === true ? true : undefined,
     trial_model: response.trial_model ?? { available: false, paused: false },
     bangumi_sync: response.bangumi_sync ?? { available: false },
     personal_background_learning: response.personal_background_learning ?? {

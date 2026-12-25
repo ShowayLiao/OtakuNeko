@@ -334,6 +334,11 @@ describe("Agent browser client", () => {
         new ApiError(403, "permission_denied", "PATCH"),
       ),
     ).toContain("无权");
+    expect(
+      webRetrievalConfigErrorMessage(
+        new ApiError(403, "web_retrieval_not_authorized", "PATCH"),
+      ),
+    ).toContain("授权名单");
     expect(webRetrievalConfigErrorMessage(new Error("offline"))).toContain(
       "结果未确认",
     );

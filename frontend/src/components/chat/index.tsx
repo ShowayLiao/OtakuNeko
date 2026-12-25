@@ -978,22 +978,21 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
 
   // GENUI availability follows the currently selected model/deployment. Start
   // fail-closed and force-revalidate on mount, session switches and whenever the
-  // model or its API config changes, bypassing the process-wide capability cache
-  // so switching the server's GenUI deployment flag is observed without a reload.
+  // stable model target changes. Refreshing unrelated apiConfig/trial object
+  // identities (for example a trial balance refresh after a Run) must not force
+  // another POST /agent/models/capabilities for the same model.
+  const genuiModel = "error" in reconcileModelTarget ? null : reconcileModelTarget.target.model;
+  const genuiModelKey = genuiModel === null
+    ? null
+    : "mode" in genuiModel
+      ? "managed_trial"
+      : `${genuiModel.endpoint}\n${genuiModel.name}`;
   const [genuiAvailable, setGenuiAvailable] = useState(false);
   useEffect(() => {
     let cancelled = false;
     const sessionId = activeSessionId;
     setGenuiAvailable(false);
-    const providerConfig = selection
-      ? apiConfig[selection.provider as keyof typeof apiConfig]
-      : undefined;
-    if (
-      !selection ||
-      (selection.provider !== MANAGED_TRIAL_PROVIDER && !providerConfig)
-    ) {
-      return;
-    }
+    if (genuiModelKey === null) return;
     const modelCommand = resolveModelCommandTarget();
     if ("error" in modelCommand) return;
     void resolveGenuiSupport(modelCommand.target.model, { force: true }).then(
@@ -1005,7 +1004,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   return () => {
       cancelled = true;
     };
-  }, [activeSessionId, selection, apiConfig, trialCap, trialData]);
+  }, [activeSessionId, genuiModelKey]);
 
   const handleModelChange = useCallback(
     (modelId: string, provider: string) => {
@@ -1450,6 +1449,32 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     ): Promise<void> => {
       // Only the attempt currently displayed for its turn may decorate messages.
       if (visibleRunIds && !visibleRunIds.has(runId)) return;
+      // A succeeded terminal Run whose durable activity timeline is already in
+      // the in-memory projection cache needs no second journal read. Reapply the
+      // cached steps to the authoritative transcript that just replaced the
+      // optimistic messages. Active, failed or uncached Runs still replay.
+      const cachedRun = useRunExecutionStore.getState().runs.get(runId);
+      if (
+        cachedRun?.sessionId === sessionId &&
+        cachedRun.status === "succeeded" &&
+        cachedRun.activities.length > 0
+      ) {
+        const stillCurrent =
+          !identity.controller.signal.aborted &&
+          isCurrentIdentity(identity) &&
+          activeSessionRef.current === sessionId &&
+          (restoreGeneration === undefined ||
+            restoreGenerationRef.current === restoreGeneration);
+        if (!stillCurrent) return;
+        setMessages((current) =>
+          applyActivityTerminalStatus(
+            mergeRunActivities(current, runId, cachedRun.activities),
+            runId,
+            "succeeded",
+          ),
+        );
+        return;
+      }
       const controller = new AbortController();
       const abortForIdentityChange = () => controller.abort();
       identity.controller.signal.addEventListener(
@@ -1502,8 +1527,21 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           }
         }
         const activities = runActivitiesRef.current.get(runId) ?? [];
-        runActivitiesRef.current.delete(runId);
         const terminal = runTerminalStatus(status.status);
+        if (terminal !== null && isCurrentReplay()) {
+          // Persist the durable timeline in the existing bounded Run snapshot
+          // (owned by this identity scope) so returning to this Session can
+          // reuse it without a second watchRun. The live ref is still cleared
+          // in finally so streaming/error bookkeeping semantics stay unchanged.
+          useRunExecutionStore.getState().saveRunSnapshot({
+            runId,
+            sessionId,
+            status: toRunExecutionStatus(status.status),
+            stateVersion: status.state_version,
+            activities: [...activities],
+            durableSequence: status.last_durable_sequence ?? 0,
+          });
+        }
         setMessages((current) =>
           isCurrentReplay()
             ? applyActivityTerminalStatus(
@@ -2331,9 +2369,11 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         setMessages([]);
         runActivitiesRef.current.clear();
         setRunUsages(new Map());
-        await refreshSessions(identity);
-        if (!isCurrentIdentity(identity)) return;
-        if (activeSessionRef.current !== sessionId) return;
+        // Reconcile the sidebar in the background: a successful create already
+        // gives us the authoritative session id, so waiting for a full list
+        // refresh must not delay the first message's acceptance or typing.
+        // refreshSessions checks identity/epoch before publishing results.
+        void refreshSessions(identity).catch(() => undefined);
       }
       const resolvedOperation = operationForSession(sessionId);
       if (!resolvedOperation) {

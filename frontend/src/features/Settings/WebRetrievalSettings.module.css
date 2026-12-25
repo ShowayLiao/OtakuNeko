@@ -75,7 +75,7 @@
 .statePanel[data-tone="info"] .stateIcon {
   border-color: var(--ds-accent-border);
   background: var(--ds-accent-bg);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .stateCopy {
