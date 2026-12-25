@@ -22,7 +22,7 @@ class _ActiveRunsSessions:
     def __init__(self, views: tuple[SessionRunView, ...]) -> None:
         self._views = views
 
-    async def list_active_runs(
+    async def list_owned_active_runs(
         self, identity: Any, *, limit: int = 100
     ) -> tuple[SessionRunView, ...]:
         assert identity is not None
@@ -30,7 +30,7 @@ class _ActiveRunsSessions:
 
 
 class _RejectingSessions:
-    async def list_active_runs(
+    async def list_owned_active_runs(
         self, identity: Any, *, limit: int = 100
     ) -> tuple[SessionRunView, ...]:
         raise RunCapacityExceeded(capacity="interactive", limit=2, active=2)

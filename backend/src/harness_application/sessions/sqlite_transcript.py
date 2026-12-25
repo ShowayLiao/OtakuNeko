@@ -492,6 +492,45 @@ class SQLiteTranscript:
         return max(candidates).isoformat() if candidates else None
 
     @serialized
+    def last_activities(self, session_ids: tuple[str, ...]) -> dict[str, str | None]:
+        """Batch equivalent of last_activity_at for bounded session pages."""
+        ids = tuple(dict.fromkeys(session_ids))
+        if not ids:
+            return {}
+        output: dict[str, str | None] = {}
+        for start in range(0, len(ids), 200):
+            chunk = ids[start : start + 200]
+            placeholders = ",".join("?" for _ in chunk)
+            rows = self._connection.execute(
+                f"""SELECT session.session_id AS session_id,
+                           session.created_at AS created_at,
+                           MAX(outbox.committed_at) AS last_at
+                    FROM application_sessions AS session
+                    LEFT JOIN transcript_outbox AS outbox
+                      ON outbox.session_id = session.session_id
+                     AND outbox.event_type = 'conversation.message_committed'
+                    WHERE session.session_id IN ({placeholders})
+                    GROUP BY session.session_id, session.created_at""",
+                chunk,
+            ).fetchall()
+            for row in rows:
+                candidates: list[datetime] = []
+                for raw in (row["created_at"], row["last_at"]):
+                    if raw is None:
+                        continue
+                    try:
+                        parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+                    except ValueError:
+                        continue
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=UTC)
+                    candidates.append(parsed.astimezone(UTC))
+                output[str(row["session_id"])] = max(candidates).isoformat() if candidates else None
+        for session_id in ids:
+            output.setdefault(session_id, None)
+        return output
+
+    @serialized
     def session_ids(self) -> tuple[str, ...]:
         rows = self._connection.execute(
             "SELECT session_id FROM application_sessions ORDER BY session_id"
@@ -1110,6 +1149,103 @@ class SQLiteTranscript:
         return tuple(entries)
 
     @serialized
+    def snapshot_page(
+        self, session_id: str, *, offset: int = 0, limit: int = 20
+    ) -> tuple[tuple[TranscriptEntry, ...], bool]:
+        """Bounded user/assistant transcript page pushed down to SQLite."""
+        if offset < 0 or limit < 1:
+            raise ValueError("offset must be non-negative and limit must be positive")
+        if self.owner(session_id) is None:
+            raise KeyError(f"unknown session {session_id!r}")
+        invalidated = self._invalidated_sources(session_id)
+        if not invalidated:
+            rows = self._connection.execute(
+                f"""SELECT {_ENTRY_COLUMNS}
+                    FROM transcript_entries
+                    WHERE session_id = ? AND role IN ('user', 'assistant')
+                    ORDER BY position ASC
+                    LIMIT ? OFFSET ?""",
+                (session_id, limit + 1, offset),
+            ).fetchall()
+            page = tuple(_transcript_entry_from_row(row) for row in rows[:limit])
+            return page, len(rows) > limit
+        # Invalidated entries are rare; scan in bounded SQL chunks so we keep
+        # exact offset semantics without loading an entire large transcript.
+        chunk_size = max(limit + 1, 64)
+        sql_offset = 0
+        skipped = 0
+        collected: list[TranscriptEntry] = []
+        while len(collected) < limit + 1:
+            rows = self._connection.execute(
+                f"""SELECT {_ENTRY_COLUMNS}
+                    FROM transcript_entries
+                    WHERE session_id = ? AND role IN ('user', 'assistant')
+                    ORDER BY position ASC
+                    LIMIT ? OFFSET ?""",
+                (session_id, chunk_size, sql_offset),
+            ).fetchall()
+            if not rows:
+                break
+            sql_offset += len(rows)
+            for row in rows:
+                entry = _transcript_entry_from_row(row)
+                if (entry.entry_id, _transcript_source_version(entry)) in invalidated:
+                    continue
+                if skipped < offset:
+                    skipped += 1
+                    continue
+                collected.append(entry)
+                if len(collected) >= limit + 1:
+                    break
+            if len(rows) < chunk_size:
+                break
+        return tuple(collected[:limit]), len(collected) > limit
+
+    @serialized
+    def user_run_ids(self, session_id: str, run_ids: tuple[str, ...]) -> frozenset[str]:
+        """Return the subset of run_ids that have a valid user entry in this session."""
+        if self.owner(session_id) is None:
+            raise KeyError(f"unknown session {session_id!r}")
+        ids = tuple(dict.fromkeys(run_ids))
+        if not ids:
+            return frozenset()
+        invalidated = self._invalidated_sources(session_id)
+        found: set[str] = set()
+        for start in range(0, len(ids), 200):
+            chunk = ids[start : start + 200]
+            placeholders = ",".join("?" for _ in chunk)
+            if not invalidated:
+                rows = self._connection.execute(
+                    f"""SELECT DISTINCT run_id FROM transcript_entries
+                        WHERE session_id = ? AND role = 'user' AND run_id IN ({placeholders})""",
+                    (session_id, *chunk),
+                ).fetchall()
+                found.update(str(row["run_id"]) for row in rows)
+            else:
+                rows = self._connection.execute(
+                    f"""SELECT {_ENTRY_COLUMNS} FROM transcript_entries
+                        WHERE session_id = ? AND role = 'user' AND run_id IN ({placeholders})""",
+                    (session_id, *chunk),
+                ).fetchall()
+                for row in rows:
+                    entry = _transcript_entry_from_row(row)
+                    if (entry.entry_id, _transcript_source_version(entry)) not in invalidated:
+                        found.add(entry.run_id)
+        return frozenset(found)
+
+    @serialized
+    def assistant_run_ids(self, session_id: str) -> frozenset[str]:
+        """Return run_ids that already have their canonical assistant entry."""
+        if self.owner(session_id) is None:
+            raise KeyError(f"unknown session {session_id!r}")
+        rows = self._connection.execute(
+            """SELECT run_id FROM transcript_entries
+               WHERE session_id = ? AND entry_id = run_id || ':assistant'""",
+            (session_id,),
+        ).fetchall()
+        return frozenset(str(row["run_id"]) for row in rows)
+
+    @serialized
     def entries_for_run(self, session_id: str, run_id: str) -> tuple[TranscriptEntry, ...]:
         if self.owner(session_id) is None:
             raise KeyError(f"unknown session {session_id!r}")
@@ -1164,6 +1300,76 @@ class SQLiteTranscript:
     @serialized
     def read_state(self, session_id: str, *, tenant_id: str, principal_id: str) -> SessionReadState:
         return self._read_state_row(session_id, tenant_id=tenant_id, principal_id=principal_id)
+
+    @serialized
+    def read_states(
+        self, session_ids: tuple[str, ...], *, tenant_id: str, principal_id: str
+    ) -> dict[str, SessionReadState]:
+        """Bounded batch projection: four queries per page instead of four per session."""
+        ids = tuple(dict.fromkeys(session_ids))
+        if not ids:
+            return {}
+        placeholders = ",".join("?" for _ in ids)
+        connection = self._connection
+        owned_rows = connection.execute(
+            f"SELECT session_id FROM application_sessions WHERE principal_id=? "
+            f"AND tenant_id=? AND session_id IN ({placeholders})",
+            (principal_id, tenant_id, *ids),
+        ).fetchall()
+        owned = {str(row["session_id"]) for row in owned_rows}
+        missing = next((session_id for session_id in ids if session_id not in owned), None)
+        if missing is not None:
+            raise KeyError(f"unknown session {missing!r}")
+        read_rows = connection.execute(
+            f"SELECT session_id, read_position, updated_at FROM session_read_state "
+            f"WHERE tenant_id=? AND principal_id=? AND session_id IN ({placeholders})",
+            (tenant_id, principal_id, *ids),
+        ).fetchall()
+        reads = {
+            str(row["session_id"]): (
+                int(row["read_position"]),
+                None if row["updated_at"] is None else str(row["updated_at"]),
+            )
+            for row in read_rows
+        }
+        entry_rows = connection.execute(
+            f"SELECT e.session_id AS session_id, COALESCE(MAX(e.position), 0) AS max_position, "
+            f"COALESCE(SUM(CASE WHEN e.role='assistant' AND e.position > "
+            f"COALESCE(r.read_position, 0) THEN 1 ELSE 0 END), 0) AS unread_count "
+            f"FROM transcript_entries e LEFT JOIN session_read_state r "
+            f"ON r.session_id=e.session_id AND r.tenant_id=? AND r.principal_id=? "
+            f"WHERE e.session_id IN ({placeholders}) GROUP BY e.session_id",
+            (tenant_id, principal_id, *ids),
+        ).fetchall()
+        entry_stats = {
+            str(row["session_id"]): (int(row["max_position"]), int(row["unread_count"]))
+            for row in entry_rows
+        }
+        newest_rows = connection.execute(
+            f"SELECT session_id, run_id FROM ("
+            f"SELECT e.session_id AS session_id, e.run_id AS run_id, "
+            f"ROW_NUMBER() OVER (PARTITION BY e.session_id ORDER BY e.position DESC) AS rn "
+            f"FROM transcript_entries e LEFT JOIN session_read_state r "
+            f"ON r.session_id=e.session_id AND r.tenant_id=? AND r.principal_id=? "
+            f"WHERE e.session_id IN ({placeholders}) AND e.role='assistant' "
+            f"AND e.position > COALESCE(r.read_position, 0)"
+            f") ranked WHERE rn=1",
+            (tenant_id, principal_id, *ids),
+        ).fetchall()
+        newest = {str(row["session_id"]): str(row["run_id"]) for row in newest_rows}
+        output: dict[str, SessionReadState] = {}
+        for session_id in ids:
+            read_position, updated_at = reads.get(session_id, (0, None))
+            max_position, unread_count = entry_stats.get(session_id, (0, 0))
+            output[session_id] = SessionReadState(
+                session_id=session_id,
+                read_position=read_position,
+                max_position=max_position,
+                unread_count=unread_count,
+                unread_run_id=newest.get(session_id),
+                updated_at=updated_at,
+            )
+        return output
 
     @serialized
     def mark_read(

@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import time
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
@@ -103,6 +104,8 @@ from otakuneko_backend.trial_model import (
 from otakuneko_services.contracts import ServiceError
 
 IdentityResolver = Callable[[Request], AuthenticatedIdentity]
+IdentityRevalidator = Callable[[], Awaitable[AuthenticatedIdentity]]
+IdentityRevalidatorFactory = Callable[[Request], IdentityRevalidator]
 PayloadReader = Callable[[Request], Awaitable[dict[str, Any]]]
 SessionProvider = Callable[[], SessionService | None]
 ModelProbeCallable = Callable[[ModelTarget, str], Awaitable[None]]
@@ -184,6 +187,60 @@ def _cursor(payload: Mapping[str, Any], key: bytes) -> str:
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     signature = hmac.new(key, raw, hashlib.sha256).digest()
     return base64.urlsafe_b64encode(raw + signature).decode("ascii").rstrip("=")
+
+
+_WEB_SOURCE_TOKEN_RE = re.compile(r"web-[0-9a-f]{16}")
+
+
+def _transcript_cursor_offset(token: str | None, *, kind: str, owner: str, key: bytes) -> int:
+    if token is None:
+        return 0
+    try:
+        raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+        payload, signature = raw[:-32], raw[-32:]
+        if not hmac.compare_digest(hmac.new(key, payload, hashlib.sha256).digest(), signature):
+            raise ValueError
+        value = json.loads(payload)
+        index = value["index"]
+        if (
+            value["kind"] != kind
+            or value["owner"] != owner
+            or type(index) is not int
+            or index <= 0
+            or type(value["expires"]) is not int
+            or value["expires"] < time.time()
+        ):
+            raise ValueError
+        return index
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        raise HTTPException(400, detail="invalid_cursor") from None
+
+
+def _decode_session_cursor(
+    cursor: str | None, *, owner: str, key: bytes
+) -> tuple[str | None, str] | None:
+    if cursor is None:
+        return None
+    try:
+        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
+        payload, signature = raw[:-32], raw[-32:]
+        if not hmac.compare_digest(hmac.new(key, payload, hashlib.sha256).digest(), signature):
+            raise ValueError
+        value = json.loads(payload)
+        created_at = value["created_at"]
+        session_id = value["session_id"]
+        if (
+            value["kind"] != "sessions"
+            or value["owner"] != owner
+            or (created_at is not None and not isinstance(created_at, str))
+            or not isinstance(session_id, str)
+            or type(value["expires"]) is not int
+            or value["expires"] < time.time()
+        ):
+            raise ValueError
+        return created_at, session_id
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        raise HTTPException(400, detail="invalid_cursor") from None
 
 
 def _cursor_index(token: str | None, *, kind: str, owner: str, count: int, key: bytes) -> int:
@@ -522,14 +579,27 @@ async def _event_stream(
     session_id: str,
     run_id: str,
     after: int,
+    initial_actor: AuthenticatedIdentity | None = None,
+    revalidate_identity: IdentityRevalidator | None = None,
 ) -> AsyncIterator[str]:
     last_sequence = after
     sent_progress_ids: OrderedDict[str, None] = OrderedDict()
+    current_actor = initial_actor
+    first_cycle = True
     while True:
         if await request.is_disconnected():
             return
         try:
-            current_actor = identity_resolver(request)
+            # The route already resolved and authorized the opener once. Later
+            # cycles only revalidate the session/delegation, on a worker thread
+            # so synchronous database access never blocks the event loop.
+            if current_actor is None or not first_cycle:
+                current_actor = (
+                    await revalidate_identity()
+                    if revalidate_identity is not None
+                    else await asyncio.to_thread(identity_resolver, request)
+                )
+            first_cycle = False
             while True:
                 events = await service.list_events(
                     current_actor,
@@ -588,6 +658,7 @@ async def _event_stream(
 
 _APPLICATION_EVENT_PAGE_SIZE = 200
 _APPLICATION_EVENT_HEARTBEAT_SECONDS = 15.0
+_APPLICATION_EVENT_IDLE_INTERVAL_SECONDS = 1.0
 
 
 def _application_event_limit(query_params: Mapping[str, str]) -> int:
@@ -609,21 +680,33 @@ async def _application_event_stream(
     identity_resolver: IdentityResolver,
     after: int,
     session_id: str | None,
+    initial_actor: AuthenticatedIdentity | None = None,
+    revalidate_identity: IdentityRevalidator | None = None,
 ) -> AsyncIterator[str]:
     """Owner-scoped global event stream.
 
     The outbox lives in the Journal database, so a committed Run transition and
-    its event share one transaction. The stream re-reads identity every cycle and
-    only ever pages forward from the caller's cursor.
+    its event share one transaction. After the route's initial full identity and
+    authorization check, idle cycles only revalidate the session/delegation (on a
+    worker thread) and never recompute MCP tool capabilities or read user_settings.
+    The stream only ever pages forward from the caller's cursor.
     """
 
     cursor = after
     last_heartbeat = time.monotonic()
+    actor = initial_actor
+    first_cycle = True
     while True:
         if await request.is_disconnected():
             return
         try:
-            actor = identity_resolver(request)
+            if actor is None or not first_cycle:
+                actor = (
+                    await revalidate_identity()
+                    if revalidate_identity is not None
+                    else await asyncio.to_thread(identity_resolver, request)
+                )
+            first_cycle = False
             head, earliest = await service.application_event_position(actor)
             if cursor < earliest - 1:
                 # The cursor predates retained history; the caller must reload a
@@ -675,7 +758,9 @@ async def _application_event_stream(
         if now - last_heartbeat >= _APPLICATION_EVENT_HEARTBEAT_SECONDS:
             last_heartbeat = now
             yield ": keep-alive\n\n"
-        await asyncio.sleep(0.25)
+        # Idle global streams poll once per second. Both identity/settings
+        # transactions and tool-capability computation leave this hot loop.
+        await asyncio.sleep(_APPLICATION_EVENT_IDLE_INTERVAL_SECONDS)
 
 
 async def _with_subscription(
@@ -699,6 +784,7 @@ def create_agent_routes(
     model_probe: ModelProbeCallable | None = None,
     model_tool_probe: ModelToolProbeCallable | None = None,
     background_model_authorizations: BackgroundModelAuthorizations | None = None,
+    identity_revalidator: IdentityRevalidatorFactory | None = None,
     attachment_references_enabled: bool = False,
     debug_capture_enabled: bool = False,
     genui_enabled: bool = False,
@@ -957,8 +1043,43 @@ def create_agent_routes(
         try:
             actor = identity(request)
             service = require_sessions()
-            rows = [_session_row(item) for item in await service.list_session_summaries(actor)]
+            try:
+                limit = int(request.query_params.get("limit", "20"))
+            except ValueError:
+                raise HTTPException(400, detail="invalid_request") from None
+            if not 1 <= limit <= 50 or set(request.query_params) - {"limit", "cursor"}:
+                raise HTTPException(400, detail="invalid_request")
             owner = f"{actor.tenant_id}:{actor.owner_ref}"
+            after = _decode_session_cursor(
+                request.query_params.get("cursor"), owner=owner, key=cursor_key
+            )
+            service_any: Any = service
+            if isinstance(service_any, SessionService):
+                try:
+                    summaries = await service_any.list_session_summaries(
+                        actor, limit=limit + 1, after=after
+                    )
+                except ValueError:
+                    raise HTTPException(400, detail="invalid_cursor") from None
+                rows = [_session_row(item) for item in summaries]
+                items = rows[:limit]
+                next_cursor = None
+                if len(rows) > limit and items:
+                    last = items[-1]
+                    next_cursor = _cursor(
+                        {
+                            "kind": "sessions",
+                            "owner": owner,
+                            "created_at": last["created_at"],
+                            "session_id": last["session_id"],
+                            "expires": int(time.time()) + 600,
+                        },
+                        cursor_key,
+                    )
+                return JSONResponse(
+                    {"schema_version": "1.0", "items": items, "next_cursor": next_cursor}
+                )
+            rows = [_session_row(item) for item in await service_any.list_session_summaries(actor)]
             return JSONResponse(_session_page(rows, owner=owner, request=request, key=cursor_key))
         except HTTPException as error:
             return _exception_response(error)
@@ -1011,24 +1132,75 @@ def create_agent_routes(
             actor = identity(request)
             service = require_sessions()
             session_id = str(request.path_params["session_id"])
-            entries = await service.get_transcript(actor, session_id)
-            request_ids = {
-                item.run_id: await service.get_client_request_id(actor, session_id, item.run_id)
-                for item in entries
-                if item.role.value == "user"
-            }
+            try:
+                limit = int(request.query_params.get("limit", "20"))
+            except ValueError:
+                raise HTTPException(400, detail="invalid_request") from None
+            if not 1 <= limit <= 100 or set(request.query_params) - {"limit", "cursor"}:
+                raise HTTPException(400, detail="invalid_request")
+            owner = f"{actor.tenant_id}:{actor.owner_ref}:{session_id}"
+            offset = _transcript_cursor_offset(
+                request.query_params.get("cursor"),
+                kind="transcript",
+                owner=owner,
+                key=cursor_key,
+            )
+            service_any: Any = service
+            if isinstance(service_any, SessionService):
+                entries, has_more = await service_any.get_transcript_page(
+                    actor, session_id, offset=offset, limit=limit
+                )
+                if offset > 0 and not entries:
+                    raise HTTPException(400, detail="invalid_cursor")
+            else:
+                all_entries = [
+                    item
+                    for item in await service_any.get_transcript(actor, session_id)
+                    if item.role.value in {"user", "assistant"}
+                ]
+                if offset > 0 and offset >= len(all_entries):
+                    raise HTTPException(400, detail="invalid_cursor")
+                entries = tuple(all_entries[offset : offset + limit])
+                has_more = offset + limit < len(all_entries)
+            # One authorized indexed lookup resolves only this page's user-run keys.
+            request_ids = await service.get_client_request_ids(
+                actor,
+                session_id,
+                [item.run_id for item in entries if item.role.value == "user"],
+            )
             citations_by_run: dict[str, WebCitationProjection] = {}
             if web_citation_projector is not None:
-                for item in entries:
-                    if item.role.value != "assistant" or item.run_id in citations_by_run:
-                        continue
-                    try:
-                        citations_by_run[item.run_id] = await web_citation_projector(item.run_id)
-                    except Exception:
-                        # Citations are an additive display projection; a lookup
-                        # failure degrades to "no rendered sources" and never
-                        # blocks the transcript.
-                        continue
+                assistant_run_ids = tuple(
+                    dict.fromkeys(
+                        item.run_id
+                        for item in entries
+                        if item.role.value == "assistant"
+                        and _WEB_SOURCE_TOKEN_RE.search(item.content) is not None
+                    )
+                )
+                # Citations are independent per-Run projections. Bound concurrency
+                # so a long transcript does not serialize N Journal reads, while
+                # never opening unbounded work against SQLite/PostgreSQL.
+                if assistant_run_ids:
+                    citation_slots = asyncio.Semaphore(4)
+
+                    async def project_citations(run_id: str) -> WebCitationProjection | None:
+                        async with citation_slots:
+                            try:
+                                return await web_citation_projector(run_id)
+                            except Exception:
+                                # Additive display projection: failure degrades to no
+                                # rendered sources and never blocks the transcript.
+                                return None
+
+                    projections = await asyncio.gather(
+                        *(project_citations(run_id) for run_id in assistant_run_ids)
+                    )
+                    citations_by_run = {
+                        run_id: projection
+                        for run_id, projection in zip(assistant_run_ids, projections, strict=True)
+                        if projection is not None
+                    }
             rows: list[dict[str, object]] = []
             for item in entries:
                 if item.role.value not in {"user", "assistant"}:
@@ -1061,17 +1233,25 @@ def create_agent_routes(
                     if projection.unresolved:
                         row["unresolved_citation_count"] = len(projection.unresolved)
                 rows.append(row)
-            owner = f"{actor.tenant_id}:{actor.owner_ref}:{session_id}"
+            next_index = offset + len(rows)
             return JSONResponse(
-                _page(
-                    rows,
-                    kind="transcript",
-                    owner=owner,
-                    request=request,
-                    key=cursor_key,
-                    limit_max=100,
-                    collection="entries",
-                )
+                {
+                    "schema_version": "1.0",
+                    "entries": rows,
+                    "next_cursor": (
+                        None
+                        if not has_more
+                        else _cursor(
+                            {
+                                "kind": "transcript",
+                                "owner": owner,
+                                "index": next_index,
+                                "expires": int(time.time()) + 600,
+                            },
+                            cursor_key,
+                        )
+                    ),
+                }
             )
         except HTTPException as error:
             return _exception_response(error)
@@ -1192,13 +1372,23 @@ def create_agent_routes(
             if run_guard is not None:
                 # Reconcile leases against durable active runs before rejecting.
                 try:
-                    live = await service.list_active_runs(actor, limit=100)
-                    run_guard.reconcile_user_runs(
-                        actor.principal_id, {item.run_id for item in live}
+                    # Reconcile against the authoritative unfinished set, not
+                    # the retention/delegation-filtered user projection.
+                    live = await service.list_active_run_ids_for_reconciliation(actor)
+                    run_guard.reconcile_owner_runs(
+                        tenant_id=actor.tenant_id,
+                        owner_ref=actor.owner_ref,
+                        active_run_ids=live,
                     )
                 except Exception:
                     pass
-                active_lease = run_guard.acquire(actor.principal_id)
+                # Cloud's per-user cap protects the authorized subject's
+                # resources. A delegated actor and the subject's direct
+                # requests therefore share one (tenant, subject) quota.
+                active_lease = run_guard.acquire(
+                    tenant_id=actor.tenant_id,
+                    owner_ref=actor.owner_ref,
+                )
             try:
                 if mode == "managed_trial":
                     context = await resolve_trial(request, actor)
@@ -1296,6 +1486,7 @@ def create_agent_routes(
                 limit=1,
             )
 
+            revalidate = identity_revalidator(request) if identity_revalidator is not None else None
             return StreamingResponse(
                 _with_subscription(
                     trial_disconnect_watcher.subscribe(run_id)
@@ -1308,6 +1499,8 @@ def create_agent_routes(
                         session_id=session_id,
                         run_id=run_id,
                         after=after,
+                        initial_actor=actor,
+                        revalidate_identity=revalidate,
                     ),
                 ),
                 media_type="text/event-stream",
@@ -1622,6 +1815,9 @@ def create_agent_routes(
                 await service.list_application_events(
                     actor, after_sequence=after, limit=1, session_id=session_id
                 )
+                revalidate = (
+                    identity_revalidator(request) if identity_revalidator is not None else None
+                )
                 return StreamingResponse(
                     _with_subscription(
                         trial_disconnect_watcher.subscribe_session(session_id)
@@ -1633,6 +1829,8 @@ def create_agent_routes(
                             identity_resolver=identity,
                             after=after,
                             session_id=session_id,
+                            initial_actor=actor,
+                            revalidate_identity=revalidate,
                         ),
                     ),
                     media_type="text/event-stream",

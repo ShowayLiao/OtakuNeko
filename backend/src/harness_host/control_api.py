@@ -132,7 +132,7 @@ class HostControlAPI:
             limit = _query_integer(query, "limit", default=100)
             if limit < 1 or limit > MAX_STATUS_RUNS:
                 raise _InvalidRequest("invalid limit")
-            views = await self._sessions.list_active_runs(self._identity, limit=limit)
+            views = await self._sessions.list_owned_active_runs(self._identity, limit=limit)
             return ControlResponse(
                 200,
                 {
