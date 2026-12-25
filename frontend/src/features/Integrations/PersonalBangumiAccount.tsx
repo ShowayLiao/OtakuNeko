@@ -21,8 +21,23 @@ export function PersonalBangumiAccount() {
   const available = useFeatureStore(
     (state) => state.snapshot?.capabilities?.personal_bangumi === true,
   );
+  const authStatus = useAuthStore((state) => state.status);
   const epoch = useAuthStore((state) => state.identityEpoch);
-  return available ? <Panel key={epoch} /> : null;
+  if (!available) return null;
+  if (authStatus === "idle" || authStatus === "checking") {
+    return (
+      <section
+        className="mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+        aria-label="Bangumi 账户配置"
+        data-testid="personal-bangumi-loading"
+        role="status"
+      >
+        正在读取当前账号的 Bangumi 账户状态…
+      </section>
+    );
+  }
+  if (authStatus !== "authenticated") return null;
+  return <Panel key={epoch} />;
 }
 
 function Panel() {

@@ -1164,6 +1164,52 @@ def test_start_all_ps1_parses_under_windows_powershell_when_available() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_windows_preview_project_scopes_start_update_and_stop() -> None:
+    ps1 = (REPO_ROOT / "start_all.ps1").read_text(encoding="utf-8-sig")
+    start = ps1.split("function Start-CloudPreview", 1)[1].split("function Start-Docker", 1)[0]
+    stop = ps1.split("function Stop-Services", 1)[1].split("function Show-ToolStatus", 1)[0]
+    assert "$project = Get-CloudPreviewProject" in start
+    assert "'compose', '-p', $project, '--env-file', '.env.cloud-local'" in start
+    assert "$project = Get-CloudPreviewProject" in stop
+    assert "docker compose -p $project --env-file '.env.cloud-local' -f 'compose.cloud.yml' -f 'compose.cloud-preview.yml' down" in stop
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell launcher")
+def test_windows_preview_project_is_stable_per_linked_worktree(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    for parent in ("a", "b"):
+        tree = tmp_path / parent / "same-name"
+        tree.mkdir(parents=True)
+        (tree / ".git").touch()
+    script = r"""
+        . .\start_all.ps1 help *> $null
+        $Root = $env:TEST_PREVIEW_ROOT
+        Get-CloudPreviewProject
+        $Root = Join-Path $env:TEST_PREVIEW_ROOT 'a\same-name'
+        Get-CloudPreviewProject
+        $Root = $Root.ToUpperInvariant()
+        Get-CloudPreviewProject
+        $Root = Join-Path $env:TEST_PREVIEW_ROOT 'b\same-name'
+        Get-CloudPreviewProject
+    """
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+        cwd=REPO_ROOT,
+        env={**os.environ, "TEST_PREVIEW_ROOT": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=30,
+        check=True,
+    )
+    main, first, repeated, second = result.stdout.splitlines()
+    assert main == "otakuneko-cloud-preview"
+    assert first == repeated and first != second
+    for project in (first, second):
+        assert re.fullmatch(r"otakuneko-cloud-preview-[0-9a-f]{12}", project)
+
+
 def test_interactive_invite_manager_scripts_contract_and_powershell_parse() -> None:
     bat = (REPO_ROOT / "manage_invites.bat").read_text(encoding="utf-8")
     assert r"scripts\manage_invites.ps1" in bat and "%*" in bat
