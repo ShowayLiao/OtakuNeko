@@ -10,6 +10,10 @@ const mocks = vi.hoisted(() => ({
   authRefresh: vi.fn(),
   authHandleUnauthorized: vi.fn(),
   authSubscribe: vi.fn(),
+  authState: {
+    identityMode: "server_multi_user" as "server_multi_user" | "local_single_user",
+    user: { user_id: "u1" } as { user_id: string } | null,
+  },
   featureLoad: vi.fn(),
   featureRefresh: vi.fn(),
   featureReset: vi.fn(),
@@ -17,10 +21,14 @@ const mocks = vi.hoisted(() => ({
   trialLoad: vi.fn(),
   trialRefresh: vi.fn(),
   trialReset: vi.fn(),
+  resetSettingsRequestCache: vi.fn(),
+  invalidateStats: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings" }));
-vi.mock("@/features/Sidebar", () => ({ DesktopSidebar: () => null }));
+vi.mock("@/features/Sidebar", () => ({
+  DesktopSidebar: () => <nav data-testid="desktop-sidebar" />,
+}));
 vi.mock("@/features/ChatNavigation", () => ({
   ChatNavigationProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
@@ -36,17 +44,27 @@ vi.mock("@/features/Onboarding/OnboardingChecklist", () => ({
   OnboardingChecklist: () => null,
 }));
 vi.mock("antd", () => ({ theme: { useToken: () => ({ token: {} }) } }));
-vi.mock("@/stores/useAuthStore", () => ({
-  useAuthStore: {
-    getState: () => ({
-      ensureLoaded: mocks.authEnsureLoaded,
-      refresh: mocks.authRefresh,
-      handleUnauthorized: mocks.authHandleUnauthorized,
-      identityMode: "server_multi_user",
-    }),
-    subscribe: mocks.authSubscribe,
-  },
+vi.mock("@/services/v2/settings", () => ({
+  resetSettingsRequestCache: mocks.resetSettingsRequestCache,
 }));
+vi.mock("@/services/dashboard", () => ({
+  dashboardService: { invalidateStats: mocks.invalidateStats },
+}));
+vi.mock("@/stores/useAuthStore", () => {
+  const useAuthStore = Object.assign(
+    (selector: (state: typeof mocks.authState) => unknown) => selector(mocks.authState),
+    {
+      getState: () => ({
+        ensureLoaded: mocks.authEnsureLoaded,
+        refresh: mocks.authRefresh,
+        handleUnauthorized: mocks.authHandleUnauthorized,
+        identityMode: mocks.authState.identityMode,
+      }),
+      subscribe: mocks.authSubscribe,
+    },
+  );
+  return { useAuthStore };
+});
 vi.mock("@/stores/useConnectionStore", () => ({
   useConnectionStore: {
     getState: () => ({ start: mocks.connectionStart, stop: mocks.connectionStop }),
@@ -88,8 +106,12 @@ describe("APPLayout lifecycle", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.authState.identityMode = "server_multi_user";
+    mocks.authState.user = { user_id: "u1" };
     mocks.authEnsureLoaded.mockResolvedValue(undefined);
     mocks.authRefresh.mockResolvedValue(undefined);
+    mocks.featureLoad.mockResolvedValue(undefined);
+    mocks.trialLoad.mockResolvedValue(undefined);
     connectionListener = undefined;
     mocks.connectionSubscribe.mockImplementation((listener: ConnectionListener) => {
       connectionListener = listener;
@@ -147,5 +169,36 @@ describe("APPLayout lifecycle", () => {
     });
 
     expect(mocks.authHandleUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides DesktopSidebar for unauthenticated Cloud guests and keeps it in local or signed-in states", () => {
+    mocks.authState.identityMode = "server_multi_user";
+    mocks.authState.user = null;
+    const { queryByTestId, rerender } = render(<APPLayout>content</APPLayout>);
+    expect(queryByTestId("desktop-sidebar")).toBeNull();
+
+    mocks.authState.user = { user_id: "u1" };
+    rerender(<APPLayout>content</APPLayout>);
+    expect(queryByTestId("desktop-sidebar")).toBeTruthy();
+
+    mocks.authState.identityMode = "local_single_user";
+    mocks.authState.user = null;
+    rerender(<APPLayout>content</APPLayout>);
+    expect(queryByTestId("desktop-sidebar")).toBeTruthy();
+  });
+
+  it("clears settings and dashboard caches when identityEpoch changes", () => {
+    let authListener: ((state: { identityEpoch: number }, previous: { identityEpoch: number }) => void) | undefined;
+    mocks.authSubscribe.mockImplementation((listener) => {
+      authListener = listener;
+      return () => {};
+    });
+    render(<APPLayout>content</APPLayout>);
+
+    act(() => {
+      authListener?.({ identityEpoch: 2 }, { identityEpoch: 1 });
+    });
+    expect(mocks.resetSettingsRequestCache).toHaveBeenCalledTimes(1);
+    expect(mocks.invalidateStats).toHaveBeenCalledTimes(1);
   });
 });

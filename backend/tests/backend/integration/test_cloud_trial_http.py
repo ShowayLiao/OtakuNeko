@@ -59,9 +59,16 @@ def _client(app) -> TestClient:
 def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_path: Path) -> None:
     app = create_app(config=_trial_config(tmp_path))
     with _client(app) as client:
+        legal = client.get("/api/v2/auth/legal").json()
         registered = client.post(
             "/api/v2/auth/register",
-            json={"username": "trialuser", "password": "CorrectHorse1"},
+            json={
+                "username": "trialuser",
+                "password": "CorrectHorse1",
+                "legal_accepted": True,
+                "terms_version": legal["terms_version"],
+                "privacy_version": legal["privacy_version"],
+            },
         )
         assert registered.status_code == 201, registered.text
         status = client.get("/api/v2/trial/status")
@@ -132,9 +139,16 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
 def test_account_deletion_erases_owned_data_and_keeps_redeemed_code_spent(tmp_path: Path) -> None:
     app = create_app(config=_trial_config(tmp_path))
     with _client(app) as client:
+        legal = client.get("/api/v2/auth/legal").json()
         registered = client.post(
             "/api/v2/auth/register",
-            json={"username": "deleteme", "password": "CorrectHorse1"},
+            json={
+                "username": "deleteme",
+                "password": "CorrectHorse1",
+                "legal_accepted": True,
+                "terms_version": legal["terms_version"],
+                "privacy_version": legal["privacy_version"],
+            },
         )
         assert registered.status_code == 201, registered.text
         user = registered.json()["user"]
@@ -192,7 +206,13 @@ def test_account_deletion_erases_owned_data_and_keeps_redeemed_code_spent(tmp_pa
             assert redemption is not None and redemption["user_id"] is None
         second = client.post(
             "/api/v2/auth/register",
-            json={"username": "seconduser", "password": "CorrectHorse1"},
+            json={
+                "username": "seconduser",
+                "password": "CorrectHorse1",
+                "legal_accepted": True,
+                "terms_version": legal["terms_version"],
+                "privacy_version": legal["privacy_version"],
+            },
         )
         assert second.status_code == 201, second.text
         reused = client.post("/api/v2/trial/redeem", json={"code": code})
@@ -213,9 +233,16 @@ def test_managed_trial_http_short_code_redeem_and_user_limit_error_code(tmp_path
         second_code = issued["codes"][1]["code"]
         assert first_code.startswith("NEKO-")
 
+        legal = client.get("/api/v2/auth/legal").json()
         registered = client.post(
             "/api/v2/auth/register",
-            json={"username": "shortuser", "password": "CorrectHorse1"},
+            json={
+                "username": "shortuser",
+                "password": "CorrectHorse1",
+                "legal_accepted": True,
+                "terms_version": legal["terms_version"],
+                "privacy_version": legal["privacy_version"],
+            },
         )
         assert registered.status_code == 201, registered.text
 
@@ -235,7 +262,13 @@ def test_managed_trial_http_short_code_redeem_and_user_limit_error_code(tmp_path
         # Another account cannot reuse the already redeemed short code.
         other = client.post(
             "/api/v2/auth/register",
-            json={"username": "shortuser2", "password": "CorrectHorse1"},
+            json={
+                "username": "shortuser2",
+                "password": "CorrectHorse1",
+                "legal_accepted": True,
+                "terms_version": legal["terms_version"],
+                "privacy_version": legal["privacy_version"],
+            },
         )
         assert other.status_code == 201, other.text
         reused = client.post("/api/v2/trial/redeem", json={"code": first_code})

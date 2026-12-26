@@ -10,6 +10,8 @@ import { ChatNavigationProvider } from "@/features/ChatNavigation";
 import { GlobalEventsProvider } from "@/features/GlobalEvents";
 import { MobileNavigationProvider } from "@/features/MobileNavigation";
 import { UNAUTHORIZED_EVENT } from "@/services/v2/http";
+import { resetSettingsRequestCache } from "@/services/v2/settings";
+import { dashboardService } from "@/services/dashboard";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useConnectionStore } from "@/stores/useConnectionStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
@@ -47,6 +49,9 @@ export const APPLayout = ({
   padding = "md",
 }: APPLayoutProps) => {
   const pathname = usePathname();
+  const identityMode = useAuthStore((state) => state.identityMode);
+  const user = useAuthStore((state) => state.user);
+  const hideCloudGuestNav = identityMode === "server_multi_user" && !user;
   const visualViewport = useSyncExternalStore(
     subscribeVisualViewport,
     getVisualViewport,
@@ -124,6 +129,8 @@ export const APPLayout = ({
 
     const unsubscribeAuth = useAuthStore.subscribe((state, previous) => {
       if (state.identityEpoch === previous.identityEpoch) return;
+      resetSettingsRequestCache();
+      dashboardService.invalidateStats();
       useFeatureStore.getState().reset();
       useTrialStore.getState().reset();
       void useFeatureStore
@@ -197,9 +204,11 @@ export const APPLayout = ({
             color: token.colorTextBase,
           }}
         >
-          <div className="hidden h-full shrink-0 md:block">
-            <DesktopSidebar />
-          </div>
+          {!hideCloudGuestNav && (
+            <div className="hidden h-full shrink-0 md:block">
+              <DesktopSidebar />
+            </div>
+          )}
 
           <div
             style={{

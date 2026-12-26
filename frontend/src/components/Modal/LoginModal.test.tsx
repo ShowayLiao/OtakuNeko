@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   bootstrap: vi.fn(),
+  legal: vi.fn(),
   setup: vi.fn(),
   loginLocal: vi.fn(),
   register: vi.fn(),
@@ -29,6 +30,8 @@ vi.mock('antd', async () => {
   const React = await import('react');
   const token = {
     colorBgContainer: '#ffffff',
+    colorPrimary: '#1677ff',
+    colorPrimaryBg: '#e6f4ff',
     colorText: '#111111',
     colorTextSecondary: '#666666',
     colorFillTertiary: '#f5f5f5',
@@ -38,15 +41,27 @@ vi.mock('antd', async () => {
     colorErrorText: '#990000',
   };
   return {
+    Button: ({
+      children,
+      onClick,
+      disabled,
+      'aria-label': ariaLabel,
+    }: {
+      children?: ReactNode;
+      onClick?: () => void;
+      disabled?: boolean;
+      'aria-label'?: string;
+    }) => React.createElement('button', { type: 'button', onClick, disabled, 'aria-label': ariaLabel }, children),
     ConfigProvider: ({ children }: { children?: ReactNode }) =>
       React.createElement(React.Fragment, null, children),
-    Modal: ({ open, title, children }: { open?: boolean; title?: ReactNode; children?: ReactNode }) =>
+    Modal: ({ open, title, children, footer }: { open?: boolean; title?: ReactNode; children?: ReactNode; footer?: ReactNode }) =>
       open
         ? React.createElement(
             'div',
             { role: 'dialog', 'aria-modal': 'true' },
             React.createElement('span', { style: { display: 'none' } }, title),
             children,
+            footer,
           )
         : null,
     theme: { useToken: () => ({ token }) },
@@ -95,6 +110,20 @@ const cloudBootstrap: AuthBootstrap = {
   auth_methods: ['password'],
   password_policy: { min_length: 8, max_bytes: 128 },
   recovery_code_supported: true,
+  legal: {
+    required: true,
+    terms_version: '2026-12-25.v1',
+    privacy_version: '2026-12-25.v1',
+  },
+};
+const cloudLegal = {
+  mode: 'server_multi_user' as const,
+  required: true,
+  terms_version: '2026-12-25.v1',
+  privacy_version: '2026-12-25.v1',
+  operator_name: 'NekoMeow 测试维护者',
+  contact_email: 'contact@example.test',
+  conversation_retention: { status: 'disabled' as const, days: 0 },
 };
 const cloudUser = { user_id: 'user-cloud-1', tenant_id: 'tenant-cloud-1', display_name: 'Alice', status: 'active' };
 
@@ -119,6 +148,7 @@ function renderModal(props: Partial<ComponentProps<typeof LoginModal>> = {}) {
 describe('LoginModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.legal.mockResolvedValue(cloudLegal);
     setIdentityMode(null);
     useAuthStore.setState({
       status: 'idle',
@@ -139,6 +169,8 @@ describe('LoginModal', () => {
 
     await screen.findByRole('heading', { name: '欢迎回来' });
     expect(mocks.bootstrap).toHaveBeenCalledTimes(1);
+    expect(mocks.legal).not.toHaveBeenCalled();
+    expect(screen.queryByRole('checkbox', { name: /用户协议/ })).toBeNull();
     expect(screen.queryByLabelText('用户名')).toBeNull();
     expect(screen.queryByRole('button', { name: /注册/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '首次使用？初始化本地账户' }));
@@ -184,10 +216,21 @@ describe('LoginModal', () => {
     fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'alice_01' } });
     fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Login-Password-123' } });
     fireEvent.click(screen.getByRole('button', { name: '登录' }));
+    await screen.findByText('请先阅读并勾选同意《用户协议》和《隐私政策》后再继续。');
+    expect(mocks.login).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }));
+    fireEvent.click(screen.getByRole('button', { name: '登录' }));
 
     await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledTimes(1));
     expect(onLoginSuccess).toHaveBeenCalledWith(cloudUser);
-    expect(mocks.login).toHaveBeenCalledWith({ username: 'alice_01', password: 'Login-Password-123' });
+    expect(mocks.login).toHaveBeenCalledWith({
+      username: 'alice_01',
+      password: 'Login-Password-123',
+      legal_accepted: true,
+      terms_version: '2026-12-25.v1',
+      privacy_version: '2026-12-25.v1',
+    });
     expect(mocks.loginLocal).not.toHaveBeenCalled();
     expect(mocks.setup).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -201,6 +244,7 @@ describe('LoginModal', () => {
 
     fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'alice_01' } });
     fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Never-Echo-This-Password' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }));
     fireEvent.click(screen.getByRole('button', { name: '登录' }));
 
     await screen.findByText('用户名或密码不正确，请重试。');
@@ -223,12 +267,19 @@ describe('LoginModal', () => {
 
       fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'new_user' } });
       fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Register-Password-123' } });
+      fireEvent.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }));
       fireEvent.click(screen.getByRole('button', { name: '注册并登录' }));
 
       await screen.findByText(recoveryCode);
-      expect(mocks.register).toHaveBeenCalledWith({ username: 'new_user', password: 'Register-Password-123' });
-      expect(onLoginSuccess).toHaveBeenCalledTimes(1);
-      expect(onLoginSuccess).toHaveBeenCalledWith(cloudUser);
+      expect(mocks.register).toHaveBeenCalledWith({
+        username: 'new_user',
+        password: 'Register-Password-123',
+        legal_accepted: true,
+        terms_version: '2026-12-25.v1',
+        privacy_version: '2026-12-25.v1',
+      });
+      // Deferred until acknowledgement so GuestChat will not unmount the modal before the user saves the code.
+      expect(onLoginSuccess).not.toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByText(/恢复码仅显示一次/)).toBeTruthy();
       expect(storageContains(window.localStorage, recoveryCode)).toBe(false);
@@ -240,6 +291,9 @@ describe('LoginModal', () => {
 
       fireEvent.click(screen.getByRole('button', { name: '我已保存，进入 NekoMeow' }));
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(onLoginSuccess).toHaveBeenCalledTimes(1);
+      expect(onLoginSuccess).toHaveBeenCalledWith(cloudUser);
+      expect(mocks.login).not.toHaveBeenCalled();
       expect(screen.queryByText(recoveryCode)).toBeNull();
     } finally {
       consoleLog.mockRestore();
@@ -298,6 +352,7 @@ describe('LoginModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '还没有账户？注册' }));
     fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'candidate_user' } });
     fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Candidate-Password-999' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }));
     fireEvent.click(screen.getByRole('button', { name: '注册并登录' }));
 
     await screen.findByText(message);
@@ -316,5 +371,99 @@ describe('LoginModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '重试' }));
     await screen.findByRole('heading', { name: '欢迎回来' });
     expect(mocks.bootstrap).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens legal documents modal without clearing inputs or persisting password, and shows server retention status', async () => {
+    mocks.bootstrap.mockResolvedValue(cloudBootstrap);
+    renderModal();
+    await screen.findByRole('heading', { name: '欢迎回来' });
+    await waitFor(() => expect(mocks.legal).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'keep_user' } });
+    fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Keep-In-Memory-Only-1' } });
+    fireEvent.click(screen.getByRole('button', { name: '《用户协议》' }));
+
+    await screen.findByRole('tabpanel', { name: '用户协议正文' });
+    expect(screen.getAllByText(/个人非营利项目/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/NekoMeow 测试维护者/)).toBeTruthy();
+    expect(screen.getByText(/contact@example.test/)).toBeTruthy();
+    expect(screen.getByText(/未启用/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: '隐私政策' }));
+    await screen.findByRole('tabpanel', { name: '隐私政策正文' });
+    expect(screen.getByText(/sessionStorage/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '返回表单' }));
+    expect((screen.getByLabelText('用户名') as HTMLInputElement).value).toBe('keep_user');
+    expect((screen.getByLabelText('密码') as HTMLInputElement).value).toBe('Keep-In-Memory-Only-1');
+    expect(storageContains(window.localStorage, 'Keep-In-Memory-Only-1')).toBe(false);
+    expect(storageContains(window.sessionStorage, 'Keep-In-Memory-Only-1')).toBe(false);
+  });
+
+  it('resets consent checkbox and refetches legal info on legal_version_outdated', async () => {
+    mocks.bootstrap.mockResolvedValue(cloudBootstrap);
+    mocks.legal
+      .mockResolvedValueOnce(cloudLegal)
+      .mockResolvedValueOnce({
+        ...cloudLegal,
+        terms_version: '2026-12-26.v2',
+        privacy_version: '2026-12-26.v2',
+        conversation_retention: { status: 'enabled', days: 14 },
+      });
+    mocks.login.mockRejectedValueOnce(new ApiError(409, 'legal_version_outdated', 'POST /api/v2/auth/login'));
+
+    renderModal();
+    await screen.findByRole('heading', { name: '欢迎回来' });
+    fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'alice_01' } });
+    fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Valid-Password-123' } });
+    const checkbox = screen.getByRole('checkbox', { name: /我已阅读并同意/ }) as HTMLInputElement;
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole('button', { name: '登录' }));
+
+    await screen.findByText('协议版本已更新，请重新阅读并勾选最新《用户协议》和《隐私政策》。');
+    await waitFor(() => expect(mocks.legal).toHaveBeenCalledTimes(2));
+    expect(checkbox.checked).toBe(false);
+    expect((screen.getByLabelText('用户名') as HTMLInputElement).value).toBe('alice_01');
+    expect((screen.getByLabelText('密码') as HTMLInputElement).value).toBe('Valid-Password-123');
+  });
+
+  it('checks current session instead of resending register on timeout or lost response', async () => {
+    mocks.bootstrap.mockResolvedValue(cloudBootstrap);
+    mocks.register.mockRejectedValueOnce(new TypeError('Network timeout'));
+    mocks.me.mockResolvedValueOnce(cloudUser);
+    const { onLoginSuccess, onClose } = renderModal();
+    await screen.findByRole('heading', { name: '欢迎回来' });
+    fireEvent.click(screen.getByRole('button', { name: '还没有账户？注册' }));
+    fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'new_user' } });
+    fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Timeout-Password-123' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }));
+    fireEvent.click(screen.getByRole('button', { name: '注册并登录' }));
+
+    await screen.findByRole('heading', { name: '注册会话已建立' });
+    expect(mocks.register).toHaveBeenCalledTimes(1);
+    expect(mocks.me).toHaveBeenCalledTimes(1);
+    expect(onLoginSuccess).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '进入 NekoMeow' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onLoginSuccess).toHaveBeenCalledWith(cloudUser);
+  });
+
+  it('does not resend register or mark signed in when session check also fails after timeout', async () => {
+    mocks.bootstrap.mockResolvedValue(cloudBootstrap);
+    mocks.register.mockRejectedValueOnce(new TypeError('Network timeout'));
+    mocks.me.mockRejectedValueOnce(new ApiError(401, 'authentication_required', 'GET /api/v2/me'));
+    const { onLoginSuccess } = renderModal();
+    await screen.findByRole('heading', { name: '欢迎回来' });
+    fireEvent.click(screen.getByRole('button', { name: '还没有账户？注册' }));
+    fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'new_user' } });
+    fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Timeout-Password-123' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }));
+    fireEvent.click(screen.getByRole('button', { name: '注册并登录' }));
+
+    await screen.findByText(/不会自动重试/);
+    expect(mocks.register).toHaveBeenCalledTimes(1);
+    expect(mocks.me).toHaveBeenCalledTimes(1);
+    expect(onLoginSuccess).not.toHaveBeenCalled();
   });
 });

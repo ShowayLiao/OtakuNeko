@@ -12,6 +12,7 @@ interface HeaderProps {
   /** 右侧区域，渲染在用户头像之前；用于页面级操作入口。传入后右侧区域按内容自适应宽度。 */
   rightArea?: ReactNode;
   className?: string;
+  hideNavigation?: boolean;
   onOpenChatHistory?: (trigger: HTMLButtonElement) => void;
   onCreateNewChat?: () => void;
 }
@@ -21,6 +22,7 @@ export const Header = ({
   centerArea,
   rightArea,
   className = "",
+  hideNavigation = false,
   onOpenChatHistory,
   onCreateNewChat,
 }: HeaderProps) => {
@@ -40,16 +42,18 @@ export const Header = ({
     >
       <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 px-3 md:h-16 md:flex-nowrap md:gap-3 md:px-4">
         <div className="order-1 flex min-w-0 flex-1 items-center gap-1 md:min-w-48 md:flex-none md:gap-3">
-          <button
-            type="button"
-            aria-label="打开导航菜单"
-            className="flex h-11 w-11 flex-none items-center justify-center rounded-lg md:hidden"
-            title="打开导航菜单"
-            onClick={(event) => openDrawer(event.currentTarget)}
-          >
-            <Menu size={20} aria-hidden="true" />
-          </button>
-          {isChatRoute && onOpenChatHistory && (
+          {!hideNavigation && (
+            <button
+              type="button"
+              aria-label="打开导航菜单"
+              className="flex h-11 w-11 flex-none items-center justify-center rounded-lg md:hidden"
+              title="打开导航菜单"
+              onClick={(event) => openDrawer(event.currentTarget)}
+            >
+              <Menu size={20} aria-hidden="true" />
+            </button>
+          )}
+          {!hideNavigation && isChatRoute && onOpenChatHistory && (
             <button
               type="button"
               aria-label="打开会话历史"

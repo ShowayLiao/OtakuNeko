@@ -45,12 +45,33 @@ def test_cloud_public_readiness_only_reports_status(tmp_path: Path):
         assert response.headers["cache-control"] == "no-store"
 
 
+def _legal(client: TestClient) -> dict[str, object]:
+    response = client.get("/api/v2/auth/legal")
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    return response.json()
+
+
+def _legal_payload(client: TestClient) -> dict[str, object]:
+    legal = _legal(client)
+    return {
+        "legal_accepted": True,
+        "terms_version": legal["terms_version"],
+        "privacy_version": legal["privacy_version"],
+    }
+
+
 def _register(
     client: TestClient, username: str, password: str = "CorrectHorse1"
 ) -> tuple[str, str]:
     response = client.post(
         "/api/v2/auth/register",
-        json={"username": username, "password": password, "display_name": "Cloud User"},
+        json={
+            "username": username,
+            "password": password,
+            "display_name": "Cloud User",
+            **_legal_payload(client),
+        },
     )
     assert response.status_code == 201, response.text
     token = response.cookies.get("otakuneko_session")
@@ -90,6 +111,13 @@ def test_local_mode_bootstrap_and_cloud_routes_remain_unavailable(tmp_path: Path
         )
         assert setup.status_code == 201
         assert client.get("/api/v2/auth/bootstrap").json()["owner_initialized"] is True
+        local_legal = client.get("/api/v2/auth/legal")
+        assert local_legal.status_code == 200
+        assert local_legal.headers["cache-control"] == "no-store"
+        assert local_legal.json()["mode"] == "local_single_user"
+        assert local_legal.json()["required"] is False
+        assert local_legal.json()["terms_version"] is None
+        assert local_legal.json()["privacy_version"] is None
 
 
 def test_cloud_reverse_proxy_boundary_rejects_untrusted_or_cross_origin(tmp_path: Path) -> None:
@@ -146,16 +174,17 @@ def test_cloud_password_lifecycle_cookies_sessions_change_and_recovery(tmp_path:
     with _proxy_client(app) as client:
         assert client.get("/api/v2/auth/bootstrap").status_code == 200
         token_one, recovery = _register(client, "Alice")
+        legal_fields = _legal_payload(client)
         set_cookie = client.post(
             "/api/v2/auth/register",
-            json={"username": "Alice", "password": "CorrectHorse1"},
+            json={"username": "Alice", "password": "CorrectHorse1", **legal_fields},
         )
         assert set_cookie.status_code == 409
         assert set_cookie.json()["error"]["code"] == "username_already_taken"
         # Re-register response is duplicate, inspect a fresh login cookie instead.
         login = client.post(
             "/api/v2/auth/login",
-            json={"username": "alice", "password": "CorrectHorse1"},
+            json={"username": "alice", "password": "CorrectHorse1", **legal_fields},
         )
         assert login.status_code == 200
         cookie = login.headers["set-cookie"].lower()
@@ -166,7 +195,7 @@ def test_cloud_password_lifecycle_cookies_sessions_change_and_recovery(tmp_path:
         client.cookies.clear()
         bad_login = client.post(
             "/api/v2/auth/login",
-            json={"username": "alice", "password": "WrongPassword1"},
+            json={"username": "alice", "password": "WrongPassword1", **legal_fields},
         )
         assert bad_login.status_code == 401
         assert bad_login.json()["error"]["code"] == "invalid_credentials"
@@ -197,7 +226,7 @@ def test_cloud_password_lifecycle_cookies_sessions_change_and_recovery(tmp_path:
         assert (
             client.post(
                 "/api/v2/auth/login",
-                json={"username": "alice", "password": "CorrectHorse1"},
+                json={"username": "alice", "password": "CorrectHorse1", **legal_fields},
             ).status_code
             == 401
         )
@@ -230,13 +259,13 @@ def test_cloud_password_lifecycle_cookies_sessions_change_and_recovery(tmp_path:
         )
         third = client.post(
             "/api/v2/auth/login",
-            json={"username": "alice", "password": "RecoveredHorse3"},
+            json={"username": "alice", "password": "RecoveredHorse3", **legal_fields},
         )
         assert third.status_code == 200
         token_three = third.cookies.get("otakuneko_session")
         fourth = client.post(
             "/api/v2/auth/login",
-            json={"username": "alice", "password": "RecoveredHorse3"},
+            json={"username": "alice", "password": "RecoveredHorse3", **legal_fields},
         )
         token_four = fourth.cookies.get("otakuneko_session")
         assert token_four and token_four != token_three
@@ -265,7 +294,7 @@ def test_cloud_single_device_logout_and_disabled_user_immediate_rejection(tmp_pa
         token_one, _ = _register(client, "bob")
         login = client.post(
             "/api/v2/auth/login",
-            json={"username": "bob", "password": "CorrectHorse1"},
+            json={"username": "bob", "password": "CorrectHorse1", **_legal_payload(client)},
         )
         token_two = login.cookies.get("otakuneko_session")
         client.cookies.clear()
@@ -323,3 +352,159 @@ def test_cloud_tmdb_personal_token_isolation(tmp_path: Path) -> None:
         assert client.get(path).json() == {"configured": False}
         assert client.get("/api/v2/tmdb/search?query=Dune").status_code != 200
         assert len(upstream.requests) == before
+
+
+def test_cloud_legal_metadata_validation_and_consent_persistence(tmp_path: Path) -> None:
+    config = replace(
+        _cloud_config(tmp_path),
+        legal_terms_version="2026-12-25.t2",
+        legal_privacy_version="2026-12-25.p2",
+        legal_operator_name="Synthetic Operator",
+        legal_contact_email="legal@example.test",
+        conversation_retention_days=0,
+    )
+    app = create_app(config=config)
+    with _proxy_client(app) as client:
+        legal = _legal(client)
+        assert legal == {
+            "mode": "server_multi_user",
+            "required": True,
+            "terms_version": "2026-12-25.t2",
+            "privacy_version": "2026-12-25.p2",
+            "operator_name": "Synthetic Operator",
+            "contact_email": "legal@example.test",
+            "conversation_retention": {"status": "disabled", "days": 0},
+        }
+        bootstrap = client.get("/api/v2/auth/bootstrap").json()
+        assert bootstrap["legal"] == {
+            "required": True,
+            "terms_version": "2026-12-25.t2",
+            "privacy_version": "2026-12-25.p2",
+        }
+
+        # Missing/false/non-bool consent or missing versions fail with 400 and create nothing.
+        for bad_fields in (
+            {},
+            {
+                "legal_accepted": False,
+                "terms_version": "2026-12-25.t2",
+                "privacy_version": "2026-12-25.p2",
+            },
+            {
+                "legal_accepted": "true",
+                "terms_version": "2026-12-25.t2",
+                "privacy_version": "2026-12-25.p2",
+            },
+            {"legal_accepted": True, "terms_version": "2026-12-25.t2"},
+            {"legal_accepted": True, "privacy_version": "2026-12-25.p2"},
+        ):
+            reg = client.post(
+                "/api/v2/auth/register",
+                json={"username": "noconsent", "password": "CorrectHorse1", **bad_fields},
+            )
+            assert reg.status_code == 400, reg.text
+            assert reg.json()["error"]["code"] == "legal_consent_required"
+            assert client.cookies.get("otakuneko_session") is None
+
+        # Outdated versions fail with 409 before creating user or session.
+        for stale_fields in (
+            {
+                "legal_accepted": True,
+                "terms_version": "2026-01-01.old",
+                "privacy_version": "2026-12-25.p2",
+            },
+            {
+                "legal_accepted": True,
+                "terms_version": "2026-12-25.t2",
+                "privacy_version": "2026-01-01.old",
+            },
+        ):
+            stale_reg = client.post(
+                "/api/v2/auth/register",
+                json={"username": "staleuser", "password": "CorrectHorse1", **stale_fields},
+            )
+            assert stale_reg.status_code == 409, stale_reg.text
+            assert stale_reg.json()["error"]["code"] == "legal_version_outdated"
+
+        repositories = app.state.backend_services.repositories
+        with repositories.transaction() as tx:
+            assert tx.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] == 0
+            assert tx.execute("SELECT COUNT(*) AS n FROM legal_consents").fetchone()["n"] == 0
+
+        # Valid registration persists consent row and establishes session immediately.
+        valid_fields = {
+            "legal_accepted": True,
+            "terms_version": "2026-12-25.t2",
+            "privacy_version": "2026-12-25.p2",
+        }
+        created = client.post(
+            "/api/v2/auth/register",
+            json={"username": "legalalice", "password": "CorrectHorse1", **valid_fields},
+        )
+        assert created.status_code == 201, created.text
+        user_id = created.json()["user"]["user_id"]
+        assert client.cookies.get("otakuneko_session")
+
+        # Duplicate registration and wrong-password login must not add consent rows.
+        dup = client.post(
+            "/api/v2/auth/register",
+            json={"username": "legalalice", "password": "CorrectHorse1", **valid_fields},
+        )
+        assert dup.status_code == 409
+        wrong_pw = client.post(
+            "/api/v2/auth/login",
+            json={"username": "legalalice", "password": "WrongPassword1", **valid_fields},
+        )
+        assert wrong_pw.status_code == 401
+        stale_login = client.post(
+            "/api/v2/auth/login",
+            json={
+                "username": "legalalice",
+                "password": "CorrectHorse1",
+                "legal_accepted": True,
+                "terms_version": "old",
+                "privacy_version": "2026-12-25.p2",
+            },
+        )
+        assert stale_login.status_code == 409
+        assert stale_login.json()["error"]["code"] == "legal_version_outdated"
+        with repositories.transaction() as tx:
+            consents_after_reg = tx.list_legal_consents(user_id)
+        assert len(consents_after_reg) == 1
+        assert consents_after_reg[0]["scene"] == "register"
+        assert consents_after_reg[0]["terms_version"] == "2026-12-25.t2"
+        assert consents_after_reg[0]["privacy_version"] == "2026-12-25.p2"
+        assert consents_after_reg[0]["accepted_at"]
+
+        # Valid login adds a separate consent row with scene='login'.
+        logged_in = client.post(
+            "/api/v2/auth/login",
+            json={"username": "legalalice", "password": "CorrectHorse1", **valid_fields},
+        )
+        assert logged_in.status_code == 200, logged_in.text
+        with repositories.transaction() as tx:
+            consents_after_login = tx.list_legal_consents(user_id)
+        assert len(consents_after_login) == 2
+        assert {row["scene"] for row in consents_after_login} == {"register", "login"}
+
+        # Account deletion cascades legal consent rows.
+        session_token = logged_in.cookies.get("otakuneko_session")
+        assert session_token
+        deleted = client.request(
+            "DELETE",
+            "/api/v2/account",
+            headers={"Cookie": f"otakuneko_session={session_token}"},
+            json={"current_password": "CorrectHorse1"},
+        )
+        assert deleted.status_code == 204
+        with repositories.transaction() as tx:
+            assert tx.list_legal_consents(user_id) == []
+
+
+def test_cloud_legal_reports_enabled_retention_days(tmp_path: Path) -> None:
+    config = replace(_cloud_config(tmp_path), conversation_retention_days=14)
+    app = create_app(config=config)
+    with _proxy_client(app) as client:
+        legal = _legal(client)
+        assert legal["conversation_retention"] == {"status": "enabled", "days": 14}
+        assert legal["contact_email"] is None
