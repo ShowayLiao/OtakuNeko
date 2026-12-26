@@ -13,6 +13,15 @@ import type { McpCatalogServerView } from "@/services/v2/mcp";
 import { useFeatureStore } from "@/stores/useFeatureStore";
 
 import {
+  BANGUMI_ACCOUNT_PATH,
+  DATA_SOURCES_PATH,
+} from "./dataSourceData";
+import {
+  MCP_DEPENDENCIES_ANCHOR,
+  buildDataSourceConfigHref,
+  buildMcpReturnPath,
+} from "./dataSourceReturnNav";
+import {
   TMDB_FALLBACK_ATTRIBUTION,
   dependencyReason,
   isInternalHref,
@@ -25,9 +34,11 @@ import {
 export function FirstPartySourceDependencies({
   server,
   tmdbConfigured,
+  activeSectionId,
 }: {
   server: McpCatalogServerView;
   tmdbConfigured?: boolean;
+  activeSectionId?: string | null;
 }) {
   const { token } = theme.useToken();
   const snapshot = useFeatureStore((state) => state.snapshot);
@@ -81,12 +92,49 @@ export function FirstPartySourceDependencies({
   const supportByTool = new Map(
     (dependencies?.tools ?? []).map((tool) => [tool.tool_name, tool]),
   );
+  const primaryDataSourcePath = isBangumi
+    ? BANGUMI_ACCOUNT_PATH
+    : isTmdb
+      ? `${DATA_SOURCES_PATH}/tmdb.api`
+      : null;
+  const returnFromPath = buildMcpReturnPath(server.server_id, {
+    sectionId: activeSectionId,
+    anchor: true,
+  });
+  const gotoDataSourceHref =
+    allowManagementLinks && primaryDataSourcePath
+      ? buildDataSourceConfigHref(primaryDataSourcePath, returnFromPath)
+      : null;
+  const permissionScopeText = isCloud
+    ? "个人权限与公共资源权限分离：云端多账号模式下，个人账户与个人检索凭据按账号加密隔离，普通账号无权修改部署级公共数据源。"
+    : isLocal
+      ? "个人权限与公共资源权限分离：公共数据源（公开 API / Archive）与个人账户凭据在「数据与服务 → 数据源」中分项管理，互不越权。"
+      : "个人权限与公共资源权限边界：正在确认部署模式与数据源管理权限。";
 
   return (
-    <section className="mb-6 flex flex-col gap-3" aria-label="数据源依赖">
+    <section
+      id={MCP_DEPENDENCIES_ANCHOR}
+      className="mb-6 flex flex-col gap-3"
+      aria-label="数据源依赖"
+    >
       <ConsoleSectionHeader
         title="数据源依赖"
         meta={dependencyMeta}
+        extra={
+          gotoDataSourceHref ? (
+            <Link
+              href={gotoDataSourceHref}
+              data-testid="mcp-goto-data-source-config"
+              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
+              style={{
+                borderColor: "var(--border-subtle)",
+                color: token.colorPrimaryText,
+              }}
+            >
+              前往数据源配置 →
+            </Link>
+          ) : null
+        }
       />
       <ConsoleCard>
         {personalUnavailable ? (
@@ -263,6 +311,22 @@ export function FirstPartySourceDependencies({
             </p>
           </div>
         ) : null}
+        <div
+          className="mt-4 flex flex-col gap-1 border-t pt-3 text-xs leading-5"
+          style={{
+            borderColor: "var(--border-subtle)",
+            color: "var(--text-secondary)",
+          }}
+          data-testid="mcp-source-permission-boundary"
+        >
+          <p className="m-0">
+            配置数据源不会自动授权 AI 调用对应 MCP 工具，AI 调用权限由上方「Agent 启用」开关单独控制。
+          </p>
+          <p className="m-0">
+            关闭插件或停用 Agent 启用会保留已保存的数据源配置、凭据与本地收藏，不会删除绑定记录。
+          </p>
+          <p className="m-0">{permissionScopeText}</p>
+        </div>
       </ConsoleCard>
     </section>
   );
