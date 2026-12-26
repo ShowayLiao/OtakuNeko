@@ -124,6 +124,8 @@ const TOOL_SUMMARIES: Record<string, string> = {
   "otakuneko.personal_schedule_cancel": "取消个人日程",
   "host.clock": "获取当前时间",
   "host.user_timezone": "获取用户时区",
+  "settings.open": "打开设置",
+  "settings.edit": "调整设置草稿",
   "web-retrieval": "网页检索",
   "ask_user": "向你提问",
   "harness.delegate": "委派子任务",
@@ -136,6 +138,7 @@ const TOOL_FAMILIES: ReadonlyArray<readonly [string, ActivityFamily]> = [
   ["otakuneko.library", "catalog"],
   ["otakuneko.progress", "catalog"],
   ["host.", "system"],
+  ["settings.", "system"],
   ["memory.", "memory"],
   ["personal.", "memory"],
 ];

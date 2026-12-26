@@ -94,7 +94,7 @@ from harness_core.context.window import (
 from harness_core.contracts.artifacts import SESSION_EXPAND_CAPABILITY_ID
 from harness_core.contracts.context import ContextProviderRequest, ContextProviderResult
 from harness_core.contracts.debug_capture import DebugCaptureKind, create_debug_capture_fact
-from harness_core.contracts.execution import ExecutionContext, RunBudget, RunStatus
+from harness_core.contracts.execution import ExecutionContext, RunBudget, RunRequest, RunStatus
 from harness_core.contracts.memory import MemoryQuery, MemoryQueryResult
 from harness_core.contracts.profile import Profile, ProfileContextPolicy
 from harness_core.contracts.task_query import TaskRunStart
@@ -179,6 +179,13 @@ from otakuneko_backend.mcp.bangumi_capabilities import (
 )
 from otakuneko_backend.mcp.internal_identity import InternalHarnessTokenProvider
 from otakuneko_backend.message_references import ManagedAttachmentReferenceResolver
+from otakuneko_backend.settings_tool_bridge import (
+    SETTINGS_CAPABILITIES,
+    SettingsGrantContextContributor,
+    SettingsToolPolicy,
+    create_settings_tool_bundle,
+    make_settings_edit_run_scope_resolver,
+)
 from otakuneko_backend.trial_model import (
     ManagedTrialModelGateway,
     clear_trial_context,
@@ -196,6 +203,7 @@ from otakuneko_backend.web_retrieval_access import (
 )
 from otakuneko_backend.web_retrieval_deployment import WebRetrievalDeploymentService
 from otakuneko_personal.types import TrustedPersonalTypeDefinition
+from otakuneko_services.settings_tools import SettingsEditGrantService
 
 logger = logging.getLogger(__name__)
 
@@ -319,7 +327,11 @@ _BROWSER_AGENT_SYSTEM_INSTRUCTION = (
     "that asks the user a question, use it only when you genuinely cannot proceed without a "
     "decision from the user: ask one focused question at a time, offer concrete choice "
     "options when the possible answers are enumerable, never use it to request permissions, "
-    "and never repeat a question the user already answered."
+    "and never repeat a question the user already answered. When the user asks to view or "
+    "adjust application settings and a settings card tool is available, open the trusted "
+    "settings card instead of claiming changes were saved; only update draft settings when "
+    "the context explicitly provides an active user-authorized edit grant, and never claim "
+    "draft edits have been saved."
 )
 
 
@@ -602,11 +614,22 @@ def _tmdb_mcp_wiring(
     )
 
 
-def browser_agent_tool_grants(config: BackendConfig) -> tuple[frozenset[str], frozenset[str]]:
+def browser_agent_tool_grants(
+    config: BackendConfig,
+    *,
+    settings_enabled: bool = False,
+) -> tuple[frozenset[str], frozenset[str]]:
     """Return the capability and scope grants the browser Agent exposes for this config."""
 
     capabilities = set(BROWSER_AGENT_CAPABILITIES)
     scopes = set(BROWSER_AGENT_SCOPES)
+    if settings_enabled:
+        capabilities.update(definition.capability_id for definition in SETTINGS_CAPABILITIES)
+        scopes.update(
+            requirement
+            for definition in SETTINGS_CAPABILITIES
+            for requirement in definition.permission_requirements
+        )
     if _business_media_configured(config):
         capabilities.update(definition.capability_id for definition in MEDIA_MCP_CAPABILITIES)
         scopes.update(
@@ -815,6 +838,7 @@ def build_browser_agent(
     message_attachment_resolver: ManagedAttachmentReferenceResolver | None = None,
     web_retrieval_client: WebRetrievalClient | None = None,
     web_retrieval_deployments: WebRetrievalDeploymentService | None = None,
+    settings_grants: SettingsEditGrantService | None = None,
     debug_capture_enabled: bool = False,
     trial: Any | None = None,
     harness_pool: Any | None = None,
@@ -966,9 +990,21 @@ def build_browser_agent(
                 executor=web_retrieval_executor,
             )
         )
+    if settings_grants is not None:
+        settings_capabilities, _, settings_bridge = create_settings_tool_bundle(settings_grants)
+        bundles.append(
+            ToolBundle(
+                provider_id="otakuneko.browser.settings",
+                definitions=settings_capabilities,
+                executor=settings_bridge,
+            )
+        )
     # Compose before opening durable stores so an invalid catalog leaves no Host.
     tools = compose_tools(tuple(bundles))
-    capabilities, _ = browser_agent_tool_grants(config)
+    capabilities, _ = browser_agent_tool_grants(
+        config,
+        settings_enabled=settings_grants is not None,
+    )
     if web_retrieval_executor is not None:
         # The Profile allowlist is the upper bound; per-Run scopes are narrowed by
         # the server-side Run scope resolver from the verified run options.
@@ -1161,6 +1197,11 @@ def build_browser_agent(
     personal_memory_client = (
         DeferredPersonalMemoryClient() if personal_memory_client_factory is not None else None
     )
+    profile_sources = {"session"}
+    if personal_memory_client is not None:
+        profile_sources.add("memory")
+    if settings_grants is not None:
+        profile_sources.add("context_provider")
     profiles = ProfileRegistry()
     profiles.register(
         Profile(
@@ -1170,9 +1211,7 @@ def build_browser_agent(
             output_schema={"type": "string"},
             system_instruction=system_instruction,
             context_policy=ProfileContextPolicy(
-                source_allowlist=frozenset(
-                    {"session", "memory"} if personal_memory_client is not None else {"session"}
-                ),
+                source_allowlist=frozenset(profile_sources),
                 include_session_history=True,
                 # ADR-0032: summarization is budget-driven in the Runtime. A fixed
                 # message cap would silently hide history from the pressure check.
@@ -1287,6 +1326,8 @@ def build_browser_agent(
         port = McpRoutingToolExecutor(guarded_port, mcp_tools)
     if mcp_server_enabled is not None:
         policy = FirstPartyMCPAvailabilityPolicy(policy, mcp_server_enabled)
+    if settings_grants is not None:
+        policy = SettingsToolPolicy(policy, grant_service=settings_grants)
     if assist_task_store is not None:
         # Argument-level resource check at actual Executor delivery: the frozen
         # media id of a tool task cannot be swapped by a model proposal.
@@ -1359,9 +1400,13 @@ def build_browser_agent(
         restore_spilled_captures(debug_capture_store, spill)
         debug_capture_port = SpillingDebugCapturePort(debug_capture_store, spill)
     debug_capture_holder["store"] = debug_capture_store
+    optional_contributors: tuple[ContextContributor, ...] = (
+        (SettingsGrantContextContributor(settings_grants),) if settings_grants is not None else ()
+    )
     lifecycle = build_approval_lifecycle(
         ModelGatewayApprovalReviewer(selected_model),
         policies=web_retrieval_approval_policies(),
+        contributors=optional_contributors,
         required_contributors=(
             (personal_memory_client,) if personal_memory_client is not None else ()
         ),
@@ -1404,6 +1449,20 @@ def build_browser_agent(
 
         attachment_scope_factory = _attachment_scope
 
+    web_scope_resolver = make_web_retrieval_run_scope_resolver(config, web_retrieval_deployments)
+    effective_run_scope_resolver: Callable[[ExecutionContext, RunRequest], ExecutionContext]
+    if settings_grants is not None:
+        settings_scope_resolver = make_settings_edit_run_scope_resolver(settings_grants)
+
+        def _combined_run_scope_resolver(
+            context: ExecutionContext, request: RunRequest
+        ) -> ExecutionContext:
+            return settings_scope_resolver(web_scope_resolver(context, request), request)
+
+        effective_run_scope_resolver = _combined_run_scope_resolver
+    else:
+        effective_run_scope_resolver = web_scope_resolver
+
     sessions = SessionService(
         runtime=runtime,
         journal=journal,
@@ -1422,7 +1481,7 @@ def build_browser_agent(
         ),
         attachment_scope_factory=attachment_scope_factory,
         attachment_linker=message_attachment_resolver,
-        run_scope_resolver=make_web_retrieval_run_scope_resolver(config, web_retrieval_deployments),
+        run_scope_resolver=effective_run_scope_resolver,
         tool_result_read_guard=make_web_retrieval_read_guard(config, web_retrieval_deployments),
         conversation_retention_days=config.conversation_retention_days,
         rule_based_title_when=(

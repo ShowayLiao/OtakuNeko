@@ -2212,7 +2212,10 @@ def create_app(
 
         # Media MCP reads are granted only for a config that wires the internal Media
         # MCP server, so the trusted identity never advertises an unusable tool.
-        browser_agent_capabilities, browser_agent_scopes = browser_agent_tool_grants(runtime_config)
+        browser_agent_capabilities, browser_agent_scopes = browser_agent_tool_grants(
+            runtime_config,
+            settings_enabled=True,
+        )
 
     mcp_namespace_grant: frozenset[str] = frozenset()
     if mcp_runtime is not None and browser_agent_default:
@@ -5116,6 +5119,8 @@ def create_app(
                 "Browser Agent support requires web retrieval agent dependencies; "
                 "compose the full Harness entry adapter"
             )
+        from otakuneko_backend.settings_tool_bridge import make_settings_actions_projector
+
         routes.extend(
             agent_route_factory(
                 sessions=selected_agent_sessions,
@@ -5141,6 +5146,13 @@ def create_app(
                 ),
                 web_citation_projector=web_retrieval_agent_dependencies.citation_projector_factory(
                     lambda: None if agent_composition is None else agent_composition.journal
+                ),
+                settings_actions_projector=make_settings_actions_projector(
+                    lambda: (
+                        agent_composition.journal
+                        if agent_composition is not None
+                        else getattr(agent_sessions, "_journal", None)
+                    )
                 ),
             )
         )
@@ -5305,6 +5317,7 @@ def create_app(
                     ),
                     debug_capture_enabled=agent_debug_capture_enabled,
                     web_retrieval_deployments=runtime_services.web_retrieval_deployments,
+                    settings_grants=runtime_services.settings_grants,
                     trial=runtime_services.trial,
                     harness_pool=harness_pool,
                 )

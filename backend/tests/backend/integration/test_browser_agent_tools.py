@@ -53,6 +53,10 @@ from harness_core.policy.authorization import ToolPolicy
 from harness_core.tools.executor import ToolExecutor, ToolRejection
 from harness_core.tools.registry import StaticCapabilityRegistry
 from otakuneko_backend.http_api import create_app
+from otakuneko_backend.settings_tool_bridge import (
+    EDIT_SETTINGS_CAPABILITY_ID,
+    OPEN_SETTINGS_CAPABILITY_ID,
+)
 
 _PROXY_SECRET = "synthetic-frontend-proxy-secret-with-32-bytes"
 _MODEL_CREDENTIAL = "SYNTHETIC_BROWSER_TOOL_TEST_CREDENTIAL"
@@ -244,7 +248,8 @@ def test_browser_agent_runs_conversation_search_tool_end_to_end(tmp_path: Path) 
         # The second model call of the second Run must see the tool Observation.
         assert len(model.requests) == 3
         tool_definitions = model.requests[1].tool_definitions
-        assert {definition.capability_id for definition in tool_definitions} == {
+        visible_capability_ids = {definition.capability_id for definition in tool_definitions}
+        assert visible_capability_ids == {
             CONVERSATION_SEARCH_CAPABILITY_ID,
             SESSION_EXPAND_CAPABILITY_ID,
             TOOL_RESULT_READ_CAPABILITY_ID,
@@ -253,9 +258,11 @@ def test_browser_agent_runs_conversation_search_tool_end_to_end(tmp_path: Path) 
             PERSONAL_MEMORY_SEARCH_CAPABILITY_ID,
             PERSONAL_MEMORY_EXPAND_CAPABILITY_ID,
             PERSONAL_MEMORY_PROPOSE_CAPABILITY_ID,
+            OPEN_SETTINGS_CAPABILITY_ID,
             "ask_user",
         }
-        assert len(tool_definitions) == 9
+        assert EDIT_SETTINGS_CAPABILITY_ID not in visible_capability_ids
+        assert len(tool_definitions) == 10
         tool_messages = [
             message
             for message in model.requests[2].messages
