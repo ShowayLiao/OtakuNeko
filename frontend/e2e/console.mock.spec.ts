@@ -1265,9 +1265,9 @@ test("自定义设置：默认外观页、分组导航、未实现项禁用与�
     await expect(visibleNav.getByText("通用设置")).toHaveCount(0);
     await expect(visibleNav.getByText("AI 与个性化")).toHaveCount(0);
     await expect(visibleNav.locator('[aria-disabled="true"]')).toHaveCount(0);
-    await expect(visibleNav.locator('[data-testid^="settings-nav-mobile-"]')).toHaveCount(9);
+    await expect(visibleNav.locator('[data-testid^="settings-nav-mobile-"]')).toHaveCount(10);
     await expect(visibleNav.getByTestId("settings-nav-mobile-appearance")).toHaveAttribute("aria-current", "page");
-    await expectCompactMobileSettingsNav(page, 9);
+    await expectCompactMobileSettingsNav(page, 10);
   } else {
     await expect(visibleNav.getByText("通用设置")).toBeVisible();
     await expect(visibleNav.getByText("AI 与个性化")).toBeVisible();
@@ -1763,7 +1763,7 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   expect(panelText.includes("尚未进行连接测试")).toBe(false);
   expect(panelText.includes(expectedChecked)).toBe(true);
   await expectNoBrowserSecretPersistence();
-  await expectCompactMobileSettingsNav(page, 7);
+  await expectCompactMobileSettingsNav(page, 9);
   await resetConsoleScroll(page);
   await expectPointerReachable(page, page.getByTestId("data-source-account-identity"));
   await shot(page, testInfo, "cloud-bangumi-personal-account");
