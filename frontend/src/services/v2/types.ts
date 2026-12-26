@@ -600,6 +600,7 @@ export const SETTING_KEYS = [
   "timezone",
   "week_start",
   "theme",
+  "primary_color",
   "default_media_type",
   "provider_preferences",
   "privacy",
@@ -638,6 +639,7 @@ export interface Settings {
   timezone: string;
   week_start: number;
   theme: Theme;
+  primary_color?: string;
   default_media_type: MediaType;
   provider_preferences: Record<string, boolean>;
   privacy: PrivacySettings;
@@ -646,7 +648,7 @@ export interface Settings {
 }
 
 /** `null` means the setting still has its built-in default. */
-export type SettingsRevisions = Record<SettingKey, IsoDateTime | null>;
+export type SettingsRevisions = Partial<Record<SettingKey, IsoDateTime | null>>;
 
 export interface SettingsEnvelope {
   settings: Settings;
@@ -658,6 +660,42 @@ export interface SettingsEnvelope {
  * (`provider_preferences`, `privacy`) must always be sent complete.
  */
 export type SettingsPatch = Partial<Settings>;
+
+/** Temporary, server-issued grant allowing AI draft edits on a bounded card/draft/field set. */
+export interface SettingsEditGrant {
+  grant_id: string;
+  tenant_id?: string;
+  owner_ref?: string;
+  session_id: string;
+  card_id: string;
+  draft_id: string;
+  target_id: string;
+  allowed_fields: string[];
+  base_revision: string | null;
+  draft_version?: number;
+  issued_at: IsoDateTime;
+  expires_at: IsoDateTime;
+  revoked_at: IsoDateTime | null;
+  consumed_at: IsoDateTime | null;
+}
+
+export interface SettingsGrantIssueInput {
+  session_id: string;
+  card_id: string;
+  draft_id: string;
+  target_id: string;
+  allowed_fields: readonly string[];
+  base_revision?: string | null;
+  ttl_seconds?: number;
+}
+
+export interface SettingsGrantEnvelope {
+  grant: SettingsEditGrant;
+}
+
+export interface SettingsNullableGrantEnvelope {
+  grant: SettingsEditGrant | null;
+}
 
 /* ------------------------------------------------------------------ */
 /* Account sync + merge (remote provider reconciliation)               */

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { AppearanceSettings } from "./AppearanceSettings";
 
 const themeActions = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ vi.mock("@/services/v2/settings", () => ({
 describe("AppearanceSettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useAuthStore.setState({ status: "idle", user: null });
     settingsServiceActions.get.mockResolvedValue({ settings: { theme: "system" } });
     settingsServiceActions.update.mockResolvedValue({ settings: { theme: "dark" } });
   });
@@ -96,5 +98,46 @@ describe("AppearanceSettings", () => {
     fireEvent.click(screen.getByRole("radio", { name: "浅色" }));
     await waitFor(() => expect(settingsServiceActions.update).toHaveBeenCalledTimes(3));
     expect(settingsServiceActions.update.mock.calls[2]?.[1].idempotencyKey).not.toBe(firstKey);
+  });
+
+  it("syncs primary_color to /settings when authenticated and skips PATCH when unauthenticated", async () => {
+    const { unmount } = render(<AppearanceSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "初号机主题色" }));
+    expect(themeActions.setPrimaryColor).toHaveBeenCalledWith("purple");
+    expect(settingsServiceActions.update).not.toHaveBeenCalled();
+    unmount();
+
+    useAuthStore.setState({
+      status: "authenticated",
+      user: { user_id: "u1", tenant_id: "t1", display_name: "U1", status: "active" },
+    });
+    settingsServiceActions.update.mockRejectedValueOnce(new Error("network timeout"));
+    render(<AppearanceSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "初号机主题色" }));
+
+    expect(settingsServiceActions.update).toHaveBeenCalledTimes(1);
+    expect(settingsServiceActions.update.mock.calls[0]?.[0]).toEqual({
+      primary_color: "purple",
+    });
+
+    const retryColor = await screen.findByText("重试保存颜色");
+    await waitFor(() =>
+      expect(retryColor.closest("button")?.className.includes("ant-btn-loading")).toBe(false),
+    );
+    fireEvent.click(retryColor);
+    await waitFor(() => expect(settingsServiceActions.update).toHaveBeenCalledTimes(2));
+    expect(settingsServiceActions.update.mock.calls[1]?.[1].idempotencyKey).toBe(
+      settingsServiceActions.update.mock.calls[0]?.[1].idempotencyKey,
+    );
+  });
+
+  it("does not overwrite local unsynced appearance values on mount", () => {
+    settingsServiceActions.get.mockResolvedValue({
+      settings: { theme: "system", primary_color: "green" },
+    });
+    render(<AppearanceSettings />);
+    expect(themeActions.setAppearance).not.toHaveBeenCalled();
+    expect(themeActions.setPrimaryColor).not.toHaveBeenCalled();
+    expect(settingsServiceActions.get).not.toHaveBeenCalled();
   });
 });
