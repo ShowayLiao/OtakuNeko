@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, theme } from "antd";
 import { Plus } from "lucide-react";
@@ -8,10 +9,12 @@ import { MetaTag } from "@/components/ui/MetaList";
 import { ServerIcon } from "@/components/ui/ServerIcon";
 import {
   ConsoleEmptyHint,
-  ConsolePageHeader,
   ConsoleScrollPage,
   ConsoleSectionHeader,
 } from "@/features/AIConsole/ConsolePage";
+import { SettingsPageTitle } from "@/features/Settings/components/SettingsPrimitives";
+import { SettingsTopicHelpButton } from "@/features/Settings/components/SettingsTopicHelp";
+import { HELP_TOPIC_IDS } from "@/features/Settings/helpContent";
 import { isFirstPartyMcpServerId } from "@/services/v2/mcp";
 
 import { FirstPartyMcpToggle } from "./FirstPartyMcpToggle";
@@ -35,10 +38,21 @@ import {
 } from "./integrationsServers";
 import { useIntegrationsDirectory } from "./useIntegrationsDirectory";
 
+type IntegrationsTab = "all" | "plugins" | "mcp";
+
+const INTEGRATIONS_TABS: ReadonlyArray<{ id: IntegrationsTab; label: string }> = [
+  { id: "all", label: "全部" },
+  { id: "plugins", label: "插件" },
+  { id: "mcp", label: "MCP 服务" },
+];
+
 /** 插件与 MCP 列表页：后端运行时目录 + 用户通过控制台添加的 MCP 服务。 */
 export function IntegrationsListPage() {
   const { token } = theme.useToken();
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<IntegrationsTab>("all");
+  const showPlugins = activeTab === "all" || activeTab === "plugins";
+  const showMcp = activeTab === "all" || activeTab === "mcp";
   const {
     directory,
     directoryLoading,
@@ -60,12 +74,59 @@ export function IntegrationsListPage() {
 
   return (
     <ConsoleScrollPage width="standard">
-      <ConsolePageHeader
-        title="插件与 MCP"
-        subtitle="管理 Agent 的外部能力与工具权限。"
-      />
+      <header className="mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <SettingsPageTitle lead="插件与 " accent="MCP" />
+              <SettingsTopicHelpButton
+                topicId={HELP_TOPIC_IDS.INTEGRATIONS}
+                ariaLabel="查看插件与 MCP 帮助说明"
+              />
+            </div>
+            <p
+              className="mt-1.5 max-w-[64ch] text-[13px] leading-5"
+              style={{ color: "var(--ds-text-secondary)" }}
+            >
+              管理 Agent 的外部能力与工具权限。
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div
+        role="tablist"
+        aria-label="插件与 MCP 筛选"
+        className="mb-6 flex gap-6 border-b"
+        style={{ borderColor: "var(--border-subtle)" }}
+      >
+        {INTEGRATIONS_TABS.map((tab) => {
+          const active = tab.id === activeTab;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={`integrations-tab-${tab.id}`}
+              onClick={() => setActiveTab(tab.id)}
+              className="-mb-px cursor-pointer border-b-2 bg-transparent pb-2.5 pt-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{
+                borderColor: active ? "var(--ds-accent)" : "transparent",
+                color: active
+                  ? "var(--ds-accent-text)"
+                  : "var(--ds-text-secondary)",
+                fontWeight: active ? 600 : 400,
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
 
       <div className="flex flex-col gap-8">
+        {showPlugins && (
         <section aria-label="内置服务">
           <ConsoleSectionHeader
             title="内置服务"
@@ -223,7 +284,9 @@ export function IntegrationsListPage() {
             ) : null}
           </div>
         </section>
+        )}
 
+        {showMcp && (
         <section aria-label="已添加的服务">
           <ConsoleSectionHeader
             title="已添加的服务"
@@ -267,6 +330,7 @@ export function IntegrationsListPage() {
             )}
           </div>
         </section>
+        )}
       </div>
     </ConsoleScrollPage>
   );

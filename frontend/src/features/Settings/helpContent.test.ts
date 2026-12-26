@@ -12,6 +12,8 @@ import {
 
 const REQUIRED_TOPIC_IDS = [
   "help.appearance",
+  "help.external_links",
+  "help.genui",
   "help.models",
   "help.models_provider",
   "help.models_trial",
@@ -23,6 +25,8 @@ const REQUIRED_TOPIC_IDS = [
   "help.data_sources",
   "help.integrations",
   "help.mcp",
+  "help.account",
+  "help.legal",
 ] as const;
 
 const REQUIRED_FIELDS: ReadonlyArray<keyof HelpContentFields> = [
@@ -46,7 +50,7 @@ const INTERNAL_LEAK_PATTERNS = [
 ];
 
 describe("shared settings help content source (RFC-67 §8)", () => {
-  it("covers all 12 required help topics with complete structured user-facing fields", () => {
+  it("covers all 16 required help topics with complete structured user-facing fields", () => {
     expect(new Set(ALL_HELP_TOPIC_IDS)).toEqual(new Set(REQUIRED_TOPIC_IDS));
 
     const modes: Array<HelpDeploymentMode | undefined> = [

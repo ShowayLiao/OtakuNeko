@@ -14,6 +14,7 @@ import { SettingsPawsCat } from "./components/SettingsPawsCat";
 import { FeatureLoginPrompt } from "./FeatureLoginPrompt";
 import {
   activeSettingsSection,
+  requiredDeploymentScopesForPath,
   requiredFeatureForPath,
   SETTINGS_ROOT,
   settingsGroups,
@@ -229,8 +230,14 @@ export function SettingsShell({ children }: { children: ReactNode }) {
   const snapshot = useFeatureStore((state) => state.snapshot);
   const getFeatureAccess = useFeatureStore((state) => state.getFeatureAccess);
   const authStatus = useAuthStore((state) => state.status);
+  const authIdentityMode = useAuthStore((state) => state.identityMode);
 
   const requiredFeature = requiredFeatureForPath(pathname);
+  const requiredDeploymentScopes = requiredDeploymentScopesForPath(pathname);
+  const deploymentMode =
+    (snapshot && !snapshot.stale ? snapshot.capabilities?.deployment_mode : null) ??
+    authIdentityMode ??
+    null;
   // Derive from the reactive snapshot instead of calling the store method:
   // its stable identity lets the compiler cache the initial null while the
   // feature snapshot is still loading, so a delayed snapshot would redirect a
@@ -239,7 +246,11 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     ? (snapshot?.byId.get(requiredFeature)?.access ?? null)
     : null;
   const webOff = snapshot?.capabilities?.web_retrieval.available === false;
-  const navigationGroups = visibleSettingsGroups(settingsGroups, getFeatureAccess).map((group) => ({
+  const navigationGroups = visibleSettingsGroups(
+    settingsGroups,
+    getFeatureAccess,
+    deploymentMode,
+  ).map((group) => ({
     ...group,
     sections: group.sections.map((section) =>
       webOff && section.id === "web-retrieval"
@@ -248,6 +259,12 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     ),
   }));
   const blocked = webOff && pathname === "/console/settings/web-retrieval";
+  const scopeUnknown =
+    requiredDeploymentScopes !== null && deploymentMode === null;
+  const scopeForbidden =
+    requiredDeploymentScopes !== null &&
+    deploymentMode !== null &&
+    !requiredDeploymentScopes.includes(deploymentMode);
 
   // Feature Guard：能力/身份确认前不挂载页面；确认不可发现或无权访问时安全回退。
   const isOptionalRoute = requiredFeature !== null;
@@ -260,7 +277,8 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     isOptionalRoute && confirmedSnapshot && featureAccess === null;
   const confirmedForbidden =
     isOptionalRoute && confirmedSnapshot && featureAccess === "forbidden";
-  const shouldLeave = blocked || confirmedAbsent || confirmedForbidden;
+  const shouldLeave =
+    blocked || scopeForbidden || confirmedAbsent || confirmedForbidden;
   const snapshotStale = snapshot?.stale === true;
 
   useEffect(() => {
@@ -279,7 +297,21 @@ export function SettingsShell({ children }: { children: ReactNode }) {
   }, [activeSection, pathname]);
 
   let content = blocked ? null : children;
-  if (isOptionalRoute) {
+  if (scopeForbidden) {
+    content = (
+      <ConsoleEmptyHint testId="settings-feature-loading">
+        该页面仅在云端多用户模式下提供，正在返回设置首页…
+      </ConsoleEmptyHint>
+    );
+  } else if (scopeUnknown) {
+    content = (
+      <ConsoleEmptyHint testId="settings-feature-loading">
+        {status === "error"
+          ? "暂时无法确认当前部署模式。"
+          : "正在确认部署模式…"}
+      </ConsoleEmptyHint>
+    );
+  } else if (isOptionalRoute) {
     if (featureAccess === "available") {
       // 能力快照可用仍不等于身份已确认：先等 Auth Store 完成本机会话确认，
       // 避免页面在身份未确认时提前发送受保护业务请求。

@@ -159,6 +159,7 @@ export default function GenuiBlockCard({
     ...renderCtx,
     testIds: false,
     onSetControl: (controlId, values) => {
+      if (!interactive) return;
       setGenuiControlValues(blockKey, controlId, values);
     },
   };
