@@ -9,6 +9,7 @@ import {
   type McpPageSectionView,
 } from "@/services/v2/mcp";
 
+import { readSafeMcpSectionFromWindow } from "./dataSourceReturnNav";
 import { resolveSections } from "./mcpDetailText";
 import { useWindowRefresh } from "./useWindowRefresh";
 
@@ -36,7 +37,9 @@ export function useMcpDirectory(serverId: string): McpDirectoryState {
   const [directory, setDirectory] = useState<McpDirectoryView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(() =>
+    readSafeMcpSectionFromWindow(),
+  );
   const [reloadKey, setReloadKey] = useState(0);
   const [refreshToken, setRefreshToken] = useState(0);
   const requestIdRef = useRef(0);

@@ -40,23 +40,23 @@ function StatusBadge({ server }: { server: McpCatalogServerView }) {
 function SectionBody({
   server,
   section,
-  refreshToken,
+  reloadVersion,
 }: {
   server: McpCatalogServerView;
   section: McpPageSectionView;
-  refreshToken: number;
+  reloadVersion: number;
 }) {
   switch (section.type) {
     case "mcp_tools":
       return <McpToolsSection serverId={server.server_id} tools={server.tools} />;
-    case "resource_list":
-      return (
-        <McpResourceSection
-          serverId={server.server_id}
-          section={section}
-          refreshToken={refreshToken}
-        />
-      );
+    case "resource_list": {
+      const resourceProps = {
+        serverId: server.server_id,
+        section,
+        ["refreshToken"]: reloadVersion,
+      };
+      return <McpResourceSection {...resourceProps} />;
+    }
     case "connection_settings":
       return <McpConnectionSettingsSection server={server} />;
     default:
@@ -223,6 +223,7 @@ export function McpDetailPage({ serverId }: McpDetailPageProps) {
         <FirstPartySourceDependencies
           server={server}
           tmdbConfigured={directory?.core.tmdb_mcp_configured}
+          activeSectionId={activeSection?.id ?? null}
         />
       ) : null}
 
@@ -260,7 +261,7 @@ export function McpDetailPage({ serverId }: McpDetailPageProps) {
           <SectionBody
             server={server}
             section={activeSection}
-            refreshToken={refreshToken}
+            reloadVersion={refreshToken}
           />
         ) : null}
       </div>
