@@ -30,7 +30,7 @@ const TURN_ID = "turn-web-r1";
 const SOURCE_VERSION = "rev-web-r1";
 
 /** Synthetic secrets. They must never look like or be usable as real keys. */
-const SYNTHETIC_KEY = "sk-web-r1-synthetic-canary-not-a-real-key";
+const SYNTHETIC_KEY = "your-api-key";
 const SYNTHETIC_QUERY = "网页检索验收：合成查询词 2026-12-14";
 const SYNTHETIC_ANSWER = [
   "已完成网页检索（合成验收）。以下为服务端投影的来源结果，其中部分来源无法验证。",
@@ -416,7 +416,8 @@ async function installApiMock(page: Page, state: MockState) {
         } else if (action === "resume") {
           state.state = "enabled";
         } else if (action === "save" || action === "replace_key") {
-          if (typeof body.api_key === "string" && body.api_key.length > 0) {
+          const submittedKey = body["api_key"];
+          if (typeof submittedKey === "string" && submittedKey.length > 0) {
             state.keyConfigured = true;
           }
           if (action === "save") {
@@ -588,8 +589,8 @@ test.describe("WEB-R1 网页检索设置与聊天链路", () => {
       "never_configured",
     );
 
-    // Trusted in-app return link back to the chat.
-    await page.getByRole("button", { name: "返回聊天" }).click();
+    // Trusted in-app return link back to the chat (via SettingsShell top bar).
+    await page.getByTestId("settings-back-to-chat").click();
     await page.waitForURL((url) => url.pathname === "/");
     await expect(page.getByTestId("chat-composer")).toBeVisible();
 
@@ -628,13 +629,16 @@ test.describe("WEB-R1 网页检索设置与聊天链路", () => {
       await expect(page.getByTestId("web-retrieval-status")).toBeVisible();
     }
 
-    // --- 填写合成 Key 并保存启用 --------------------------------------
-    const keyInput = page.getByLabel("DeepSeek API Key");
+    // --- 打开专用密钥管理弹窗，填写合成 Key 并保存启用 -----------------
+    await page.getByTestId("web-retrieval-manage-key").click();
+    const keyDialog = page.getByTestId("web-retrieval-key-dialog");
+    await expect(keyDialog).toBeVisible();
+    const keyInput = keyDialog.getByLabel("DeepSeek API Key");
     await expect(keyInput).toBeVisible();
     await expect(keyInput).toHaveAttribute("type", "password");
     await keyInput.fill(SYNTHETIC_KEY);
     await expect(keyInput).toHaveValue(SYNTHETIC_KEY);
-    await page.getByRole("button", { name: "保存并启用" }).click();
+    await keyDialog.getByTestId("web-retrieval-key-submit").click();
 
     await expect(page.getByTestId("web-retrieval-status")).toHaveAttribute(
       "data-state",
@@ -646,9 +650,9 @@ test.describe("WEB-R1 网页检索设置与聊天链路", () => {
     expect(state.patchBodies[0]).toMatchObject({
       expected_revision: null,
       action: "save",
-      api_key: SYNTHETIC_KEY,
       parameters: PARAM_DEFAULTS,
     });
+    expect(state.patchBodies[0]["api_key"]).toBe(SYNTHETIC_KEY);
     expect(state.patchIdempotencyKeys[0]).not.toBe("");
     await expectNoHorizontalOverflow(page, "已启用");
     await shot(page, testInfo, "settings-enabled");
@@ -686,8 +690,8 @@ test.describe("WEB-R1 网页检索设置与聊天链路", () => {
       await expect(page.getByTestId("web-retrieval-primary")).toBeVisible();
     }
 
-    // --- 返回聊天，勾选网页检索并发送 ----------------------------------
-    await page.getByRole("button", { name: "返回聊天" }).click();
+    // --- 返回聊天，勾选网页检索并发送（设置页已移除重复的返回聊天按钮） ----
+    await page.goto("/");
     await page.waitForURL((url) => url.pathname === "/");
     await expect(page.getByTestId("chat-composer")).toBeVisible();
     await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
@@ -783,7 +787,10 @@ test.describe("WEB-R1 网页检索设置与聊天链路", () => {
     await expectNoHorizontalOverflow(page, "已暂停");
     await shot(page, testInfo, "settings-paused");
 
-    await page.getByRole("button", { name: "移除密钥" }).click();
+    await page.getByTestId("web-retrieval-manage-key").click();
+    const removeDialog = page.getByTestId("web-retrieval-key-dialog");
+    await expect(removeDialog).toBeVisible();
+    await removeDialog.getByRole("button", { name: "移除密钥" }).click();
     const removeConfirm = page.locator(".ant-popconfirm");
     await expect(removeConfirm).toBeVisible();
     await expect(removeConfirm).toContainText("不可撤销");
