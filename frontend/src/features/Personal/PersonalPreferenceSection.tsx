@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Button, Dropdown, Input, Modal, Spin, theme } from "antd";
-import { MoreHorizontal } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
 
 import type { PersonalSettingsController } from "./usePersonalSettingsController";
 import styles from "./PersonalSettingsPage.module.css";
@@ -12,6 +13,7 @@ export function PersonalPreferenceSection({
   controller: PersonalSettingsController;
 }) {
   const { token } = theme.useToken();
+  const [expanded, setExpanded] = useState(true);
   const {
     memoriesLoading,
     memoriesError,
@@ -31,49 +33,90 @@ export function PersonalPreferenceSection({
     handleSavePreference,
   } = controller;
 
+  const hasItems = preferences.length > 0;
+  const overviewText = memoriesLoading
+    ? "正在读取…"
+    : memoriesError
+      ? null
+      : hasItems
+        ? `共 ${preferences.length} 条 · 在新对话中优先参考`
+        : "暂无偏好";
+
   return (
     <section
       aria-label="基本偏好管理"
-      className="rounded-xl border p-4"
-      style={{ borderColor: "var(--border-subtle)" }}
+      data-testid="personal-overview-preferences"
+      className="px-5 py-4"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3
-            className="mb-1 mt-0 text-sm font-semibold"
-            style={{ color: "var(--text-primary)" }}
-          >
-            基本偏好
-          </h3>
-          <p
-            className="m-0 text-[13px]"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            在新的对话中优先参考这些信息。
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3
+              className="m-0 text-sm font-semibold"
+              style={{ color: "var(--text-primary)" }}
+            >
+              基本偏好
+            </h3>
+            {overviewText ? (
+              <span
+                className="text-[13px]"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {overviewText}
+              </span>
+            ) : null}
+          </div>
+          {hasItems ? null : (
+            <p
+              className="m-0 mt-0.5 text-[12.5px]"
+              style={{ color: "var(--text-tertiary)" }}
+            >
+              在新的对话中优先参考这些信息。
+            </p>
+          )}
         </div>
-        <Button
-          type="primary"
-          disabled={memoryAction !== null}
-          onClick={() => {
-            setEditingPreferenceId(null);
-            setPreferenceDraft({ topic: "", preference: "" });
-            setPreferenceDialogOpen(true);
-          }}
-        >
-          + 添加偏好
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          {hasItems ? (
+            <Button
+              size="small"
+              type="text"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((value) => !value)}
+              icon={
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  style={{
+                    transform: expanded ? "rotate(180deg)" : undefined,
+                    transition: "transform 120ms ease",
+                  }}
+                />
+              }
+            >
+              {expanded ? "收起" : "管理"}
+            </Button>
+          ) : null}
+          <Button
+            size="small"
+            type="primary"
+            disabled={memoryAction !== null}
+            onClick={() => {
+              setEditingPreferenceId(null);
+              setPreferenceDraft({ topic: "", preference: "" });
+              setPreferenceDialogOpen(true);
+            }}
+          >
+            + 添加偏好
+          </Button>
+        </div>
       </div>
-      <div
-        className="my-4 border-t"
-        style={{ borderColor: "var(--border-subtle)" }}
-      />
+
       {memoriesLoading ? (
-        <div className="flex justify-center py-3">
+        <div className="mt-3 flex items-center gap-2">
           <Spin size="small" />
         </div>
       ) : memoriesError ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="text-[13px]" style={{ color: token.colorError }}>
             记忆加载失败：{memoriesError}
           </span>
@@ -81,15 +124,8 @@ export function PersonalPreferenceSection({
             重试
           </Button>
         </div>
-      ) : preferences.length === 0 ? (
-        <p
-          className="m-0 text-[13px]"
-          style={{ color: "var(--text-secondary)" }}
-        >
-          暂无偏好
-        </p>
-      ) : (
-        <ul className="m-0 flex list-none flex-wrap items-start gap-2 p-0">
+      ) : hasItems && expanded ? (
+        <ul className="m-0 mt-3 flex list-none flex-wrap items-start gap-2 p-0">
           {preferences.map((memory) => {
             const topic = memory.payload.topic ?? "偏好";
             const preference = memory.payload.preference ?? "";
@@ -159,10 +195,12 @@ export function PersonalPreferenceSection({
             );
           })}
         </ul>
-      )}
+      ) : null}
+
       <Modal
         title={editingPreferenceId ? "编辑偏好" : "添加偏好"}
         open={preferenceDialogOpen}
+        width={440}
         onCancel={() => memoryAction === null && setPreferenceDialogOpen(false)}
         onOk={() =>
           void (editingPreferenceId
@@ -182,10 +220,10 @@ export function PersonalPreferenceSection({
         }}
         destroyOnHidden
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           <Input
             aria-label="偏好主题"
-            placeholder="主题"
+            placeholder="主题（例如：回答风格）"
             value={preferenceDraft.topic}
             maxLength={120}
             onChange={(event) =>
@@ -200,7 +238,7 @@ export function PersonalPreferenceSection({
             placeholder="偏好内容"
             value={preferenceDraft.preference}
             maxLength={500}
-            rows={4}
+            rows={3}
             onChange={(event) =>
               setPreferenceDraft((current) => ({
                 ...current,

@@ -2,6 +2,7 @@
 
 import { theme } from "antd";
 
+import { SettingsPanel } from "@/features/Settings/components/SettingsPrimitives";
 import type { PersonalSettingsController } from "./usePersonalSettingsController";
 import { PersonalLearningMemorySection } from "./PersonalLearningMemorySection";
 import { PersonalNoteSection } from "./PersonalNoteSection";
@@ -20,12 +21,12 @@ export function PersonalMemoryPanel({
       role="tabpanel"
       id="personalization-panel-memory"
       aria-labelledby="personalization-tab-memory"
-      className="space-y-5"
+      className="space-y-4"
     >
       {memoryFeedback ? (
         <p
           role="status"
-          className="m-0 mb-3 text-[13px]"
+          className="m-0 text-[13px]"
           style={{
             color:
               memoryFeedback.kind === "error"
@@ -38,11 +39,16 @@ export function PersonalMemoryPanel({
           {memoryFeedback.text}
         </p>
       ) : null}
-      <div className="space-y-5">
-        <PersonalPreferenceSection controller={controller} />
-        <PersonalNoteSection controller={controller} />
-        <PersonalLearningMemorySection controller={controller} />
-      </div>
+      <SettingsPanel>
+        <div
+          data-testid="personal-memory-overview"
+          className="divide-y divide-[var(--border-subtle)]"
+        >
+          <PersonalPreferenceSection controller={controller} />
+          <PersonalNoteSection controller={controller} />
+          <PersonalLearningMemorySection controller={controller} />
+        </div>
+      </SettingsPanel>
     </div>
   );
 }
