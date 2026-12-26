@@ -1937,6 +1937,22 @@ class BusinessRepositories:
         ).fetchone()
         return row is not None
 
+    def list_active_settings_edit_grants_for_session(
+        self,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+        now: str,
+    ) -> list[dict[str, Any]]:
+        rows = self.execute(
+            "SELECT * FROM settings_edit_grants "
+            "WHERE tenant_id=? AND owner_ref=? AND session_id=? "
+            "AND revoked_at IS NULL AND consumed_at IS NULL AND expires_at > ? "
+            "ORDER BY issued_at DESC, grant_id DESC",
+            (tenant_id, self._id(owner_ref), session_id, self._date(now)),
+        ).fetchall()
+        return [self._normalize_settings_edit_grant(dict(row)) for row in rows]
+
     def advance_settings_edit_grant_version(
         self,
         *,

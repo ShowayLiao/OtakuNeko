@@ -543,6 +543,36 @@ export interface AgentEventEnvelope {
   payload: Record<string, unknown>;
 }
 
+export interface RunOpenSettingsAction {
+  invocation_id: string;
+  sequence: number;
+  kind: "open";
+  card_id: string;
+  target_id: string;
+  focus_section?: string | null;
+  route: string;
+  label: string;
+  allowed_draft_fields: string[];
+}
+
+export interface RunEditSettingsAction {
+  invocation_id: string;
+  sequence: number;
+  kind: "edit";
+  grant_id: string;
+  card_id: string;
+  draft_id: string;
+  target_id: string;
+  draft_version: number;
+  patch: Record<string, unknown>;
+}
+
+export interface RunSettingsActionsResponse {
+  run_id: string;
+  session_id: string | null;
+  actions: Array<RunOpenSettingsAction | RunEditSettingsAction>;
+}
+
 interface Page<T> {
   schema_version: "1.0";
   items?: T[];
@@ -953,6 +983,16 @@ export const agentClient = {
   ): Promise<AgentRunStatus> {
     return request(
       `/agent/sessions/${pathSegment(sessionId)}/runs/${pathSegment(runId)}`,
+      { signal },
+    );
+  },
+
+  getRunSettingsActions(
+    runId: string,
+    signal?: AbortSignal,
+  ): Promise<RunSettingsActionsResponse> {
+    return request<RunSettingsActionsResponse>(
+      `/agent/runs/${pathSegment(runId)}/settings-actions`,
       { signal },
     );
   },
