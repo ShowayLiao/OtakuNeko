@@ -758,6 +758,22 @@ describe("Agent browser client", () => {
     }
   });
 
+  it("only advertises HTML from capable clients using GenUI v2", async () => {
+    vi.stubGlobal("location", { protocol: "https:" });
+    for (const [genuiSpecVersion, available] of [[2, true], [2, false], [1, true]] as const) {
+      const fetchMock = vi.fn().mockResolvedValue(Response.json({run_id: "r"}));
+      vi.stubGlobal("fetch", fetchMock);
+      const htmlArtifact = { spec_version: 1, kit_version: "1.0" } as const;
+      await agentClient.acceptRun("s", "hello", "key", {
+        modelCredential, model, genuiSpecVersion, htmlArtifact: available ? htmlArtifact : undefined,
+      });
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(JSON.parse(String(init.body)).html_artifact).toEqual(
+        genuiSpecVersion === 2 && available ? htmlArtifact : undefined,
+      );
+    }
+  });
+
   it("passes GenUI capability errors through the retry acceptRun path", async () => {
     vi.stubGlobal("location", { protocol: "https:" });
     const fetchMock = vi

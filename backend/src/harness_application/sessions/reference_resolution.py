@@ -29,6 +29,7 @@ from harness_application.sessions.transcript import (
 )
 from harness_core.contracts.context import MessageContentPart
 from harness_core.contracts.genui_output import GenuiSelectionError, resolve_genui_selection
+from harness_core.contracts.html_artifact import COMBINED_PROFILE, parse_artifact
 from harness_core.contracts.message_input import (
     ATTACHMENT_REFERENCE_TYPES,
     AttachmentTarget,
@@ -337,7 +338,12 @@ class SessionReferenceResolver:
         if entry.source_version != target.revision_id:
             return self._unavailable(reference, "reference_stale")
         try:
-            if entry.interactive_ui_version == 2:
+            if (
+                entry.interactive_ui_version == COMBINED_PROFILE
+                and parse_artifact(entry.content).status != "none"
+            ):
+                return self._invalid(reference, "reference_ui_invalid")
+            if entry.interactive_ui_version in (2, COMBINED_PROFILE):
                 snapshot = resolve_rich_selection(
                     entry.content,
                     block_index=target.block_index,

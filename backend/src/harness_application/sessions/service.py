@@ -80,6 +80,7 @@ from harness_core.contracts.execution import (
     SessionRef,
     StepRecord,
 )
+from harness_core.contracts.html_artifact import artifact_version, transcript_ui_version
 from harness_core.contracts.interaction import (
     AskUserQuestion,
     QuestionKind,
@@ -3008,7 +3009,7 @@ class SessionService:
         if request is None:
             return None
         try:
-            return supported_genui_spec_version(request.run_options)
+            return transcript_ui_version(request.run_options)
         except ValueError:
             return None
 
@@ -3199,7 +3200,7 @@ class SessionService:
                     run_id,
                     outcome.final_answer.content,
                     generate_title=True,
-                    interactive_ui_version=command.execution_context.genui_spec_version,
+                    interactive_ui_version=transcript_ui_version(command.request.run_options),
                 )
             self._commit_context_summary(
                 command.request.session_id,
@@ -3274,7 +3275,7 @@ class SessionService:
                     run_id,
                     outcome.final_answer.content,
                     generate_title=True,
-                    interactive_ui_version=command.execution_context.genui_spec_version,
+                    interactive_ui_version=transcript_ui_version(command.request.run_options),
                 )
             self._commit_context_summary(
                 command.request.session_id,
@@ -3560,10 +3561,13 @@ class SessionService:
             # allowlist from trusted config and the frozen per-Run consent.
             context = self._run_scope_resolver(context, request)
         genui_spec_version = supported_genui_spec_version(request.run_options)
+        html_version = artifact_version(request.run_options)
         if genui_spec_version is not None:
             # Persisted per-Run enablement fact; ordinary Runs leave the field None
             # so their ContextSnapshot bytes stay unchanged.
-            context = replace(context, genui_spec_version=genui_spec_version)
+            context = replace(
+                context, genui_spec_version=genui_spec_version, html_artifact_version=html_version
+            )
         return CreateRunCommand(
             command_id=request.client_request_id,
             expected_state_version=0,

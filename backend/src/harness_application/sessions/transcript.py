@@ -31,6 +31,7 @@ from harness_core.contracts.context import (
 )
 from harness_core.contracts.execution import SessionRef
 from harness_core.contracts.genui_output import project_genui_history_content
+from harness_core.contracts.html_artifact import COMBINED_PROFILE, project_artifact_history
 from harness_core.contracts.message_input import (
     ReferenceItem,
     ReferenceType,
@@ -165,7 +166,7 @@ class TranscriptEntry:
     references: tuple[ReferenceItem, ...] = ()
     #: 服务端生成的展示快照（可为引用的子集）；不参与语义版本。
     display: tuple[TranscriptReferenceDisplay, ...] = ()
-    #: 该 Run 启用的 GenUI 输出协议版本；None 表示未启用（历史旧行为 NULL）。
+    #: 内部输出配置，区分 GenUI 版本和组合能力。None 保持历史 NULL 行为。
     interactive_ui_version: int | None = None
 
     def __post_init__(self) -> None:
@@ -219,7 +220,9 @@ class TranscriptEntry:
         """
 
         content = self.content
-        if self.interactive_ui_version == 2:
+        if self.interactive_ui_version == COMBINED_PROFILE:
+            content = project_artifact_history(content)
+        elif self.interactive_ui_version == 2:
             # v2 history projection replaces rich protocol lines with deterministic
             # summaries; v1 entries keep their byte-stable placeholder projection.
             content = project_rich_history_content(content)

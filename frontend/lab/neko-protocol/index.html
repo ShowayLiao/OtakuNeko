@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>作品输出 · Neko Lab</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/protocol.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <img src="/logo.svg" width="30" height="30" alt="" />Neko
+        Lab<span>/</span>作品输出
+      </div>
+      <small>●　离线回放</small>
+    </header>
+    <main>
+      <aside>
+        <h1>回答样例</h1>
+        <p>每个样例使用预设回答，经过一次本地模拟模型调用。</p>
+        <nav id="cases" aria-label="合成样例"></nav>
+      </aside>
+      <article>
+        <section id="intro">
+          <small id="type"></small>
+          <h2 id="question"></h2>
+          <div id="info"></div>
+        </section>
+        <div class="panel">
+          <div id="tabs">
+            <button>结果</button><button>原始回答</button
+            ><button>模型指令</button><button>历史摘要</button
+            ><button>协议字段</button>
+          </div>
+          <div id="view"></div>
+        </div>
+        <footer>
+          <span id="state" aria-live="polite"></span
+          ><button id="reload">重新运行</button>
+        </footer>
+      </article>
+    </main>
+    <script type="module" src="/protocol.mjs"></script>
+  </body>
+</html>

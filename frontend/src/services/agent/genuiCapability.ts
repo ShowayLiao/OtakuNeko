@@ -15,6 +15,7 @@ import {
   isManagedTrialModelTarget,
   type AgentModelTarget,
 } from "@/services/agent/modelCheck";
+import { HTML_ARTIFACT } from "./htmlArtifact";
 import { request } from "@/services/v2/http";
 import {
   negotiateRichSpecVersion,
@@ -26,6 +27,8 @@ export interface GenuiSupport {
   specVersions: readonly number[];
   /** Highest version supported by both sides; null when unsupported. */
   specVersion: RichSpecVersion | null;
+  /** Forward only from clients with an isolated HTML consumer. */
+  htmlArtifact?: typeof HTML_ARTIFACT;
 }
 
 export const UNAVAILABLE_GENUI_SUPPORT: GenuiSupport = {
@@ -53,10 +56,19 @@ function parseSupport(body: unknown): GenuiSupport {
     (value): value is number => typeof value === "number" && Number.isInteger(value),
   );
   const specVersion = negotiateRichSpecVersion(specVersions);
+  const html = (body as {
+    html_artifact?: { spec_versions?: unknown; kit_version?: unknown };
+  } | null)?.html_artifact;
+  const supportsHtml =
+    specVersion === 2 &&
+    html?.kit_version === HTML_ARTIFACT.kit_version &&
+    Array.isArray(html.spec_versions) &&
+    html.spec_versions.includes(HTML_ARTIFACT.spec_version);
   return {
     supported: specVersion !== null,
     specVersions,
     specVersion,
+    ...(supportsHtml ? { htmlArtifact: HTML_ARTIFACT } : {}),
   };
 }
 
