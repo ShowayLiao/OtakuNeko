@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   status: vi.fn(),
   redeem: vi.fn(),
+  checkModelConnection: vi.fn(),
 }));
 
 vi.mock("@/services/v2/trial", () => ({
@@ -12,6 +13,14 @@ vi.mock("@/services/v2/trial", () => ({
     redeem: mocks.redeem,
   },
 }));
+
+vi.mock("@/services/agent/modelCheck", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/agent/modelCheck")>();
+  return {
+    ...actual,
+    checkModelConnection: mocks.checkModelConnection,
+  };
+});
 
 import type { DeploymentCapabilities } from "@/services/v2/features";
 import { ApiError } from "@/services/v2/http";
@@ -102,14 +111,27 @@ describe("TrialModelCard", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("redeems invite code, displays CNY balance + reserved hint, and auto-selects when no BYOK exists", async () => {
+  it("shows U3 quota disclosure before submit, redeems and runs real minimal probe serially", async () => {
     setCaps(CLOUD_CAPS);
-    mocks.status.mockResolvedValueOnce(UNBOUND_TRIAL);
+    mocks.status
+      .mockResolvedValueOnce(UNBOUND_TRIAL)
+      .mockResolvedValueOnce(BOUND_TRIAL);
     mocks.redeem.mockResolvedValueOnce(BOUND_TRIAL);
+    mocks.checkModelConnection.mockResolvedValueOnce({
+      schema_version: "1.0",
+      status: "ok",
+    });
 
-    render(<TrialModelCard />);
+    const onVerified = vi.fn();
+    render(<TrialModelCard onVerified={onVerified} />);
     await waitFor(() =>
-      expect(screen.getByPlaceholderText("输入体验邀请码（NEKO-XXXX-XXXX）")).toBeTruthy(),
+      expect(
+        screen.getByPlaceholderText("输入体验邀请码（NEKO-XXXX-XXXX）"),
+      ).toBeTruthy(),
+    );
+
+    expect(screen.getByTestId("trial-quota-disclosure").textContent).toContain(
+      "正常最小计量",
     );
 
     fireEvent.change(screen.getByLabelText("体验邀请码"), {
@@ -122,15 +144,30 @@ describe("TrialModelCard", () => {
         "剩余 ¥4.54 / ¥5.00（91%）",
       ),
     );
-    expect(screen.getByTestId("trial-reserved-hint").textContent).toBe("冻结中 ¥0.01");
+    expect(mocks.redeem).toHaveBeenCalledWith("NEKO-2345-6789");
+    expect(mocks.checkModelConnection).toHaveBeenCalledWith(
+      { mode: "managed_trial" },
+      null,
+      expect.any(AbortSignal),
+    );
+    expect(
+      screen.getByTestId("trial-step-redeem").getAttribute("data-step-status"),
+    ).toBe("success");
+    expect(
+      screen.getByTestId("trial-step-probe").getAttribute("data-step-status"),
+    ).toBe("success");
+    expect(screen.getByTestId("trial-reserved-hint").textContent).toBe(
+      "冻结中 ¥0.01",
+    );
     expect(screen.getByText("模型与思考模式已锁定")).toBeTruthy();
     expect(useChatModelStore.getState().selection).toEqual({
       modelId: "deepseek-chat",
       provider: MANAGED_TRIAL_PROVIDER,
     });
+    expect(onVerified).toHaveBeenCalledOnce();
   });
 
-  it("maps invalid invite code error without echoing raw code", async () => {
+  it("does not trigger model probe when invite code is invalid or expired", async () => {
     setCaps(CLOUD_CAPS);
     mocks.status.mockResolvedValueOnce(UNBOUND_TRIAL);
     mocks.redeem.mockRejectedValueOnce(
@@ -146,8 +183,60 @@ describe("TrialModelCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "兑换体验额度" }));
 
     await waitFor(() =>
-      expect(screen.getByText("邀请码无效，请核对后重试。")).toBeTruthy(),
+      expect(screen.getAllByText("邀请码无效，请核对后重试。").length).toBeGreaterThan(
+        0,
+      ),
     );
+    expect(mocks.checkModelConnection).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain("otk1.secret-canary");
+  });
+
+  it("preserves binding when step-2 probe fails and retests connection without re-redeeming", async () => {
+    setCaps(CLOUD_CAPS);
+    mocks.status
+      .mockResolvedValueOnce(UNBOUND_TRIAL)
+      .mockResolvedValueOnce(BOUND_TRIAL)
+      .mockResolvedValueOnce(BOUND_TRIAL);
+    mocks.redeem.mockResolvedValueOnce(BOUND_TRIAL);
+    mocks.checkModelConnection
+      .mockRejectedValueOnce(new ApiError(503, "provider_unavailable", "check"))
+      .mockResolvedValueOnce({ schema_version: "1.0", status: "ok" });
+
+    const onProbeFailed = vi.fn();
+    const onVerified = vi.fn();
+    render(
+      <TrialModelCard onProbeFailed={onProbeFailed} onVerified={onVerified} />,
+    );
+    await waitFor(() => expect(screen.getByLabelText("体验邀请码")).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText("体验邀请码"), {
+      target: { value: "NEKO-2345-6789" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "兑换体验额度" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("trial-step-probe").getAttribute("data-step-status"),
+      ).toBe("error"),
+    );
+    expect(
+      screen.getByTestId("trial-step-redeem").getAttribute("data-step-status"),
+    ).toBe("success");
+    // Binding is preserved and balance is visible; not auto-selected as verified.
+    expect(screen.getByTestId("trial-balance-summary")).toBeTruthy();
+    expect(onProbeFailed).toHaveBeenCalledOnce();
+    expect(onVerified).not.toHaveBeenCalled();
+
+    // Clicking "重新测试连接" runs ONLY probe, NEVER redeem again.
+    fireEvent.click(screen.getByTestId("trial-retest-connection"));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("trial-step-probe").getAttribute("data-step-status"),
+      ).toBe("success"),
+    );
+    expect(mocks.redeem).toHaveBeenCalledTimes(1);
+    expect(mocks.checkModelConnection).toHaveBeenCalledTimes(2);
+    expect(onVerified).toHaveBeenCalledOnce();
   });
 
   it("maps invite_code_limit_reached error returned by backend", async () => {
@@ -167,8 +256,9 @@ describe("TrialModelCard", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText("当前账号已绑定过体验邀请码（单人限领一次）。"),
-      ).toBeTruthy(),
+        screen.getAllByText("当前账号已绑定过体验邀请码（单人限领一次）。").length,
+      ).toBeGreaterThan(0),
     );
+    expect(mocks.checkModelConnection).not.toHaveBeenCalled();
   });
 });
