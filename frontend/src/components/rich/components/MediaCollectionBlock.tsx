@@ -17,7 +17,12 @@ import { MediaCard, type MediaCardVariant } from "./MediaCard";
 import { MediaDetailPanel } from "./MediaDetailPanel";
 import { cx } from "./mediaUtils";
 
-export function MediaCollectionBlock({ node }: LeafComponentProps<MediaCollectionNode>) {
+export interface MediaCollectionBlockProps extends LeafComponentProps<MediaCollectionNode> {
+  /** Optional explicit user-click handler for list quick-collect buttons. */
+  onQuickCollect?: (item: MediaItem) => void;
+}
+
+export function MediaCollectionBlock({ node, onQuickCollect }: MediaCollectionBlockProps) {
   const prefs = useGenuiPreferences();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [openItem, setOpenItem] = useState<MediaItem | null>(null);
@@ -92,6 +97,7 @@ export function MediaCollectionBlock({ node }: LeafComponentProps<MediaCollectio
               item={item}
               variant={variant}
               onOpen={setOpenItem}
+              onQuickCollect={onQuickCollect}
             />
           ))}
         </div>

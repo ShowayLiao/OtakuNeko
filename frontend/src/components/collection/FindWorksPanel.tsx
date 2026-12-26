@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
-import { Alert, Button, Input, Select } from 'antd';
+import { useEffect, useRef } from 'react';
+import { Alert, Button, Input, Select, type InputRef } from 'antd';
 import { NekoMascot } from '@/components/brand';
 
 import { OnboardingContextBanner } from '@/features/Onboarding/OnboardingContextBanner';
@@ -25,12 +25,16 @@ export function FindWorksPanel({
   libraryItems,
   onOpenLibraryItem,
   onCollected,
+  autoFocusQuery = false,
 }: {
   libraryItems: LibraryItem[];
   onOpenLibraryItem: (item: LibraryItem) => void;
   /** Notify the Library page that an item was created or refreshed server-side. */
   onCollected?: (item: LibraryItem) => void;
+  /** Focus the search input immediately when opened from a search CTA. */
+  autoFocusQuery?: boolean;
 }) {
+  const queryInputRef = useRef<InputRef | null>(null);
   const state = useFindWorksSearch({ libraryItems, onOpenLibraryItem, onCollected });
   const {
     query,
@@ -47,6 +51,11 @@ export function FindWorksPanel({
     switchSource,
     search,
   } = state;
+
+  useEffect(() => {
+    if (!autoFocusQuery) return;
+    queryInputRef.current?.focus();
+  }, [autoFocusQuery]);
 
   useEffect(() => {
     const handleFill = (event: Event) => {
@@ -102,6 +111,7 @@ export function FindWorksPanel({
           />
         ) : null}
         <Input
+          ref={queryInputRef}
           aria-label="查找作品关键词"
           allowClear
           className="max-w-sm"
