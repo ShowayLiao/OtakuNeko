@@ -1,10 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Alert, Button, Input, Progress, Tag } from "antd";
-import { Lock, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, Button, Input, Progress, Tag, theme } from "antd";
+import {
+  CheckCircle2,
+  Circle,
+  Loader2,
+  Lock,
+  RefreshCw,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
 
 import { ConsoleSectionHeader } from "@/features/AIConsole/ConsolePage";
+import { SettingsTopicHelpButton } from "@/features/Settings/components/SettingsTopicHelp";
+import { getHelpContent, HELP_TOPIC_IDS } from "@/features/Settings/helpContent";
+import { IDENTITY_CHANGED_EVENT } from "@/services/agent/identity";
+import { checkModelConnection } from "@/services/agent/modelCheck";
 import { ApiError } from "@/services/v2/http";
 import type { TrialStatusResponse } from "@/services/v2/trial";
 import { useApiStore } from "@/store/useApiStore";
@@ -17,6 +29,22 @@ import {
   trialRemainingPercent,
   useTrialStore,
 } from "@/stores/useTrialStore";
+import { trialProbeErrorMessage } from "./providerConnection";
+import styles from "./TrialModelCard.module.css";
+
+type StepStatus = "idle" | "running" | "success" | "error";
+
+interface SerialFlowState {
+  redeem: StepStatus;
+  probe: StepStatus;
+  redeemDetail?: string;
+  probeDetail?: string;
+}
+
+const INITIAL_FLOW_STATE: SerialFlowState = {
+  redeem: "idle",
+  probe: "idle",
+};
 
 function hasAnyConfiguredByok(): boolean {
   const config = useApiStore.getState().config;
@@ -76,20 +104,83 @@ function statusTag(
   }
 }
 
+function StepIcon({ status }: { status: StepStatus }) {
+  const { token } = theme.useToken();
+  switch (status) {
+    case "running":
+      return (
+        <Loader2
+          size={15}
+          aria-hidden="true"
+          className="mt-0.5 shrink-0 animate-spin"
+          style={{ color: token.colorInfo }}
+        />
+      );
+    case "success":
+      return (
+        <CheckCircle2
+          size={15}
+          aria-hidden="true"
+          className="mt-0.5 shrink-0"
+          style={{ color: token.colorSuccess }}
+        />
+      );
+    case "error":
+      return (
+        <XCircle
+          size={15}
+          aria-hidden="true"
+          className="mt-0.5 shrink-0"
+          style={{ color: token.colorError }}
+        />
+      );
+    default:
+      return (
+        <Circle
+          size={15}
+          aria-hidden="true"
+          className="mt-0.5 shrink-0"
+          style={{ color: "var(--ds-border-strong)" }}
+        />
+      );
+  }
+}
+
+export interface TrialModelCardProps {
+  /** 紧凑模式（嵌入对话卡片时隐藏外层页面分节标题）。 */
+  compact?: boolean;
+  /** 只读态（历史只读回放）。 */
+  readOnly?: boolean;
+  /** 当邀请码有效且体验模型真实最小探测通过时回调。 */
+  onVerified?: (status: TrialStatusResponse) => void;
+  /** 当第一步绑定成功但第二步模型探测失败时回调（保留有效绑定，绝不自动标记已就绪）。 */
+  onProbeFailed?: (message: string, status: TrialStatusResponse | null) => void;
+}
+
 /**
- * 独立「官方体验模型（邀请码）」管理卡片：
- * - 100% 由服务端 /api/v2/features 的 trial_model.available 驱动显隐（本机/Desktop 不渲染）；
- * - 体验通道锁定服务端路由模型与无思考模式，不可调节模型或思考强度；
+ * 独立「官方体验模型（邀请码）」管理卡片（「星空苏打」A 版）：
+ * - 100% 由服务端 `/api/v2/features` 的 `trial_model.available` 驱动显隐（本机/Desktop 不渲染）；
+ * - 一次提交串行完成「① 校验并绑定邀请码 → ② 真实最小计量探测体验模型响应」（RFC-67 §8 & U3）；
+ * - 第一步失败不发起模型探测；第二步失败保留有效绑定，提供「重新测试连接」仅重跑第二步，绝不重复兑换；
  * - 额度按人民币金额 + 剩余百分比进度条展示，耗尽后绝不自动切个人 BYOK Key。
  */
-export function TrialModelCard() {
+export function TrialModelCard({
+  compact = false,
+  readOnly = false,
+  onVerified,
+  onProbeFailed,
+}: TrialModelCardProps = {}) {
   const authStatus = useAuthStore((s) => s.status);
   const trialCap = useFeatureStore(
     (s) => s.snapshot?.capabilities?.trial_model ?? null,
   );
+  const deploymentMode = useFeatureStore(
+    (s) => s.snapshot?.capabilities?.deployment_mode,
+  );
   const trialData = useTrialStore((s) => s.data);
   const loadStatus = useTrialStore((s) => s.status);
   const loadTrial = useTrialStore((s) => s.load);
+  const refreshTrial = useTrialStore((s) => s.refresh);
   const redeemTrial = useTrialStore((s) => s.redeem);
 
   const selection = useChatModelStore((s) => s.selection);
@@ -97,8 +188,19 @@ export function TrialModelCard() {
 
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [probing, setProbing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [flow, setFlow] = useState<SerialFlowState>(INITIAL_FLOW_STATE);
+
+  const probeGenerationRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const cancelInFlightProbe = useCallback(() => {
+    probeGenerationRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+  }, []);
 
   useEffect(() => {
     if (authStatus === "authenticated" && trialCap?.available) {
@@ -106,39 +208,158 @@ export function TrialModelCard() {
     }
   }, [authStatus, trialCap?.available, loadTrial]);
 
+  useEffect(() => {
+    const handleIdentityChanged = () => {
+      cancelInFlightProbe();
+      setCode("");
+      setSubmitting(false);
+      setProbing(false);
+      setError(null);
+      setNotice(null);
+      setFlow(INITIAL_FLOW_STATE);
+    };
+    window.addEventListener(IDENTITY_CHANGED_EVENT, handleIdentityChanged);
+    return () => {
+      cancelInFlightProbe();
+      window.removeEventListener(IDENTITY_CHANGED_EVENT, handleIdentityChanged);
+    };
+  }, [cancelInFlightProbe]);
+
+  const runTrialProbe = useCallback(
+    async (
+      boundSnapshot: TrialStatusResponse,
+      options: { afterRedeem: boolean },
+    ) => {
+      cancelInFlightProbe();
+      const generation = probeGenerationRef.current;
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      setProbing(true);
+      setError(null);
+      setNotice(null);
+      setFlow((prev) => ({
+        redeem: options.afterRedeem ? "success" : prev.redeem,
+        redeemDetail: options.afterRedeem
+          ? "邀请码已校验并绑定当前账号"
+          : prev.redeemDetail,
+        probe: "running",
+        probeDetail: "正在发起一次最小响应探测（走正常最小计量链路）…",
+      }));
+
+      try {
+        await checkModelConnection({ mode: "managed_trial" }, null, controller.signal);
+        if (generation !== probeGenerationRef.current) return;
+        const latest = (await refreshTrial()) ?? boundSnapshot;
+        if (generation !== probeGenerationRef.current) return;
+
+        const modelId =
+          latest.model_name || latest.profile || MANAGED_TRIAL_PROVIDER;
+        if (options.afterRedeem) {
+          window.dispatchEvent(new Event("guide:redeemed"));
+        }
+        if (!hasAnyConfiguredByok() || !useChatModelStore.getState().selection) {
+          setSelection(modelId, MANAGED_TRIAL_PROVIDER);
+          setNotice(
+            options.afterRedeem
+              ? "兑换并连接测试成功，已自动设为当前聊天模型（锁定无思考模式）。"
+              : "连接测试通过，已自动设为当前聊天模型（锁定无思考模式）。",
+          );
+        } else {
+          setNotice(
+            options.afterRedeem
+              ? "兑换并连接测试成功。如需使用体验额度，请点击「设为当前聊天模型」手动切换。"
+              : "体验模型响应测试通过，可正常使用。",
+          );
+        }
+        setFlow((prev) => ({
+          ...prev,
+          probe: "success",
+          probeDetail: `模型 ${latest.model_name ?? latest.profile ?? "官方体验模型"} 最小响应测试通过`,
+        }));
+        onVerified?.(latest);
+      } catch (err) {
+        if (generation !== probeGenerationRef.current) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        const latest = (await refreshTrial()) ?? boundSnapshot;
+        if (generation !== probeGenerationRef.current) return;
+
+        const reason = trialProbeErrorMessage(err);
+        setFlow((prev) => ({
+          redeem: options.afterRedeem ? "success" : prev.redeem,
+          redeemDetail: options.afterRedeem
+            ? "邀请码已绑定生效（已保留，无需重复兑换）"
+            : prev.redeemDetail,
+          probe: "error",
+          probeDetail: reason,
+        }));
+        setError(
+          options.afterRedeem
+            ? `${reason} 邀请码绑定已保留，请点击「重新测试连接」仅重跑连接测试，无需重复兑换。`
+            : reason,
+        );
+        onProbeFailed?.(reason, latest);
+      } finally {
+        if (generation === probeGenerationRef.current) {
+          setProbing(false);
+          abortControllerRef.current = null;
+        }
+      }
+    },
+    [cancelInFlightProbe, onProbeFailed, onVerified, refreshTrial, setSelection],
+  );
+
   if (!trialCap?.available) return null;
 
   const paused = Boolean(trialCap.paused || trialData?.paused);
   const isSelected = selection?.provider === MANAGED_TRIAL_PROVIDER;
   const bound = Boolean(trialData?.bound);
+  const helpEntry = getHelpContent(HELP_TOPIC_IDS.MODELS_TRIAL, deploymentMode);
 
   const handleRedeem = async () => {
     const trimmed = code.trim();
-    if (!trimmed || submitting) return;
+    if (!trimmed || submitting || probing || readOnly) return;
+    cancelInFlightProbe();
     setSubmitting(true);
     setError(null);
     setNotice(null);
+    setFlow({
+      redeem: "running",
+      redeemDetail: "正在校验并绑定邀请码…",
+      probe: "idle",
+      probeDetail: "等待绑定完成后自动测试对应体验模型响应",
+    });
+
+    let boundResponse: TrialStatusResponse;
     try {
-      const response = await redeemTrial(trimmed);
+      boundResponse = await redeemTrial(trimmed);
       setCode("");
-      const modelId = response.model_name || response.profile || MANAGED_TRIAL_PROVIDER;
-      window.dispatchEvent(new Event("guide:redeemed"));
-      if (!hasAnyConfiguredByok() || !selection) {
-        setSelection(modelId, MANAGED_TRIAL_PROVIDER);
-        setNotice("兑换成功，已自动设为当前聊天模型（锁定无思考模式）。");
-      } else {
-        setNotice("兑换成功。如需使用体验额度，请点击「设为当前聊天模型」手动切换。");
-      }
     } catch (err) {
-      setError(redeemErrorMessage(err));
-    } finally {
+      const reason = redeemErrorMessage(err);
+      setFlow({
+        redeem: "error",
+        redeemDetail: reason,
+        probe: "idle",
+        probeDetail: "未发起模型响应探测",
+      });
+      setError(reason);
       setSubmitting(false);
+      return;
     }
+
+    setSubmitting(false);
+    await runTrialProbe(boundResponse, { afterRedeem: true });
+  };
+
+  const handleRetest = () => {
+    if (!trialData?.bound || submitting || probing || paused || readOnly) return;
+    void runTrialProbe(trialData, { afterRedeem: false });
   };
 
   const handleSelectTrial = () => {
-    if (!trialData?.bound) return;
-    const modelId = trialData.model_name || trialData.profile || MANAGED_TRIAL_PROVIDER;
+    if (!trialData?.bound || readOnly) return;
+    const modelId =
+      trialData.model_name || trialData.profile || MANAGED_TRIAL_PROVIDER;
     setSelection(modelId, MANAGED_TRIAL_PROVIDER);
     setNotice("已切换为官方体验模型（锁定模型与无思考模式）。");
   };
@@ -146,28 +367,42 @@ export function TrialModelCard() {
   const tag = trialData ? statusTag(trialData, paused) : null;
   const percent = trialRemainingPercent(trialData);
   const usable = Boolean(bound && trialData?.status === "active" && !paused);
+  const showSerialSteps = flow.redeem !== "idle" || flow.probe !== "idle";
 
-  return (
-    <section className="mb-8" data-testid="trial-model-section">
-      <ConsoleSectionHeader
-        title="官方体验模型（邀请码）"
-        meta="锁定模型 · 无思考"
-      />
+  const cardBody = (
+    <div
+      data-testid="trial-starry-card"
+      className={`${styles.starryCard} ${compact ? styles.starryCompact : ""} px-4 py-4`}
+    >
+      <div className={styles.starBackdrop} aria-hidden="true">
+        <Sparkles size={16} className={`${styles.starGlyph} ${styles.starGlyphOne}`} />
+        <Sparkles size={12} className={`${styles.starGlyph} ${styles.starGlyphTwo}`} />
+      </div>
 
-      <div
-        className="flex flex-col gap-3 rounded-[10px] border bg-[var(--surface-main)] px-4 py-4"
-        style={{ borderColor: "var(--border-subtle)" }}
-      >
+      <div className={`${styles.content} flex flex-col gap-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles size={18} aria-hidden="true" style={{ color: "var(--accent, #BD54C6)" }} />
-            <span className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+            <Sparkles
+              size={18}
+              aria-hidden="true"
+              style={{ color: "var(--ds-accent-text, #0072f5)" }}
+            />
+            <span
+              className="text-sm font-semibold"
+              style={{ color: "var(--ds-text-primary)" }}
+            >
               {bound
                 ? `${trialData?.display_name ?? "官方体验通道"}${trialData?.model_name ? ` (${trialData.model_name})` : ""}`
-                : "输入邀请码即可免 API Key 体验"}
+                : "官方体验通道 · 输入邀请码免 Key 上手"}
             </span>
+            {!readOnly && (
+              <SettingsTopicHelpButton
+                topicId={HELP_TOPIC_IDS.MODELS_TRIAL}
+                ariaLabel="查看官方体验模型帮助说明"
+              />
+            )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Tag icon={<Lock size={11} className="mr-1 inline" />} className="m-0">
               模型与思考模式已锁定
             </Tag>
@@ -184,27 +419,80 @@ export function TrialModelCard() {
           </div>
         </div>
 
-        {notice && (
-          <Alert type="success" showIcon message={notice} />
-        )}
-        {error && (
-          <Alert type="error" showIcon message={error} />
+        {showSerialSteps && (
+          <div
+            data-testid="trial-serial-progress"
+            className={styles.stepList}
+            aria-live="polite"
+          >
+            <div
+              className={styles.stepRow}
+              data-testid="trial-step-redeem"
+              data-step-status={flow.redeem}
+            >
+              <StepIcon status={flow.redeem} />
+              <div className="min-w-0 flex-1">
+                <div
+                  className="font-medium"
+                  style={{ color: "var(--ds-text-primary)" }}
+                >
+                  1. 校验并绑定邀请码
+                </div>
+                {flow.redeemDetail && (
+                  <div style={{ color: "var(--ds-text-secondary)" }}>
+                    {flow.redeemDetail}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div
+              className={styles.stepRow}
+              data-testid="trial-step-probe"
+              data-step-status={flow.probe}
+            >
+              <StepIcon status={flow.probe} />
+              <div className="min-w-0 flex-1">
+                <div
+                  className="font-medium"
+                  style={{ color: "var(--ds-text-primary)" }}
+                >
+                  2. 测试对应体验模型响应
+                </div>
+                {flow.probeDetail && (
+                  <div style={{ color: "var(--ds-text-secondary)" }}>
+                    {flow.probeDetail}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
+        {notice && <Alert type="success" showIcon title={notice} />}
+        {error && <Alert type="error" showIcon title={error} />}
+
         {authStatus !== "authenticated" ? (
-          <p className="m-0 text-xs" style={{ color: "var(--text-secondary)" }}>
+          <p className="m-0 text-xs" style={{ color: "var(--ds-text-secondary)" }}>
             请先登录云账户后再兑换或查看体验邀请码额度。
           </p>
         ) : !bound ? (
           <div className="flex flex-col gap-2.5">
-            <p className="m-0 text-xs" style={{ color: "var(--text-secondary)" }}>
-              单人限绑定 1 个邀请码；兑换后自动路由至官方指定的无思考模型，无需配置个人 Key。
+            <p className="m-0 text-xs leading-5" style={{ color: "var(--ds-text-secondary)" }}>
+              单人限绑定 1 个邀请码；邀请码仅限本人在此表单输入，提交后将依次完成校验绑定与最小响应测试。
             </p>
+            <div
+              data-testid="trial-quota-disclosure"
+              className={styles.quotaNotice}
+            >
+              {helpEntry.costAndQuota}
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 aria-label="体验邀请码"
                 className="max-w-[360px] flex-1"
-                disabled={submitting || paused || loadStatus === "loading"}
+                disabled={
+                  readOnly || submitting || probing || paused || loadStatus === "loading"
+                }
                 placeholder="输入体验邀请码（NEKO-XXXX-XXXX）"
                 value={code}
                 onChange={(event) => {
@@ -215,8 +503,14 @@ export function TrialModelCard() {
               />
               <Button
                 type="primary"
-                loading={submitting}
-                disabled={!code.trim() || paused || loadStatus === "loading"}
+                loading={submitting || probing}
+                disabled={
+                  readOnly ||
+                  !code.trim() ||
+                  paused ||
+                  loadStatus === "loading" ||
+                  probing
+                }
                 onClick={() => void handleRedeem()}
               >
                 兑换体验额度
@@ -228,7 +522,7 @@ export function TrialModelCard() {
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
               <span
                 data-testid="trial-balance-summary"
-                style={{ color: "var(--text-primary)", fontWeight: 500 }}
+                style={{ color: "var(--ds-text-primary)", fontWeight: 500 }}
               >
                 剩余 {formatMicroCny(trialData!.available_micro)} /{" "}
                 {formatMicroCny(trialData!.granted_micro)}（{percent}%）
@@ -236,7 +530,7 @@ export function TrialModelCard() {
               {trialData!.reserved_micro > 0 && (
                 <span
                   data-testid="trial-reserved-hint"
-                  style={{ color: "var(--text-secondary)" }}
+                  style={{ color: "var(--ds-text-secondary)" }}
                 >
                   冻结中 {formatMicroCny(trialData!.reserved_micro)}
                 </span>
@@ -251,27 +545,55 @@ export function TrialModelCard() {
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                与个人 BYOK 通道相互隔离，额度耗尽或暂停后不会自动切到你的个人 Key。
+              <span className="text-xs leading-5" style={{ color: "var(--ds-text-secondary)" }}>
+                与个人 BYOK 通道相互隔离，额度耗尽或暂停后不会自动切到你的个人 Key；重新测试连接会按正常最小计量消耗极少体验额度。
               </span>
-              {isSelected ? (
-                <Tag color="purple" className="m-0">
-                  当前聊天使用中
-                </Tag>
-              ) : (
-                <Button
-                  size="small"
-                  type="primary"
-                  disabled={!usable}
-                  onClick={handleSelectTrial}
-                >
-                  设为当前聊天模型
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {!readOnly && (
+                  <Button
+                    size="small"
+                    icon={<RefreshCw size={13} aria-hidden="true" />}
+                    loading={probing}
+                    disabled={submitting || paused || !usable}
+                    data-testid="trial-retest-connection"
+                    onClick={handleRetest}
+                  >
+                    重新测试连接
+                  </Button>
+                )}
+                {isSelected ? (
+                  <Tag color="purple" className="m-0">
+                    当前聊天使用中
+                  </Tag>
+                ) : (
+                  <Button
+                    size="small"
+                    type="primary"
+                    disabled={readOnly || !usable}
+                    onClick={handleSelectTrial}
+                  >
+                    设为当前聊天模型
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         )}
       </div>
+    </div>
+  );
+
+  if (compact) {
+    return <div data-testid="trial-model-section">{cardBody}</div>;
+  }
+
+  return (
+    <section className="mb-8" data-testid="trial-model-section">
+      <ConsoleSectionHeader
+        title="官方体验模型（邀请码）"
+        meta="星空苏打体验通道 · 锁定无思考"
+      />
+      {cardBody}
     </section>
   );
 }

@@ -1,0 +1,92 @@
+/*
+ * 「星空苏打」A 版体验卡样式（#60 / RFC-67 §2 & §8）。
+ * 全部颜色基于设计令牌与柔和渐变混合，兼顾浅色/深色对比度；装饰星点仅作视觉氛围。
+ */
+.starryCard {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ds-radius-xl, 18px);
+  border: 1px solid color-mix(in srgb, var(--ds-accent, #0072f5) 26%, var(--ds-border-subtle, #e3e8f1));
+  background:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--ds-accent, #0072f5) 14%, transparent), transparent 48%),
+    radial-gradient(circle at 88% 12%, color-mix(in srgb, #8b5cf6 12%, transparent), transparent 44%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--ds-accent-bg, #eaf1ff) 72%, var(--ds-surface-raised, #ffffff)),
+      var(--ds-surface-raised, #ffffff) 62%
+    );
+  box-shadow: var(--ds-shadow-card);
+}
+
+:global(:root[data-appearance="dark"]) .starryCard {
+  border-color: color-mix(in srgb, var(--ds-accent, #3a8bf7) 34%, var(--ds-border-default, #394257));
+  background:
+    radial-gradient(circle at 14% 16%, color-mix(in srgb, var(--ds-accent, #3a8bf7) 22%, transparent), transparent 52%),
+    radial-gradient(circle at 86% 18%, color-mix(in srgb, #a78bfa 18%, transparent), transparent 48%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--ds-surface-raised, #1a1e28) 84%, #1e2948),
+      var(--ds-surface-raised, #1a1e28) 65%
+    );
+}
+
+.starryCompact {
+  border-radius: var(--ds-radius-lg, 12px);
+}
+
+.starBackdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.starGlyph {
+  position: absolute;
+  color: color-mix(in srgb, var(--ds-accent, #0072f5) 36%, #f5c542);
+  opacity: 0.55;
+}
+
+.starGlyphOne {
+  top: 10px;
+  right: 22px;
+}
+
+.starGlyphTwo {
+  bottom: 12px;
+  right: 74px;
+  opacity: 0.35;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+}
+
+.stepList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: var(--ds-radius-md, 10px);
+  border: 1px solid var(--ds-border-subtle, #e3e8f1);
+  background: color-mix(in srgb, var(--ds-surface-main, #ffffff) 78%, transparent);
+  padding: 10px 12px;
+}
+
+.stepRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.quotaNotice {
+  border-radius: var(--ds-radius-sm, 8px);
+  border: 1px dashed var(--ds-border-default, #d3dbe8);
+  background: color-mix(in srgb, var(--ds-surface-sunken, #f5f7fb) 82%, transparent);
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ds-text-secondary, #626d81);
+}

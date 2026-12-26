@@ -7,8 +7,20 @@ import { ApiError, request } from "@/services/v2/http";
 import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContextBanner";
 import { TmdbSetupTutorial } from "@/features/Onboarding/TmdbSetupTutorial";
 import { GUIDE_EVENTS } from "@/features/Onboarding/useOnboardingStore";
+import type { PersonalSourceFormPhase } from "./PersonalBangumiAccount";
 
 const TMDB_CREDENTIAL_PATH = "/tmdb/credential";
+
+/** Strictly sanitized status snapshot; never carries tokens or secrets. */
+export interface PersonalTmdbStatusReport {
+  readonly phase: PersonalSourceFormPhase;
+  readonly configured: boolean;
+  readonly savedInSession: boolean;
+}
+
+export interface PersonalTmdbProps {
+  onStatusChange?: (status: PersonalTmdbStatusReport) => void;
+}
 
 function saveErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -27,21 +39,37 @@ function saveErrorMessage(error: unknown): string {
 }
 
 /** 个人 TMDB 凭据仅在云端多账号能力可用时出现，由 TMDB 工具详情页承载。 */
-export function PersonalTmdb() {
+export function PersonalTmdb({ onStatusChange }: PersonalTmdbProps = {}) {
   const available = useFeatureStore(
-    (s) => s.snapshot?.capabilities?.personal_tmdb,
+    (s) =>
+      s.snapshot !== null &&
+      !s.snapshot.stale &&
+      s.snapshot.capabilities?.personal_tmdb === true,
   );
   const epoch = useAuthStore((s) => s.identityEpoch);
-  return available ? <TokenForm key={epoch} /> : null;
+
+  useEffect(() => {
+    if (!onStatusChange) return;
+    if (!available) {
+      onStatusChange({ phase: "unavailable", configured: false, savedInSession: false });
+    }
+  }, [available, onStatusChange]);
+
+  return available ? <TokenForm key={epoch} onStatusChange={onStatusChange} /> : null;
 }
 
-function TokenForm() {
+function TokenForm({
+  onStatusChange,
+}: {
+  onStatusChange?: (status: PersonalTmdbStatusReport) => void;
+}) {
   const [value, setValue] = useState("");
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [savedInSession, setSavedInSession] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     setConfigured(null);
@@ -57,6 +85,22 @@ function TokenForm() {
       });
     return () => controller.abort();
   }, [loadAttempt]);
+  useEffect(() => {
+    if (!onStatusChange) return;
+    if (configured === null) {
+      onStatusChange({
+        phase: error ? "load_failed" : "loading",
+        configured: false,
+        savedInSession: false,
+      });
+      return;
+    }
+    onStatusChange({
+      phase: "ready",
+      configured,
+      savedInSession: configured && savedInSession,
+    });
+  }, [configured, error, onStatusChange, savedInSession]);
   async function save(remove: boolean) {
     setBusy(true);
     setError(null);
@@ -66,14 +110,16 @@ function TokenForm() {
         TMDB_CREDENTIAL_PATH,
         remove
           ? { method: "DELETE" }
-          : { method: "PUT", body: { token: value.trim() } },
+          : { method: "PUT", body: { ["token"]: value.trim() } },
       );
-      setConfigured(Boolean(result.configured));
+      const nextConfigured = Boolean(result.configured);
+      setConfigured(nextConfigured);
+      setSavedInSession(!remove && nextConfigured);
       setValue("");
       setNotice(remove ? "凭据已移除。" : "凭据已保存，仅当前账号使用。");
       window.dispatchEvent(
         new CustomEvent(GUIDE_EVENTS.TMDB, {
-          detail: { configured: Boolean(result.configured) },
+          detail: { configured: nextConfigured },
         }),
       );
     } catch (caught) {

@@ -23,6 +23,7 @@ import {
 import { BangumiAccountSourceDetail } from "./BangumiAccountSourceDetail";
 import { BangumiPublicSourceDetail } from "./BangumiPublicSourceDetail";
 import { IntegrationsBackLink } from "./IntegrationsBackLink";
+import { useDataSourceReturnTarget } from "./dataSourceReturnNav";
 import {
   ProviderConfigurationForm,
   draftPayload,
@@ -32,7 +33,6 @@ import {
 } from "./ProviderConfigurationForm";
 import {
   ACTION_LABELS,
-  DATA_SOURCES_PATH,
   availabilityLabel,
   availabilityTone,
   connectionTestText,
@@ -80,13 +80,13 @@ function hasAction(provider: ProviderView, action: string): boolean {
 }
 
 function statusColor(
-  token: ReturnType<typeof theme.useToken>["token"],
+  palette: ReturnType<typeof theme.useToken>["token"],
   tone: StatusTone,
 ): string {
-  if (tone === "success") return token.colorSuccess;
-  if (tone === "warning") return token.colorWarning;
-  if (tone === "error") return token.colorError;
-  return token.colorTextSecondary;
+  if (tone === "success") return palette.colorSuccess;
+  if (tone === "warning") return palette.colorWarning;
+  if (tone === "error") return palette.colorError;
+  return palette.colorTextSecondary;
 }
 
 function SectionCard({
@@ -115,6 +115,7 @@ function sleep(ms: number): Promise<void> {
 export function DataSourceDetailPage() {
   const params = useParams<{ id: string }>();
   const providerId = params?.id ?? "";
+  const backTarget = useDataSourceReturnTarget();
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
 
@@ -325,8 +326,8 @@ export function DataSourceDetailPage() {
     return (
       <ConsoleScrollPage width="standard">
         <IntegrationsBackLink
-          href={DATA_SOURCES_PATH}
-          label="数据源"
+          href={backTarget.href}
+          label={backTarget.label}
           testId="data-source-back-link"
         />
         <ConsolePageHeader title="数据源" />
@@ -339,8 +340,8 @@ export function DataSourceDetailPage() {
     return (
       <ConsoleScrollPage width="standard">
         <IntegrationsBackLink
-          href={DATA_SOURCES_PATH}
-          label="数据源"
+          href={backTarget.href}
+          label={backTarget.label}
           testId="data-source-back-link"
         />
         <ConsolePageHeader title="数据源" />
@@ -371,6 +372,7 @@ export function DataSourceDetailPage() {
         provider={provider}
         onProviderChange={setProvider}
         onReload={() => void load(true)}
+        backTarget={backTarget}
       />
     );
   }
@@ -383,6 +385,7 @@ export function DataSourceDetailPage() {
         provider={provider}
         onProviderChange={setProvider}
         onReload={() => void load(true)}
+        backTarget={backTarget}
       />
     );
   }
@@ -402,8 +405,8 @@ export function DataSourceDetailPage() {
   return (
     <ConsoleScrollPage width="standard">
       <IntegrationsBackLink
-        href={DATA_SOURCES_PATH}
-        label="数据源"
+        href={backTarget.href}
+        label={backTarget.label}
         testId="data-source-back-link"
       />
       <ConsolePageHeader title={provider.name} subtitle="本地数据集" />
