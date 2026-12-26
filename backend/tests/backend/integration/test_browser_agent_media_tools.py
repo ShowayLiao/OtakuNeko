@@ -49,6 +49,10 @@ from otakuneko_backend.mcp.server import (
     MCPHTTPSettings,
     create_mcp_app,
 )
+from otakuneko_backend.settings_tool_bridge import (
+    EDIT_SETTINGS_CAPABILITY_ID,
+    OPEN_SETTINGS_CAPABILITY_ID,
+)
 from otakuneko_services.contracts import utc_now
 from otakuneko_services.normalization import normalize_catalog_title
 
@@ -264,7 +268,8 @@ def test_browser_agent_reaches_media_mcp_tools_over_internal_identity(
             definition.capability_id for definition in model.requests[1].tool_definitions
         )
         assert business_ids <= visible
-        assert visible == BROWSER_AGENT_CAPABILITIES | business_ids
+        assert visible == BROWSER_AGENT_CAPABILITIES | {OPEN_SETTINGS_CAPABILITY_ID} | business_ids
+        assert EDIT_SETTINGS_CAPABILITY_ID not in visible
 
         # The model observed real Business Service data for each MCP tool.
         search_content = _tool_result_contents(model.requests[2])

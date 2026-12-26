@@ -544,6 +544,34 @@ class SettingsEditGrantService:
                 )
             )
 
+    def list_active_settings_edit_grants_for_session(
+        self,
+        *,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+    ) -> tuple[SettingsEditGrant, ...]:
+        """Read-only metadata query: active, unexpired grants for owner+session."""
+
+        if not tenant_id or not owner_ref or not session_id:
+            return ()
+        now = self._now_utc()
+        now_iso = now.isoformat()
+        with self.repositories.transaction() as tx:
+            rows = tx.list_active_settings_edit_grants_for_session(
+                tenant_id, owner_ref, session_id, now_iso
+            )
+        active: list[SettingsEditGrant] = []
+        for row in rows:
+            grant = _grant_from_row(row)
+            if (
+                grant.revoked_at is None
+                and grant.consumed_at is None
+                and _parse_utc(grant.expires_at) > now
+            ):
+                active.append(grant)
+        return tuple(active)
+
     def revoke_grant(self, context: ServiceRequestContext, grant_id: str) -> SettingsEditGrant:
         owner_ref = self._require_direct_user_owner(context)
         grant_id = _require_identifier(grant_id)
@@ -667,6 +695,7 @@ class SettingsEditGrantService:
             if not advanced:
                 raise ServiceError("grant_version_conflict")
 
+        sanitized_patch = {key: patch[key] for key in sorted(patch.keys())}
         return {
             "grant_id": grant_id,
             "card_id": card_id,
@@ -674,6 +703,7 @@ class SettingsEditGrantService:
             "target_id": grant.target_id,
             "draft_version": expected_draft_version + 1,
             "updated_fields": sorted(patch.keys()),
-            "diff": {key: patch[key] for key in sorted(patch.keys())},
+            "patch": sanitized_patch,
+            "diff": dict(sanitized_patch),
             "persisted": False,
         }

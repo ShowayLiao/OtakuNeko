@@ -11,9 +11,23 @@ Enforces ADR-0051 invariants:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import json
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import replace
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
 
-from harness_core.contracts.execution import ExecutionContext
+from harness_core.contracts.codec import digest_json
+from harness_core.contracts.context import (
+    ContextFragment,
+    ContextProviderRequest,
+    ContextProviderResult,
+    SourceKind,
+    SourceRef,
+    TrustLabel,
+)
+from harness_core.contracts.events import EventType
+from harness_core.contracts.execution import ExecutionContext, RunRequest
 from harness_core.contracts.tools import (
     CapabilityDefinition,
     ConcurrencyClass,
@@ -27,13 +41,18 @@ from harness_core.contracts.tools import (
     ToolStatus,
 )
 from harness_core.policy.authorization import PolicyDecision, ToolPolicy
+from harness_core.ports.context_contributor import ContextContributor
 from harness_core.ports.tools import ToolExecutionPort
 from otakuneko_services.contracts import ServiceError
 from otakuneko_services.settings_tools import (
+    ALLOWED_OPEN_SETTINGS_TARGETS,
     SettingsEditGrantService,
     build_open_settings_result,
     validate_open_settings_args,
 )
+
+if TYPE_CHECKING:
+    from harness_core.ports.journal import RunJournalPort
 
 OPEN_SETTINGS_CAPABILITY_ID = "settings.open"
 OPEN_SETTINGS_ACTION_ID = "open_settings"
@@ -138,6 +157,7 @@ EDIT_SETTINGS_CAPABILITY = CapabilityDefinition(
             "target_id": {"type": "string"},
             "draft_version": {"type": "integer"},
             "updated_fields": {"type": "array", "items": {"type": "string"}},
+            "patch": {"type": "object", "additionalProperties": True},
             "diff": {"type": "object", "additionalProperties": True},
             "persisted": {"type": "boolean"},
         },
@@ -148,6 +168,7 @@ EDIT_SETTINGS_CAPABILITY = CapabilityDefinition(
             "target_id",
             "draft_version",
             "updated_fields",
+            "patch",
             "diff",
             "persisted",
         ],
@@ -202,11 +223,6 @@ class SettingsToolPolicy(ToolPolicy):
             # (full_access mode) or approved=True.
             if self._edit_enabled is not None and not self._edit_enabled():
                 return PolicyDecision.deny("settings_edit_disabled")
-            if not context.allows_capability(definition.capability_id):
-                return PolicyDecision.deny("capability_not_allowed")
-            missing = set(definition.permission_requirements) - set(context.scopes)
-            if missing:
-                return PolicyDecision.deny("missing_scope")
             if context.run_kind != "conversation" or not context.session_id:
                 return PolicyDecision.deny("settings_edit_grant_required")
             owner_ref = context.authorization_subject_ref or context.principal_id
@@ -220,6 +236,11 @@ class SettingsToolPolicy(ToolPolicy):
                 return PolicyDecision.deny("settings_edit_grant_unavailable")
             if not has_grant:
                 return PolicyDecision.deny("settings_edit_grant_required")
+            if not context.allows_capability(definition.capability_id):
+                return PolicyDecision.deny("capability_not_allowed")
+            missing = set(definition.permission_requirements) - set(context.scopes)
+            if missing:
+                return PolicyDecision.deny("missing_scope")
             return PolicyDecision.allow()
 
         return self._inner.authorize(
@@ -380,6 +401,303 @@ class SettingsToolExecutionBridge(ToolExecutionPort):
         )
 
 
+_MAX_CONTEXT_GRANTS = 8
+_SETTINGS_GRANTS_FRAGMENT_REF = "settings_edit_grants"
+
+SettingsRunScopeResolver = Callable[[ExecutionContext, RunRequest], ExecutionContext]
+SettingsActionsProjector = Callable[[str], Awaitable[tuple[dict[str, Any], ...]]]
+
+
+def _format_utc_z(timestamp: str) -> str:
+    parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def make_settings_edit_run_scope_resolver(
+    grant_service: SettingsEditGrantService,
+    *,
+    edit_enabled: Callable[[], bool] | None = None,
+) -> SettingsRunScopeResolver:
+    """Narrow ``settings.edit`` out of a Run unless an active grant exists.
+
+    Enforces ADR-0051: ``edit_settings`` is hidden from the model by default and
+    exposed only when the user has issued an active ``SettingsEditGrant`` for the
+    current session. Never widens beyond the trusted upper bound.
+    """
+
+    def resolve(context: ExecutionContext, request: RunRequest) -> ExecutionContext:
+        del request
+        if EDIT_SETTINGS_CAPABILITY_ID not in context.capability_allowlist:
+            return context
+        has_grant = False
+        if (
+            (edit_enabled is None or edit_enabled())
+            and context.run_kind == "conversation"
+            and context.session_id
+        ):
+            owner_ref = context.authorization_subject_ref or context.principal_id
+            if owner_ref:
+                try:
+                    has_grant = grant_service.has_active_grant_for_session(
+                        tenant_id=context.tenant_id,
+                        owner_ref=owner_ref,
+                        session_id=context.session_id,
+                    )
+                except Exception:
+                    has_grant = False
+        if has_grant:
+            return context
+        return replace(
+            context,
+            capability_allowlist=context.capability_allowlist - {EDIT_SETTINGS_CAPABILITY_ID},
+        )
+
+    return resolve
+
+
+class SettingsGrantContextContributor(ContextContributor):
+    """Read-only contributor exposing active user-issued SettingsEditGrant metadata."""
+
+    contributor_id = "otakuneko.settings.grants"
+    contributor_version = "1"
+
+    def __init__(
+        self,
+        grant_service: SettingsEditGrantService,
+        *,
+        edit_enabled: Callable[[], bool] | None = None,
+    ) -> None:
+        self._grant_service = grant_service
+        self._edit_enabled = edit_enabled
+
+    async def contribute(
+        self,
+        request: ContextProviderRequest,
+        context: ExecutionContext,
+    ) -> ContextProviderResult:
+        if "context_provider" not in request.source_allowlist:
+            return ContextProviderResult()
+        if self._edit_enabled is not None and not self._edit_enabled():
+            return ContextProviderResult()
+        if context.run_kind != "conversation" or not context.session_id:
+            return ContextProviderResult()
+        owner_ref = context.authorization_subject_ref or context.principal_id
+        if not owner_ref:
+            return ContextProviderResult()
+        active_grants = self._grant_service.list_active_settings_edit_grants_for_session(
+            tenant_id=context.tenant_id,
+            owner_ref=owner_ref,
+            session_id=context.session_id,
+        )
+        if not active_grants:
+            return ContextProviderResult()
+        bounded = active_grants[:_MAX_CONTEXT_GRANTS]
+        grant_summaries = [
+            {
+                "grant_id": grant.grant_id,
+                "card_id": grant.card_id,
+                "draft_id": grant.draft_id,
+                "target_id": grant.target_id,
+                "allowed_fields": list(grant.allowed_fields),
+                "expected_draft_version": grant.draft_version,
+            }
+            for grant in bounded
+        ]
+        earliest_expiry = min(
+            (_format_utc_z(grant.expires_at) for grant in bounded),
+            key=lambda ts: datetime.fromisoformat(ts.replace("Z", "+00:00")),
+        )
+        content = (
+            "Active user-authorized settings draft edit grants for this session. "
+            "You may call settings.edit with these exact grant_id, card_id, draft_id, "
+            "expected_draft_version, and allowed_fields values to update draft values only. "
+            "Draft edits are NOT saved; never claim settings have been saved or persisted. "
+            f"Grants={json.dumps(grant_summaries, ensure_ascii=False, separators=(',', ':'))}"
+        )
+        fragment = ContextFragment(
+            source=SourceRef(
+                kind=SourceKind.CONTEXT_PROVIDER,
+                ref_id=_SETTINGS_GRANTS_FRAGMENT_REF,
+            ),
+            trust=TrustLabel.AUTHORIZED_DATA,
+            content=content,
+            source_version=f"settings-grants:{digest_json(grant_summaries)}",
+            expires_at=earliest_expiry,
+            truncated=len(active_grants) > _MAX_CONTEXT_GRANTS,
+        )
+        return ContextProviderResult(fragments=(fragment,))
+
+
+def _non_empty_str(value: object) -> str | None:
+    if isinstance(value, str) and value:
+        return value
+    return None
+
+
+def _project_open_action(
+    *,
+    invocation_id: str,
+    sequence: int,
+    output: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    card_id = _non_empty_str(output.get("card_id"))
+    target_id = _non_empty_str(output.get("target_id"))
+    route = _non_empty_str(output.get("route"))
+    label = _non_empty_str(output.get("label"))
+    if card_id is None or target_id is None or route is None or label is None:
+        return None
+    spec = ALLOWED_OPEN_SETTINGS_TARGETS.get(target_id)
+    if spec is None:
+        return None
+    raw_fields = output.get("allowed_draft_fields")
+    if isinstance(raw_fields, (str, bytes)) or not isinstance(raw_fields, Sequence):
+        return None
+    allowed_set = set(spec.allowed_draft_fields)
+    allowed_draft_fields: list[str] = []
+    for field in raw_fields:
+        if not isinstance(field, str) or field not in allowed_set:
+            return None
+        if field not in allowed_draft_fields:
+            allowed_draft_fields.append(field)
+    raw_focus = output.get("focus_section")
+    if raw_focus is not None and not isinstance(raw_focus, str):
+        return None
+    return {
+        "invocation_id": invocation_id,
+        "sequence": sequence,
+        "kind": "open",
+        "card_id": card_id,
+        "target_id": target_id,
+        "focus_section": raw_focus,
+        "route": route,
+        "label": label,
+        "allowed_draft_fields": allowed_draft_fields,
+    }
+
+
+def _project_edit_action(
+    *,
+    invocation_id: str,
+    sequence: int,
+    output: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    grant_id = _non_empty_str(output.get("grant_id"))
+    card_id = _non_empty_str(output.get("card_id"))
+    draft_id = _non_empty_str(output.get("draft_id"))
+    target_id = _non_empty_str(output.get("target_id"))
+    draft_version = output.get("draft_version")
+    if (
+        grant_id is None
+        or card_id is None
+        or draft_id is None
+        or target_id is None
+        or isinstance(draft_version, bool)
+        or not isinstance(draft_version, int)
+        or draft_version < 1
+    ):
+        return None
+    spec = ALLOWED_OPEN_SETTINGS_TARGETS.get(target_id)
+    if spec is None or not spec.allowed_draft_fields:
+        return None
+    raw_patch = output.get("patch")
+    if not isinstance(raw_patch, Mapping) or not raw_patch:
+        return None
+    allowed_set = set(spec.allowed_draft_fields)
+    sanitized_patch = {
+        key: raw_patch[key]
+        for key in sorted(raw_patch.keys())
+        if isinstance(key, str) and key in allowed_set
+    }
+    if not sanitized_patch:
+        return None
+    return {
+        "invocation_id": invocation_id,
+        "sequence": sequence,
+        "kind": "edit",
+        "grant_id": grant_id,
+        "card_id": card_id,
+        "draft_id": draft_id,
+        "target_id": target_id,
+        "draft_version": draft_version,
+        "patch": sanitized_patch,
+    }
+
+
+async def project_run_settings_actions(
+    journal: RunJournalPort,
+    *,
+    run_id: str,
+) -> tuple[dict[str, Any], ...]:
+    """Project committed, succeeded settings.open / settings.edit results for one Run.
+
+    Reads only committed ``tool.completed`` events for ``run_id`` ordered by durable
+    ``sequence``, verifies each ``ToolInvocation`` and ``ToolResult`` is committed and
+    ``SUCCEEDED``, and strips all non-whitelisted fields. Uncommitted, failed, rejected,
+    unknown, or malformed results are dropped.
+    """
+
+    events = await journal.list_events(run_id)
+    seen_invocations: set[str] = set()
+    actions: list[dict[str, Any]] = []
+    for event in events:
+        if event.event_type != EventType.TOOL_COMPLETED.value or event.sequence is None:
+            continue
+        raw_invocation_id = event.invocation_id or event.payload.get("invocation_id")
+        if not isinstance(raw_invocation_id, str) or not raw_invocation_id:
+            continue
+        if raw_invocation_id in seen_invocations:
+            continue
+        seen_invocations.add(raw_invocation_id)
+        invocation = await journal.load_invocation(raw_invocation_id)
+        result = await journal.load_result(raw_invocation_id)
+        if (
+            invocation is None
+            or invocation.run_id != run_id
+            or result is None
+            or result.status is not ToolStatus.SUCCEEDED
+            or not isinstance(result.output, Mapping)
+        ):
+            continue
+        projected: dict[str, Any] | None = None
+        if (
+            invocation.capability_id == OPEN_SETTINGS_CAPABILITY_ID
+            and invocation.action_id == OPEN_SETTINGS_ACTION_ID
+        ):
+            projected = _project_open_action(
+                invocation_id=raw_invocation_id,
+                sequence=event.sequence,
+                output=result.output,
+            )
+        elif (
+            invocation.capability_id == EDIT_SETTINGS_CAPABILITY_ID
+            and invocation.action_id == EDIT_SETTINGS_ACTION_ID
+        ):
+            projected = _project_edit_action(
+                invocation_id=raw_invocation_id,
+                sequence=event.sequence,
+                output=result.output,
+            )
+        if projected is not None:
+            actions.append(projected)
+    return tuple(actions)
+
+
+def make_settings_actions_projector(
+    journal_getter: Callable[[], RunJournalPort | None],
+) -> SettingsActionsProjector:
+    """Bind the settings actions projector lazily to the Host's RunJournal."""
+
+    async def project(run_id: str) -> tuple[dict[str, Any], ...]:
+        journal = journal_getter()
+        if journal is None:
+            return ()
+        return await project_run_settings_actions(journal, run_id=run_id)
+
+    return project
+
+
 def create_settings_tool_bundle(
     grant_service: SettingsEditGrantService,
     *,
@@ -413,7 +731,13 @@ __all__ = [
     "OPEN_SETTINGS_CAPABILITY_ID",
     "SETTINGS_CAPABILITIES",
     "SETTINGS_TOOL_VERSION",
+    "SettingsActionsProjector",
+    "SettingsGrantContextContributor",
+    "SettingsRunScopeResolver",
     "SettingsToolExecutionBridge",
     "SettingsToolPolicy",
     "create_settings_tool_bundle",
+    "make_settings_actions_projector",
+    "make_settings_edit_run_scope_resolver",
+    "project_run_settings_actions",
 ]
