@@ -28,10 +28,12 @@ import { useFeatureStore } from "@/stores/useFeatureStore";
 import { GuestWelcomeScreen } from "@/features/Onboarding/GuestWelcomeScreen";
 import { GUIDE_EVENTS } from "@/features/Onboarding/useOnboardingStore";
 import {
-  AppearanceSettingsCard,
-  type AppearanceSettingsCardHandle,
-} from "@/features/Settings/AppearanceSettingsCard";
-import { SETTINGS_TARGET_IDS } from "@/features/Settings/registry";
+  canForwardSettingsAiPatch,
+  isSupportedSettingsCardTarget,
+  SettingsCardHost,
+  type SettingsCardHostHandle,
+  type SupportedSettingsCardTargetId,
+} from "./SettingsCardHost";
 import {
   ChatDisclosureBanner,
   ChatDisclosureInlineCard,
@@ -170,16 +172,18 @@ type SessionOperation = {
   runId?: string;
 };
 
-interface ActiveAppearanceCardState {
+interface ActiveSettingsCardState {
   cardId: string;
   sessionId: string;
+  targetId: SupportedSettingsCardTargetId;
   focusSection?: string | null;
   openedByRunId: string;
 }
 
-interface PendingAppearanceAiPatch {
+interface PendingSettingsAiPatch {
   sessionId: string;
   cardId: string;
+  targetId: string;
   grantId: string;
   draftId: string;
   draftVersion: number;
@@ -870,14 +874,12 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const [answeredQuestionKey, setAnsweredQuestionKey] = useState<string | null>(
     null,
   );
-  const [activeAppearanceCard, setActiveAppearanceCard] =
-    useState<ActiveAppearanceCardState | null>(null);
-  const appearanceCardRef = useRef<AppearanceSettingsCardHandle | null>(null);
-  const mountedAppearanceCardRef = useRef<ActiveAppearanceCardState | null>(
-    null,
-  );
+  const [activeSettingsCard, setActiveSettingsCard] =
+    useState<ActiveSettingsCardState | null>(null);
+  const settingsCardHostRef = useRef<SettingsCardHostHandle | null>(null);
+  const mountedSettingsCardRef = useRef<ActiveSettingsCardState | null>(null);
   const processedSettingsInvocationsRef = useRef<Set<string>>(new Set());
-  const pendingAiPatchesRef = useRef<PendingAppearanceAiPatch[]>([]);
+  const pendingAiPatchesRef = useRef<PendingSettingsAiPatch[]>([]);
   const [sessionSearch, setSessionSearch] = useState("");
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
@@ -1269,10 +1271,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     [acknowledgeRead, isCurrentIdentity],
   );
 
-  const clearAppearanceCardState = useCallback(
+  const clearSettingsCardState = useCallback(
     (options?: { resetProcessed?: boolean }) => {
-      setActiveAppearanceCard(null);
-      mountedAppearanceCardRef.current = null;
+      setActiveSettingsCard(null);
+      mountedSettingsCardRef.current = null;
       pendingAiPatchesRef.current = [];
       if (options?.resetProcessed) {
         processedSettingsInvocationsRef.current.clear();
@@ -1282,20 +1284,25 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   );
 
   const flushPendingAiPatches = useCallback(
-    (card: ActiveAppearanceCardState | null) => {
+    (card: ActiveSettingsCardState | null) => {
       if (!card) return;
       if (activeSessionRef.current !== card.sessionId) return;
-      const handle = appearanceCardRef.current;
+      const handle = settingsCardHostRef.current;
       if (!handle) return;
-      const remaining: PendingAppearanceAiPatch[] = [];
+      const remaining: PendingSettingsAiPatch[] = [];
       for (const item of pendingAiPatchesRef.current) {
         if (item.sessionId === card.sessionId && item.cardId === card.cardId) {
-          handle.applyAiPatch({
-            grantId: item.grantId,
-            draftId: item.draftId,
-            draftVersion: item.draftVersion,
-            patch: item.patch,
-          });
+          if (
+            item.targetId === card.targetId &&
+            canForwardSettingsAiPatch(item.targetId)
+          ) {
+            handle.applyAiPatch(item.targetId, {
+              grantId: item.grantId,
+              draftId: item.draftId,
+              draftVersion: item.draftVersion,
+              patch: item.patch,
+            });
+          }
         } else if (item.sessionId === card.sessionId) {
           remaining.push(item);
         }
@@ -1306,21 +1313,21 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   );
 
   useEffect(() => {
-    mountedAppearanceCardRef.current = activeAppearanceCard;
-    if (activeAppearanceCard) {
-      flushPendingAiPatches(activeAppearanceCard);
+    mountedSettingsCardRef.current = activeSettingsCard;
+    if (activeSettingsCard) {
+      flushPendingAiPatches(activeSettingsCard);
     }
-  }, [activeAppearanceCard, flushPendingAiPatches]);
+  }, [activeSettingsCard, flushPendingAiPatches]);
 
   useEffect(() => {
     if (lastAuthIdentityEpochRef.current === authIdentityEpoch) return;
     lastAuthIdentityEpochRef.current = authIdentityEpoch;
-    clearAppearanceCardState({ resetProcessed: true });
-  }, [authIdentityEpoch, clearAppearanceCardState]);
+    clearSettingsCardState({ resetProcessed: true });
+  }, [authIdentityEpoch, clearSettingsCardState]);
 
-  const handleCloseAppearanceCard = useCallback(() => {
-    clearAppearanceCardState();
-  }, [clearAppearanceCardState]);
+  const handleCloseSettingsCard = useCallback(() => {
+    clearSettingsCardState();
+  }, [clearSettingsCardState]);
 
   const syncRunSettingsActions = useCallback(
     async (
@@ -1352,41 +1359,46 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           processedSettingsInvocationsRef.current.add(action.invocation_id);
           if (
             action.kind === "open" &&
-            action.target_id === SETTINGS_TARGET_IDS.GENERAL_APPEARANCE
+            isSupportedSettingsCardTarget(action.target_id)
           ) {
-            setActiveAppearanceCard((current) => {
+            const nextTargetId = action.target_id;
+            setActiveSettingsCard((current) => {
               if (
                 current &&
                 current.sessionId === sessionId &&
-                current.cardId === action.card_id
+                current.cardId === action.card_id &&
+                current.targetId === nextTargetId
               ) {
                 return current;
               }
               return {
                 cardId: action.card_id,
                 sessionId,
+                targetId: nextTargetId,
                 focusSection: action.focus_section ?? null,
                 openedByRunId: runId,
               };
             });
           } else if (
             action.kind === "edit" &&
-            action.target_id === SETTINGS_TARGET_IDS.GENERAL_APPEARANCE
+            canForwardSettingsAiPatch(action.target_id)
           ) {
             pendingAiPatchesRef.current.push({
               sessionId,
               cardId: action.card_id,
+              targetId: action.target_id,
               grantId: action.grant_id,
               draftId: action.draft_id,
               draftVersion: action.draft_version,
               patch: action.patch,
             });
-            const mounted = mountedAppearanceCardRef.current;
+            const mounted = mountedSettingsCardRef.current;
             if (
               mounted &&
               mounted.sessionId === sessionId &&
               mounted.cardId === action.card_id &&
-              appearanceCardRef.current
+              mounted.targetId === action.target_id &&
+              settingsCardHostRef.current
             ) {
               flushPendingAiPatches(mounted);
             }
@@ -1803,7 +1815,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         activeSessionRef.current === sessionId;
       activeSessionRef.current = sessionId;
       setActiveSessionId(sessionId);
-      clearAppearanceCardState();
+      clearSettingsCardState();
       activeRunRef.current = null;
       setActiveRun(null);
       setMessages([]);
@@ -1936,7 +1948,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       })();
     },
     [
-      clearAppearanceCardState,
+      clearSettingsCardState,
       isCurrentIdentity,
       loadTranscript,
       replayRunActivities,
@@ -2094,7 +2106,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     activeSessionRef.current = null;
     activeRunRef.current = null;
     setActiveSessionId(null);
-    clearAppearanceCardState({ resetProcessed: true });
+    clearSettingsCardState({ resetProcessed: true });
     setActiveRun(null);
     setMessages([]);
     runActivitiesRef.current.clear();
@@ -2153,7 +2165,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     }
   }, [
     acquireWorkingToken,
-    clearAppearanceCardState,
+    clearSettingsCardState,
     openingText,
     createSession,
     isCurrentIdentity,
@@ -2190,7 +2202,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       setComposerIdentityEpoch((current) => current + 1);
       setDraftRestore(null);
       setSessionSearch("");
-      clearAppearanceCardState({ resetProcessed: true });
+      clearSettingsCardState({ resetProcessed: true });
       const { status } = useAuthStore.getState();
       if (status === "unauthenticated" || status === "expired") return;
       void initialize();
@@ -2204,7 +2216,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       watchControllerRef.current?.abort();
       watchGenerationRef.current += 1;
     };
-  }, [clearAppearanceCardState, initialize]);
+  }, [clearSettingsCardState, initialize]);
 
   const followWriterRef = useRef<ReturnType<
     typeof createFollowScrollWriter
@@ -2359,7 +2371,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         activeSessionRef.current = null;
         activeRunRef.current = null;
         setActiveSessionId(null);
-        clearAppearanceCardState();
+        clearSettingsCardState();
         setActiveRun(null);
         setMessages([]);
         if (nextSessions.length > 0) {
@@ -2374,7 +2386,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     },
     [
       acquireWorkingToken,
-      clearAppearanceCardState,
+      clearSettingsCardState,
       isCurrentIdentity,
       refreshSessions,
       releaseWorkingToken,
@@ -2580,7 +2592,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         draftSessionId = sessionId;
         activeRunRef.current = null;
         setActiveSessionId(sessionId);
-        clearAppearanceCardState();
+        clearSettingsCardState();
         setActiveRun(null);
         setMessages([]);
         runActivitiesRef.current.clear();
@@ -3824,27 +3836,29 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     />
   ) : null;
 
-  const visibleAppearanceCard =
-    activeAppearanceCard && activeAppearanceCard.sessionId === activeSessionId
-      ? activeAppearanceCard
+  const visibleSettingsCard =
+    activeSettingsCard && activeSettingsCard.sessionId === activeSessionId
+      ? activeSettingsCard
       : null;
 
   const composerTopSlot =
-    blockingTopPanel || visibleAppearanceCard ? (
+    blockingTopPanel || visibleSettingsCard ? (
       <>
         {blockingTopPanel}
-        {visibleAppearanceCard ? (
+        {visibleSettingsCard ? (
           <div
-            data-testid="chat-appearance-card-slot"
+            data-testid="chat-settings-card-slot"
+            data-target-id={visibleSettingsCard.targetId}
             hidden={Boolean(blockingTopPanel)}
             aria-hidden={Boolean(blockingTopPanel) || undefined}
           >
-            <AppearanceSettingsCard
-              ref={appearanceCardRef}
-              sessionId={visibleAppearanceCard.sessionId}
-              cardId={visibleAppearanceCard.cardId}
+            <SettingsCardHost
+              ref={settingsCardHostRef}
+              sessionId={visibleSettingsCard.sessionId}
+              cardId={visibleSettingsCard.cardId}
+              targetId={visibleSettingsCard.targetId}
               mode="chat"
-              onCancel={handleCloseAppearanceCard}
+              onCancel={handleCloseSettingsCard}
             />
           </div>
         ) : null}
