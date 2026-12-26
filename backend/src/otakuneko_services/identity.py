@@ -497,15 +497,7 @@ class IdentityService:
             self._require_session_context(tx, context, now)
             tx.revoke_user_sessions(context.principal_id, now.isoformat())
 
-    def delete_account(self, context: ServiceRequestContext, current_password: str) -> None:
-        """Permanently erase a Cloud account after password re-authentication.
-
-        Business rows and the identity are removed in one transaction; the
-        trial redemption cid is retained by ON DELETE SET NULL. Attachment
-        bytes and Harness stores are cleaned by their owning application
-        services after this commit.
-        """
-
+    def _require_self_cloud_manage(self, context: ServiceRequestContext) -> datetime:
         if not self._server_mode():
             raise ServiceError("not_found")
         if context.principal_kind != "user" or context.session_ref is None:
@@ -516,20 +508,74 @@ class IdentityService:
         ):
             raise ServiceError("permission_denied")
         require_scope(context, "identity.manage")
-        now = self._now()
+        return self._now()
+
+    def _check_password_credential(self, tx: Any, user_id: str, current_password: str) -> None:
+        credential = tx.get_password_credential_by_user_id(user_id)
+        if credential is None:
+            if isinstance(current_password, str):
+                _verify_password(_dummy_password_hash(), current_password)
+            raise ServiceError("invalid_credentials")
+        if not isinstance(current_password, str) or not _verify_password(
+            str(credential["password_hash"]), current_password
+        ):
+            raise ServiceError("invalid_credentials")
+
+    def verify_current_password(
+        self, context: ServiceRequestContext, current_password: str
+    ) -> None:
+        """Re-verify the active Cloud user's current password for sensitive actions."""
+
+        now = self._require_self_cloud_manage(context)
+        with self.repositories.transaction() as tx:
+            tx.lock_user_for_update(context.principal_id)
+            self._require_session_context(tx, context, now)
+            self._check_password_credential(tx, context.principal_id, current_password)
+
+    def clear_account_data(self, context: ServiceRequestContext) -> None:
+        """Erase one Cloud user's business data while preserving identity and preferences.
+
+        Must only be invoked after verifying and consuming a single-use server-issued
+        confirmation token bound to this session and action.
+        """
+
+        now = self._require_self_cloud_manage(context)
+        with self.repositories.transaction() as tx:
+            tx.lock_user_for_update(context.principal_id)
+            self._require_session_context(tx, context, now)
+            tx.clear_user_data(context.tenant_id, context.principal_id)
+
+    def delete_account(self, context: ServiceRequestContext, current_password: str) -> None:
+        """Permanently erase a Cloud account after password re-authentication.
+
+        Business rows and the identity are removed in one transaction; the
+        trial redemption cid is retained by ON DELETE SET NULL. Attachment
+        bytes and Harness stores are cleaned by their owning application
+        services after this commit.
+        """
+
+        now = self._require_self_cloud_manage(context)
         now_iso = now.isoformat()
         with self.repositories.transaction() as tx:
             tx.lock_user_for_update(context.principal_id)
             self._require_session_context(tx, context, now)
-            credential = tx.get_password_credential_by_user_id(context.principal_id)
-            if credential is None:
-                if isinstance(current_password, str):
-                    _verify_password(_dummy_password_hash(), current_password)
-                raise ServiceError("invalid_credentials")
-            if not isinstance(current_password, str) or not _verify_password(
-                str(credential["password_hash"]), current_password
-            ):
-                raise ServiceError("invalid_credentials")
+            self._check_password_credential(tx, context.principal_id, current_password)
+            if not tx.delete_user_account(context.tenant_id, context.principal_id, now_iso):
+                raise ServiceError("authentication_required")
+
+    def delete_account_with_verified_confirmation(self, context: ServiceRequestContext) -> None:
+        """Permanently erase a Cloud account after consuming a server confirmation token.
+
+        Callers MUST have already re-verified the user's password via `confirm-action`
+        and atomically consumed the single-use `delete_account` confirmation token
+        bound to this exact tenant, user, session, and scope_version.
+        """
+
+        now = self._require_self_cloud_manage(context)
+        now_iso = now.isoformat()
+        with self.repositories.transaction() as tx:
+            tx.lock_user_for_update(context.principal_id)
+            self._require_session_context(tx, context, now)
             if not tx.delete_user_account(context.tenant_id, context.principal_id, now_iso):
                 raise ServiceError("authentication_required")
 
