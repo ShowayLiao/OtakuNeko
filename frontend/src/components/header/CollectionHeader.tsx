@@ -41,6 +41,7 @@ export interface CollectionHeaderProps {
   onViewModeChange?: (value: MediaViewMode) => void;
 
   totalCount?: number;
+  searchResetKey?: number;
   onAddWork?: () => void;
 
   selectionMode?: boolean;
@@ -116,6 +117,7 @@ export default function CollectionHeader({
   viewMode = 'poster',
   onViewModeChange,
   totalCount,
+  searchResetKey = 0,
   onAddWork,
   selectionMode = false,
   onToggleSelectionMode,
@@ -272,6 +274,7 @@ export default function CollectionHeader({
 
             <div className="ch-search">
               <SearchBar
+                key={searchResetKey}
                 onSearch={(value) => onSearch?.(value)}
                 debounceDelay={400}
                 placeholder="搜索我的收藏…"
