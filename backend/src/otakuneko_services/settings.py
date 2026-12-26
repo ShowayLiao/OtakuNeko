@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+from datetime import UTC, datetime
 from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -11,11 +13,38 @@ from otakuneko_services.context import (
 from otakuneko_services.contracts import ServiceError, ServiceRequestContext, utc_now
 from otakuneko_services.ports import RepositorySet
 
+PRIMARY_COLOR_PRESETS = frozenset(
+    {"geekblue", "purple", "green", "orange", "gold", "red", "magenta", "volcano"}
+)
+_HEX_COLOR_RE = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?")
+
+# Maps persisted user_settings keys to acceptable SettingsEditGrant field names.
+_SETTING_KEY_TO_GRANT_FIELDS: dict[str, frozenset[str]] = {
+    "theme": frozenset({"theme", "appearance"}),
+    "primary_color": frozenset({"primary_color", "primaryColor"}),
+}
+
+
+class SettingsConflictError(ServiceError):
+    """Raised when expected_revisions does not match persisted user_settings."""
+
+    def __init__(
+        self,
+        *,
+        current_settings: dict[str, Any],
+        current_revisions: dict[str, str | None],
+    ) -> None:
+        super().__init__("settings_conflict")
+        self.current_settings = current_settings
+        self.current_revisions = current_revisions
+
+
 SETTING_VERSIONS = {
     "language": "1",
     "timezone": "1",
     "week_start": "1",
     "theme": "1",
+    "primary_color": "1",
     "default_media_type": "1",
     "provider_preferences": "1",
     "agent_mcp_services": "1",
@@ -34,6 +63,7 @@ SETTING_DEFAULTS = {
     "timezone": "Asia/Shanghai",
     "week_start": 1,
     "theme": "system",
+    "primary_color": "#0072F5",
     "default_media_type": "anime",
     "provider_preferences": {},
     "agent_mcp_services": {
@@ -53,6 +83,42 @@ SETTING_DEFAULTS = {
 }
 
 
+def validate_setting(key: str, value: Any) -> None:
+    _validate(key, value)
+
+
+def _parse_grant_expiry(value: Any) -> datetime:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    else:
+        raise ServiceError("grant_invalid")
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _setting_key_allowed_by_grant(key: str, allowed_fields: set[str]) -> bool:
+    aliases = _SETTING_KEY_TO_GRANT_FIELDS.get(key)
+    if aliases is not None:
+        return bool(aliases & allowed_fields)
+    return key in allowed_fields
+
+
+def _build_settings_snapshot(
+    rows: list[dict[str, Any]],
+) -> tuple[dict[str, Any], dict[str, str | None]]:
+    settings = dict(SETTING_DEFAULTS)
+    revisions: dict[str, str | None] = {key: None for key in SETTING_VERSIONS}
+    for row in rows:
+        key = str(row["setting_key"])
+        settings[key] = row["value"]
+        updated = row.get("updated_at")
+        revisions[key] = None if updated is None else str(updated)
+    return settings, revisions
+
+
 def _validate(key: str, value: Any) -> None:
     if key not in SETTING_VERSIONS:
         raise ServiceError("unknown_setting")
@@ -70,6 +136,11 @@ def _validate(key: str, value: Any) -> None:
     ):
         raise ServiceError("invalid_setting")
     if key == "theme" and (not isinstance(value, str) or value not in {"system", "light", "dark"}):
+        raise ServiceError("invalid_setting")
+    if key == "primary_color" and (
+        not isinstance(value, str)
+        or (value not in PRIMARY_COLOR_PRESETS and _HEX_COLOR_RE.fullmatch(value) is None)
+    ):
         raise ServiceError("invalid_setting")
     if key == "default_media_type" and (
         not isinstance(value, str)
@@ -214,11 +285,7 @@ class SettingsService:
                 tx, context, tenant_id=context.tenant_id, owner_id=owner_id, scope="settings.read"
             )
             rows = tx.list_settings(context.tenant_id, owner_id)
-        settings = dict(SETTING_DEFAULTS)
-        revisions = {key: None for key in SETTING_VERSIONS}
-        for row in rows:
-            settings[str(row["setting_key"])] = row["value"]
-            revisions[str(row["setting_key"])] = row["updated_at"]
+        settings, revisions = _build_settings_snapshot(rows)
         return {"settings": settings, "revisions": revisions}
 
     async def update_settings(
@@ -227,15 +294,31 @@ class SettingsService:
         settings: dict[str, Any],
         *,
         request_key: str,
+        expected_revisions: dict[str, str | None] | None = None,
+        grant_id: str | None = None,
     ) -> dict[str, Any]:
         if not isinstance(settings, dict) or not settings:
             raise ServiceError("invalid_setting")
         for key, value in settings.items():
             _validate(key, value)
+        if expected_revisions is not None:
+            if not isinstance(expected_revisions, dict):
+                raise ServiceError("invalid_arguments")
+            for key, rev in expected_revisions.items():
+                if key not in SETTING_VERSIONS:
+                    raise ServiceError("unknown_setting")
+                if rev is not None and not isinstance(rev, str):
+                    raise ServiceError("invalid_arguments")
+        if grant_id is not None and (not isinstance(grant_id, str) or not grant_id):
+            raise ServiceError("invalid_arguments")
         owner_id = context.authorization_subject_ref
         if not owner_id:
             raise ServiceError("permission_denied")
-        args = {"settings": settings}
+        args: dict[str, Any] = {"settings": settings}
+        if expected_revisions is not None:
+            args["expected_revisions"] = expected_revisions
+        if grant_id is not None:
+            args["grant_id"] = grant_id
         with self.repositories.transaction() as tx:
             check_context_access(
                 tx, context, tenant_id=context.tenant_id, owner_id=owner_id, scope="settings.write"
@@ -245,9 +328,42 @@ class SettingsService:
             )
             if replay is not None:
                 return dict(replay["settings"])
-            now = utc_now().isoformat()
+            now_dt = utc_now()
+            now = now_dt.isoformat()
+            if expected_revisions is not None:
+                rows = tx.list_settings(context.tenant_id, owner_id)
+                current_settings, current_revisions = _build_settings_snapshot(rows)
+                for key, expected_rev in expected_revisions.items():
+                    if current_revisions.get(key) != expected_rev:
+                        raise SettingsConflictError(
+                            current_settings=current_settings,
+                            current_revisions=current_revisions,
+                        )
+            if grant_id is not None:
+                grant = tx.get_settings_edit_grant(grant_id)
+                if (
+                    grant is None
+                    or str(grant["tenant_id"]) != context.tenant_id
+                    or str(grant["owner_ref"]) != owner_id
+                ):
+                    raise ServiceError("grant_invalid")
+                if grant.get("revoked_at") is not None:
+                    raise ServiceError("grant_revoked")
+                if grant.get("consumed_at") is not None:
+                    raise ServiceError("grant_consumed")
+                if _parse_grant_expiry(grant["expires_at"]) <= now_dt:
+                    raise ServiceError("grant_expired")
+                allowed_fields = set(grant.get("allowed_fields") or ())
+                if any(not _setting_key_allowed_by_grant(key, allowed_fields) for key in settings):
+                    raise ServiceError("grant_field_not_allowed")
             for key, value in settings.items():
                 tx.save_setting(context.tenant_id, owner_id, key, value, SETTING_VERSIONS[key], now)
+            if grant_id is not None:
+                consumed = tx.consume_settings_edit_grant(
+                    grant_id, context.tenant_id, owner_id, now
+                )
+                if not consumed:
+                    raise ServiceError("grant_invalid")
             finish_idempotent_write(
                 tx,
                 context,

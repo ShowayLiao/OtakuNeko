@@ -98,6 +98,7 @@ from otakuneko_services.provider_settings import (
     SourceSettingsService,
 )
 from otakuneko_services.settings import SettingsService
+from otakuneko_services.settings_tools import SettingsEditGrantService
 from otakuneko_services.tmdb import TmdbLookupPort, TmdbService, TmdbSourceState
 from otakuneko_services.trial import (
     AeadInviteCodeVerifier,
@@ -146,6 +147,7 @@ class BackendServices:
     calendar: CalendarService
     users: UserService
     settings: SettingsService
+    settings_grants: SettingsEditGrantService
     catalog: CatalogService
     bangumi: BangumiService
     providers: ProviderRegistryPort
@@ -719,6 +721,7 @@ def build_services(
         calendar=CalendarService(repositories),
         users=UserService(repositories),
         settings=SettingsService(repositories),
+        settings_grants=SettingsEditGrantService(repositories),
         catalog=catalog,
         bangumi=bangumi,
         providers=providers,

@@ -1840,3 +1840,191 @@ class BusinessRepositories:
             "updated_at=excluded.updated_at",
             (tenant_id, self._id(owner_id), key, self._json(value), version, self._date(now)),
         )
+
+    def _normalize_settings_edit_grant(self, row: dict[str, Any]) -> dict[str, Any]:
+        row["grant_id"] = str(row["grant_id"])
+        row["owner_ref"] = str(row["owner_ref"])
+        row["allowed_fields"] = self.executor.json_result(row.pop("allowed_fields_json"))
+        row["draft_version"] = int(row["draft_version"])
+        row["issued_at"] = _timestamp_text(row.get("issued_at"))
+        row["expires_at"] = _timestamp_text(row.get("expires_at"))
+        row["revoked_at"] = _timestamp_text(row.get("revoked_at"))
+        row["consumed_at"] = _timestamp_text(row.get("consumed_at"))
+        return row
+
+    def create_settings_edit_grant(
+        self,
+        *,
+        grant_id: str,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+        card_id: str,
+        draft_id: str,
+        target_id: str,
+        allowed_fields: list[str],
+        base_revision: str | None,
+        draft_version: int,
+        issued_at: str,
+        expires_at: str,
+    ) -> None:
+        self.execute(
+            "INSERT INTO settings_edit_grants("
+            "grant_id,tenant_id,owner_ref,session_id,card_id,draft_id,target_id,"
+            "allowed_fields_json,base_revision,draft_version,issued_at,expires_at,"
+            "revoked_at,consumed_at"
+            ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)",
+            (
+                self._id(grant_id),
+                tenant_id,
+                self._id(owner_ref),
+                session_id,
+                card_id,
+                draft_id,
+                target_id,
+                self._json(allowed_fields),
+                base_revision,
+                draft_version,
+                self._date(issued_at),
+                self._date(expires_at),
+            ),
+        )
+
+    def get_settings_edit_grant(self, grant_id: str) -> dict[str, Any] | None:
+        row = _dict(
+            self.execute(
+                "SELECT * FROM settings_edit_grants WHERE grant_id=?",
+                (self._id(grant_id),),
+            ).fetchone()
+        )
+        if row is None:
+            return None
+        return self._normalize_settings_edit_grant(row)
+
+    def get_active_settings_edit_grant(
+        self,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+        card_id: str,
+    ) -> dict[str, Any] | None:
+        row = _dict(
+            self.execute(
+                "SELECT * FROM settings_edit_grants "
+                "WHERE tenant_id=? AND owner_ref=? AND session_id=? AND card_id=? "
+                "AND revoked_at IS NULL AND consumed_at IS NULL "
+                "ORDER BY issued_at DESC, grant_id DESC LIMIT 1",
+                (tenant_id, self._id(owner_ref), session_id, card_id),
+            ).fetchone()
+        )
+        if row is None:
+            return None
+        return self._normalize_settings_edit_grant(row)
+
+    def has_active_settings_edit_grant_for_session(
+        self,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+        now: str,
+    ) -> bool:
+        row = self.execute(
+            "SELECT 1 FROM settings_edit_grants "
+            "WHERE tenant_id=? AND owner_ref=? AND session_id=? "
+            "AND revoked_at IS NULL AND consumed_at IS NULL AND expires_at > ? "
+            "LIMIT 1",
+            (tenant_id, self._id(owner_ref), session_id, self._date(now)),
+        ).fetchone()
+        return row is not None
+
+    def advance_settings_edit_grant_version(
+        self,
+        *,
+        grant_id: str,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+        card_id: str,
+        draft_id: str,
+        expected_draft_version: int,
+        now: str,
+    ) -> bool:
+        cursor = self.execute(
+            "UPDATE settings_edit_grants "
+            "SET draft_version = draft_version + 1 "
+            "WHERE grant_id=? AND tenant_id=? AND owner_ref=? AND session_id=? "
+            "AND card_id=? AND draft_id=? AND draft_version=? "
+            "AND revoked_at IS NULL AND consumed_at IS NULL AND expires_at > ?",
+            (
+                self._id(grant_id),
+                tenant_id,
+                self._id(owner_ref),
+                session_id,
+                card_id,
+                draft_id,
+                expected_draft_version,
+                self._date(now),
+            ),
+        )
+        return int(cursor.rowcount) == 1
+
+    def revoke_settings_edit_grant(
+        self,
+        grant_id: str,
+        tenant_id: str,
+        owner_ref: str,
+        now: str,
+    ) -> int:
+        cursor = self.execute(
+            "UPDATE settings_edit_grants SET revoked_at=? "
+            "WHERE grant_id=? AND tenant_id=? AND owner_ref=? "
+            "AND revoked_at IS NULL AND consumed_at IS NULL",
+            (self._date(now), self._id(grant_id), tenant_id, self._id(owner_ref)),
+        )
+        return int(cursor.rowcount)
+
+    def consume_settings_edit_grant(
+        self,
+        grant_id: str,
+        tenant_id: str,
+        owner_ref: str,
+        now: str,
+    ) -> bool:
+        cursor = self.execute(
+            "UPDATE settings_edit_grants SET consumed_at=? "
+            "WHERE grant_id=? AND tenant_id=? AND owner_ref=? "
+            "AND revoked_at IS NULL AND consumed_at IS NULL AND expires_at > ?",
+            (self._date(now), self._id(grant_id), tenant_id, self._id(owner_ref), self._date(now)),
+        )
+        return int(cursor.rowcount) == 1
+
+    def revoke_settings_edit_grants_for_card(
+        self,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+        card_id: str,
+        now: str,
+    ) -> int:
+        cursor = self.execute(
+            "UPDATE settings_edit_grants SET revoked_at=? "
+            "WHERE tenant_id=? AND owner_ref=? AND session_id=? AND card_id=? "
+            "AND revoked_at IS NULL AND consumed_at IS NULL",
+            (self._date(now), tenant_id, self._id(owner_ref), session_id, card_id),
+        )
+        return int(cursor.rowcount)
+
+    def revoke_settings_edit_grants_for_session(
+        self,
+        tenant_id: str,
+        owner_ref: str,
+        session_id: str,
+        now: str,
+    ) -> int:
+        cursor = self.execute(
+            "UPDATE settings_edit_grants SET revoked_at=? "
+            "WHERE tenant_id=? AND owner_ref=? AND session_id=? "
+            "AND revoked_at IS NULL AND consumed_at IS NULL",
+            (self._date(now), tenant_id, self._id(owner_ref), session_id),
+        )
+        return int(cursor.rowcount)
