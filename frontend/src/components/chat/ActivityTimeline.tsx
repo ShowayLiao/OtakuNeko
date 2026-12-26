@@ -24,6 +24,8 @@ import {
   type ChatActivity,
 } from "@/lib/activityTimeline";
 
+import { isRunInspectorEnabled } from "@/lib/runInspectorVisibility";
+
 import type { RunTerminalStatus } from "./chatDisplayTypes";
 import ActivityItem from "./ActivityItem";
 
@@ -336,6 +338,9 @@ export default function ActivityTimeline({
       : "auto"
     : collapsedHistoryHeight;
   const reconcileBlocked = Boolean(reconcileBlockedReason);
+  const showRunInspectorLink = Boolean(
+    isRunInspectorEnabled() && sessionId && runId,
+  );
 
   return (
     <div className="w-full min-w-0">
@@ -461,7 +466,7 @@ export default function ActivityTimeline({
               <ActivityItem key={entry.activity.id} activity={entry.activity} />
             ),
           )}
-          {sessionId && runId && (
+          {showRunInspectorLink && sessionId && runId && (
             <a
               href={`/run-inspector/?session_id=${encodeURIComponent(sessionId)}&run_id=${encodeURIComponent(runId)}`}
               target="_blank"
