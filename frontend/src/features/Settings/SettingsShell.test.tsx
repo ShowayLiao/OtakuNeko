@@ -117,11 +117,13 @@ function seedFeatureSnapshot(features: SeedFeature[]) {
 }
 
 describe("settings navigation config", () => {
-  it("keeps the agreed groups, names and order", () => {
+  it("keeps the agreed 5 groups, names and order", () => {
     expect(settingsGroups.map((group) => group.label)).toEqual([
       "通用设置",
       "AI 与个性化",
+      "扩展",
       "数据与服务",
+      "账号与隐私",
     ]);
     expect(settingsGroups[0].sections.map((section) => section.label)).toEqual([
       "外观",
@@ -133,12 +135,18 @@ describe("settings navigation config", () => {
       "语气与风格",
       "记忆与个性化",
       "网页检索",
+    ]);
+    expect(settingsGroups[2].sections.map((section) => section.label)).toEqual([
       "插件与 MCP",
       "技能管理",
     ]);
-    expect(settingsGroups[2].sections.map((section) => section.label)).toEqual([
+    expect(settingsGroups[3].sections.map((section) => section.label)).toEqual([
       "数据源",
       "存储管理",
+    ]);
+    expect(settingsGroups[4].sections.map((section) => section.label)).toEqual([
+      "账号与安全",
+      "协议与隐私说明",
     ]);
   });
 
@@ -147,19 +155,22 @@ describe("settings navigation config", () => {
       .filter((section) => section.availability === "unavailable")
       .map((section) => section.id);
 
-    expect(unavailable).toEqual(["skills", "storage"]);
-    expect(settingsSections.find((section) => section.id === "skills")?.href).toBeUndefined();
-    expect(settingsSections.find((section) => section.id === "storage")?.href).toBeUndefined();
+    expect(unavailable).toEqual(["skills", "storage", "account-profile", "account-legal"]);
+    for (const id of unavailable) {
+      expect(settingsSections.find((section) => section.id === id)?.href).toBeUndefined();
+    }
   });
 
-  it("keeps data sources next to plugin management as a first-level entry", () => {
+  it("keeps data sources as a first-level entry and moves integrations under extensions", () => {
     const dataSources = settingsSections.find((section) => section.id === "data-sources");
     const integrations = settingsSections.find((section) => section.id === "integrations");
+    const skills = settingsSections.find((section) => section.id === "skills");
 
     expect(dataSources?.href).toBe(DATA_SOURCES_PATH);
     expect(dataSources?.group).toBe("data");
     expect(dataSources?.feature).toBe("data_sources");
-    expect(integrations?.group).toBe("ai");
+    expect(integrations?.group).toBe("extensions");
+    expect(skills?.group).toBe("extensions");
     // 数据源不再挂在 Media MCP 下。
     expect(dataSources?.href?.startsWith("/console/integrations")).toBe(false);
     // 账户与同步已并入 Bangumi API 数据源详情页，不再是独立导航入口。
@@ -210,8 +221,14 @@ describe("settings navigation config", () => {
     expect(isSettingsSectionVisible(appearance, () => null)).toBe(true);
 
     const hidden = visibleSettingsGroups(settingsGroups, () => null);
-    expect(hidden.map((group) => group.id)).toEqual(["general", "ai", "data"]);
-    expect(hidden[2].sections.map((section) => section.id)).toEqual(["storage"]);
+    expect(hidden.map((group) => group.id)).toEqual([
+      "general",
+      "ai",
+      "extensions",
+      "data",
+      "account",
+    ]);
+    expect(hidden[3].sections.map((section) => section.id)).toEqual(["storage"]);
   });
 });
 
@@ -231,20 +248,20 @@ describe("SettingsShell capability gating", () => {
       </SettingsShell>,
     );
 
-    expect(screen.getByText("自定义设置")).toBeTruthy();
+    expect(screen.getByTestId("settings-shell-title").textContent).toBe("设置");
     expect(screen.getByText("外观设置内容")).toBeTruthy();
     const navs = screen.getAllByRole("navigation", { name: "设置导航" });
     expect(navs.length).toBe(2);
     const desktopNav = screen
       .getByTestId("settings-nav-appearance")
       .closest("nav")!;
-    for (const label of ["通用设置", "AI 与个性化", "数据与服务"]) {
+    for (const label of ["通用设置", "AI 与个性化", "扩展", "数据与服务", "账号与隐私"]) {
       expect(within(desktopNav).getByText(label)).toBeTruthy();
     }
     // The mobile rail keeps destinations in one row and drops group headers.
     const mobileNav = screen.getByTestId("settings-mobile-nav");
     expect(mobileNav).toBe(navs.find((nav) => nav !== desktopNav));
-    for (const label of ["通用设置", "AI 与个性化", "数据与服务"]) {
+    for (const label of ["通用设置", "AI 与个性化", "扩展", "数据与服务", "账号与隐私"]) {
       expect(within(mobileNav).queryByText(label)).toBeNull();
     }
     expect(within(mobileNav).getByText("插件与 MCP")).toBeTruthy();
@@ -258,11 +275,43 @@ describe("SettingsShell capability gating", () => {
     expect(screen.queryByText("账户与同步")).toBeNull();
   });
 
+  it("renders a single idle 03-Paws cat on the active desktop item and animates once on hover/focus", () => {
+    seedFeatureSnapshot(["data_sources"]);
+    const { rerender } = render(<SettingsShell>content</SettingsShell>);
+
+    const cats = screen.getAllByTestId("settings-active-paws");
+    expect(cats).toHaveLength(1);
+    const appearanceLink = screen.getByTestId("settings-nav-appearance");
+    expect(within(appearanceLink).getByTestId("settings-active-paws")).toBeTruthy();
+    expect(cats[0].getAttribute("data-playing")).toBe("false");
+    expect(within(screen.getByTestId("settings-mobile-nav")).queryByTestId("settings-active-paws")).toBeNull();
+
+    fireEvent.mouseEnter(appearanceLink);
+    expect(within(appearanceLink).getByTestId("settings-active-paws").getAttribute("data-playing")).toBe("true");
+
+    fireEvent.mouseLeave(appearanceLink);
+    expect(within(appearanceLink).getByTestId("settings-active-paws").getAttribute("data-playing")).toBe("false");
+
+    fireEvent.focus(appearanceLink);
+    expect(within(appearanceLink).getByTestId("settings-active-paws").getAttribute("data-playing")).toBe("true");
+
+    fireEvent.blur(appearanceLink);
+    expect(within(appearanceLink).getByTestId("settings-active-paws").getAttribute("data-playing")).toBe("false");
+
+    pathname = "/console/integrations";
+    rerender(<SettingsShell>content</SettingsShell>);
+    expect(screen.getAllByTestId("settings-active-paws")).toHaveLength(1);
+    expect(
+      within(screen.getByTestId("settings-nav-integrations")).getByTestId("settings-active-paws"),
+    ).toBeTruthy();
+    expect(within(screen.getByTestId("settings-nav-appearance")).queryByTestId("settings-active-paws")).toBeNull();
+  });
+
   it("keeps unavailable sections visible on desktop but omits them from the compact mobile rail", () => {
     seedFeatureSnapshot(["data_sources"]);
     render(<SettingsShell>content</SettingsShell>);
 
-    for (const id of ["skills", "storage"]) {
+    for (const id of ["skills", "storage", "account-profile", "account-legal"]) {
       const section = screen.getByTestId(`settings-nav-${id}`);
       expect(section.tagName).toBe("SPAN");
       expect(section.getAttribute("aria-disabled")).toBe("true");

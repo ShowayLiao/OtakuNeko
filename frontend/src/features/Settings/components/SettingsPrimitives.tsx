@@ -1,15 +1,216 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
-import { useId, useState } from "react";
-import { Switch, theme } from "antd";
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Popover, Switch, theme } from "antd";
+import type { TooltipPlacement } from "antd/es/tooltip";
+import { ChevronDown, CircleHelp, type LucideIcon } from "lucide-react";
 import {
   ConsolePageHeader,
   ConsoleScrollPage,
   type ConsolePageHeaderProps,
 } from "@/features/AIConsole/ConsolePage";
 import { EmptyState } from "@/components/ui/EmptyState";
+
+/**
+ * 可独立挂载的设置控件通用契约（RFC-67 §2）。
+ *
+ * 控件层不自行依赖侧栏、顶栏、路由或全局页面布局，供设置页、
+ * P2 对话内设置卡片（ChatSettingsCard）与引导步骤卡片（OnboardingStepCard）复用。
+ */
+export type SettingsValidationErrorMap = Partial<Record<string, string>>;
+
+export interface SettingsControlProps<TValue, TDiff = Partial<TValue>> {
+  /** 当前展示值（手动模式为已保存值，草稿模式为草稿值）。 */
+  value: TValue;
+  /** 最近一次已保存值（用于差异提示与撤销回滚）。 */
+  savedValue?: TValue;
+  /** 相对于 `savedValue` 的字段差异摘要（无草稿差异时可省略）。 */
+  draftDiff?: TDiff;
+  /** 只读态（例如历史消息回放或无编辑权限）。 */
+  readOnly?: boolean;
+  /** 禁用态（例如保存中或依赖未就绪）。 */
+  disabled?: boolean;
+  /** 字段级校验错误映射。 */
+  validationErrors?: SettingsValidationErrorMap;
+  /** 值变更回调（纯受控更新，是否落盘由宿主决定）。 */
+  onChange: (nextValue: TValue) => void;
+  /** 可选：用户显式请求「让 AI 帮我调整」时触发（绝不自动保存）。 */
+  onRequestAiEdit?: (allowedFields?: readonly string[]) => void;
+  /** 可选：用户在可信 UI 显式点击「确认应用」时触发。 */
+  onConfirmApply?: () => void | Promise<void>;
+  /** 可选：取消草稿/编辑时触发。 */
+  onCancel?: () => void;
+  /** 关联的共享帮助主题 ID（如 `help.appearance`）。 */
+  helpTopicId?: string;
+  /** 关联的稳定设置目标 ID（如 `general.appearance`）。 */
+  targetId?: string;
+  className?: string;
+}
+
+export interface SettingsPageTitleProps {
+  /** 前段深墨色文字（如「模型」「外部」「外」）。 */
+  lead: ReactNode;
+  /** 后段跟随主题色的语义文字（如「管理」「链接」「观」）。 */
+  accent: ReactNode;
+  /** 是否在末尾点缀一颗小金星装饰（默认 true）。 */
+  star?: boolean;
+  /** 渲染标签，默认 h1；嵌入卡片时可设为 h2 / span。 */
+  as?: "h1" | "h2" | "span";
+  id?: string;
+  className?: string;
+}
+
+/**
+ * 双色语义连排页标题组件（#60 视觉规范）。
+ *
+ * 采用 A 版清晰无衬线字体，前段深墨色、后段跟随 `--ds-accent-text`，
+ * 末尾装饰小金星 `aria-hidden="true"`，保持完整可选中文本与单一语义标题。
+ */
+export function SettingsPageTitle({
+  lead,
+  accent,
+  star = true,
+  as: Tag = "h1",
+  id,
+  className = "",
+}: SettingsPageTitleProps) {
+  return (
+    <Tag
+      id={id}
+      className={`inline-flex items-baseline gap-0 text-[22px] font-semibold leading-tight tracking-tight md:text-[25px] ${className}`}
+      style={{
+        fontFamily:
+          '"Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif',
+      }}
+    >
+      <span style={{ color: "var(--ds-text-primary)" }}>{lead}</span>
+      <span style={{ color: "var(--ds-accent-text)" }}>{accent}</span>
+      {star && (
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          viewBox="0 0 20 20"
+          className="ml-1 inline-block h-3.5 w-3.5 shrink-0 -translate-y-2"
+        >
+          <path
+            d="M10 1.5C10.8 6.4 13.6 9.2 18.5 10C13.6 10.8 10.8 13.6 10 18.5C9.2 13.6 6.4 10.8 1.5 10C6.4 9.2 9.2 6.4 10 1.5Z"
+            fill="var(--nm-star, #FFE28C)"
+          />
+        </svg>
+      )}
+    </Tag>
+  );
+}
+
+export interface SettingsHelpButtonProps {
+  /** 共享帮助主题 ID（对应 RFC-67 §8）。 */
+  topicId: string;
+  /** 说明标题。 */
+  title: ReactNode;
+  /** 说明正文（面向用户，不含内部实现/凭据）。 */
+  content: ReactNode;
+  /** 无障碍按钮标签，默认「查看帮助说明」。 */
+  ariaLabel?: string;
+  placement?: TooltipPlacement;
+  className?: string;
+  testId?: string;
+}
+
+/**
+ * 可独立挂载的通用问号帮助按钮（键盘可达、点击/聚焦弹出说明）。
+ *
+ * 阻止冒泡以免误触发所在设置行的点击跳转；按 Escape 关闭并将焦点归还触发按钮。
+ */
+export function SettingsHelpButton({
+  topicId,
+  title,
+  content,
+  ariaLabel,
+  placement = "top",
+  className = "",
+  testId,
+}: SettingsHelpButtonProps) {
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLSpanElement | null>(null);
+  const restoreFocusOnCloseRef = useRef(false);
+  const contentId = useId();
+
+  useEffect(() => {
+    if (!open) {
+      if (restoreFocusOnCloseRef.current) {
+        restoreFocusOnCloseRef.current = false;
+        wrapperRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      }
+      return;
+    }
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        restoreFocusOnCloseRef.current = true;
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      event.stopPropagation();
+      restoreFocusOnCloseRef.current = true;
+      setOpen(false);
+    }
+  };
+
+  return (
+    <span
+      ref={wrapperRef}
+      className={`inline-flex shrink-0 ${className}`}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <Popover
+        open={open}
+        onOpenChange={setOpen}
+        trigger="click"
+        placement={placement}
+        title={
+          <span className="text-[13px] font-semibold" style={{ color: "var(--ds-text-primary)" }}>
+            {title}
+          </span>
+        }
+        content={
+          <div
+            id={contentId}
+            data-help-topic={topicId}
+            className="max-w-[280px] text-[12px] leading-5"
+            style={{ color: "var(--ds-text-secondary)" }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {content}
+          </div>
+        }
+      >
+        <button
+          type="button"
+          data-testid={testId ?? `settings-help-${topicId}`}
+          data-help-topic={topicId}
+          aria-label={ariaLabel ?? "查看帮助说明"}
+          aria-expanded={open}
+          aria-controls={open ? contentId : undefined}
+          aria-haspopup="dialog"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={handleKeyDown}
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-(--surface-hover) focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={{ color: "var(--ds-text-secondary)" }}
+        >
+          <CircleHelp size={15} aria-hidden="true" />
+        </button>
+      </Popover>
+    </span>
+  );
+}
 
 /**
  * 设置页共享排版组件。
