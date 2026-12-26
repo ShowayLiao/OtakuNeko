@@ -18,6 +18,10 @@ MAX_SETTINGS_EDIT_GRANT_TTL_SECONDS = 3600
 _OPEN_SETTINGS_ALLOWED_KEYS = frozenset({"target_id", "focus_section"})
 _FOCUS_SECTION_RE = re.compile(r"[a-z0-9._-]{1,64}")
 
+WEB_RETRIEVAL_MAX_CALLS_PER_RUN_RANGE = (1, 8)
+WEB_RETRIEVAL_DEFAULT_SEARCH_RESULTS_RANGE = (1, 10)
+STYLE_PRESET_IDS = frozenset({"default", "natural", "professional", "direct"})
+
 
 @dataclass(frozen=True, slots=True)
 class SettingsTargetSpec:
@@ -99,6 +103,7 @@ ALLOWED_OPEN_SETTINGS_TARGETS: dict[str, SettingsTargetSpec] = {
         group="ai",
         label="语气与风格",
         route="/console/personalization",
+        allowed_draft_fields=("preset_id",),
         phase="P3",
     ),
     "ai.styles.editor": SettingsTargetSpec(
@@ -113,6 +118,11 @@ ALLOWED_OPEN_SETTINGS_TARGETS: dict[str, SettingsTargetSpec] = {
         group="ai",
         label="记忆与隐私",
         route="/console/memory",
+        allowed_draft_fields=(
+            "privacy.memory",
+            "privacy.activity",
+            "privacy.analytics",
+        ),
         phase="P3",
     ),
     "ai.memory.learning": SettingsTargetSpec(
@@ -127,6 +137,12 @@ ALLOWED_OPEN_SETTINGS_TARGETS: dict[str, SettingsTargetSpec] = {
         group="ai",
         label="网页检索",
         route="/console/settings/web-retrieval",
+        allowed_draft_fields=(
+            "allow_paid_calls",
+            "confirm_each_call",
+            "max_calls_per_run",
+            "default_search_results",
+        ),
         feature_flag="web_retrieval",
         phase="P3",
     ),
@@ -307,6 +323,39 @@ def _validate_target_field_value(target_id: str, field: str, value: Any) -> None
             return
         if field == "primary_color":
             validate_setting("primary_color", value)
+            return
+    elif target_id == "ai.web_retrieval":
+        if field in {"allow_paid_calls", "confirm_each_call"}:
+            if type(value) is not bool:
+                raise ServiceError("invalid_setting")
+            return
+        if field == "max_calls_per_run":
+            min_calls, max_calls = WEB_RETRIEVAL_MAX_CALLS_PER_RUN_RANGE
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not (min_calls <= value <= max_calls)
+            ):
+                raise ServiceError("invalid_setting")
+            return
+        if field == "default_search_results":
+            min_results, max_results = WEB_RETRIEVAL_DEFAULT_SEARCH_RESULTS_RANGE
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not (min_results <= value <= max_results)
+            ):
+                raise ServiceError("invalid_setting")
+            return
+    elif target_id == "ai.memory":
+        if field in {"privacy.memory", "privacy.activity", "privacy.analytics"}:
+            if type(value) is not bool:
+                raise ServiceError("invalid_setting")
+            return
+    elif target_id == "ai.styles":
+        if field == "preset_id":
+            if not isinstance(value, str) or value not in STYLE_PRESET_IDS:
+                raise ServiceError("invalid_setting")
             return
     raise ServiceError("grant_field_not_allowed")
 

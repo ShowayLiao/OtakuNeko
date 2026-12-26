@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Button, Dropdown, Input, Modal, Select, Spin, Tag, theme } from "antd";
-import { Clock3, MoreHorizontal } from "lucide-react";
+import { ChevronDown, Clock3, MoreHorizontal } from "lucide-react";
 
 import type { PersonalSettingsController } from "./usePersonalSettingsController";
 import {
@@ -17,6 +18,7 @@ export function PersonalNoteSection({
   controller: PersonalSettingsController;
 }) {
   const { token } = theme.useToken();
+  const [expanded, setExpanded] = useState(true);
   const {
     memoriesLoading,
     memoriesError,
@@ -42,45 +44,86 @@ export function PersonalNoteSection({
     handleRescheduleNote,
   } = controller;
 
+  const hasItems = temporaryNotes.length > 0;
+  const overviewText = memoriesLoading
+    ? "正在读取…"
+    : memoriesError
+      ? null
+      : hasItems
+        ? `共 ${temporaryNotes.length} 条 · 到期后自动停止使用`
+        : "暂无便签";
+
   return (
     <section
       aria-label="临时便签管理"
-      className="rounded-xl border p-4"
-      style={{ borderColor: "var(--border-subtle)" }}
+      data-testid="personal-overview-notes"
+      className="px-5 py-4"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3
-            className="mb-1 mt-0 text-sm font-semibold"
-            style={{ color: "var(--text-primary)" }}
-          >
-            临时便签
-          </h3>
-          <p
-            className="m-0 text-[13px]"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            在指定时间内记住的临时事项，到期后自动停止使用。
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3
+              className="m-0 text-sm font-semibold"
+              style={{ color: "var(--text-primary)" }}
+            >
+              临时便签
+            </h3>
+            {overviewText ? (
+              <span
+                className="text-[13px]"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {overviewText}
+              </span>
+            ) : null}
+          </div>
+          {hasItems ? null : (
+            <p
+              className="m-0 mt-0.5 text-[12.5px]"
+              style={{ color: "var(--text-tertiary)" }}
+            >
+              在指定时间内记住的临时事项，到期后自动停止使用。
+            </p>
+          )}
         </div>
-        <Button
-          type="primary"
-          disabled={memoryAction !== null}
-          onClick={() => setNoteDialogOpen(true)}
-        >
-          + 新建便签
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          {hasItems ? (
+            <Button
+              size="small"
+              type="text"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((value) => !value)}
+              icon={
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  style={{
+                    transform: expanded ? "rotate(180deg)" : undefined,
+                    transition: "transform 120ms ease",
+                  }}
+                />
+              }
+            >
+              {expanded ? "收起" : "管理"}
+            </Button>
+          ) : null}
+          <Button
+            size="small"
+            type="primary"
+            disabled={memoryAction !== null}
+            onClick={() => setNoteDialogOpen(true)}
+          >
+            + 新建便签
+          </Button>
+        </div>
       </div>
-      <div
-        className="my-4 border-t"
-        style={{ borderColor: "var(--border-subtle)" }}
-      />
+
       {memoriesLoading ? (
-        <div className="flex justify-center py-3">
+        <div className="mt-3 flex items-center gap-2">
           <Spin size="small" />
         </div>
       ) : memoriesError ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="text-[13px]" style={{ color: token.colorError }}>
             记忆加载失败：{memoriesError}
           </span>
@@ -88,15 +131,8 @@ export function PersonalNoteSection({
             重试
           </Button>
         </div>
-      ) : temporaryNotes.length === 0 ? (
-        <p
-          className="m-0 text-[13px]"
-          style={{ color: "var(--text-secondary)" }}
-        >
-          暂无便签
-        </p>
-      ) : (
-        <ul className="m-0 flex list-none flex-wrap items-start gap-2 p-0">
+      ) : hasItems && expanded ? (
+        <ul className="m-0 mt-3 flex list-none flex-wrap items-start gap-2 p-0">
           {temporaryNotes.map((memory) => {
             const statement = memory.payload.statement ?? "";
             return (
@@ -182,10 +218,12 @@ export function PersonalNoteSection({
             );
           })}
         </ul>
-      )}
+      ) : null}
+
       <Modal
         title="新建便签"
         open={noteDialogOpen}
+        width={440}
         onCancel={() => memoryAction === null && setNoteDialogOpen(false)}
         onOk={() => void handleCreateNote()}
         okText="保存"
@@ -202,7 +240,7 @@ export function PersonalNoteSection({
             placeholder="记录希望暂时记住的事项"
             value={noteText}
             maxLength={2000}
-            rows={4}
+            rows={3}
             onChange={(event) => setNoteText(event.target.value)}
           />
           <Select
@@ -244,6 +282,7 @@ export function PersonalNoteSection({
       <Modal
         title="修改便签到期时间"
         open={reschedulingNote !== null}
+        width={400}
         onCancel={() => memoryAction === null && setReschedulingNote(null)}
         onOk={() =>
           reschedulingNote && void handleRescheduleNote(reschedulingNote)

@@ -175,7 +175,7 @@ beforeEach(() => {
 });
 
 describe("PersonalSettingsPage", () => {
-  it("defaults to memory management and hides the unavailable long-term memory section", async () => {
+  it("defaults to memory management with 3-row real-data overview and hides the unavailable long-term memory section", async () => {
     render(<PersonalSettingsPage />);
 
     expect(await screen.findByRole("tab", { name: "记忆管理" })).toBeTruthy();
@@ -184,6 +184,10 @@ describe("PersonalSettingsPage", () => {
         .getByRole("tab", { name: "记忆管理" })
         .getAttribute("aria-selected"),
     ).toBe("true");
+    expect(screen.getByTestId("personal-memory-overview")).toBeTruthy();
+    expect(screen.getByTestId("personal-overview-preferences")).toBeTruthy();
+    expect(screen.getByTestId("personal-overview-notes")).toBeTruthy();
+    expect(screen.getByTestId("personal-overview-auto-memory")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "学习设置" }));
     expect(await screen.findByRole("tab", { name: "活动记录" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "记忆管理" }));
@@ -448,7 +452,7 @@ describe("PersonalSettingsPage", () => {
         openai: {
           ...state.config.openai,
           enabled: true,
-          apiKey: "synthetic-background-key",
+          apiKey: "your-openai-api-key",
           endpoint: "https://api.openai.com/v1",
         },
       },
@@ -474,7 +478,7 @@ describe("PersonalSettingsPage", () => {
           name: "gpt-4o",
           endpoint: "https://api.openai.com/v1",
         },
-        "synthetic-background-key",
+        "your-openai-api-key",
         "auto",
       ),
     );

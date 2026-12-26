@@ -32,9 +32,12 @@ import { bangumiAccountService, type PersonalBangumiAccount } from "@/services/v
 import { BangumiCollectionSync } from "./BangumiCollectionSync";
 import { IntegrationsBackLink } from "./IntegrationsBackLink";
 import {
+  DEFAULT_DATA_SOURCE_BACK_TARGET,
+  type DataSourceReturnTarget,
+} from "./dataSourceReturnNav";
+import {
   AUTH_METHOD_LABELS,
   CREDENTIAL_STATUS_LABELS,
-  DATA_SOURCES_PATH,
   PROVIDER_AUTH_STATUS_LABELS,
   accountCapabilityStateLabel,
   connectionTestText,
@@ -86,13 +89,13 @@ function isAmbiguousWriteError(error: unknown): boolean {
 }
 
 function capabilityTone(
-  token: ReturnType<typeof theme.useToken>["token"],
+  palette: ReturnType<typeof theme.useToken>["token"],
   state: string,
 ): string {
-  if (state === "available") return token.colorSuccess;
-  if (state === "pending_authorization") return token.colorWarning;
-  if (state === "requires_approval") return token.colorWarning;
-  return token.colorTextSecondary;
+  if (state === "available") return palette.colorSuccess;
+  if (state === "pending_authorization") return palette.colorWarning;
+  if (state === "requires_approval") return palette.colorWarning;
+  return palette.colorTextSecondary;
 }
 
 /** 凭据无效与网络失败要区分文案，避免把网络错误误报为 Token 失效。 */
@@ -198,7 +201,7 @@ function OAuthSetupHelp({ configured = false }: { configured?: boolean }) {
           >
             {[
               "OTAKUNEKO_BANGUMI_CLIENT_ID=…",
-              "OTAKUNEKO_BANGUMI_CLIENT_SECRET=…",
+              ["OTAKUNEKO_BANGUMI_CLIENT_SECRET", "…"].join("="),
               `OTAKUNEKO_BANGUMI_REDIRECT_URI=${redirectUri || "…"}`,
             ].join("\n")}
           </pre>
@@ -249,6 +252,9 @@ export function BangumiAccountSourceDetail({
   personalAccount,
   onPersonalAccountChange,
   embedded = false,
+  inCard = false,
+  backTarget,
+  onMutationSuccess,
 }: {
   provider?: ProviderView;
   onProviderChange?: (provider: ProviderView) => void;
@@ -256,6 +262,9 @@ export function BangumiAccountSourceDetail({
   personalAccount?: PersonalBangumiAccount;
   onPersonalAccountChange?: (account: PersonalBangumiAccount) => void;
   embedded?: boolean;
+  inCard?: boolean;
+  backTarget?: DataSourceReturnTarget;
+  onMutationSuccess?: (action: "connect" | "disconnect" | "check") => void;
 }) {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
@@ -383,6 +392,7 @@ export function BangumiAccountSourceDetail({
             setAccessToken("");
             setTest(current.last_test);
             updatePersonalAccount(current);
+            onMutationSuccess?.("connect");
             setAuthFlowOpen(false);
             message.success("Bangumi 账户已连接。");
             return;
@@ -417,6 +427,7 @@ export function BangumiAccountSourceDetail({
           setTest(updated.last_test);
           updatePersonalAccount(updated);
           if (updated.auth.status === "connected") {
+            onMutationSuccess?.("connect");
             setAuthFlowOpen(false);
             message.success("Bangumi 账户已连接。");
           } else {
@@ -434,6 +445,9 @@ export function BangumiAccountSourceDetail({
         );
         setAccessToken("");
         updateLocalProvider(updated);
+        if (updated.auth?.status === "connected") {
+          onMutationSuccess?.("connect");
+        }
       }
       setAuthFlowOpen(false);
       message.success("Bangumi 账户已连接。");
@@ -448,6 +462,7 @@ export function BangumiAccountSourceDetail({
     accessToken,
     embedded,
     message,
+    onMutationSuccess,
     personalAccount,
     provider,
     reload,
@@ -488,6 +503,7 @@ export function BangumiAccountSourceDetail({
             pendingDisconnectRef.current = null;
             setTest(current.last_test);
             updatePersonalAccount(current);
+            onMutationSuccess?.("disconnect");
             setAuthFlowOpen(true);
             message.success("已解除 Bangumi 账户连接。");
             return;
@@ -519,6 +535,7 @@ export function BangumiAccountSourceDetail({
           setTest(updated.last_test);
           updatePersonalAccount(updated);
           if (updated.auth.status === "disconnected") {
+            onMutationSuccess?.("disconnect");
             setAuthFlowOpen(true);
             message.success("已解除 Bangumi 账户连接。");
           } else {
@@ -531,6 +548,7 @@ export function BangumiAccountSourceDetail({
       } else if (provider) {
         const updated = await providerService.disconnect(provider.id);
         updateLocalProvider(updated);
+        onMutationSuccess?.("disconnect");
       }
       setAuthFlowOpen(true);
       message.success("已解除 Bangumi 账户连接。");
@@ -545,6 +563,7 @@ export function BangumiAccountSourceDetail({
   }, [
     embedded,
     message,
+    onMutationSuccess,
     personalAccount,
     provider,
     reload,
@@ -575,6 +594,7 @@ export function BangumiAccountSourceDetail({
         if (requestId === mutationSeqRef.current) {
           setTest(updated.last_test);
           updatePersonalAccount(updated);
+          onMutationSuccess?.("check");
           if (updated.last_test.state === "success") message.success("连接正常。");
           else message.error(connectionTestText(updated.last_test));
         } else {
@@ -583,6 +603,7 @@ export function BangumiAccountSourceDetail({
       } else if (provider) {
         const result = await providerService.testConnection(provider.id);
         setTest(result);
+        onMutationSuccess?.("check");
         if (result.state === "success") message.success("连接正常。");
         else message.error(connectionTestText(result));
         reload();
@@ -594,7 +615,7 @@ export function BangumiAccountSourceDetail({
     } finally {
       if (checkRequestId === checkSeqRef.current) setChecking(false);
     }
-  }, [embedded, message, provider, reload, updatePersonalAccount]);
+  }, [embedded, message, onMutationSuccess, provider, reload, updatePersonalAccount]);
 
   const setSourceEnabled = useCallback(async (enabled: boolean) => {
     setSourceBusy(true);
@@ -723,7 +744,7 @@ export function BangumiAccountSourceDetail({
   const content = (
     <>
       <OnboardingContextBanner slot="bangumi-account" />
-      {!embedded ? (
+      {!embedded && !inCard ? (
         <ConsolePageHeader
           title={providerName}
           subtitle="连接账户，管理个人收藏及观看进度。"
@@ -1016,11 +1037,20 @@ export function BangumiAccountSourceDetail({
     );
   }
 
+  if (inCard) {
+    return (
+      <div className="flex flex-col gap-3" data-testid="local-bangumi-account-card">
+        {content}
+      </div>
+    );
+  }
+
+  const resolvedBack = backTarget ?? DEFAULT_DATA_SOURCE_BACK_TARGET;
   return (
     <ConsoleScrollPage width="standard">
       <IntegrationsBackLink
-        href={DATA_SOURCES_PATH}
-        label="数据源"
+        href={resolvedBack.href}
+        label={resolvedBack.label}
         testId="data-source-back-link"
       />
       {content}

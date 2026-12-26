@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Button, Modal, Spin, Tag, Tooltip } from "antd";
-import { CircleHelp } from "lucide-react";
+import { ChevronDown, CircleHelp } from "lucide-react";
 
 import type { PersonalSettingsController } from "./usePersonalSettingsController";
 import {
@@ -15,65 +16,121 @@ export function PersonalLearningMemorySection({
 }: {
   controller: PersonalSettingsController;
 }) {
+  const [expanded, setExpanded] = useState(true);
   const {
     memoriesLoading,
     learningMemories,
     learningMemoryAction,
     handleRemoveLearningMemory,
+    setActiveTab,
   } = controller;
+
+  const hasItems = learningMemories.length > 0;
+  const overviewText = memoriesLoading
+    ? "正在读取…"
+    : hasItems
+      ? `共 ${learningMemories.length} 条 · 后台学习写入的记忆`
+      : "暂无自动记忆";
+
+  const switchTab = (tab: "learning" | "activity") => {
+    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(window.history.state, "", url);
+  };
 
   return (
     <section
-      aria-label="后台学习写入的记忆"
-      className="rounded-xl border p-4"
-      style={{ borderColor: "var(--border-subtle)" }}
+      aria-label="自动记忆管理"
+      data-testid="personal-overview-auto-memory"
+      className="px-5 py-4"
     >
-      <div>
-        <div className="mb-1 flex items-center gap-1.5">
-          <h3
-            className="m-0 text-sm font-semibold"
-            style={{ color: "var(--text-primary)" }}
-          >
-            后台学习写入的记忆
-          </h3>
-          <Tooltip title="这些记录来自后台分析、由模型推断，不能直接编辑。如果觉得不准确，可以把它移出记忆库；想让助手记住正确的内容，请在对话中直接说“记住……”，它会作为你的明确陈述保存。">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3
+              className="m-0 text-sm font-semibold"
+              style={{ color: "var(--text-primary)" }}
+            >
+              自动记忆
+            </h3>
             <span
-              tabIndex={0}
-              role="img"
-              aria-label="后台学习记忆说明"
-              className="inline-flex cursor-help items-center"
+              className="text-xs"
               style={{ color: "var(--text-secondary)" }}
             >
-              <CircleHelp size={14} aria-hidden="true" />
+              后台学习写入的记忆
             </span>
-          </Tooltip>
+            <Tooltip title="这些记录来自后台分析、由模型推断，不能直接编辑。如果觉得不准确，可以把它移出记忆库；想让助手记住正确的内容，请在对话中直接说“记住……”，它会作为你的明确陈述保存。">
+              <span
+                tabIndex={0}
+                role="img"
+                aria-label="后台学习记忆说明"
+                className="inline-flex cursor-help items-center"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <CircleHelp size={14} aria-hidden="true" />
+              </span>
+            </Tooltip>
+            <span
+              className="text-[13px]"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {overviewText}
+            </span>
+          </div>
+          {hasItems ? null : (
+            <p
+              className="m-0 mt-0.5 text-[12.5px]"
+              style={{ color: "var(--text-tertiary)" }}
+            >
+              由后台分析任务推断产生，不会替代你在对话中明确陈述的偏好。
+            </p>
+          )}
         </div>
-        <p
-          className="m-0 text-[13px]"
-          style={{ color: "var(--text-secondary)" }}
-        >
-          来自后台分析任务、由模型推断的记录；它们不会替代你在对话中明确陈述的
-          偏好。
-        </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {hasItems ? (
+            <Button
+              size="small"
+              type="text"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((value) => !value)}
+              icon={
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  style={{
+                    transform: expanded ? "rotate(180deg)" : undefined,
+                    transition: "transform 120ms ease",
+                  }}
+                />
+              }
+            >
+              {expanded ? "收起" : "管理"}
+            </Button>
+          ) : null}
+          <Button
+            size="small"
+            type="text"
+            onClick={() => switchTab("learning")}
+          >
+            学习设置
+          </Button>
+          <Button
+            size="small"
+            type="text"
+            onClick={() => switchTab("activity")}
+          >
+            活动记录
+          </Button>
+        </div>
       </div>
-      <div
-        className="my-4 border-t"
-        style={{ borderColor: "var(--border-subtle)" }}
-      />
+
       {memoriesLoading ? (
-        <div className="flex justify-center py-3">
+        <div className="mt-3 flex items-center gap-2">
           <Spin size="small" />
         </div>
-      ) : learningMemories.length === 0 ? (
-        <p
-          className="m-0 text-[13px]"
-          style={{ color: "var(--text-secondary)" }}
-        >
-          暂无后台学习写入的记忆。学习任务成功只代表分析运行完成；只有模型给出
-          可校验的记忆提案时才会写入这里。
-        </p>
-      ) : (
-        <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
+      ) : hasItems && expanded ? (
+        <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-2 p-0">
           {learningMemories.map((memory) => (
             <li
               key={memory.memory_id}
@@ -115,7 +172,7 @@ export function PersonalLearningMemorySection({
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
     </section>
   );
 }

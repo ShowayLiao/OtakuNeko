@@ -5,10 +5,12 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+import httpx
 from starlette.testclient import TestClient
 from tests.backend.integration.test_http_media import _config
 
 from otakuneko_backend.http_api import create_app
+from otakuneko_backend.trial_model import probe_managed_trial
 from otakuneko_services.library import LibraryService
 from otakuneko_services.trial import mint_invite_token
 
@@ -57,7 +59,43 @@ def _client(app) -> TestClient:
 
 
 def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_path: Path) -> None:
-    app = create_app(config=_trial_config(tmp_path))
+    recorded_probe_requests: list[dict[str, object]] = []
+
+    def probe_handler(request: httpx.Request) -> httpx.Response:
+        recorded_probe_requests.append(
+            {
+                "method": request.method,
+                "url": str(request.url),
+                "authorization": request.headers.get("authorization"),
+                "body": json.loads(request.content),
+            }
+        )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": "pong"}}],
+                "usage": {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 2,
+                    "prompt_cache_hit_tokens": 0,
+                    "prompt_cache_miss_tokens": 10,
+                },
+            },
+        )
+
+    transport = httpx.MockTransport(probe_handler)
+
+    async def offline_trial_probe(service, context) -> None:
+        await probe_managed_trial(service, context, transport=transport)
+
+    app = create_app(
+        config=_trial_config(tmp_path),
+        agent_trial_model_probe=offline_trial_probe,
+    )
+    app.state.backend_services.trial.set_budget(
+        total_micro=50_000_000,
+        daily_micro=10_000_000,
+    )
     with _client(app) as client:
         legal = client.get("/api/v2/auth/legal").json()
         registered = client.post(
@@ -75,6 +113,14 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
         assert status.status_code == 200
         assert status.json()["service_enabled"] is True
         assert status.json()["bound"] is False
+        # Unbound check fails before touching upstream.
+        unbound_check = client.post(
+            "/api/v2/agent/models/check",
+            json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
+        )
+        assert unbound_check.status_code == 403
+        assert unbound_check.json()["error"]["code"] == "trial_not_bound"
+        assert recorded_probe_requests == []
         invalid = client.post("/api/v2/trial/redeem", json={"code": "otk1.tampered"})
         assert invalid.status_code == 400
         assert invalid.json()["error"]["code"] == "invalid_invite_code"
@@ -97,13 +143,31 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
         duplicate = client.post("/api/v2/trial/redeem", json={"code": code})
         assert duplicate.status_code == 409
         assert duplicate.json()["error"]["code"] == "invite_code_already_used"
-        # Managed check validates the local binding without any upstream probe.
+        # Managed check resolves the bound profile and executes a real minimal metered probe (U3).
         checked = client.post(
             "/api/v2/agent/models/check",
             json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
         )
         assert checked.status_code == 200, checked.text
-        assert checked.json()["status"] == "ok"
+        assert checked.json() == {"schema_version": "1.0", "status": "ok"}
+        assert PROFILE["upstream_api_key"] not in checked.text
+        assert len(recorded_probe_requests) == 1
+        assert recorded_probe_requests[0] == {
+            "method": "POST",
+            "url": PROFILE["endpoint"],
+            "authorization": f"Bearer {PROFILE['upstream_api_key']}",
+            "body": {
+                "model": "deepseek-chat",
+                "messages": [{"role": "user", "content": "ping"}],
+                "max_tokens": 8,
+                "stream": False,
+            },
+        }
+        after_probe = client.get("/api/v2/trial/status").json()
+        assert after_probe["bound"] is True
+        assert after_probe["spent_micro"] > 0
+        assert after_probe["reserved_micro"] == 0
+        assert after_probe["available_micro"] == 5_000_000 - after_probe["spent_micro"]
         mixed = client.post(
             "/api/v2/agent/models/check",
             headers={"X-Model-Credential": "synthetic-byok-canary"},
@@ -131,9 +195,155 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
         )
         assert paused.status_code == 503
         assert paused.json()["error"]["code"] == "trial_service_paused"
+        assert len(recorded_probe_requests) == 1
         report_payload = json.dumps(app.state.backend_services.trial.report())
         assert INVITE_SECRET not in report_payload
         assert PROFILE["upstream_api_key"] not in report_payload
+
+
+def test_managed_trial_probe_failure_preserves_binding_and_supports_retest(tmp_path: Path) -> None:
+    outcomes: list[httpx.Response | Exception] = [
+        httpx.Response(503, json={"error": {"message": "upstream-canary-503"}}),
+        httpx.ReadTimeout("synthetic-timeout-canary"),
+        httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 8, "completion_tokens": 1},
+            },
+        ),
+    ]
+    calls = 0
+
+    def probe_handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        outcome = outcomes[calls]
+        calls += 1
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    transport = httpx.MockTransport(probe_handler)
+
+    async def offline_trial_probe(service, context) -> None:
+        await probe_managed_trial(service, context, transport=transport)
+
+    app = create_app(
+        config=_trial_config(tmp_path),
+        agent_trial_model_probe=offline_trial_probe,
+    )
+    app.state.backend_services.trial.set_budget(
+        total_micro=50_000_000,
+        daily_micro=10_000_000,
+    )
+    with _client(app) as client:
+        legal = client.get("/api/v2/auth/legal").json()
+        assert (
+            client.post(
+                "/api/v2/auth/register",
+                json={
+                    "username": "retestuser",
+                    "password": "CorrectHorse1",
+                    "legal_accepted": True,
+                    "terms_version": legal["terms_version"],
+                    "privacy_version": legal["privacy_version"],
+                },
+            ).status_code
+            == 201
+        )
+        code = mint_invite_token(
+            INVITE_SECRET,
+            cid="inv_http_retest_0001",
+            profile="deepseek_chat",
+            budget_micro=5_000_000,
+        )
+        assert client.post("/api/v2/trial/redeem", json={"code": code}).status_code == 200
+
+        # 1st attempt: upstream 503 -> safe error, binding stays intact, reservation released.
+        failed_503 = client.post(
+            "/api/v2/agent/models/check",
+            json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
+        )
+        assert failed_503.status_code == 503
+        assert failed_503.json()["error"]["code"] == "provider_unavailable"
+        assert "upstream-canary-503" not in failed_503.text
+        assert PROFILE["upstream_api_key"] not in failed_503.text
+        status_after_503 = client.get("/api/v2/trial/status").json()
+        assert status_after_503["bound"] is True
+        assert status_after_503["spent_micro"] == 0
+        assert status_after_503["reserved_micro"] == 0
+
+        # 2nd attempt: timeout -> safe 502, binding stays intact, reservation marked pending.
+        failed_timeout = client.post(
+            "/api/v2/agent/models/check",
+            json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
+        )
+        assert failed_timeout.status_code == 502
+        assert failed_timeout.json()["error"]["code"] == "provider_network_failed"
+        status_after_timeout = client.get("/api/v2/trial/status").json()
+        assert status_after_timeout["bound"] is True
+        assert status_after_timeout["reserved_micro"] > 0
+
+        # 3rd attempt: retest succeeds without re-redeeming and settles usage.
+        retest_ok = client.post(
+            "/api/v2/agent/models/check",
+            json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
+        )
+        assert retest_ok.status_code == 200
+        assert retest_ok.json() == {"schema_version": "1.0", "status": "ok"}
+        status_after_ok = client.get("/api/v2/trial/status").json()
+        assert status_after_ok["bound"] is True
+        assert status_after_ok["spent_micro"] > 0
+        assert calls == 3
+
+
+def test_managed_trial_probe_fails_closed_when_global_budget_is_zero(tmp_path: Path) -> None:
+    calls = 0
+
+    def probe_handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    transport = httpx.MockTransport(probe_handler)
+
+    async def offline_trial_probe(service, context) -> None:
+        await probe_managed_trial(service, context, transport=transport)
+
+    app = create_app(
+        config=_trial_config(tmp_path),
+        agent_trial_model_probe=offline_trial_probe,
+    )
+    with _client(app) as client:
+        legal = client.get("/api/v2/auth/legal").json()
+        assert (
+            client.post(
+                "/api/v2/auth/register",
+                json={
+                    "username": "nobudgetuser",
+                    "password": "CorrectHorse1",
+                    "legal_accepted": True,
+                    "terms_version": legal["terms_version"],
+                    "privacy_version": legal["privacy_version"],
+                },
+            ).status_code
+            == 201
+        )
+        code = mint_invite_token(
+            INVITE_SECRET,
+            cid="inv_http_nobudget_0001",
+            profile="deepseek_chat",
+            budget_micro=5_000_000,
+        )
+        assert client.post("/api/v2/trial/redeem", json={"code": code}).status_code == 200
+
+        blocked = client.post(
+            "/api/v2/agent/models/check",
+            json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
+        )
+        assert blocked.status_code == 402
+        assert blocked.json()["error"]["code"] == "trial_global_budget_exhausted"
+        assert calls == 0
 
 
 def test_account_deletion_erases_owned_data_and_keeps_redeemed_code_spent(tmp_path: Path) -> None:

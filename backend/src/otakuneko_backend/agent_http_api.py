@@ -99,6 +99,7 @@ from otakuneko_backend.cloud_guard import CloudConcurrencyExceeded, RunConcurren
 from otakuneko_backend.trial_model import (
     TrialCallContext,
     TrialDisconnectWatcher,
+    probe_managed_trial,
     trial_preflight,
     use_trial_context,
 )
@@ -111,6 +112,7 @@ PayloadReader = Callable[[Request], Awaitable[dict[str, Any]]]
 SessionProvider = Callable[[], SessionService | None]
 ModelProbeCallable = Callable[[ModelTarget, str], Awaitable[None]]
 ModelToolProbeCallable = Callable[[ModelTarget, str], Awaitable[None]]
+TrialModelProbeCallable = Callable[[Any, TrialCallContext], Awaitable[None]]
 _SAFE_PROVIDER_ERRORS = frozenset(
     {
         "model_not_available",
@@ -784,6 +786,7 @@ def create_agent_routes(
     model_endpoints: tuple[str, ...],
     model_probe: ModelProbeCallable | None = None,
     model_tool_probe: ModelToolProbeCallable | None = None,
+    trial_model_probe: TrialModelProbeCallable | None = None,
     background_model_authorizations: BackgroundModelAuthorizations | None = None,
     identity_revalidator: IdentityRevalidatorFactory | None = None,
     attachment_references_enabled: bool = False,
@@ -799,6 +802,7 @@ def create_agent_routes(
 ) -> list[Route]:
     probe = probe_model_target if model_probe is None else model_probe
     tool_probe = probe_model_tool_call if model_tool_probe is None else model_tool_probe
+    trial_probe = probe_managed_trial if trial_model_probe is None else trial_model_probe
     background_authorizations = background_model_authorizations
     authorized_model_endpoints = frozenset(
         ModelTarget(endpoint_url=endpoint, model="authorized-endpoint").endpoint_url
@@ -892,7 +896,8 @@ def create_agent_routes(
                 return _error("invalid_request", 400)
             mode = request_model_mode(data)
             if mode == "managed_trial":
-                await resolve_trial(request, actor)
+                context = await resolve_trial(request, actor)
+                await trial_probe(trial_service, context)
                 return JSONResponse({"schema_version": "1.0", "status": "ok"})
             credential = request_model_credential(request, actor)
             target = request_model_target(data["model"])

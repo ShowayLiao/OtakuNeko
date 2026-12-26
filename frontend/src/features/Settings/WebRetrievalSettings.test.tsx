@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { WebRetrievalConfig } from "@/services/agent/client";
@@ -8,7 +8,6 @@ const agentActions = vi.hoisted(() => ({
   getWebRetrievalConfig: vi.fn(),
   updateWebRetrievalConfig: vi.fn(),
 }));
-const routerPush = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/agent/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/agent/client")>();
@@ -20,9 +19,6 @@ vi.mock("@/services/agent/client", async (importOriginal) => {
     },
   };
 });
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: routerPush }),
-}));
 vi.mock("@/services/v2/settings", () => ({ settingsService: {} }));
 
 import { WebRetrievalSettings } from "./WebRetrievalSettings";
@@ -108,7 +104,6 @@ function pausedConfig(): WebRetrievalConfig {
 describe("WebRetrievalSettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // antd Popconfirm/Tooltip observe their trigger box.
     if (typeof globalThis.ResizeObserver === "undefined") {
       vi.stubGlobal(
         "ResizeObserver",
@@ -122,24 +117,45 @@ describe("WebRetrievalSettings", () => {
     agentActions.getWebRetrievalConfig.mockResolvedValue(config());
   });
 
-  it("never configured: requires a key, sends an owner save action with idempotency", async () => {
+  it("removes redundant return-to-chat button and keeps cost, shared-quota, and approval copy with folded advanced params", async () => {
+    render(<WebRetrievalSettings />);
+
+    expect(await screen.findByText("已启用")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "返回聊天" })).toBeNull();
+    expect(screen.getByText("费用承担方")).toBeTruthy();
+    expect(screen.getByText("团队付费主体")).toBeTruthy();
+    expect(screen.getAllByText(/可能产生费用/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/共享单次模型调用的额度/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/手动模式逐次确认/)).toBeTruthy();
+    // 高级参数默认折叠，首屏聚焦上限与每次结果数
+    expect(screen.getByLabelText("单次模型调用的检索上限")).toBeTruthy();
+    expect(screen.getByLabelText("每次搜索结果数")).toBeTruthy();
+    expect(screen.queryByLabelText("搜索超时")).toBeNull();
+  });
+
+  it("never configured: configures key inside dedicated dialog with idempotency and never echoes key", async () => {
     agentActions.getWebRetrievalConfig.mockResolvedValue(neverConfiguredConfig());
     agentActions.updateWebRetrievalConfig.mockResolvedValue(config());
 
     render(<WebRetrievalSettings />);
 
-    const input = (await screen.findByLabelText("DeepSeek API Key")) as HTMLInputElement;
-    expect(input.type).toBe("password");
-    expect(screen.getAllByText(/保存不会发起检索/).length).toBeGreaterThan(0);
-    expect(screen.getByTestId("web-retrieval-status").getAttribute("data-state")).toBe(
-      "never_configured",
-    );
-    const primary = screen.getByRole("button", { name: "保存并启用" });
-    expect(primary.hasAttribute("disabled")).toBe(true);
+    expect(
+      (await screen.findByTestId("web-retrieval-status")).getAttribute("data-state"),
+    ).toBe("never_configured");
+    expect(screen.queryByLabelText("DeepSeek API Key")).toBeNull();
 
-    fireEvent.change(input, { target: { value: "sk-synthetic-web-r1" } });
-    expect(primary.hasAttribute("disabled")).toBe(false);
-    fireEvent.click(primary);
+    fireEvent.click(screen.getByTestId("web-retrieval-manage-key"));
+    const dialog = await screen.findByTestId("web-retrieval-key-dialog");
+    const input = within(dialog).getByLabelText("DeepSeek API Key") as HTMLInputElement;
+    expect(input.type).toBe("password");
+    expect(within(dialog).getAllByText(/保存不会发起检索/).length).toBeGreaterThan(0);
+
+    const submitBtn = within(dialog).getByTestId("web-retrieval-key-submit");
+    expect(submitBtn.hasAttribute("disabled")).toBe(true);
+
+    fireEvent.change(input, { target: { value: "your-api-key" } });
+    expect(submitBtn.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(submitBtn);
 
     await waitFor(() =>
       expect(agentActions.updateWebRetrievalConfig).toHaveBeenCalledTimes(1),
@@ -148,15 +164,15 @@ describe("WebRetrievalSettings", () => {
       {
         expected_revision: null,
         action: "save",
-        api_key: "sk-synthetic-web-r1",
+        api_key: "your-api-key",
         parameters: SERVER_PARAMS,
       },
       { idempotencyKey: expect.any(String) },
     );
-    // The response is applied and the sensitive input collapses.
     expect(await screen.findByText("已启用")).toBeTruthy();
     expect(screen.queryByLabelText("DeepSeek API Key")).toBeNull();
     expect(screen.getByTestId("web-retrieval-key-configured")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("your-api-key");
   });
 
   it("configured: hides the key, separates save from verification, saves changed parameters", async () => {
@@ -248,11 +264,16 @@ describe("WebRetrievalSettings", () => {
       "单次模型调用的检索上限",
     )) as HTMLInputElement;
     expect(calls.disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "更换密钥" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /保存并启用/ })).toBeNull();
+
+    // 暂停时打开密钥管理弹窗，禁止更换密钥但仍可移除密钥
+    fireEvent.click(screen.getByTestId("web-retrieval-manage-key"));
+    const dialog = await screen.findByTestId("web-retrieval-key-dialog");
+    expect(within(dialog).queryByLabelText("DeepSeek API Key")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "移除密钥" })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: /取\s*消/ }));
+
     const primary = screen.getByTestId("web-retrieval-primary");
     expect(primary.textContent).toBe("重新启用");
-
     fireEvent.click(primary);
 
     await waitFor(() =>
@@ -263,7 +284,7 @@ describe("WebRetrievalSettings", () => {
     );
   });
 
-  it("removes the key only after a destructive confirmation", async () => {
+  it("removes the key inside dedicated dialog only after a destructive confirmation", async () => {
     agentActions.updateWebRetrievalConfig.mockResolvedValue({
       ...neverConfiguredConfig(),
       deployment: {
@@ -274,7 +295,9 @@ describe("WebRetrievalSettings", () => {
 
     render(<WebRetrievalSettings />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "移除密钥" }));
+    fireEvent.click(await screen.findByTestId("web-retrieval-manage-key"));
+    const dialog = await screen.findByTestId("web-retrieval-key-dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "移除密钥" }));
     fireEvent.click(screen.getAllByRole("button", { name: "移除密钥" }).at(-1)!);
 
     await waitFor(() =>
@@ -283,19 +306,20 @@ describe("WebRetrievalSettings", () => {
         { idempotencyKey: expect.any(String) },
       ),
     );
-    expect(await screen.findByLabelText("DeepSeek API Key")).toBeTruthy();
+    expect(await screen.findByTestId("web-retrieval-key-empty")).toBeTruthy();
   });
 
-  it("keeps a failed save draft and never pretends success", async () => {
+  it("keeps a failed save draft in the key dialog and never pretends success", async () => {
     agentActions.getWebRetrievalConfig.mockResolvedValue(neverConfiguredConfig());
     agentActions.updateWebRetrievalConfig.mockRejectedValueOnce(
       new Error("network down"),
     );
 
     render(<WebRetrievalSettings />);
+    fireEvent.click(await screen.findByTestId("web-retrieval-manage-key"));
     const input = (await screen.findByLabelText("DeepSeek API Key")) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "sk-synthetic-draft" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存并启用" }));
+    fireEvent.click(screen.getByTestId("web-retrieval-key-submit"));
 
     expect(await screen.findByTestId("web-retrieval-save-error")).toBeTruthy();
     expect(input.value).toBe("sk-synthetic-draft");
@@ -312,9 +336,10 @@ describe("WebRetrievalSettings", () => {
     );
 
     render(<WebRetrievalSettings />);
+    fireEvent.click(await screen.findByTestId("web-retrieval-manage-key"));
     const input = (await screen.findByLabelText("DeepSeek API Key")) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "sk-synthetic-conflict" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存并启用" }));
+    fireEvent.click(screen.getByTestId("web-retrieval-key-submit"));
 
     expect(await screen.findByText("配置版本冲突")).toBeTruthy();
     expect(input.value).toBe("sk-synthetic-conflict");
@@ -329,8 +354,6 @@ describe("WebRetrievalSettings", () => {
     render(<WebRetrievalSettings />);
 
     const calls = (await screen.findByLabelText("单次模型调用的检索上限")) as HTMLInputElement;
-    // antd InputNumber keeps out-of-range typing local until blur; a cleared
-    // value is the draft error the page must surface immediately.
     fireEvent.change(calls, { target: { value: "" } });
 
     expect(
@@ -345,13 +368,13 @@ describe("WebRetrievalSettings", () => {
     agentActions.getWebRetrievalConfig.mockResolvedValue(neverConfiguredConfig());
     render(<WebRetrievalSettings />);
 
+    fireEvent.click(await screen.findByTestId("web-retrieval-manage-key"));
     const input = await screen.findByLabelText("DeepSeek API Key");
     fireEvent.change(input, { target: { value: "short" } });
 
     expect(await screen.findByText("密钥至少 8 个字符")).toBeTruthy();
     expect(
-      (screen.getByRole("button", { name: "保存并启用" }) as HTMLButtonElement)
-        .disabled,
+      (screen.getByTestId("web-retrieval-key-submit") as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(agentActions.updateWebRetrievalConfig).not.toHaveBeenCalled();
   });
@@ -370,31 +393,31 @@ describe("WebRetrievalSettings", () => {
     expect(agentActions.updateWebRetrievalConfig).not.toHaveBeenCalled();
   });
 
-  it("replaces the key in place without ever showing the stored value", async () => {
+  it("replaces the key inside the dedicated dialog without ever showing the stored value", async () => {
     agentActions.updateWebRetrievalConfig.mockResolvedValue(
       config({ deployment: { revision: 4 } }),
     );
     render(<WebRetrievalSettings />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "更换密钥" }));
+    fireEvent.click(await screen.findByTestId("web-retrieval-manage-key"));
     const input = (await screen.findByLabelText("DeepSeek API Key")) as HTMLInputElement;
     expect(input.value).toBe("");
-    fireEvent.change(input, { target: { value: "sk-synthetic-replaced" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存新密钥" }));
+    fireEvent.change(input, { target: { value: "your-openai-api-key" } });
+    fireEvent.click(screen.getByTestId("web-retrieval-key-submit"));
 
     await waitFor(() =>
       expect(agentActions.updateWebRetrievalConfig).toHaveBeenCalledWith(
         {
           expected_revision: 3,
           action: "replace_key",
-          api_key: "sk-synthetic-replaced",
+          api_key: "your-openai-api-key",
         },
         { idempotencyKey: expect.any(String) },
       ),
     );
   });
 
-  it("marks a disabled deployment read-only", async () => {
+  it("marks a disabled deployment read-only and hides key management entry", async () => {
     agentActions.getWebRetrievalConfig.mockResolvedValue(
       config({
         deployment: {
@@ -409,6 +432,7 @@ describe("WebRetrievalSettings", () => {
     expect(await screen.findByText("部署已禁用")).toBeTruthy();
     expect(screen.getByText(/当前为只读状态/)).toBeTruthy();
     expect(screen.queryByTestId("web-retrieval-primary")).toBeNull();
+    expect(screen.queryByTestId("web-retrieval-manage-key")).toBeNull();
     expect(
       (screen.getByLabelText("单次模型调用的检索上限") as HTMLInputElement).disabled,
     ).toBe(true);
@@ -429,9 +453,8 @@ describe("WebRetrievalSettings", () => {
     expect(await screen.findByText("权限受限")).toBeTruthy();
     expect(screen.getByText(/不在部署允许使用网页检索的名单中/)).toBeTruthy();
     expect(screen.queryByTestId("web-retrieval-primary")).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "暂停使用" }),
-    ).toBeNull();
+    expect(screen.queryByTestId("web-retrieval-manage-key")).toBeNull();
+    expect(screen.queryByRole("button", { name: "暂停使用" })).toBeNull();
   });
 
   it("keeps a retry affordance when the config cannot be read", async () => {

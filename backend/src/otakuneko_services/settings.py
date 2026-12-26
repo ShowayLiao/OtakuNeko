@@ -106,6 +106,49 @@ def _setting_key_allowed_by_grant(key: str, allowed_fields: set[str]) -> bool:
     return key in allowed_fields
 
 
+def _setting_change_allowed_by_grant(
+    key: str,
+    value: Any,
+    current_settings: dict[str, Any],
+    allowed_fields: set[str],
+) -> bool:
+    if key == "privacy":
+        if "privacy" in allowed_fields:
+            return True
+        allowed_subkeys = {
+            field[len("privacy.") :] for field in allowed_fields if field.startswith("privacy.")
+        }
+        if not allowed_subkeys or not isinstance(value, dict):
+            return False
+        defaults = cast(dict[str, bool], SETTING_DEFAULTS["privacy"])
+        current = current_settings.get("privacy")
+        current_map = current if isinstance(current, dict) else defaults
+        for subkey, default_val in defaults.items():
+            if (
+                value.get(subkey, default_val) != current_map.get(subkey, default_val)
+                and subkey not in allowed_subkeys
+            ):
+                return False
+        return True
+    if key == "web_retrieval":
+        if "web_retrieval" in allowed_fields:
+            return True
+        allowed_subkeys = allowed_fields & {"allow_paid_calls", "confirm_each_call"}
+        if not allowed_subkeys or not isinstance(value, dict):
+            return False
+        defaults = cast(dict[str, bool], SETTING_DEFAULTS["web_retrieval"])
+        current = current_settings.get("web_retrieval")
+        current_map = current if isinstance(current, dict) else defaults
+        for subkey, default_val in defaults.items():
+            if (
+                value.get(subkey, default_val) != current_map.get(subkey, default_val)
+                and subkey not in allowed_subkeys
+            ):
+                return False
+        return True
+    return _setting_key_allowed_by_grant(key, allowed_fields)
+
+
 def _build_settings_snapshot(
     rows: list[dict[str, Any]],
 ) -> tuple[dict[str, Any], dict[str, str | None]]:
@@ -330,6 +373,7 @@ class SettingsService:
                 return dict(replay["settings"])
             now_dt = utc_now()
             now = now_dt.isoformat()
+            current_settings: dict[str, Any] | None = None
             if expected_revisions is not None:
                 rows = tx.list_settings(context.tenant_id, owner_id)
                 current_settings, current_revisions = _build_settings_snapshot(rows)
@@ -354,7 +398,16 @@ class SettingsService:
                 if _parse_grant_expiry(grant["expires_at"]) <= now_dt:
                     raise ServiceError("grant_expired")
                 allowed_fields = set(grant.get("allowed_fields") or ())
-                if any(not _setting_key_allowed_by_grant(key, allowed_fields) for key in settings):
+                if current_settings is None and (
+                    "privacy" in settings or "web_retrieval" in settings
+                ):
+                    rows = tx.list_settings(context.tenant_id, owner_id)
+                    current_settings, _ = _build_settings_snapshot(rows)
+                snapshot = current_settings if current_settings is not None else {}
+                if any(
+                    not _setting_change_allowed_by_grant(key, value, snapshot, allowed_fields)
+                    for key, value in settings.items()
+                ):
                     raise ServiceError("grant_field_not_allowed")
             for key, value in settings.items():
                 tx.save_setting(context.tenant_id, owner_id, key, value, SETTING_VERSIONS[key], now)

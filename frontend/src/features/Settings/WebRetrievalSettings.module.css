@@ -28,17 +28,104 @@
   }
 }
 
-.statePanel {
+.overviewBlock {
+  display: flex;
+  flex-direction: column;
+}
+
+.overviewHeader {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px 24px;
   padding: 18px 20px;
+}
+
+.overviewBlock[data-tone="success"] .stateIcon {
+  border-color: var(--ds-success-border);
+  background: var(--ds-success-bg);
+  color: var(--ds-success);
+}
+
+.overviewBlock[data-tone="warning"] .stateIcon {
+  border-color: var(--ds-warning-border);
+  background: var(--ds-warning-bg);
+  color: var(--ds-warning);
+}
+
+.overviewBlock[data-tone="info"] .stateIcon {
+  border-color: var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent-text);
+}
+
+.serviceName {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.keyStatusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.keyStatusMain {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.keyStatusActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.unconfiguredBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
   border: 1px solid var(--border-subtle);
-  border-radius: 18px;
-  background: var(--ds-surface-raised);
-  box-shadow: var(--ds-shadow-card);
+  border-radius: 999px;
+  background: var(--ds-surface-sunken);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.dialogStatusBox {
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--ds-surface-sunken);
+}
+
+.dialogFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.dialogFooterActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .stateMain {
