@@ -1,0 +1,16 @@
+{
+  "name": "neko-runtime-lab",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.15.1",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node verify.mjs"
+  },
+  "dependencies": {
+    "@jitl/quickjs-singlefile-mjs-release-sync": "0.32.0",
+    "quickjs-emscripten-core": "0.32.0",
+    "dompurify": "3.5.2",
+    "esbuild": "0.28.2"
+  }
+}

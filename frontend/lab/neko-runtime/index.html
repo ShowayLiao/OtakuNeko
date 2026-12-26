@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Neko Runtime · HTML 作品实验室</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/host.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <!--sprite-->
+    </svg>
+    <header>
+      <img src="/logo.svg" width="32" height="32" alt="" /><strong
+        >Neko Runtime</strong
+      ><span class="divider"></span><span class="subtitle">HTML 作品实验室</span
+      ><span class="spacer"></span>
+      <label class="choose"
+        ><i data-i="layers"></i
+        ><select id="sample" aria-label="选择示例"></select
+      ></label>
+      <button id="stop" data-i="pause">停止</button>
+      <button id="run" class="primary" data-i="play" title="Ctrl + Enter">
+        运行
+      </button>
+    </header>
+    <main>
+      <section class="editor">
+        <div class="bar">
+          <b><i data-i="code-xml"></i>源码</b
+          ><span class="file">index.html</span>
+          <div class="spacer"></div>
+          <label class="auto"
+            ><input id="auto" type="checkbox" checked />自动运行</label
+          >
+          <button id="reset" data-i="refresh-cw" title="还原当前示例"></button
+          ><button id="copy" data-i="copy" title="复制源码"></button>
+        </div>
+        <div class="pad">
+          <pre id="lines" aria-hidden="true"></pre>
+          <textarea
+            id="input"
+            aria-label="HTML 源码"
+            spellcheck="false"
+            wrap="off"
+            autocomplete="off"
+            autocapitalize="off"
+          ></textarea>
+        </div>
+        <div class="foot">
+          <span id="size"></span><span id="changed"></span
+          ><span class="spacer"></span><span>Ctrl + Enter 运行</span>
+        </div>
+      </section>
+      <section class="viewer">
+        <div class="bar">
+          <b><i data-i="eye"></i>预览</b><span class="spacer"></span>
+          <select id="mode" aria-label="样式模式">
+            <option value="kit">Neko UI</option>
+            <option value="free">自由样式</option>
+          </select>
+          <div class="devices">
+            <button
+              data-w="100%"
+              data-i="monitor"
+              title="自适应"
+              aria-pressed="true"
+            ></button
+            ><button
+              data-w="375px"
+              data-i="smartphone"
+              title="手机 375px"
+              aria-pressed="false"
+            ></button>
+          </div>
+          <button id="theme" data-i="moon" title="切换预览主题"></button
+          ><button id="full" data-i="maximize" title="展开预览"></button>
+        </div>
+        <div id="stage"></div>
+        <div id="diagnostic" role="alert" hidden></div>
+        <div class="foot">
+          <span id="status" role="status"></span>
+          <div class="spacer"></div>
+          <button id="logButton" data-i="list" aria-expanded="false">
+            控制台 <span id="total">0</span>
+          </button>
+        </div>
+        <pre id="logs" hidden></pre>
+      </section>
+    </main>
+    <footer>
+      <i data-i="circle-check"></i> 隔离预览
+      <span>QuickJS · 禁用外部网络与宿主访问</span><span class="spacer"></span>
+      <button id="info" data-i="book-open">支持范围</button>
+    </footer>
+    <dialog id="guide">
+      <h2>作品运行说明</h2>
+      <p>
+        粘贴完整 HTML 或片段，使用内联 style 和原生
+        JavaScript。切换示例会在本页暂存这次编辑，刷新后清空。自动运行会在停止输入后重建作品，恢复初始状态。
+      </p>
+      <p>
+        支持基础 DOM 查询与编辑、click / input / change / 键盘 /
+        指针事件、计时器、部分 Canvas 2D 绘制方法和
+        Neko.chart、toast、icon、table。自由样式会关闭预制 CSS。
+      </p>
+      <p>
+        脚本在 QuickJS
+        中执行。没有外部脚本、网络、导航、宿主数据、本地存储或完整浏览器
+        API。仅支持内嵌的常规位图与基础 SVG。单次脚本或事件限时 220
+        ms，解释器堆上限 16 MiB。
+      </p>
+      <p>
+        控制台只展示本次作品的短消息。实验页供本地合成内容验收，请勿输入凭证或敏感数据。
+      </p>
+      <form method="dialog"><button class="primary">知道了</button></form>
+    </dialog>
+    <div id="feedback" role="status"></div>
+    <script type="module" src="/host.mjs"></script>
+  </body>
+</html>
