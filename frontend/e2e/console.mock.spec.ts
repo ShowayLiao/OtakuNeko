@@ -448,9 +448,9 @@ async function mockConsoleSession(page: Page) {
 test("个性化列表：内置风格、空状态、唯一新建入口与工作空间导航", async ({ page }, testInfo) => {
   await openConsole(page, "/console/personalization");
 
-  await expect(page.getByRole("heading", { name: "个性化与回复风格" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "语气与风格" })).toBeVisible();
   await expect(page.getByText("选择或创建你喜欢的 AI 交流方式")).toBeVisible();
-  await expect(page.getByText("预设配置").first()).toBeVisible();
+  await expect(page.getByText("内置语气风格").first()).toBeVisible();
 
   for (const [id, label] of [
     ["default", "系统默认"],

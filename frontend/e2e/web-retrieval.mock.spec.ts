@@ -589,8 +589,8 @@ test.describe("WEB-R1 网页检索设置与聊天链路", () => {
       "never_configured",
     );
 
-    // Trusted in-app return link back to the chat.
-    await page.getByRole("button", { name: "返回聊天" }).click();
+    // Trusted in-app return link back to the chat (via SettingsShell top bar).
+    await page.getByTestId("settings-back-to-chat").click();
     await page.waitForURL((url) => url.pathname === "/");
     await expect(page.getByTestId("chat-composer")).toBeVisible();
 
