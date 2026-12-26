@@ -1,0 +1,17 @@
+html,
+body {
+  margin: 0;
+}
+#preview.neko {
+  box-sizing: border-box;
+  padding: 20px;
+  min-height: 100vh;
+}
+#preview:not(.neko) {
+  padding: 8px;
+}
+@media (max-width: 420px) {
+  #preview.neko {
+    padding: 12px;
+  }
+}

@@ -90,6 +90,7 @@ from otakuneko_backend.web_retrieval_settings import (
 )
 
 if TYPE_CHECKING:
+    from otakuneko_backend.settings_tool_bridge import SettingsActionsProjector
     from otakuneko_backend.web_retrieval_access import (
         WebCitationProjection,
         WebCitationProjector,
@@ -791,6 +792,7 @@ def create_agent_routes(
     unavailable_code: str = "agent_unavailable",
     web_retrieval_authorizer: WebRetrievalAuthorizer | None = None,
     web_citation_projector: WebCitationProjector | None = None,
+    settings_actions_projector: SettingsActionsProjector | None = None,
     trial_service: Any | None = None,
     run_guard: RunConcurrencyGuard | None = None,
     trial_disconnect_watcher: TrialDisconnectWatcher | None = None,
@@ -1909,6 +1911,35 @@ def create_agent_routes(
         except Exception as error:
             return _exception_response(error)
 
+    async def run_settings_actions(request: Request) -> Response:
+        try:
+            actor = identity(request)
+            service = require_sessions()
+            if set(request.query_params):
+                return _error("invalid_request", 400)
+            run_id = str(request.path_params["run_id"])
+            if not run_id:
+                return _error("invalid_request", 400)
+            views = await service.run_statuses(actor, (run_id,))
+            if not views:
+                return _error("not_found", 404)
+            run_view = views[0]
+            actions = (
+                ()
+                if settings_actions_projector is None
+                else await settings_actions_projector(run_id)
+            )
+            return JSONResponse(
+                {
+                    "run_id": run_id,
+                    "session_id": run_view.session_id,
+                    "actions": list(actions),
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+        except Exception as error:
+            return _exception_response(error)
+
     async def mark_session_read(request: Request) -> Response:
         try:
             actor = identity(request)
@@ -1941,6 +1972,11 @@ def create_agent_routes(
         ),
         Route("/api/v2/agent/runs/statuses", run_statuses, methods=["POST"]),
         Route("/api/v2/agent/runs/active", active_runs, methods=["GET"]),
+        Route(
+            "/api/v2/agent/runs/{run_id:str}/settings-actions",
+            run_settings_actions,
+            methods=["GET"],
+        ),
         Route(
             "/api/v2/agent/sessions/{session_id:str}/read",
             mark_session_read,

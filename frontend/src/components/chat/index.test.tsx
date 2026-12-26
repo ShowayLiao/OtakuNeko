@@ -3571,6 +3571,12 @@ describe("ChatPage identity lifecycle", () => {
       ).toBe("true"),
     );
     fireEvent.click(screen.getByTestId("composer-web-retrieval-toggle"));
+    await waitFor(() => {
+      const toggled = JSON.parse(
+        screen.getByTestId("composer-web-retrieval").textContent ?? "{}",
+      ) as { checked: boolean };
+      expect(toggled.checked).toBe(true);
+    });
     fireEvent.click(screen.getByTestId("composer-send"));
 
     await waitFor(() =>
@@ -3604,6 +3610,12 @@ describe("ChatPage identity lifecycle", () => {
       ).toBe("true"),
     );
     fireEvent.click(screen.getByTestId("composer-web-retrieval-toggle"));
+    await waitFor(() => {
+      const toggled = JSON.parse(
+        screen.getByTestId("composer-web-retrieval").textContent ?? "{}",
+      ) as { checked: boolean };
+      expect(toggled.checked).toBe(true);
+    });
     fireEvent.click(screen.getByTestId("composer-send"));
 
     await waitFor(() =>
@@ -3640,6 +3652,12 @@ describe("ChatPage identity lifecycle", () => {
       ).toBe("true"),
     );
     fireEvent.click(screen.getByTestId("composer-web-retrieval-toggle"));
+    await waitFor(() => {
+      const toggled = JSON.parse(
+        screen.getByTestId("composer-web-retrieval").textContent ?? "{}",
+      ) as { checked: boolean };
+      expect(toggled.checked).toBe(true);
+    });
     fireEvent.click(screen.getByTestId("composer-send"));
     await waitFor(() =>
       expect(agentClient.getWebRetrievalConfig).toHaveBeenCalledTimes(2),
