@@ -16,16 +16,27 @@ import {
 import { ANTD_MOTION } from '@/lib/theme/tokens';
 
 // 类型定义
-type ThemeAppearance = 'auto' | 'light' | 'dark';
+export type ThemeAppearance = 'auto' | 'light' | 'dark';
+
+export interface ThemePreviewOverride {
+  appearance?: ThemeAppearance;
+  primaryColor?: string;
+}
 
 interface AppThemeContextType {
-  appearance: ThemeAppearance;        // 用户偏好：自动/亮/暗
-  setAppearance: (mode: ThemeAppearance) => void; 
-  isDarkMode: boolean;               // 实际渲染结果：是否为暗色
-  primaryColor: string;
+  appearance: ThemeAppearance;        // 已保存的用户偏好：自动/亮/暗（兼容现有调用方）
+  savedAppearance: ThemeAppearance;   // 已保存的用户偏好（显式别名）
+  setAppearance: (mode: ThemeAppearance) => void;
+  isDarkMode: boolean;               // 实际渲染结果：由 effectiveAppearance 决定
+  primaryColor: string;              // 已保存的主色（兼容现有调用方）
+  savedPrimaryColor: string;         // 已保存的主色（显式别名）
   setPrimaryColor: (color: string) => void;
   neutralColor: NeutralColors;
   setNeutralColor: (color: NeutralColors) => void;
+  /** 纯内存临时预览覆层（禁写 localStorage、禁发网络请求）。 */
+  previewOverride: ThemePreviewOverride | null;
+  setPreviewOverride: (override: ThemePreviewOverride | null) => void;
+  clearPreviewOverride: () => void;
 }
 
 const AppThemeContext = createContext<AppThemeContextType | undefined>(undefined);
@@ -114,6 +125,16 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
     () => DEFAULT_PRIMARY_COLOR,
   );
   const [neutralColor, setNeutralColor] = useState<NeutralColors>('slate');
+  // 纯内存态临时预览覆层：用于对话/AI 草稿实时预览，绝不写入 localStorage 或触发网络请求。
+  const [previewOverride, setPreviewOverrideState] = useState<ThemePreviewOverride | null>(null);
+
+  const setPreviewOverride = useCallback((override: ThemePreviewOverride | null) => {
+    setPreviewOverrideState(override);
+  }, []);
+
+  const clearPreviewOverride = useCallback(() => {
+    setPreviewOverrideState(null);
+  }, []);
 
   const setAppearance = useCallback((mode: ThemeAppearance) => {
     localStorage.setItem(APPEARANCE_KEY, mode);
@@ -125,11 +146,14 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
     notifyThemePrefs();
   }, []);
 
+  const effectiveAppearance: ThemeAppearance = previewOverride?.appearance ?? appearance;
+  const effectivePrimaryColor: string = previewOverride?.primaryColor ?? primaryColor;
+
   // --- 核心逻辑：计算最终其实际是 light 还是 dark ---
   const isDarkMode = useMemo(() => {
-    if (appearance === 'auto') return systemIsDark;
-    return appearance === 'dark';
-  }, [appearance, systemIsDark]);
+    if (effectiveAppearance === 'auto') return systemIsDark;
+    return effectiveAppearance === 'dark';
+  }, [effectiveAppearance, systemIsDark]);
 
   // 这里的 mode 专门传给 UI 组件库
   const resolvedMode = isDarkMode ? 'dark' : 'light';
@@ -146,7 +170,7 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
   // 主题色本身保持既有取值，只补语义化 token：主题色背景上的前景色、
   // 普通背景上的强调文字、强调边框与键盘焦点外圈，避免浅色主题配白字
   // 对比度不足。暗色模式使用 antd 解析后的主色来计算前景色。
-  const accentHex = useMemo(() => resolveThemeColorHex(primaryColor), [primaryColor]);
+  const accentHex = useMemo(() => resolveThemeColorHex(effectivePrimaryColor), [effectivePrimaryColor]);
   const accentTokens = useMemo(() => {
     const surface = isDarkMode ? '#141720' : '#ffffff';
     const designToken = antTheme.getDesignToken({
@@ -273,14 +297,19 @@ export const LobeProvider = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <AppThemeContext.Provider value={{ 
-      appearance, 
-      setAppearance, 
+    <AppThemeContext.Provider value={{
+      appearance,
+      savedAppearance: appearance,
+      setAppearance,
       isDarkMode,
-      primaryColor, 
-      setPrimaryColor, 
-      neutralColor, 
-      setNeutralColor 
+      primaryColor,
+      savedPrimaryColor: primaryColor,
+      setPrimaryColor,
+      neutralColor,
+      setNeutralColor,
+      previewOverride,
+      setPreviewOverride,
+      clearPreviewOverride,
     }}>
       <ThemeProvider 
         themeMode={resolvedMode} 

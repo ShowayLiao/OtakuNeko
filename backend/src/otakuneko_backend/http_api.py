@@ -97,6 +97,7 @@ from otakuneko_services.collection_sync import (
 from otakuneko_services.contracts import ServiceError, ServiceRequestContext, utc_now
 from otakuneko_services.media_merge import MergeChoice
 from otakuneko_services.progress import CompletionProgress, EpisodicProgress, ReadingProgress
+from otakuneko_services.settings import SettingsConflictError
 
 if TYPE_CHECKING:
     from harness_application.identity import AuthenticatedIdentity
@@ -928,8 +929,19 @@ def _error_status(code: str) -> int:
         "web_retrieval_unconfigured",
         "web_retrieval_paused",
         "legal_version_outdated",
+        "settings_conflict",
+        "grant_version_conflict",
+        "grant_consumed",
     }:
         return 409
+    if code in {
+        "grant_invalid",
+        "grant_revoked",
+        "grant_expired",
+        "grant_field_not_allowed",
+        "grant_target_not_editable",
+    }:
+        return 403
     if code in {"provider_disabled", "provider_capability_unavailable"}:
         return 501
     if code.startswith("provider_") or code == "oauth_exchange_failed":
@@ -3466,14 +3478,97 @@ def create_app(
 
     async def settings_update(request: Request) -> Response:
         data = await _payload(request)
-        _only_keys(data, {"settings"})
+        _only_keys(data, {"settings", "expected_revisions", "grant_id"})
         settings = data.get("settings")
         if not isinstance(settings, dict):
             raise ServiceError("invalid_arguments")
-        return _json_response(
-            await runtime_services.settings.update_settings(
-                _context(request, runtime_services), settings, request_key=_request_key(request)
+        expected_revisions_raw = data.get("expected_revisions")
+        expected_revisions: dict[str, str | None] | None = None
+        if expected_revisions_raw is not None:
+            if not isinstance(expected_revisions_raw, dict) or any(
+                not isinstance(key, str) or (rev is not None and not isinstance(rev, str))
+                for key, rev in expected_revisions_raw.items()
+            ):
+                raise ServiceError("invalid_arguments")
+            expected_revisions = expected_revisions_raw
+        grant_id = _optional_string(data, "grant_id")
+        try:
+            updated = await runtime_services.settings.update_settings(
+                _context(request, runtime_services),
+                settings,
+                request_key=_request_key(request),
+                expected_revisions=expected_revisions,
+                grant_id=grant_id,
             )
+        except SettingsConflictError as exc:
+            return _json_response(
+                {
+                    "error": "settings_conflict",
+                    "current_settings": exc.current_settings,
+                    "current_revisions": exc.current_revisions,
+                },
+                status_code=409,
+            )
+        return _json_response(updated)
+
+    async def settings_grants_issue(request: Request) -> Response:
+        data = await _payload(request)
+        _only_keys(
+            data,
+            {
+                "session_id",
+                "card_id",
+                "draft_id",
+                "target_id",
+                "allowed_fields",
+                "base_revision",
+                "ttl_seconds",
+            },
+        )
+        allowed_fields = _string_list(data.get("allowed_fields"), "allowed_fields")
+        base_revision = _optional_string(data, "base_revision")
+        ttl_seconds: int | None = None
+        if "ttl_seconds" in data and data["ttl_seconds"] is not None:
+            ttl_seconds = _integer(data, "ttl_seconds")
+        grant = runtime_services.settings_grants.issue_grant(
+            _context(request, runtime_services),
+            session_id=_required_string(data, "session_id"),
+            card_id=_required_string(data, "card_id"),
+            draft_id=_required_string(data, "draft_id"),
+            target_id=_required_string(data, "target_id"),
+            allowed_fields=allowed_fields,
+            base_revision=base_revision,
+            ttl_seconds=ttl_seconds,
+        )
+        return _json_response(
+            {"grant": grant.to_dict()},
+            status_code=201,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    async def settings_grants_active(request: Request) -> Response:
+        session_id = request.query_params.get("session_id")
+        card_id = request.query_params.get("card_id")
+        if not session_id or not card_id:
+            raise ServiceError("invalid_arguments")
+        grant = runtime_services.settings_grants.get_active_grant(
+            _context(request, runtime_services),
+            session_id=session_id,
+            card_id=card_id,
+        )
+        return _json_response(
+            {"grant": None if grant is None else grant.to_dict()},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    async def settings_grants_revoke(request: Request) -> Response:
+        grant = runtime_services.settings_grants.revoke_grant(
+            _context(request, runtime_services),
+            request.path_params["grant_id"],
+        )
+        return _json_response(
+            {"grant": grant.to_dict()},
+            headers={"Cache-Control": "no-store"},
         )
 
     def _web_retrieval_owner_kwargs(context: ServiceRequestContext) -> dict[str, Any]:
@@ -4786,6 +4881,13 @@ def create_app(
         Route("/api/v2/media/{media_id:str}/activities", activity_list, methods=["GET"]),
         Route("/api/v2/settings", settings_get, methods=["GET"]),
         Route("/api/v2/settings", settings_update, methods=["PATCH"]),
+        Route("/api/v2/settings/grants", settings_grants_issue, methods=["POST"]),
+        Route("/api/v2/settings/grants/active", settings_grants_active, methods=["GET"]),
+        Route(
+            "/api/v2/settings/grants/{grant_id:str}/revoke",
+            settings_grants_revoke,
+            methods=["POST"],
+        ),
         Route("/api/v2/agent/web-retrieval/config", web_retrieval_config, methods=["GET"]),
         Route(
             "/api/v2/agent/web-retrieval/config",
