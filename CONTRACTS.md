@@ -228,6 +228,10 @@ This section is proposed until its ADR, fixtures, implementation, and report are
 
 web 工具经既有 ToolBundle→Registry→Schema→ToolPolicy→Approval→InvocationIntent→Executor 旋转执行：`EXTERNAL_SIDE_EFFECT` + `REQUIRED` 幂等 + `NO_RETRY` + `QUERY` 对账；注册式审批策略 `web-retrieval-approval-v1`  服从 Run 权限模式。手动模式逐次人工确认，自动模式交给现有审批模型，完全允许模式直接执行已授权操作。拒绝策略优先，保留逐次授权复核和 Run 联网开关。网页额度按同一 model_call_id 分组，保留通用 Run 预算。`confirm_each_call` 仅做旧客户端字节兼容、不改变审批。WEB-R1 修订：部署状态与加密凭据由正式前端设置页经 `GET/PATCH /api/v2/agent/web-retrieval/config` 管理（AES-256-GCM 落库、自动生成密钥文件、revision CAS、四态可用性），保存/暂停/恢复/换钥/移除即时生效，无需 WEB 环境变量、重启或重新登录；额度按实际外呼（成功或 `effect_started=true`）计数，发送前确定失败不进入 `WAITING_RECONCILIATION`；撤权/暂停/移除后恢复执行与 `tool_result.read` 复核授权，已批准未执行调用本地拒绝并作废批准；空正文引用 `read=false`。结果未知进入 `WAITING_RECONCILIATION`，不自动重复派发。网页标题/摘要/正文/链接一律不可信；错误宇宙（`web.*`→协议分类）与公开引用 `WebSourceReference` 形状由契约冻结，引用只由已提交 Run/Invocation/结果序号派生。依据 [ADR-0040](docs/adr/ADR-0040-web-retrieval-capability-boundary.md) 与 [ADR-0050](docs/adr/ADR-0050-web-retrieval-dynamic-deployment-and-credentials.md)。
 
+### HTML Artifact v1（提案）
+
+[HTML 作品输出契约](docs/contracts/html-artifact-v1.md) 与 [ADR-0052](docs/adr/ADR-0052-html-artifact-output.md) 定义可选协商、模型格式选择、受信 Kit 清单和非可信作品的只读投影。GenUI v2 卡片仍禁止 HTML。
+
 ### 1.11 GenUI 交互式输出能力（提案，V2 契约）
 
 [GenUI Interactive Output Contract v1](docs/contracts/genui-interactive-output-v1.md) 定义回答内交互卡片（GenUI spec v1）与 `ui_selection` 引用增量。仅当客户端在 `POST /api/v2/runs` 顶层显式携带 `genui:{spec_version:1}` 且部署开关启用时，该 Run 才注入固定 `EXTENSION_PROTOCOL` 指令（`genui-output-v1`）；模型以公开回答正文中的独占行 `:::otaku-ui-v1 <紧凑 JSON>` 输出白名单原语块（九类型、深度 ≤6、节点 ≤60、单行 ≤16 KiB、每答 ≤6 块）。未启用 Run、旧客户端、旧服务器与纯文本路径逐字节不变；不按关键词/正文自动启用。用户点击卡片仅把选择加入 Composer 草稿（`addSelectionToComposer`），确认后经既有结构化引用链路发送；`ui_selection` 由应用层按已提交 assistant 正文重新授权（version/块序号/控件/action 来源/选项/日期 min-max），卡片与客户端文本不授予权限、审批或工具能力。启用事实随 `run_options` 持久化；Transcript schema 15 新增可空 `interactive_ui_version`，历史上下文对启用条目以确定性控件摘要替代协议行，不重放整段 JSON。部署开关 `OTAKUNEKO_GENUI_ENABLED` 默认开启，可一键回退。依据 [ADR-0048](docs/adr/ADR-0048-genui-interactive-output-v1.md)（Proposed）。

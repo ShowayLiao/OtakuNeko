@@ -204,4 +204,47 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     expect(screen.queryByTestId("mcp-source-manage-bangumi.archive")).toBeNull();
     expect(screen.getByRole("region", { name: "数据源依赖" }).textContent).toContain("当前账号无权管理数据源");
   });
+
+  it("provides unified 前往数据源配置 link with safe return location in local mode only and explains permission boundaries", () => {
+    features({ mode: "local", personalTmdb: false, personalBangumi: false, dataSources: "available" });
+    const bangumiView = render(
+      <FirstPartySourceDependencies server={bangumi} activeSectionId="settings" />,
+    );
+    const bangumiGoto = screen.getByTestId("mcp-goto-data-source-config");
+    expect(bangumiGoto.textContent).toContain("前往数据源配置");
+    expect(bangumiGoto.getAttribute("href")).toBe(
+      `/console/settings/data-sources/bangumi.account?from=${encodeURIComponent(
+        "/console/integrations/mcp/server/otakuneko-bangumi?section=settings#mcp-source-dependencies",
+      )}`,
+    );
+    const boundary = screen.getByTestId("mcp-source-permission-boundary");
+    expect(boundary.textContent).toContain("配置数据源不会自动授权 AI 调用对应 MCP 工具");
+    expect(boundary.textContent).toContain("关闭插件或停用 Agent 启用会保留已保存的数据源配置");
+    expect(boundary.textContent).toContain("个人权限与公共资源权限分离");
+    bangumiView.unmount();
+
+    const tmdbView = render(
+      <FirstPartySourceDependencies server={tmdb} tmdbConfigured activeSectionId="tools" />,
+    );
+    const tmdbGoto = screen.getByTestId("mcp-goto-data-source-config");
+    expect(tmdbGoto.getAttribute("href")).toBe(
+      `/console/settings/data-sources/tmdb.api?from=${encodeURIComponent(
+        "/console/integrations/mcp/server/otakuneko-tmdb?section=tools#mcp-source-dependencies",
+      )}`,
+    );
+    tmdbView.unmount();
+
+    // Cloud mode (available or unavailable) and stale snapshots never expose dead data-source links.
+    features({ mode: "cloud", personalTmdb: true, dataSources: "forbidden" });
+    const cloudView = render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured />);
+    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
+    expect(screen.getByTestId("mcp-source-permission-boundary").textContent).toContain(
+      "云端多账号模式下",
+    );
+    cloudView.unmount();
+
+    features({ mode: "local", personalTmdb: false, dataSources: "available", stale: true });
+    render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured />);
+    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
+  });
 });

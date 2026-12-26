@@ -8,6 +8,7 @@ import { symbols } from "../../src/features/Artifacts/ui-kit/icons.server.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const port = Number(process.argv[2] || 4373);
+const protocolLab = process.argv.includes("--protocol");
 const bundle = await build({
   entryPoints: [fileURLToPath(new URL("./frame.mjs", import.meta.url))],
   bundle: true,
@@ -24,6 +25,19 @@ const bundle = await build({
   supported: { "inline-script": false },
 });
 const script = bundle.outputFiles[0].text;
+const protocolScript = protocolLab
+  ? (
+      await build({
+        entryPoints: [
+          fileURLToPath(new URL("../neko-protocol/app.mjs", import.meta.url)),
+        ],
+        bundle: true,
+        write: false,
+        platform: "browser",
+        target: "es2022",
+      })
+    ).outputFiles[0].text
+  : null;
 if (/<\/script/i.test(script)) throw new Error("Unexpected script terminator");
 const themeCss = await read("../../src/app/design-tokens.css");
 const kit = await read("../../src/features/Artifacts/ui-kit/kit.css");
@@ -33,7 +47,13 @@ const sprite =
   symbols +
   "</svg>";
 const files = new Map([
-  ["/", "index.html"],
+  ["/", protocolLab ? "../neko-protocol/index.html" : "index.html"],
+  ...(protocolLab
+    ? [
+        ["/protocol.css", "../neko-protocol/protocol.css"],
+        ["/protocol.mjs", "../neko-protocol/app.mjs"],
+      ]
+    : []),
   ["/host.css", "host.css"],
   ["/host.mjs", "host.mjs"],
   ["/examples.mjs", "examples.mjs"],
@@ -99,7 +119,11 @@ createServer(async (req, res) => {
     types[file.split(".").pop()] + "; charset=utf-8",
   );
   try {
-    res.end((await read(file)).replace("<!--sprite-->", sprite));
+    res.end(
+      req.url === "/protocol.mjs"
+        ? protocolScript
+        : (await read(file)).replace("<!--sprite-->", sprite),
+    );
   } catch {
     res.writeHead(500).end();
   }

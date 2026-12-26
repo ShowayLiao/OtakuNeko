@@ -5,6 +5,7 @@ import {
   type RequestOptions,
 } from "@/services/v2/http";
 import type { ReasoningSelection } from "@/store/useChatModelStore";
+import { HTML_ARTIFACT, type ArtifactMetadata } from "./htmlArtifact";
 import { parseSSEStream } from "./sse";
 
 export interface AgentSessionSummary {
@@ -54,6 +55,7 @@ export interface TranscriptEntry {
    * fast path — never parse card blocks without this marker.
    */
   genui?: { spec_version: number } | null;
+  html_artifact?: ArtifactMetadata;
 }
 
 /**
@@ -932,6 +934,7 @@ export const agentClient = {
       references,
       webRetrieval,
       genuiSpecVersion,
+      htmlArtifact,
       signal,
     }: ModelCommandOptions & {
       /** Retry the logical turn that the targeted failed Run belongs to. */
@@ -948,6 +951,7 @@ export const agentClient = {
        * capability discovery confirmed support; omitted otherwise.
        */
       genuiSpecVersion?: number;
+      htmlArtifact?: typeof HTML_ARTIFACT;
     },
   ): Promise<AgentRunAccepted> {
     const structuredInput =
@@ -969,6 +973,11 @@ export const agentClient = {
           ...(webRetrieval ? { web_retrieval: { enabled: true } } : {}),
           ...(genuiSpecVersion
             ? { genui: { spec_version: genuiSpecVersion } }
+            : {}),
+          ...(genuiSpecVersion === 2 &&
+          htmlArtifact?.spec_version === HTML_ARTIFACT.spec_version &&
+          htmlArtifact.kit_version === HTML_ARTIFACT.kit_version
+            ? { html_artifact: HTML_ARTIFACT }
             : {}),
         },
         signal,

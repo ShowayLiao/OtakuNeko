@@ -130,6 +130,7 @@ from harness_core.contracts.execution import (
     validate_run_transition,
 )
 from harness_core.contracts.genui_output import genui_instruction_component
+from harness_core.contracts.html_artifact import artifact_instruction_component
 from harness_core.contracts.interaction import (
     AskUserQuestion,
     QuestionStatus,
@@ -6480,6 +6481,8 @@ class AgentRuntime:
         if session.context.genui_spec_version == 1:
             # Per-Run EXTENSION_PROTOCOL instruction; ordinary Runs stay byte-identical.
             injected_instructions.append(genui_instruction_component())
+        elif session.context.html_artifact_version == 1:
+            injected_instructions.append(artifact_instruction_component(session.input_text))
         elif session.context.genui_spec_version == 2:
             # Rich-content v2 reuses the same extension slot: still exactly one
             # trusted instruction component and no extra model call.

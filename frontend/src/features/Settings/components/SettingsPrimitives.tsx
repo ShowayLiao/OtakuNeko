@@ -78,7 +78,7 @@ export function SettingsPageTitle({
   return (
     <Tag
       id={id}
-      className={`inline-flex items-baseline gap-0 text-[22px] font-semibold leading-tight tracking-tight md:text-[25px] ${className}`}
+      className={`inline-block text-[22px] font-semibold leading-tight tracking-tight md:text-[25px] ${className}`}
       style={{
         fontFamily:
           '"Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif',

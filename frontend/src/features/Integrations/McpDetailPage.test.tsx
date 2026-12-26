@@ -574,4 +574,43 @@ describe("McpDetailPage", () => {
     expect(init.method).toBe("GET");
     expect(init.credentials).toBe("same-origin");
   });
+
+  it("restores the active MCP section tab when returning with a valid section query parameter", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/console/integrations/mcp/server/otakuneko-tmdb?section=settings#mcp-source-dependencies",
+    );
+    try {
+      seedLocalManagement();
+      mocks.directory.mockResolvedValue(
+        directory(
+          tmdbServer(
+            {},
+            {
+              sections: [
+                { id: "tools", title: "工具", type: "mcp_tools" },
+                { id: "settings", title: "设置", type: "connection_settings" },
+              ],
+            },
+          ),
+          { tmdb_mcp_configured: true },
+        ),
+      );
+
+      renderPage("otakuneko-tmdb");
+
+      const settingsTab = await screen.findByTestId("media-tab-settings");
+      await waitFor(() =>
+        expect(settingsTab.getAttribute("aria-selected")).toBe("true"),
+      );
+      expect(screen.getByTestId("mcp-goto-data-source-config").getAttribute("href")).toBe(
+        `/console/settings/data-sources/tmdb.api?from=${encodeURIComponent(
+          "/console/integrations/mcp/server/otakuneko-tmdb?section=settings#mcp-source-dependencies",
+        )}`,
+      );
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
 });

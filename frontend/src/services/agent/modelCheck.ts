@@ -58,7 +58,9 @@ const SAFE_MODEL_CHECK_ERROR_CODES = new Set([
   "trial_service_paused",
   "trial_not_bound",
   "trial_quota_exhausted",
+  "trial_global_budget_exhausted",
   "trial_account_suspended",
+  "trial_code_revoked",
   "trial_profile_unavailable",
   "trial_ledger_unavailable",
 ]);

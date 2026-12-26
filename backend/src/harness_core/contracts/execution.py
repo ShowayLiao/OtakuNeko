@@ -428,6 +428,8 @@ class ExecutionContext:
     scheduler_scope_key: str | None = None
     genui_spec_version: int | None = None
     """该 Run 启用的 GenUI 输出协议版本；``None`` 表示未启用（旧 Run 逐字节不变）。"""
+    html_artifact_version: int | None = None
+    """按 Run 协商的独立 HTML 作品格式。未启用时省略此字段。"""
     schema_version: str = CURRENT_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -508,6 +510,10 @@ class ExecutionContext:
             require_non_empty_str(self.scheduler_scope_key, "scheduler_scope_key")
         if self.genui_spec_version is not None:
             require_int(self.genui_spec_version, "genui_spec_version", minimum=1)
+        if self.html_artifact_version is not None:
+            require_int(self.html_artifact_version, "html_artifact_version", minimum=1)
+            if self.html_artifact_version != 1 or self.genui_spec_version != 2:
+                raise ContractValidationError("HTML Artifact v1 requires GenUI v2")
 
     def allows_capability(self, capability_id: str) -> bool:
         """空 allowlist 表示全部拒绝；Registry 不是授权机关。
@@ -564,6 +570,8 @@ class ExecutionContext:
             values["scheduler_scope_key"] = self.scheduler_scope_key
         if self.genui_spec_version is not None:
             values["genui_spec_version"] = self.genui_spec_version
+        if self.html_artifact_version is not None:
+            values["html_artifact_version"] = self.html_artifact_version
         return values
 
     @classmethod
@@ -595,6 +603,7 @@ class ExecutionContext:
                 "deadline",
                 "scheduler_scope_key",
                 "genui_spec_version",
+                "html_artifact_version",
             },
         )
         if "principal_kind" not in data and any(
@@ -633,6 +642,7 @@ class ExecutionContext:
             deadline=data.get("deadline"),
             scheduler_scope_key=data.get("scheduler_scope_key"),
             genui_spec_version=data.get("genui_spec_version"),
+            html_artifact_version=data.get("html_artifact_version"),
         )
 
 

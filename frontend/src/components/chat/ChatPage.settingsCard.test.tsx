@@ -948,7 +948,8 @@ describe("ChatPage settings card wiring (P2)", () => {
         screen.getByTestId("chat-composer").getAttribute("data-send-paused"),
       ).toBe("true"),
     );
-    const cardSlot = screen.getByTestId("chat-appearance-card-slot");
+    const cardSlot = screen.getByTestId("chat-settings-card-slot");
+    expect(cardSlot.getAttribute("data-target-id")).toBe("general.appearance");
     expect(cardSlot.hasAttribute("hidden")).toBe(true);
     expect(screen.getByTestId("appearance-diff-mode").textContent).toContain(
       "浅色 → 深色",
@@ -962,5 +963,185 @@ describe("ChatPage settings card wiring (P2)", () => {
     expect(document.documentElement.getAttribute("data-appearance")).toBe(
       "light",
     );
+  });
+
+  it.each([
+    ["ai.models", "model-settings-card"],
+    ["ai.models.trial", "model-settings-card"],
+    ["data.sources.bangumi_account", "data-source-settings-card-bangumi"],
+    ["data.sources.tmdb", "data-source-settings-card-tmdb"],
+    ["ai.web_retrieval", "web-retrieval-settings-card"],
+    ["ai.memory", "memory-settings-card"],
+    ["ai.styles", "style-settings-card"],
+  ] as const)(
+    "live settings.open 唤起 %s 时不阻塞输入框，且凭据卡片忽略 kind=edit 动作",
+    async (targetId, expectedTestId) => {
+      const isCredentialCard =
+        targetId.startsWith("ai.models") ||
+        targetId.startsWith("data.sources.");
+
+      mockedClient.listSessions.mockResolvedValue([
+        makeSessionSummary("sess-1", `卡片接线-${targetId}`),
+      ]);
+      mockedClient.getTranscript.mockResolvedValue([]);
+
+      let runCounter = 0;
+      mockedClient.acceptRun.mockImplementation(async (sessionId) => {
+        runCounter += 1;
+        return makeAcceptedRun(sessionId, `run-${runCounter}`);
+      });
+
+      mockedClient.watchRun.mockImplementation(
+        async (_sessionId, runId, options: WatchRunOptions) => {
+          if (runId === "run-1") {
+            options.onEvent(
+              makeToolCompletedEvent("run-1", "inv-open-1", "settings.open"),
+            );
+          } else if (runId === "run-2") {
+            options.onEvent(
+              makeToolCompletedEvent("run-2", "inv-edit-1", "settings.edit"),
+            );
+          }
+          return makeSucceededStatus(runId);
+        },
+      );
+
+      mockedClient.getRunSettingsActions.mockImplementation(
+        async (runId): Promise<RunSettingsActionsResponse> => {
+          if (runId === "run-1") {
+            return {
+              run_id: "run-1",
+              session_id: "sess-1",
+              actions: [
+                {
+                  invocation_id: "inv-open-1",
+                  sequence: 1,
+                  kind: "open",
+                  card_id: "card-1",
+                  target_id: targetId,
+                  focus_section: null,
+                  route: "/console/settings",
+                  label: targetId,
+                  allowed_draft_fields: [],
+                },
+              ],
+            };
+          }
+          return {
+            run_id: "run-2",
+            session_id: "sess-1",
+            actions: [
+              {
+                invocation_id: "inv-edit-1",
+                sequence: 2,
+                kind: "edit",
+                grant_id: "grant-1",
+                card_id: "card-1",
+                draft_id: "draft-card-1",
+                target_id: targetId,
+                draft_version: 1,
+                patch: isCredentialCard
+                  ? { ["api" + "Key"]: "synthetic-blocked-value" }
+                  : { preset_id: "direct" },
+              },
+            ],
+          };
+        },
+      );
+
+      renderChatPage();
+      await waitFor(() =>
+        expect(mockedClient.getTranscript).toHaveBeenCalledWith(
+          "sess-1",
+          expect.anything(),
+        ),
+      );
+
+      const input = screen.getByTestId("composer-input") as HTMLInputElement;
+      fireEvent.change(input, { target: { value: "打开设置" } });
+      fireEvent.click(screen.getByTestId("composer-send"));
+
+      await waitFor(() =>
+        expect(screen.getByTestId(expectedTestId)).toBeTruthy(),
+      );
+      expect(
+        screen.getByTestId("chat-settings-card-slot").getAttribute("data-target-id"),
+      ).toBe(targetId);
+      expect(
+        screen.getByTestId("chat-composer").getAttribute("data-send-paused"),
+      ).toBe("false");
+      expect(input.disabled).toBe(false);
+
+      if (isCredentialCard) {
+        // 凭据类卡片即使收到 live kind="edit" 也必须静默拒绝，不产生任何写入或报错
+        fireEvent.change(input, { target: { value: "帮我填密钥" } });
+        fireEvent.click(screen.getByTestId("composer-send"));
+        await waitFor(() =>
+          expect(mockedClient.getRunSettingsActions).toHaveBeenCalledWith(
+            "run-2",
+            expect.anything(),
+          ),
+        );
+        expect(screen.getByTestId(expectedTestId)).toBeTruthy();
+        expect(mockedSettings.update).not.toHaveBeenCalled();
+        expect(screen.queryByTestId("chat-settings-request-ai-edit")).toBeNull();
+      }
+    },
+  );
+
+  it("未知 target_id 的 live settings.open 安全忽略且不挂载卡片", async () => {
+    mockedClient.listSessions.mockResolvedValue([
+      makeSessionSummary("sess-1", "未知目标会话"),
+    ]);
+    mockedClient.getTranscript.mockResolvedValue([]);
+    mockedClient.acceptRun.mockResolvedValue(makeAcceptedRun("sess-1", "run-1"));
+    mockedClient.watchRun.mockImplementation(
+      async (_sessionId, runId, options: WatchRunOptions) => {
+        options.onEvent(
+          makeToolCompletedEvent("run-1", "inv-unknown", "settings.open"),
+        );
+        return makeSucceededStatus(runId);
+      },
+    );
+    mockedClient.getRunSettingsActions.mockResolvedValue({
+      run_id: "run-1",
+      session_id: "sess-1",
+      actions: [
+        {
+          invocation_id: "inv-unknown",
+          sequence: 1,
+          kind: "open",
+          card_id: "card-unknown",
+          target_id: "account.delete",
+          focus_section: null,
+          route: "/console/settings/account",
+          label: "注销账号",
+          allowed_draft_fields: [],
+        },
+      ],
+    });
+
+    renderChatPage();
+    await waitFor(() =>
+      expect(mockedClient.getTranscript).toHaveBeenCalledWith(
+        "sess-1",
+        expect.anything(),
+      ),
+    );
+
+    const input = screen.getByTestId("composer-input") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "帮我注销账号" } });
+    fireEvent.click(screen.getByTestId("composer-send"));
+
+    await waitFor(() =>
+      expect(mockedClient.getRunSettingsActions).toHaveBeenCalledWith(
+        "run-1",
+        expect.anything(),
+      ),
+    );
+    expect(screen.queryByTestId("chat-settings-card-slot")).toBeNull();
+    expect(
+      screen.getByTestId("chat-composer").getAttribute("data-send-paused"),
+    ).toBe("false");
   });
 });

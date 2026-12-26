@@ -34,6 +34,20 @@ afterEach(() => {
 });
 
 describe("resolveGenuiSupport", () => {
+  it("negotiates HTML only with matching GenUI, Artifact and Kit versions", async () => {
+    for (const [version, artifact, kit, supported] of [
+      [2, 1, "1.0", true], [1, 1, "1.0", false], [2, 2, "1.0", false],
+      [2, 1, "2.0", false], [2, "1", "1.0", false],
+    ] as const) {
+      requestMock.mockResolvedValueOnce({
+        genui: { spec_versions: [version] },
+        html_artifact: { spec_versions: [artifact], kit_version: kit },
+      });
+      const result = await resolveGenuiSupport(model, { force: true });
+      expect(result.htmlArtifact).toEqual(supported ? { spec_version: 1, kit_version: "1.0" } : undefined);
+    }
+  });
+
   it("asks the existing model capabilities endpoint and parses top-level genui", async () => {
     requestMock.mockResolvedValueOnce({ genui: { spec_versions: [1] } });
 

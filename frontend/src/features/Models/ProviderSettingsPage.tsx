@@ -1,16 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import {
-  Alert,
-  Button,
-  Input,
-  InputNumber,
-  Popconfirm,
-  Switch,
-  theme,
-} from "antd";
-import { CheckCircle2, ChevronDown, Lock } from "lucide-react";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { Button, Modal, Popconfirm, theme } from "antd";
 import { useParams, useRouter } from "next/navigation";
 import {
   ConsoleCard,
@@ -18,19 +9,17 @@ import {
   ConsoleScrollPage,
 } from "@/features/AIConsole/ConsolePage";
 import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContextBanner";
-import { checkModelConnection } from "@/services/agent/modelCheck";
+import { SettingsTopicHelpButton } from "@/features/Settings/components/SettingsTopicHelp";
+import { HELP_TOPIC_IDS } from "@/features/Settings/helpContent";
 import {
   DEFAULT_PROVIDER_CONFIG,
   useApiStore,
-  type ProviderConfigValue,
   type ProviderKey,
 } from "@/store/useApiStore";
-import { useChatModelStore } from "@/store/useChatModelStore";
 import {
-  canCheckProviderConnection,
-  connectionCheckMessage,
-  resolveCheckModel,
-} from "./providerConnection";
+  ProviderSettingsForm,
+  type ProviderCheckResult,
+} from "./ProviderSettingsForm";
 import {
   isProviderAdded,
   isProviderConfigured,
@@ -38,12 +27,7 @@ import {
   PROVIDERS,
 } from "./providers";
 
-interface CheckResult {
-  type: "success" | "error";
-  message: string;
-}
-
-/** 独立服务商配置页：只处理单个服务商的启用、密钥、地址与连接检查。 */
+/** 独立服务商配置页：受控草稿编辑、显式保存/取消、未保存离开提示与连接检查。 */
 export function ProviderSettingsPage() {
   const params = useParams<{ provider: string }>();
   const providerParam =
@@ -75,94 +59,60 @@ function ProviderSettingsContent({
   const router = useRouter();
   const setProviderConfig = useApiStore((state) => state.setProviderConfig);
   const config = useApiStore((state) => state.config[providerKey]);
-  const chatSelection = useChatModelStore((state) => state.selection);
   const meta = PROVIDERS[providerKey];
   const Icon = meta.icon;
 
-  const [checking, setChecking] = useState(false);
-  const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
-  const [keyEditingOverride, setKeyEditingOverride] = useState<boolean | null>(
-    null,
-  );
-  const [keyDraft, setKeyDraft] = useState("");
-  const [keyError, setKeyError] = useState<string | null>(null);
-  const [keyNotice, setKeyNotice] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saved">("idle");
-  const checkGeneration = useRef(0);
+  const [isDirty, setIsDirty] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [connectionState, setConnectionState] = useState<{
+    checking: boolean;
+    result: ProviderCheckResult | null;
+  }>({ checking: false, result: null });
 
   const configured = isProviderConfigured(providerKey, config);
   const added = isProviderAdded(providerKey, config);
-  const keyEditing = keyEditingOverride ?? !configured;
-  const checkModel = resolveCheckModel(providerKey, config, chatSelection);
-  const canCheck = canCheckProviderConnection(providerKey, config, checking);
 
-  const connectionStatus = checking
+  const connectionStatus = connectionState.checking
     ? "连接检查中"
-    : checkResult?.type === "success"
+    : connectionState.result?.type === "success"
       ? "连接正常"
-      : checkResult?.type === "error"
+      : connectionState.result?.type === "error"
         ? "连接失败"
         : "连接未检测";
-  const connectionDotColor = checking
+
+  const connectionDotColor = connectionState.checking
     ? token.colorInfo
-    : checkResult?.type === "success"
+    : connectionState.result?.type === "success"
       ? token.colorSuccess
-      : checkResult?.type === "error"
+      : connectionState.result?.type === "error"
         ? token.colorError
         : "var(--border-subtle)";
 
-  const resetCheckResult = () => {
-    checkGeneration.current += 1;
-    setCheckResult(null);
-  };
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [isDirty]);
 
-  /** 配置字段沿用旧版自动保存：输入即写入本地配置。 */
-  const handleConfigUpdate = (
-    field: keyof typeof config,
-    value: ProviderConfigValue,
-  ) => {
-    setProviderConfig(providerKey, field, value);
-    setSaveState("saved");
-    if (field === "apiKey" || field === "endpoint") resetCheckResult();
-  };
+  const handleBackClick = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      if (!isDirty) return;
+      event.preventDefault();
+      setLeaveConfirmOpen(true);
+    },
+    [isDirty],
+  );
 
-  const handleStartKeyEdit = () => {
-    setKeyEditingOverride(true);
-    setKeyDraft("");
-    setKeyError(null);
-    setKeyNotice(null);
-  };
-
-  const handleCancelKeyEdit = () => {
-    setKeyEditingOverride(false);
-    setKeyDraft("");
-    setKeyError(null);
-  };
-
-  const handleSaveKey = () => {
-    const nextKey = keyDraft.trim();
-    if (!nextKey) {
-      setKeyError("请先输入 API Key。");
-      return;
-    }
-    setProviderConfig(providerKey, "apiKey", nextKey);
-    setSaveState("saved");
-    resetCheckResult();
-    setKeyDraft("");
-    setKeyError(null);
-    setKeyNotice("密钥已更新");
-    setKeyEditingOverride(false);
-  };
-
-  const handleClearKey = () => {
-    setProviderConfig(providerKey, "apiKey", "");
-    setProviderConfig(providerKey, "enabled", false);
-    setSaveState("saved");
-    resetCheckResult();
-    setKeyEditingOverride(null);
-    setKeyDraft("");
-    setKeyError(null);
-    setKeyNotice("密钥已清除");
+  const handleConfirmLeave = () => {
+    setLeaveConfirmOpen(false);
+    setIsDirty(false);
+    router.push("/console/models");
   };
 
   const handleRemoveConfig = () => {
@@ -179,52 +129,26 @@ function ProviderSettingsContent({
     setProviderConfig(providerKey, "apiVersion", "");
     setProviderConfig(providerKey, "contextWindow", undefined);
     setProviderConfig(providerKey, "maxOutputTokens", undefined);
-    resetCheckResult();
+    setIsDirty(false);
     router.push("/console/models");
   };
-
-  const handleCheckConnection = async () => {
-    if (!canCheck) return;
-    const credential =
-      providerKey === "ollama"
-        ? config.apiKey.trim() || "ollama"
-        : config.apiKey.trim();
-    resetCheckResult();
-    const generation = checkGeneration.current;
-    setChecking(true);
-    try {
-      await checkModelConnection(checkModel, credential);
-      if (generation !== checkGeneration.current) return;
-      setCheckResult({
-        type: "success",
-        message: `连接成功，Key 与模型 ${checkModel.name} 可用。`,
-      });
-    } catch (error) {
-      if (generation !== checkGeneration.current) return;
-      setCheckResult({
-        type: "error",
-        message: connectionCheckMessage(error, checkModel.name),
-      });
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  const endpointHelp =
-    providerKey === "deepseek"
-      ? "默认使用 DeepSeek 官方接口，也支持自定义 OpenAI 兼容地址。"
-      : providerKey === "ollama"
-        ? "Ollama 本地服务默认无需 API Key，请确认本地服务已启动。"
-        : "填写服务商的 API 地址（OpenAI 兼容接口）。";
 
   return (
     <ConsoleScrollPage>
       <ConsolePageHeader
-        back={{ href: "/console/models", label: "返回模型管理" }}
+        back={{
+          href: "/console/models",
+          label: "返回模型管理",
+          onClick: handleBackClick,
+        }}
         title={
           <span className="inline-flex items-center gap-3">
             <Icon size={32} aria-hidden="true" />
             <span>{meta.name}</span>
+            <SettingsTopicHelpButton
+              topicId={HELP_TOPIC_IDS.MODELS_PROVIDER}
+              ariaLabel={`查看 ${meta.name} 配置帮助说明`}
+            />
           </span>
         }
         subtitle={
@@ -267,27 +191,10 @@ function ProviderSettingsContent({
             </span>
           </span>
         }
-        actions={
-          <div className="flex items-center gap-2.5 text-[13px]">
-            <span
-              style={{
-                color: config.enabled
-                  ? "var(--text-primary)"
-                  : "var(--text-secondary)",
-              }}
-            >
-              {config.enabled ? "已启用" : "已停用"}
-            </span>
-            <Switch
-              aria-label={`启用 ${meta.name}`}
-              checked={config.enabled}
-              onChange={(checked) => handleConfigUpdate("enabled", checked)}
-            />
-          </div>
-        }
       />
 
       <OnboardingContextBanner slot="provider-detail" />
+
       <ConsoleCard>
         <h2
           className="m-0 text-base font-semibold"
@@ -296,361 +203,17 @@ function ProviderSettingsContent({
           API 连接
         </h2>
         <p
-          className="mb-0 mt-1 text-[13px] leading-5"
+          className="mb-4 mt-1 text-[13px] leading-5"
           style={{ color: "var(--text-secondary)" }}
         >
-          设置访问凭据与服务地址
+          设置访问凭据与服务地址；修改先暂存在草稿中，点击保存后生效并可验证连接。
         </p>
 
-        {meta.requiresApiKey && (
-          <div className="mt-6">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <span
-                className="text-[13px] font-medium"
-                style={{ color: "var(--text-primary)" }}
-              >
-                API Key
-              </span>
-              {configured && !keyEditing && (
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="link"
-                    size="small"
-                    className="h-7 px-0 text-xs"
-                    onClick={handleStartKeyEdit}
-                  >
-                    更换密钥
-                  </Button>
-                  <Popconfirm
-                    title="清除 API Key？"
-                    description="清除后该服务商会被停用，需要重新填写密钥。"
-                    okText="清除"
-                    cancelText="取消"
-                    okButtonProps={{ danger: true }}
-                    onConfirm={handleClearKey}
-                  >
-                    <Button
-                      type="text"
-                      size="small"
-                      danger
-                      className="h-7 px-2 text-xs"
-                    >
-                      清除密钥
-                    </Button>
-                  </Popconfirm>
-                </div>
-              )}
-            </div>
-            {keyEditing ? (
-              <div className="flex flex-col gap-2">
-                <Input.Password
-                  id="provider-api-key"
-                  autoComplete="new-password"
-                  placeholder={configured ? "输入新的 API Key" : "输入 API Key"}
-                  prefix={<Lock size={14} aria-hidden="true" />}
-                  status={keyError ? "error" : undefined}
-                  value={keyDraft}
-                  onChange={(event) => {
-                    setKeyDraft(event.target.value);
-                    if (keyError) setKeyError(null);
-                  }}
-                  onPressEnter={handleSaveKey}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="primary" onClick={handleSaveKey}>
-                    确认密钥配置
-                  </Button>
-                  {configured && (
-                    <Button onClick={handleCancelKeyEdit}>取消</Button>
-                  )}
-                  {keyError && (
-                    <span
-                      className="text-xs"
-                      style={{ color: token.colorError }}
-                    >
-                      {keyError}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5"
-                style={{ borderColor: "var(--border-subtle)" }}
-              >
-                <span
-                  className="inline-flex items-center gap-1.5 text-[13px]"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  <Lock size={14} aria-hidden="true" />
-                  API Key 已设置
-                </span>
-                <span
-                  className="text-xs"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  内容安全隐藏
-                </span>
-              </div>
-            )}
-            {keyNotice && (
-              <p
-                role="status"
-                className="mb-0 mt-2 text-xs"
-                style={{
-                  color:
-                    keyNotice === "密钥已清除"
-                      ? "var(--text-secondary)"
-                      : token.colorSuccess,
-                }}
-              >
-                {keyNotice}
-              </p>
-            )}
-          </div>
-        )}
-
-        {meta.fields.includes("endpoint") && (
-          <div className="mt-6">
-            <label
-              htmlFor="provider-endpoint"
-              className="mb-2 block text-[13px] font-medium"
-              style={{ color: "var(--text-primary)" }}
-            >
-              {meta.endpointLabel ?? "Base URL"}
-            </label>
-            <Input
-              id="provider-endpoint"
-              placeholder="请输入 Endpoint"
-              value={config.endpoint ?? ""}
-              onChange={(event) =>
-                handleConfigUpdate("endpoint", event.target.value)
-              }
-            />
-            <p
-              className="mb-0 mt-1.5 text-xs"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              {endpointHelp}
-            </p>
-          </div>
-        )}
-
-        {meta.fields.includes("proxyUrl") && (
-          <div className="mt-6">
-            <label
-              htmlFor="provider-proxy-url"
-              className="mb-2 block text-[13px] font-medium"
-              style={{ color: "var(--text-primary)" }}
-            >
-              Proxy URL（可选）
-            </label>
-            <Input
-              id="provider-proxy-url"
-              placeholder="请输入代理 URL"
-              value={config.proxyUrl ?? ""}
-              onChange={(event) =>
-                handleConfigUpdate("proxyUrl", event.target.value)
-              }
-            />
-            <p
-              className="mb-0 mt-1.5 text-xs"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              仅在使用自定义代理或网关地址时填写。
-            </p>
-          </div>
-        )}
-
-        {meta.fields.includes("deploymentName") && (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="provider-deployment-name"
-                className="mb-2 block text-[13px] font-medium"
-                style={{ color: "var(--text-primary)" }}
-              >
-                Deployment Name
-              </label>
-              <Input
-                id="provider-deployment-name"
-                placeholder="请输入 Deployment Name"
-                value={config.deploymentName ?? ""}
-                onChange={(event) =>
-                  handleConfigUpdate("deploymentName", event.target.value)
-                }
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="provider-api-version"
-                className="mb-2 block text-[13px] font-medium"
-                style={{ color: "var(--text-primary)" }}
-              >
-                API Version
-              </label>
-              <Input
-                id="provider-api-version"
-                placeholder="请输入 API Version"
-                value={config.apiVersion ?? ""}
-                onChange={(event) =>
-                  handleConfigUpdate("apiVersion", event.target.value)
-                }
-              />
-            </div>
-          </div>
-        )}
-
-        <details
-          className="group mt-6 border-t pt-4"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-            <span>
-              <span
-                className="block text-[13px] font-medium"
-                style={{ color: "var(--text-primary)" }}
-              >
-                高级设置
-              </span>
-              <span
-                className="block text-xs"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                上下文窗口、输出 Token 限制
-              </span>
-            </span>
-            <ChevronDown
-              size={16}
-              aria-hidden="true"
-              className="shrink-0 transition-transform duration-150 group-open:rotate-180"
-              style={{ color: "var(--text-secondary)" }}
-            />
-          </summary>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="provider-context-window"
-                className="mb-2 block text-[13px] font-medium"
-                style={{ color: "var(--text-primary)" }}
-              >
-                上下文窗口
-              </label>
-              <InputNumber
-                id="provider-context-window"
-                className="w-full"
-                style={{ width: "100%" }}
-                controls={false}
-                min={1024}
-                max={2000000}
-                step={1024}
-                precision={0}
-                placeholder="使用默认值"
-                value={config.contextWindow}
-                onChange={(value) =>
-                  handleConfigUpdate(
-                    "contextWindow",
-                    typeof value === "number" && Number.isInteger(value)
-                      ? value
-                      : undefined,
-                  )
-                }
-              />
-              <p
-                className="mb-0 mt-1.5 text-xs"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                模型支持的最大上下文 Token 数。
-              </p>
-            </div>
-            <div>
-              <label
-                htmlFor="provider-max-output"
-                className="mb-2 block text-[13px] font-medium"
-                style={{ color: "var(--text-primary)" }}
-              >
-                单次最大输出
-              </label>
-              <InputNumber
-                id="provider-max-output"
-                className="w-full"
-                style={{ width: "100%" }}
-                controls={false}
-                min={1}
-                max={2000000}
-                step={1024}
-                precision={0}
-                placeholder="使用默认值"
-                value={config.maxOutputTokens}
-                onChange={(value) =>
-                  handleConfigUpdate(
-                    "maxOutputTokens",
-                    typeof value === "number" && Number.isInteger(value)
-                      ? value
-                      : undefined,
-                  )
-                }
-              />
-              <p
-                className="mb-0 mt-1.5 text-xs"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                单次请求的输出 Token 上限。
-              </p>
-            </div>
-          </div>
-          <p
-            className="mb-0 mt-3 text-xs leading-5"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            不确定时建议留空，将使用后端默认值；实际限制以模型与后端配置为准。
-          </p>
-        </details>
-
-        <div
-          className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          <div
-            className="min-w-0 flex-1 text-xs leading-5"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            {saveState === "saved" ? (
-              <span
-                data-testid="config-save-state"
-                className="inline-flex items-center gap-1"
-                style={{ color: token.colorSuccess }}
-              >
-                <CheckCircle2 size={14} aria-hidden="true" />
-                已保存
-              </span>
-            ) : (
-              <span>修改会自动保存在本地</span>
-            )}
-            <p className="m-0 mt-1">
-              检查使用当前 Key 与模型
-              {checkModel.name || "（暂无可用模型）"}
-              ，不会保存或展示 Key。
-            </p>
-          </div>
-          <Button
-            type="primary"
-            loading={checking}
-            disabled={!canCheck}
-            onClick={() => void handleCheckConnection()}
-          >
-            检查连接
-          </Button>
-        </div>
-
-        {checkResult && (
-          <Alert
-            className="mt-3"
-            showIcon
-            type={checkResult.type}
-            title={checkResult.message}
-          />
-        )}
+        <ProviderSettingsForm
+          providerKey={providerKey}
+          onDirtyChange={setIsDirty}
+          onConnectionStatusChange={setConnectionState}
+        />
       </ConsoleCard>
 
       {added && (
@@ -677,6 +240,20 @@ function ProviderSettingsContent({
           </Popconfirm>
         </div>
       )}
+
+      <Modal
+        open={leaveConfirmOpen}
+        title="放弃未保存的更改？"
+        okText="放弃更改并返回"
+        cancelText="继续编辑"
+        okButtonProps={{ danger: true }}
+        onOk={handleConfirmLeave}
+        onCancel={() => setLeaveConfirmOpen(false)}
+      >
+        <p className="m-0 text-sm" style={{ color: "var(--text-secondary)" }}>
+          当前服务商表单存在未保存的草稿修改，返回模型管理后这些未保存内容将被丢弃。
+        </p>
+      </Modal>
     </ConsoleScrollPage>
   );
 }

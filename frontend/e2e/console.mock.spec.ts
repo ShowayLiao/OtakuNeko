@@ -448,9 +448,9 @@ async function mockConsoleSession(page: Page) {
 test("个性化列表：内置风格、空状态、唯一新建入口与工作空间导航", async ({ page }, testInfo) => {
   await openConsole(page, "/console/personalization");
 
-  await expect(page.getByRole("heading", { name: "个性化与回复风格" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "语气与风格" })).toBeVisible();
   await expect(page.getByText("选择或创建你喜欢的 AI 交流方式")).toBeVisible();
-  await expect(page.getByText("预设配置").first()).toBeVisible();
+  await expect(page.getByText("内置语气风格").first()).toBeVisible();
 
   for (const [id, label] of [
     ["default", "系统默认"],
@@ -489,14 +489,15 @@ test("个性化列表：内置风格、空状态、唯一新建入口与工作�
   // 工作空间导航可切换模型管理与插件与 MCP。
   await consoleNav(page, "models").click();
   await expect(page.getByRole("heading", { name: "模型管理" })).toBeVisible();
-  await expect(page.getByTestId("provider-catalog-openai")).toBeVisible();
-  await expect(page.getByTestId("provider-catalog-openai")).toContainText("OpenAI");
-  await expect(page.getByText("尚未添加模型服务商，请从下方选择。")).toBeVisible();
+  await expect(page.getByTestId("empty-providers-state")).toContainText("尚未添加个人模型服务商");
   await expect(page.locator("h1")).toHaveCount(1);
   await expectNoHorizontalOverflow(page);
   await shot(page, testInfo, "models-page");
 
-  // 本地搜索过滤服务商目录，点击整卡进入独立配置页，可返回列表。
+  // 点击「添加服务商」打开可搜索弹窗，选择服务商后关闭弹窗并进入独立配置页（无叠窗）。
+  await page.getByTestId("add-provider-button").click();
+  await expect(page.getByTestId("provider-catalog-openai")).toBeVisible();
+  await expect(page.getByTestId("provider-catalog-openai")).toContainText("OpenAI");
   const search = page.getByRole("textbox", { name: "搜索服务商" });
   await search.fill("deep");
   await expect(page.getByTestId("provider-catalog-deepseek")).toBeVisible();
