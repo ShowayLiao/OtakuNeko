@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { History, Menu, Plus } from "lucide-react";
 import User from "./User";
+import { GitHubStarLink } from "./GitHubStarLink";
 import { useMobileNavigation } from "@/features/MobileNavigation";
 
 interface HeaderProps {
@@ -75,7 +76,7 @@ export const Header = ({
 
         <div
           className={`order-2 flex flex-none items-center justify-end gap-1 md:order-3 md:gap-2 ${
-            rightArea ? "md:w-auto" : "md:w-48"
+            rightArea ? "md:w-auto" : "md:min-w-48 md:w-auto"
           }`}
         >
           {isChatRoute && onCreateNewChat && (
@@ -90,6 +91,7 @@ export const Header = ({
             </button>
           )}
           {rightArea}
+          <GitHubStarLink />
           <User />
         </div>
       </div>

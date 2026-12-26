@@ -1,0 +1,233 @@
+.container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 640px;
+  margin: 24px auto 40px;
+  padding: 52px 28px 48px;
+  border-radius: 24px;
+  text-align: center;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* Soft light-blue gradient + edge-faded dot-grid backdrop */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.backdropGlow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 72% 62% at 50% 38%,
+    color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 13%, transparent) 0%,
+    color-mix(in srgb, var(--nm-soft, var(--ds-accent-bg)) 28%, transparent) 46%,
+    transparent 80%
+  );
+}
+
+.backdropGrid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 22%, transparent) 1.15px,
+    transparent 1.3px
+  );
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 64% 66% at 50% 42%,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.28) 58%,
+    transparent 92%
+  );
+  mask-image: radial-gradient(
+    ellipse 64% 66% at 50% 42%,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.28) 58%,
+    transparent 92%
+  );
+}
+
+.mascotCluster {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 28px;
+}
+
+.mascotHalo {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  border-radius: 34px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 20%, transparent) 0%,
+    transparent 72%
+  );
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.mascotFrame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 1px solid
+    color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 18%, var(--ds-border-subtle));
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--ds-surface-raised) 88%, var(--ds-accent-bg));
+  box-shadow:
+    0 10px 26px -10px color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 32%, transparent),
+    0 2px 8px rgba(27, 40, 68, 0.06);
+}
+
+.mascotTile {
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+.sparkle {
+  position: absolute;
+  pointer-events: none;
+  color: var(--nm-star, #ffe28c);
+  filter: drop-shadow(0 2px 6px rgba(255, 210, 96, 0.35));
+}
+
+.sparklePrimary {
+  top: 0;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  animation: collections-sparkle-float 4.6s ease-in-out infinite;
+}
+
+.sparkleSecondary {
+  bottom: 8px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  color: var(--nm-soft, #b7d8ff);
+  filter: none;
+  animation: collections-sparkle-float 5.4s ease-in-out 1.2s infinite;
+}
+
+.sparkleAccent {
+  top: 18px;
+  left: 10px;
+  width: 10px;
+  height: 10px;
+  color: var(--nm-star, #ffe28c);
+  opacity: 0.85;
+  animation: collections-sparkle-twinkle 3.8s ease-in-out 0.6s infinite;
+}
+
+@keyframes collections-sparkle-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translateY(-4px) scale(1.08) rotate(12deg);
+    opacity: 1;
+  }
+}
+
+@keyframes collections-sparkle-twinkle {
+  0%,
+  100% {
+    transform: scale(0.85) rotate(0deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.18) rotate(24deg);
+    opacity: 1;
+  }
+}
+
+.title {
+  margin: 20px 0 0;
+  font-size: 20px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ds-text-primary);
+}
+
+.description {
+  margin: 8px 0 0;
+  max-width: 400px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ds-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+/* Dark mode overrides */
+:global(:root[data-appearance="dark"]) .backdropGlow {
+  background: radial-gradient(
+    ellipse 72% 62% at 50% 38%,
+    color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 20%, transparent) 0%,
+    color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 6%, transparent) 48%,
+    transparent 80%
+  );
+}
+
+:global(:root[data-appearance="dark"]) .backdropGrid {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 26%, transparent) 1.15px,
+    transparent 1.3px
+  );
+}
+
+:global(:root[data-appearance="dark"]) .mascotFrame {
+  background: color-mix(in srgb, var(--ds-surface-raised) 92%, var(--nm-primary, var(--ds-accent)));
+  box-shadow:
+    0 12px 28px -10px rgba(0, 0, 0, 0.55),
+    0 0 0 1px color-mix(in srgb, var(--nm-primary, var(--ds-accent)) 22%, transparent);
+}
+
+@media (max-width: 640px) {
+  .container {
+    margin: 12px auto 28px;
+    padding: 36px 18px 32px;
+    border-radius: 20px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .description {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparklePrimary,
+  .sparkleSecondary,
+  .sparkleAccent {
+    animation: none;
+  }
+}
