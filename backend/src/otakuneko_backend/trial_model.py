@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import Any
+from uuid import uuid4
 
 import httpx
 
@@ -18,6 +19,7 @@ from harness_adapters.model.chat_completions import (
     ChatCompletionsModelGateway,
 )
 from harness_adapters.model.features import ChatCompletionsFeatureProfile
+from harness_adapters.model.targets import ModelTarget
 from harness_core.context.tokens import TokenEstimator
 from harness_core.contracts.models import (
     ModelCompleted,
@@ -32,10 +34,17 @@ from harness_core.contracts.models import (
 )
 from harness_core.contracts.reasoning import ReasoningConfig, ReasoningMode
 from harness_core.ports.models import ModelCapabilityError, ModelGateway, ModelRejectedError
+from harness_host.model_probe import PROBE_TIMEOUT_SECONDS, ModelProbeError
 from otakuneko_services.contracts import ServiceError
 from otakuneko_services.trial import TrialProfile, TrialService
 
 logger = logging.getLogger(__name__)
+
+_TRIAL_PROBE_PROMPT = "ping"
+_TRIAL_PROBE_MAX_TOKENS = 8
+_TRIAL_PROBE_ESTIMATE_INPUT_TOKENS = 16
+_TRIAL_AUTH_FAILURE_STATUSES = frozenset({401, 403})
+_TRIAL_MODEL_UNAVAILABLE_STATUSES = frozenset({400, 404, 422})
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +115,203 @@ async def trial_preflight(service: TrialService | None, user_id: str) -> TrialCa
     if profile is None:
         raise ServiceError("trial_profile_unavailable")
     return TrialCallContext(user_id=user_id, profile=profile)
+
+
+async def _safe_trial_lifecycle(
+    trial: TrialService, operation: str, ledger_id: str, **kwargs: Any
+) -> None:
+    try:
+        method = getattr(trial, operation)
+        await asyncio.to_thread(method, ledger_id, **kwargs)
+    except Exception as error:
+        logger.error(
+            "trial ledger %s failed for %s: %s", operation, ledger_id, type(error).__name__
+        )
+
+
+async def _settle_or_pending_trial_usage(
+    trial: TrialService | None, ledger_id: str, usage: ModelUsage | None
+) -> None:
+    if trial is None:
+        return
+    if usage is None or usage.output_tokens is None:
+        await _safe_trial_lifecycle(trial, "mark_pending", ledger_id)
+        return
+    try:
+        kwargs: dict[str, int | None] = {"output_tokens": int(usage.output_tokens)}
+        read = usage.cache_read_tokens
+        miss = usage.cache_miss_tokens
+        input_tokens = usage.input_tokens
+        if read is None and miss is None:
+            if input_tokens is None:
+                await _safe_trial_lifecycle(trial, "mark_pending", ledger_id)
+                return
+            kwargs["input_tokens"] = int(input_tokens)
+        else:
+            if input_tokens is not None:
+                if miss is None:
+                    miss = max(0, int(input_tokens) - int(read or 0))
+                if read is None:
+                    read = max(0, int(input_tokens) - int(miss))
+            if read is None or miss is None:
+                await _safe_trial_lifecycle(trial, "mark_pending", ledger_id)
+                return
+            kwargs["cache_read_tokens"] = int(read)
+            kwargs["cache_miss_tokens"] = int(miss)
+        if "input_tokens" in kwargs:
+            await asyncio.to_thread(
+                trial.settle,
+                ledger_id,
+                output_tokens=int(kwargs["output_tokens"] or 0),
+                input_tokens=int(kwargs["input_tokens"] or 0),
+            )
+        else:
+            await asyncio.to_thread(
+                trial.settle,
+                ledger_id,
+                output_tokens=int(kwargs["output_tokens"] or 0),
+                cache_read_tokens=int(kwargs["cache_read_tokens"] or 0),
+                cache_miss_tokens=int(kwargs["cache_miss_tokens"] or 0),
+            )
+    except Exception as error:
+        logger.warning("trial settlement pending for %s: %s", ledger_id, type(error).__name__)
+        await _safe_trial_lifecycle(trial, "mark_pending", ledger_id)
+
+
+def _optional_non_negative_int(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
+def _extract_probe_usage(payload: Mapping[str, Any]) -> ModelUsage | None:
+    raw_usage = payload.get("usage")
+    if not isinstance(raw_usage, Mapping):
+        return None
+    input_tokens = _optional_non_negative_int(raw_usage.get("prompt_tokens"))
+    if input_tokens is None:
+        input_tokens = _optional_non_negative_int(raw_usage.get("input_tokens"))
+    output_tokens = _optional_non_negative_int(raw_usage.get("completion_tokens"))
+    if output_tokens is None:
+        output_tokens = _optional_non_negative_int(raw_usage.get("output_tokens"))
+    prompt_details = raw_usage.get("prompt_tokens_details")
+    prompt_details_map = prompt_details if isinstance(prompt_details, Mapping) else {}
+    cache_read = _optional_non_negative_int(prompt_details_map.get("cached_tokens"))
+    if cache_read is None:
+        cache_read = _optional_non_negative_int(raw_usage.get("prompt_cache_hit_tokens"))
+    cache_miss = _optional_non_negative_int(prompt_details_map.get("cache_miss_tokens"))
+    if cache_miss is None:
+        cache_miss = _optional_non_negative_int(raw_usage.get("prompt_cache_miss_tokens"))
+    if output_tokens is None or (
+        input_tokens is None and cache_read is None and cache_miss is None
+    ):
+        return None
+    return ModelUsage(
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cache_read_tokens=cache_read,
+        cache_miss_tokens=cache_miss,
+    )
+
+
+async def probe_managed_trial(
+    service: TrialService | None,
+    context: TrialCallContext,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    timeout: float = PROBE_TIMEOUT_SECONDS,
+) -> None:
+    """Execute a minimal metered completion probe against the user's bound trial profile.
+
+    Follows RFC-67 §8 / U3: always reserves and settles through the normal trial
+    ledger (never bypassing accounting) and never echoes upstream credentials or
+    provider response bodies.
+    """
+
+    if service is None:
+        raise ServiceError("trial_service_disabled")
+    target = ModelTarget(
+        endpoint_url=context.profile.endpoint,
+        model=context.profile.model_name,
+        max_context_tokens=128_000,
+        max_output_tokens=context.profile.max_output_tokens,
+    )
+    try:
+        reservation = await asyncio.to_thread(
+            service.reserve,
+            context.user_id,
+            None,
+            f"trial-probe:{uuid4()}",
+            context.profile.profile_id,
+            _TRIAL_PROBE_ESTIMATE_INPUT_TOKENS,
+        )
+    except ServiceError:
+        raise
+    except Exception as error:  # DB failures fail closed before any outbound call
+        logger.warning("trial probe reservation failed closed: %s", type(error).__name__)
+        raise ServiceError("trial_ledger_unavailable") from None
+
+    ledger_id = reservation.ledger_id
+    payload = {
+        "model": target.model,
+        "messages": [{"role": "user", "content": _TRIAL_PROBE_PROMPT}],
+        "max_tokens": _TRIAL_PROBE_MAX_TOKENS,
+        "stream": False,
+    }
+    headers = {"Authorization": f"Bearer {context.profile.upstream_api_key}"}
+
+    try:
+        client_kwargs: dict[str, Any] = {
+            "timeout": timeout,
+            "follow_redirects": False,
+            "trust_env": False,
+        }
+        if transport is not None:
+            client_kwargs["transport"] = transport
+        async with httpx.AsyncClient(**client_kwargs) as client:
+            response = await client.post(
+                target.endpoint_url,
+                json=payload,
+                headers=headers,
+                follow_redirects=False,
+            )
+    except httpx.ConnectError as error:
+        await _safe_trial_lifecycle(service, "release", ledger_id)
+        raise ModelProbeError("provider_network_failed", 502) from error
+    except (httpx.TimeoutException, httpx.TransportError) as error:
+        await _safe_trial_lifecycle(service, "mark_pending", ledger_id)
+        raise ModelProbeError("provider_network_failed", 502) from error
+    except asyncio.CancelledError:
+        await _safe_trial_lifecycle(service, "mark_pending", ledger_id)
+        raise
+    except Exception:
+        await _safe_trial_lifecycle(service, "mark_pending", ledger_id)
+        raise
+
+    if response.status_code in _TRIAL_AUTH_FAILURE_STATUSES:
+        await _safe_trial_lifecycle(service, "release", ledger_id)
+        raise ModelProbeError("provider_authentication_failed", 401)
+    if response.status_code in _TRIAL_MODEL_UNAVAILABLE_STATUSES:
+        await _safe_trial_lifecycle(service, "release", ledger_id)
+        raise ModelProbeError("model_not_available", 400)
+    if not (200 <= response.status_code < 300):
+        await _safe_trial_lifecycle(service, "release", ledger_id)
+        raise ModelProbeError("provider_unavailable", 503)
+
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, Mapping):
+        await _safe_trial_lifecycle(service, "mark_pending", ledger_id)
+        raise ModelProbeError("model_not_available", 400)
+    choices = body.get("choices")
+    if not (isinstance(choices, list) and bool(choices)):
+        await _safe_trial_lifecycle(service, "mark_pending", ledger_id)
+        raise ModelProbeError("model_not_available", 400)
+
+    usage = _extract_probe_usage(body)
+    await _settle_or_pending_trial_usage(service, ledger_id, usage)
 
 
 class ManagedTrialModelGateway(ModelGateway):
@@ -208,59 +414,10 @@ class ManagedTrialModelGateway(ModelGateway):
 
     async def _safe_lifecycle(self, operation: str, ledger_id: str, **kwargs: Any) -> None:
         assert self._trial is not None
-        try:
-            method = getattr(self._trial, operation)
-            await asyncio.to_thread(method, ledger_id, **kwargs)
-        except Exception as error:
-            logger.error(
-                "trial ledger %s failed for %s: %s", operation, ledger_id, type(error).__name__
-            )
+        await _safe_trial_lifecycle(self._trial, operation, ledger_id, **kwargs)
 
     async def _settle_or_pending(self, ledger_id: str, usage: ModelUsage | None) -> None:
-        if self._trial is None:
-            return
-        if usage is None or usage.output_tokens is None:
-            await self._safe_lifecycle("mark_pending", ledger_id)
-            return
-        try:
-            kwargs: dict[str, int | None] = {"output_tokens": int(usage.output_tokens)}
-            read = usage.cache_read_tokens
-            miss = usage.cache_miss_tokens
-            input_tokens = usage.input_tokens
-            if read is None and miss is None:
-                if input_tokens is None:
-                    await self._safe_lifecycle("mark_pending", ledger_id)
-                    return
-                kwargs["input_tokens"] = int(input_tokens)
-            else:
-                if input_tokens is not None:
-                    if miss is None:
-                        miss = max(0, int(input_tokens) - int(read or 0))
-                    if read is None:
-                        read = max(0, int(input_tokens) - int(miss))
-                if read is None or miss is None:
-                    await self._safe_lifecycle("mark_pending", ledger_id)
-                    return
-                kwargs["cache_read_tokens"] = int(read)
-                kwargs["cache_miss_tokens"] = int(miss)
-            if "input_tokens" in kwargs:
-                await asyncio.to_thread(
-                    self._trial.settle,
-                    ledger_id,
-                    output_tokens=int(kwargs["output_tokens"] or 0),
-                    input_tokens=int(kwargs["input_tokens"] or 0),
-                )
-            else:
-                await asyncio.to_thread(
-                    self._trial.settle,
-                    ledger_id,
-                    output_tokens=int(kwargs["output_tokens"] or 0),
-                    cache_read_tokens=int(kwargs["cache_read_tokens"] or 0),
-                    cache_miss_tokens=int(kwargs["cache_miss_tokens"] or 0),
-                )
-        except Exception as error:
-            logger.warning("trial settlement pending for %s: %s", ledger_id, type(error).__name__)
-            await self._safe_lifecycle("mark_pending", ledger_id)
+        await _settle_or_pending_trial_usage(self._trial, ledger_id, usage)
 
     async def infer(self, request: ModelRequest) -> ModelResponse:
         context = current_trial_context()
