@@ -23,7 +23,10 @@ import {
   isDraftDirty,
 } from "./ProviderConfigurationForm";
 import {
-  DATA_SOURCES_PATH,
+  DEFAULT_DATA_SOURCE_BACK_TARGET,
+  type DataSourceReturnTarget,
+} from "./dataSourceReturnNav";
+import {
   connectionTestText,
   formatDateTime,
   providerErrorMessage,
@@ -41,10 +44,12 @@ export function BangumiPublicSourceDetail({
   provider,
   onProviderChange,
   onReload,
+  backTarget,
 }: {
   provider: ProviderView;
   onProviderChange: (provider: ProviderView) => void;
   onReload: () => void;
+  backTarget?: DataSourceReturnTarget;
 }) {
   const { message } = App.useApp();
   const isTmdb = provider.provider_id === "tmdb";
@@ -184,11 +189,12 @@ export function BangumiPublicSourceDetail({
     </div>
   );
 
+  const resolvedBack = backTarget ?? DEFAULT_DATA_SOURCE_BACK_TARGET;
   return (
     <ConsoleScrollPage width="standard">
       <IntegrationsBackLink
-        href={DATA_SOURCES_PATH}
-        label="数据源"
+        href={resolvedBack.href}
+        label={resolvedBack.label}
         testId="data-source-back-link"
       />
       <ConsolePageHeader
