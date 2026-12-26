@@ -349,6 +349,43 @@ class BusinessRepositories:
             (self._date(last_seen_at), self._date(expires_at), self._id(session_id)),
         )
 
+    def record_legal_consent(
+        self,
+        consent_id: str,
+        user_id: str,
+        terms_version: str,
+        privacy_version: str,
+        accepted_at: str,
+        scene: str,
+    ) -> None:
+        self.execute(
+            "INSERT INTO legal_consents(consent_id,user_id,terms_version,"
+            "privacy_version,accepted_at,scene) VALUES(?,?,?,?,?,?)",
+            (
+                self._id(consent_id),
+                self._id(user_id),
+                terms_version,
+                privacy_version,
+                self._date(accepted_at),
+                scene,
+            ),
+        )
+
+    def list_legal_consents(self, user_id: str) -> list[dict[str, Any]]:
+        rows = self.execute(
+            "SELECT consent_id,user_id,terms_version,privacy_version,accepted_at,scene "
+            "FROM legal_consents WHERE user_id=? ORDER BY accepted_at DESC, consent_id DESC",
+            (self._id(user_id),),
+        ).fetchall()
+        result: list[dict[str, Any]] = []
+        for raw in rows:
+            item = _dict(raw)
+            if item is not None:
+                item["consent_id"] = str(item["consent_id"])
+                item["user_id"] = str(item["user_id"])
+                result.append(item)
+        return result
+
     def disable_user(self, tenant_id: str, user_id: str, now: str) -> int:
         cursor = self.execute(
             "UPDATE users SET status='disabled',updated_at=? WHERE tenant_id=? "

@@ -82,6 +82,7 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
   const router = useRouter();
   const status = useAuthStore((state) => state.status);
   const userInfo = useAuthStore((state) => state.user);
+  const identityMode = useAuthStore((state) => state.identityMode);
   const identityEpoch = useAuthStore((state) => state.identityEpoch);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -181,7 +182,9 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
       identityState === 'loading' ? '加载中...' : '身份状态未知'
   );
   const userSign = identityState === 'authenticated'
-    ? '本地账户'
+    ? identityMode === 'server_multi_user'
+      ? '云账户'
+      : '本地账户'
     : '暂不可确认登录状态';
 
   return (

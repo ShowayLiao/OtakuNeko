@@ -4,16 +4,26 @@ import { ActionIcon, Button, Flexbox, Input, InputPassword } from '@lobehub/ui';
 import { ConfigProvider, Modal, theme } from 'antd';
 import { ArrowLeft, X } from 'lucide-react';
 import { NekoMascot, NekoWordmark } from '@/components/brand';
+import LegalDocumentsModal, { type LegalDocumentTab } from './LegalDocumentsModal';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { authService } from '@/services/v2/auth';
 import { ApiError } from '@/services/v2/http';
-import type { AuthBootstrap, User } from '@/services/v2/types';
+import type { AuthBootstrap, LegalDocumentInfo, User } from '@/services/v2/types';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 
 const LOOPBACK_ERROR = '仅允许从运行服务的设备访问，请在本机浏览器中重试。';
 const BOOTSTRAP_ERROR = '无法确认登录方式，请确认服务已启动后重试。';
+const LEGAL_FETCH_ERROR = '暂时无法获取最新协议信息，请重试。';
+const LEGAL_REQUIRED_ERROR = '请先阅读并勾选同意《用户协议》和《隐私政策》后再继续。';
+const LEGAL_OUTDATED_ERROR = '协议版本已更新，请重新阅读并勾选最新《用户协议》和《隐私政策》。';
+const REGISTER_UNKNOWN_ERROR = '注册请求超时或网络中断，暂未确认账户是否已创建。为避免重复注册，不会自动重试，请先尝试登录或稍后检查网络。';
 const GENERIC_CLOUD_ERROR = '操作失败，请确认网络连接后重试。';
+
+function isAmbiguousTransportError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  return error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504;
+}
 
 const srOnly: CSSProperties = {
   position: 'absolute',
@@ -83,6 +93,10 @@ function cloudErrorMessage(error: unknown, bootstrap: AuthBootstrap | null): str
       return '当前未开放注册，请联系管理员。';
     case 'invalid_recovery_code':
       return '恢复码不正确或已失效，请核对后重试。';
+    case 'legal_consent_required':
+      return LEGAL_REQUIRED_ERROR;
+    case 'legal_version_outdated':
+      return LEGAL_OUTDATED_ERROR;
     default:
       return GENERIC_CLOUD_ERROR;
   }
@@ -136,9 +150,20 @@ export default function LoginModal({
   // One-time recovery code lives only in component memory; never persisted or logged.
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [recoveryOrigin, setRecoveryOrigin] = useState<RecoveryOrigin>('register');
+  const [registerSessionRecovered, setRegisterSessionRecovered] = useState(false);
+  // Cloud legal consent lives strictly in component memory and resets on close/mode switch.
+  const [legalInfo, setLegalInfo] = useState<LegalDocumentInfo | null>(null);
+  const [legalLoading, setLegalLoading] = useState(false);
+  const [legalError, setLegalError] = useState<string | null>(null);
+  const [legalAttempt, setLegalAttempt] = useState(0);
+  const [legalAccepted, setLegalAccepted] = useState(false);
+  const [legalModalOpen, setLegalModalOpen] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocumentTab>('terms');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const legalCheckboxRef = useRef<HTMLInputElement | null>(null);
+  const pendingRegisteredUserRef = useRef<User | null>(null);
   const localLoginKey = useRef<string | null>(null);
   const localSetupKey = useRef<string | null>(null);
   const providedBootstrap = useRef(bootstrapProp);
@@ -173,6 +198,14 @@ export default function LoginModal({
     setRecoveryCode(null);
     setCopiedRecovery(false);
     setRecoveryOrigin('register');
+    setRegisterSessionRecovered(false);
+    pendingRegisteredUserRef.current = null;
+    setLegalInfo(null);
+    setLegalLoading(false);
+    setLegalError(null);
+    setLegalAccepted(false);
+    setLegalModalOpen(false);
+    setLegalModalTab('terms');
     setError(null);
     setNotice(null);
     setLoading(false);
@@ -221,7 +254,43 @@ export default function LoginModal({
     };
   }, [isOpen, bootstrapAttempt]);
 
+  // Fetch public legal policy info only in Cloud mode; local mode never requests or renders it.
+  useEffect(() => {
+    if (!isOpen || !isCloud) return;
+    let cancelled = false;
+    setLegalLoading(true);
+    setLegalError(null);
+    authService
+      .legal()
+      .then((result) => {
+        if (cancelled) return;
+        setLegalInfo(result);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLegalError(LEGAL_FETCH_ERROR);
+      })
+      .finally(() => {
+        if (!cancelled) setLegalLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isCloud, legalAttempt]);
+
+  const finishPendingRegistration = () => {
+    const pendingUser = pendingRegisteredUserRef.current;
+    pendingRegisteredUserRef.current = null;
+    setRegisterSessionRecovered(false);
+    setRecoveryCode(null);
+    if (pendingUser) onLoginSuccess(pendingUser);
+  };
+
   const handleClose = () => {
+    const shouldFinalizeRegistration =
+      mode === 'recovery_code' &&
+      recoveryOrigin === 'register' &&
+      pendingRegisteredUserRef.current !== null;
     requestGeneration.current += 1;
     localLoginKey.current = null;
     localSetupKey.current = null;
@@ -235,9 +304,17 @@ export default function LoginModal({
     setRecoveryCode(null);
     setCopiedRecovery(false);
     setRecoveryOrigin('register');
+    setLegalAccepted(false);
+    setLegalModalOpen(false);
     setError(null);
     setNotice(null);
     setLoading(false);
+    if (shouldFinalizeRegistration) {
+      finishPendingRegistration();
+    } else {
+      pendingRegisteredUserRef.current = null;
+      setRegisterSessionRecovered(false);
+    }
     onClose();
   };
 
@@ -261,6 +338,8 @@ export default function LoginModal({
     setRecoveryInput('');
     setNewPassword('');
     setRecoveryCode(null);
+    setRegisterSessionRecovered(false);
+    setLegalAccepted(false);
     setError(null);
     setNotice(null);
   };
@@ -269,6 +348,7 @@ export default function LoginModal({
     if (!isCloud || !registrationOpen) return;
     setMode('register');
     setPassword('');
+    setLegalAccepted(false);
     setError(null);
     setNotice(null);
   };
@@ -283,34 +363,68 @@ export default function LoginModal({
     setNotice(null);
   };
 
+  const openLegalModal = (tab: LegalDocumentTab) => {
+    setLegalModalTab(tab);
+    setLegalModalOpen(true);
+  };
+
   const handleRecoveryAcknowledged = () => {
     const origin = recoveryOrigin;
-    setRecoveryCode(null);
     if (origin === 'register') {
       handleClose();
       return;
     }
+    setRecoveryCode(null);
     showCloudLogin();
     setNotice('密码已重置，请使用新密码登录。');
   };
 
-  const submitCloud = async (generation: number): Promise<void> => {
+  const resolveLegalVersions = (): { terms_version: string; privacy_version: string } | null => {
+    if (legalError) return null;
+    const termsVersion =
+      legalInfo?.terms_version ??
+      (bootstrap?.mode === 'server_multi_user' ? bootstrap.legal?.terms_version ?? null : null);
+    const privacyVersion =
+      legalInfo?.privacy_version ??
+      (bootstrap?.mode === 'server_multi_user' ? bootstrap.legal?.privacy_version ?? null : null);
+    if (!termsVersion || !privacyVersion) return null;
+    return { terms_version: termsVersion, privacy_version: privacyVersion };
+  };
+
+  const submitCloud = async (
+    generation: number,
+    legalConsent?: { legal_accepted: true; terms_version: string; privacy_version: string },
+  ): Promise<void> => {
+    const hadUserBeforeRegister = useAuthStore.getState().user !== null;
     try {
       if (mode === 'login') {
-        const result = await authService.login({ username: username.trim(), password });
+        const result = await authService.login({
+          username: username.trim(),
+          password,
+          ...legalConsent,
+        });
         setPassword('');
         // The Cloud login response already carries the authoritative user.
         onLoginSuccess(result.user);
         if (generation === requestGeneration.current) handleClose();
       } else if (mode === 'register') {
-        const result = await authService.register({ username: username.trim(), password });
+        const result = await authService.register({
+          username: username.trim(),
+          password,
+          ...legalConsent,
+        });
         if (generation === requestGeneration.current) {
+          // Defer onLoginSuccess until the user acknowledges the one-time
+          // recovery code so GuestChat does not unmount this modal early.
+          pendingRegisteredUserRef.current = result.user;
           setPassword('');
+          setRegisterSessionRecovered(false);
           setRecoveryCode(result.recovery_code);
           setRecoveryOrigin('register');
           setMode('recovery_code');
+        } else {
+          onLoginSuccess(result.user);
         }
-        onLoginSuccess(result.user);
       } else if (mode === 'recover') {
         const result = await authService.recover({
           username: username.trim(),
@@ -328,6 +442,31 @@ export default function LoginModal({
       }
     } catch (rawError) {
       if (generation !== requestGeneration.current) return;
+      if (mode === 'register' && !hadUserBeforeRegister && isAmbiguousTransportError(rawError)) {
+        try {
+          const confirmedUser = await authService.me();
+          if (generation !== requestGeneration.current) return;
+          pendingRegisteredUserRef.current = confirmedUser;
+          setPassword('');
+          setRecoveryCode(null);
+          setRegisterSessionRecovered(true);
+          setRecoveryOrigin('register');
+          setMode('recovery_code');
+          return;
+        } catch {
+          if (generation !== requestGeneration.current) return;
+          setError(REGISTER_UNKNOWN_ERROR);
+          return;
+        }
+      }
+      const code = rawError instanceof ApiError ? rawError.code : 'request_failed';
+      if (code === 'legal_version_outdated') {
+        setLegalAccepted(false);
+        setLegalAttempt((value) => value + 1);
+      } else if (code === 'legal_consent_required') {
+        setLegalAccepted(false);
+        legalCheckboxRef.current?.focus();
+      }
       setError(cloudErrorMessage(rawError, bootstrap));
     } finally {
       if (generation === requestGeneration.current) setLoading(false);
@@ -343,12 +482,29 @@ export default function LoginModal({
       if (mode === 'recover' && (!username.trim() || !recoveryInput.trim() || !newPassword)) return;
       if (mode !== 'login' && mode !== 'register' && mode !== 'recover') return;
 
+      let legalConsent:
+        | { legal_accepted: true; terms_version: string; privacy_version: string }
+        | undefined;
+      if (mode === 'login' || mode === 'register') {
+        if (!legalAccepted) {
+          setError(LEGAL_REQUIRED_ERROR);
+          legalCheckboxRef.current?.focus();
+          return;
+        }
+        const versions = resolveLegalVersions();
+        if (!versions) {
+          setError(legalError ?? '正在获取最新协议版本，请稍后再试。');
+          return;
+        }
+        legalConsent = { legal_accepted: true, ...versions };
+      }
+
       const generation = requestGeneration.current + 1;
       requestGeneration.current = generation;
       setLoading(true);
       setError(null);
       setNotice(null);
-      await submitCloud(generation);
+      await submitCloud(generation, legalConsent);
       return;
     }
 
@@ -583,6 +739,93 @@ export default function LoginModal({
     </Flexbox>
   );
 
+  const legalConsentControl = (
+    <div style={{ marginTop: 14, width: '100%' }}>
+      <label
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 8,
+          fontSize: 12.5,
+          lineHeight: 1.5,
+          color: token.colorTextSecondary,
+          cursor: loading ? 'not-allowed' : 'pointer',
+        }}
+      >
+        <input
+          ref={legalCheckboxRef}
+          type="checkbox"
+          checked={legalAccepted}
+          disabled={loading}
+          aria-label="我已阅读并同意《用户协议》和《隐私政策》"
+          style={{ marginTop: 3, flexShrink: 0 }}
+          onChange={(event) => {
+            setLegalAccepted(event.target.checked);
+            if (event.target.checked && error === LEGAL_REQUIRED_ERROR) setError(null);
+          }}
+        />
+        <span>
+          我已阅读并同意
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              openLegalModal('terms');
+            }}
+            style={{
+              background: 'none',
+              border: 0,
+              padding: '0 2px',
+              color: token.colorPrimary,
+              cursor: 'pointer',
+              fontSize: 'inherit',
+              textDecoration: 'underline',
+            }}
+          >
+            《用户协议》
+          </button>
+          和
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              openLegalModal('privacy');
+            }}
+            style={{
+              background: 'none',
+              border: 0,
+              padding: '0 2px',
+              color: token.colorPrimary,
+              cursor: 'pointer',
+              fontSize: 'inherit',
+              textDecoration: 'underline',
+            }}
+          >
+            《隐私政策》
+          </button>
+        </span>
+      </label>
+      {legalError ? (
+        <div
+          style={{
+            marginTop: 6,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            fontSize: 12,
+            color: token.colorErrorText,
+          }}
+        >
+          <span>{legalError}</span>
+          <Button size="small" type="text" onClick={() => setLegalAttempt((value) => value + 1)}>
+            重试
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+
   const cloudLoginBody = (
     <Flexbox style={{ width: '100%' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginTop: 8 }}>
@@ -625,6 +868,7 @@ export default function LoginModal({
           }}
         />
       </label>
+      {legalConsentControl}
       <Button
         block
         disabled={!username.trim() || !password}
@@ -697,6 +941,7 @@ export default function LoginModal({
       <p style={{ margin: '6px 0 0', fontSize: 12, lineHeight: 1.5, color: token.colorTextSecondary }}>
         密码至少 {passwordMinLength} 个字符，且 UTF-8 编码不超过 {passwordMaxBytes} 字节。
       </p>
+      {legalConsentControl}
       <Button
         block
         disabled={!registrationOpen || !username.trim() || !password}
@@ -843,6 +1088,16 @@ export default function LoginModal({
         {recoveryOrigin === 'register' ? '我已保存，进入 NekoMeow' : '我已保存，返回登录'}
       </Button>
     </Flexbox>
+  ) : registerSessionRecovered ? (
+    <Flexbox style={{ width: '100%' }}>
+      <h2 style={{ ...headingStyle, color: token.colorText }}>注册会话已建立</h2>
+      <StatusNote tone="info">
+        已检测到当前登录会话生效，无需重复注册或重新登录。由于网络中断，未能显示本次一次性恢复码，建议进入应用后在账号设置中处理。
+      </StatusNote>
+      <Button block loading={loading} style={primaryButtonStyle} type="primary" onClick={handleRecoveryAcknowledged}>
+        进入 NekoMeow
+      </Button>
+    </Flexbox>
   ) : null;
 
   const modalBody = bootstrapLoading
@@ -895,6 +1150,18 @@ export default function LoginModal({
           {modalBody}
         </Flexbox>
       </Modal>
+      {isCloud ? (
+        <LegalDocumentsModal
+          open={legalModalOpen}
+          activeTab={legalModalTab}
+          onTabChange={setLegalModalTab}
+          onClose={() => setLegalModalOpen(false)}
+          legalInfo={legalInfo}
+          loading={legalLoading}
+          error={legalError}
+          onRetry={() => setLegalAttempt((value) => value + 1)}
+        />
+      ) : null}
     </ConfigProvider>
   );
 }

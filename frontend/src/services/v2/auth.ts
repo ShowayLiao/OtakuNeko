@@ -2,6 +2,7 @@ import { request } from './http';
 import type { IdempotencyOptions } from './http';
 import type {
   AuthBootstrap,
+  LegalDocumentInfo,
   LocalSession,
   LocalSetupResult,
   PasswordChangeInput,
@@ -32,6 +33,11 @@ export const authService = {
   /** Anonymous, no-store deployment mode and supported sign-in methods. */
   bootstrap(): Promise<AuthBootstrap> {
     return request<AuthBootstrap>('/auth/bootstrap');
+  },
+
+  /** Anonymous, no-store public legal versions, operator metadata, and retention status. */
+  legal(): Promise<LegalDocumentInfo> {
+    return request<LegalDocumentInfo>('/auth/legal');
   },
 
   /** Cloud only: create a password account and receive a one-time recovery code. */

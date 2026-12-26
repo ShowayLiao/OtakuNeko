@@ -584,3 +584,51 @@ def test_local_single_user_mode_keeps_existing_behavior(sqlite_repositories):
     assert expires_at - issued_at == timedelta(hours=12)
     identity.revoke_session(context)
     _error("authentication_required", identity.principal_from_session, token)
+
+
+def test_legal_consent_validation_and_atomic_persistence(sqlite_repositories):
+    identity = _service(
+        sqlite_repositories,
+        legal_terms_version="terms-v1",
+        legal_privacy_version="privacy-v1",
+    )
+    _error(
+        "legal_consent_required",
+        identity.validate_legal_consent,
+        accepted=False,
+        terms_version="terms-v1",
+        privacy_version="privacy-v1",
+    )
+    _error(
+        "legal_consent_required",
+        identity.validate_legal_consent,
+        accepted=True,
+        terms_version="",
+        privacy_version="privacy-v1",
+    )
+    _error(
+        "legal_version_outdated",
+        identity.validate_legal_consent,
+        accepted=True,
+        terms_version="terms-old",
+        privacy_version="privacy-v1",
+    )
+    consent = identity.validate_legal_consent(
+        accepted=True,
+        terms_version="terms-v1",
+        privacy_version="privacy-v1",
+    )
+    assert consent == ("terms-v1", "privacy-v1")
+
+    user, _, _ = identity.register_with_password(
+        "consent_user", "CorrectHorse1", legal_consent=consent
+    )
+    identity.login_with_password("consent_user", "CorrectHorse1", legal_consent=consent)
+    with sqlite_repositories.transaction() as tx:
+        rows = tx.list_legal_consents(user.user_id)
+    assert len(rows) == 2
+    assert {row["scene"] for row in rows} == {"register", "login"}
+    assert all(
+        row["terms_version"] == "terms-v1" and row["privacy_version"] == "privacy-v1"
+        for row in rows
+    )

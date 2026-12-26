@@ -1429,6 +1429,26 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
         auth_methods: ["password"],
         password_policy: { min_length: 8, max_bytes: 128 },
         recovery_code_supported: true,
+        legal: {
+          required: true,
+          terms_version: "2026-12-25.v1",
+          privacy_version: "2026-12-25.v1",
+        },
+      }),
+    });
+  });
+  await page.route("**/api/v2/auth/legal", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        mode: "server_multi_user",
+        required: true,
+        terms_version: "2026-12-25.v1",
+        privacy_version: "2026-12-25.v1",
+        operator_name: "NekoMeow Test",
+        contact_email: null,
+        conversation_retention: { status: "disabled", days: 0 },
       }),
     });
   });
@@ -1448,7 +1468,21 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
     await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "not_found" } }) });
   });
   await page.route("**/api/v2/auth/login", async (route) => {
-    const data = JSON.parse(route.request().postData() ?? "{}") as { username?: string; password?: string };
+    const data = JSON.parse(route.request().postData() ?? "{}") as {
+      username?: string;
+      password?: string;
+      legal_accepted?: boolean;
+      terms_version?: string;
+      privacy_version?: string;
+    };
+    if (
+      data.legal_accepted !== true ||
+      data.terms_version !== "2026-12-25.v1" ||
+      data.privacy_version !== "2026-12-25.v1"
+    ) {
+      await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "legal_consent_required" } }) });
+      return;
+    }
     if (data.password !== syntheticPassword || (data.username !== "alice" && data.username !== "bob")) {
       await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid_credentials" } }) });
       return;
@@ -1772,6 +1806,7 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
     const dialog = await expectDialog(page);
     await dialog.getByPlaceholder("输入用户名").fill(username);
     await dialog.getByLabel("密码").fill(syntheticPassword);
+    await dialog.getByRole("checkbox", { name: /我已阅读并同意/ }).check();
     await dialog.getByRole("button", { name: /登.录/ }).click();
     await expect(page.getByRole("button", { name: new RegExp(displayName + ".*账户与设置") })).toBeVisible();
   };

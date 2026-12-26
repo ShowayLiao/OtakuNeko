@@ -904,7 +904,12 @@ def _error_status(code: str) -> int:
         "invite_code_limit_reached",
     }:
         return 409
-    if code in {"invalid_invite_code", "invite_code_expired", "trial_reasoning_not_allowed"}:
+    if code in {
+        "invalid_invite_code",
+        "invite_code_expired",
+        "trial_reasoning_not_allowed",
+        "legal_consent_required",
+    }:
         return 400
     if code in {"not_found", "local_owner_not_initialized"}:
         return 404
@@ -922,6 +927,7 @@ def _error_status(code: str) -> int:
         "oauth_code_reused",
         "web_retrieval_unconfigured",
         "web_retrieval_paused",
+        "legal_version_outdated",
     }:
         return 409
     if code in {"provider_disabled", "provider_capability_unavailable"}:
@@ -2467,6 +2473,37 @@ def create_app(
         if isinstance(username, str) and username.strip():
             _enforce_rate_limit(request, "auth_account", username.strip().casefold())
 
+    async def auth_legal(request: Request) -> Response:
+        del request
+        retention_days = int(runtime_config.conversation_retention_days)
+        if runtime_config.deployment_mode == "server_multi_user":
+            body: dict[str, Any] = {
+                "mode": "server_multi_user",
+                "required": True,
+                "terms_version": runtime_config.legal_terms_version,
+                "privacy_version": runtime_config.legal_privacy_version,
+                "operator_name": runtime_config.legal_operator_name,
+                "contact_email": runtime_config.legal_contact_email or None,
+                "conversation_retention": {
+                    "status": "enabled" if retention_days > 0 else "disabled",
+                    "days": retention_days,
+                },
+            }
+        else:
+            body = {
+                "mode": "local_single_user",
+                "required": False,
+                "terms_version": None,
+                "privacy_version": None,
+                "operator_name": None,
+                "contact_email": None,
+                "conversation_retention": {
+                    "status": "enabled" if retention_days > 0 else "disabled",
+                    "days": retention_days,
+                },
+            }
+        return _json_response(body, headers={"Cache-Control": "no-store"})
+
     async def auth_bootstrap(request: Request) -> Response:
         del request
         if runtime_config.deployment_mode == "server_multi_user":
@@ -2476,6 +2513,11 @@ def create_app(
                 "auth_methods": ["password"],
                 "password_policy": {"min_length": 8, "max_bytes": 128},
                 "recovery_code_supported": True,
+                "legal": {
+                    "required": True,
+                    "terms_version": runtime_config.legal_terms_version,
+                    "privacy_version": runtime_config.legal_privacy_version,
+                },
             }
         else:
             owner_initialized = True
@@ -2488,20 +2530,38 @@ def create_app(
             body = {"mode": "local_single_user", "owner_initialized": owner_initialized}
         return _json_response(body, headers={"Cache-Control": "no-store"})
 
+    def _validate_cloud_legal(data: Mapping[str, Any]) -> tuple[str, str]:
+        return runtime_services.identity.validate_legal_consent(
+            accepted=data.get("legal_accepted"),
+            terms_version=data.get("terms_version"),
+            privacy_version=data.get("privacy_version"),
+        )
+
     async def password_register(request: Request) -> Response:
         _require_cloud_auth_mode()
         _require_secure_credential_channel(request, runtime_config)
         _require_same_origin(request, runtime_config)
         data = await _payload(request)
-        _only_keys(data, {"username", "password", "display_name"})
+        _only_keys(
+            data,
+            {
+                "username",
+                "password",
+                "display_name",
+                "legal_accepted",
+                "terms_version",
+                "privacy_version",
+            },
+        )
         username = _required_string(data, "username")
         password = _required_string(data, "password")
         _auth_rate_limit(request, username)
+        legal_consent = _validate_cloud_legal(data)
         display_name = data.get("display_name")
         if display_name is not None and not isinstance(display_name, str):
             raise ServiceError("invalid_arguments")
         user, token, recovery_code = runtime_services.identity.register_with_password(
-            username, password, display_name
+            username, password, display_name, legal_consent=legal_consent
         )
         return _session_response(
             request,
@@ -2517,14 +2577,21 @@ def create_app(
         _require_secure_credential_channel(request, runtime_config)
         _require_same_origin(request, runtime_config)
         data = await _payload(request)
-        _only_keys(data, {"username", "password"})
+        _only_keys(
+            data,
+            {"username", "password", "legal_accepted", "terms_version", "privacy_version"},
+        )
         username = _required_string(data, "username")
         password = _required_string(data, "password")
         _auth_rate_limit(request, username)
+        legal_consent = _validate_cloud_legal(data)
         # Argon2id verification and the surrounding password/session transactions
         # are blocking; keep them off the single asyncio event loop.
         token = await asyncio.to_thread(
-            runtime_services.identity.login_with_password, username, password
+            runtime_services.identity.login_with_password,
+            username,
+            password,
+            legal_consent=legal_consent,
         )
         context = await asyncio.to_thread(runtime_services.identity.context_from_session, token)
         user = await runtime_services.users.get_me(context)
@@ -4604,6 +4671,7 @@ def create_app(
         ),
         Route("/readyz", ready, methods=["GET"]),
         Route("/api/v2/auth/bootstrap", auth_bootstrap, methods=["GET"]),
+        Route("/api/v2/auth/legal", auth_legal, methods=["GET"]),
         Route("/api/v2/auth/setup", local_setup, methods=["POST"]),
         Route("/api/v2/auth/sessions/local", local_session, methods=["POST"]),
         Route("/api/v2/auth/register", password_register, methods=["POST"]),

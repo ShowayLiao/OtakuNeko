@@ -94,6 +94,27 @@ describe('cloud browser authentication', () => {
     expect(init.headers).not.toHaveProperty('Authorization');
   });
 
+  it('reads public legal metadata without credentials or cache', async () => {
+    const legal = {
+      mode: 'server_multi_user',
+      required: true,
+      terms_version: '2026-12-25.v1',
+      privacy_version: '2026-12-25.v1',
+      operator_name: 'NekoMeow Maintainer',
+      contact_email: null,
+      conversation_retention: { status: 'disabled', days: 0 },
+    };
+    const fetchMock = vi.fn().mockResolvedValue(mockResponse(legal));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(authService.legal()).resolves.toEqual(legal);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v2/auth/legal');
+    expect(init.method).toBe('GET');
+    expect(init.credentials).toBe('same-origin');
+    expect(init.cache).toBe('no-store');
+  });
+
   it('registers a password account and returns the one-time recovery code', async () => {
     const result = { user, recovery_code: 'recovery-once-1' };
     const fetchMock = vi.fn().mockResolvedValue(mockResponse(result, 201));

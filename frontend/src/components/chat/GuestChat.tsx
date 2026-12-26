@@ -16,6 +16,8 @@ export default function GuestChat({ expired, text, onChange }: {
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const identityMode = useAuthStore((state) => state.identityMode);
+  const isCloud = identityMode === "server_multi_user";
   const { isHistoryOpen, closeHistory } = useChatNavigation();
   const login = () => {
     if (isHistoryOpen) closeHistory();
@@ -36,13 +38,17 @@ export default function GuestChat({ expired, text, onChange }: {
 
   return (
     <div className="chat-page relative flex min-h-0 w-full flex-1 overflow-hidden">
-      <aside className="chat-sidebar-surface hidden w-60 shrink-0 md:block">{history}</aside>
-      <Drawer aria-label="会话历史" placement="left" open={isHistoryOpen} onClose={closeHistory}
-        size={320} styles={{ body: { padding: 0 } }}>{history}</Drawer>
+      {!isCloud && (
+        <>
+          <aside className="chat-sidebar-surface hidden w-60 shrink-0 md:block">{history}</aside>
+          <Drawer aria-label="会话历史" placement="left" open={isHistoryOpen} onClose={closeHistory}
+            size={320} styles={{ body: { padding: 0 } }}>{history}</Drawer>
+        </>
+      )}
       <div className="chat-canvas flex min-w-0 flex-1 flex-col">
         <div className="flex-1 overflow-x-hidden overflow-y-auto px-3 pt-4 pb-8 sm:px-4">
           <div className="chat-reading-column flex min-h-full flex-col justify-center">
-            <ChatWelcomeStage onLogin={login} expired={expired} />
+            <ChatWelcomeStage onLogin={login} expired={expired} isCloud={isCloud} />
           </div>
         </div>
         <div className={styles.composer} data-testid="chat-composer">

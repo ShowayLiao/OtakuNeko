@@ -415,6 +415,8 @@ def build_services(
         local_setup_secret=config.local_setup_secret,
         allow_remote_registration=config.allow_remote_registration,
         deployment_mode=config.deployment_mode,
+        legal_terms_version=config.legal_terms_version,
+        legal_privacy_version=config.legal_privacy_version,
     )
     if provider_configs is None:
         # Registration is always available so the account connector keeps working

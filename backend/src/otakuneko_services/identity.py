@@ -138,6 +138,8 @@ class IdentityService:
         absolute_ttl: timedelta = timedelta(days=30),
         failed_login_limit: int = 5,
         login_lock_seconds: int = 300,
+        legal_terms_version: str | None = None,
+        legal_privacy_version: str | None = None,
         now: Callable[[], datetime] | None = None,
     ) -> None:
         if deployment_mode not in _DEPLOYMENT_MODES:
@@ -156,7 +158,35 @@ class IdentityService:
         self.absolute_ttl = absolute_ttl
         self.failed_login_limit = failed_login_limit
         self.login_lock_seconds = login_lock_seconds
+        self.legal_terms_version = legal_terms_version
+        self.legal_privacy_version = legal_privacy_version
         self._clock = now or utc_now
+
+    def validate_legal_consent(
+        self,
+        *,
+        accepted: object,
+        terms_version: object,
+        privacy_version: object,
+    ) -> tuple[str, str]:
+        """Validate explicit Cloud legal agreement consent and current versions."""
+        if accepted is not True:
+            raise ServiceError("legal_consent_required")
+        if (
+            not isinstance(terms_version, str)
+            or not terms_version.strip()
+            or not isinstance(privacy_version, str)
+            or not privacy_version.strip()
+        ):
+            raise ServiceError("legal_consent_required")
+        if (
+            self.legal_terms_version is None
+            or self.legal_privacy_version is None
+            or terms_version != self.legal_terms_version
+            or privacy_version != self.legal_privacy_version
+        ):
+            raise ServiceError("legal_version_outdated")
+        return terms_version, privacy_version
 
     def _now(self) -> datetime:
         value = self._clock()
@@ -232,6 +262,8 @@ class IdentityService:
         username: str,
         password: str,
         display_name: str | None = None,
+        *,
+        legal_consent: tuple[str, str] | None = None,
     ) -> tuple[User, str, str]:
         if not self.allow_remote_registration:
             raise ServiceError("registration_disabled")
@@ -247,6 +279,7 @@ class IdentityService:
         tenant_id = str(uuid4())
         credential_id = str(uuid4())
         session_id = str(uuid4())
+        consent_id = str(uuid4())
         now = self._now()
         now_iso = now.isoformat()
         try:
@@ -271,6 +304,16 @@ class IdentityService:
                     absolute_expires_at=(now + self.absolute_ttl).isoformat(),
                     last_seen_at=now_iso,
                 )
+                if legal_consent is not None:
+                    terms_version, privacy_version = legal_consent
+                    tx.record_legal_consent(
+                        consent_id,
+                        user_id,
+                        terms_version,
+                        privacy_version,
+                        now_iso,
+                        "register",
+                    )
         except Exception as exc:
             if _is_unique_violation(exc):
                 raise ServiceError("username_already_taken") from None
@@ -281,7 +324,13 @@ class IdentityService:
             recovery_code,
         )
 
-    def login_with_password(self, username: str, password: str) -> str:
+    def login_with_password(
+        self,
+        username: str,
+        password: str,
+        *,
+        legal_consent: tuple[str, str] | None = None,
+    ) -> str:
         _, normalized_username = _validate_username(username)
         with self.repositories.transaction() as tx:
             initial = tx.get_password_credential_by_username(normalized_username)
@@ -330,6 +379,16 @@ class IdentityService:
                             absolute_expires_at=(now + self.absolute_ttl).isoformat(),
                             last_seen_at=now_iso,
                         )
+                        if legal_consent is not None:
+                            terms_version, privacy_version = legal_consent
+                            tx.record_legal_consent(
+                                str(uuid4()),
+                                user_id,
+                                terms_version,
+                                privacy_version,
+                                now_iso,
+                                "login",
+                            )
                         raw_session_token = token
                     else:
                         attempts = int(credential.get("failed_attempts") or 0) + 1
