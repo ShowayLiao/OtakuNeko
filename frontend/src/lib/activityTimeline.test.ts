@@ -12,6 +12,9 @@ import {
   isSettledActivityStatus,
   processStateLabel,
   settleActivities,
+  toolFamily,
+  toolProgressLabel,
+  toolSummary,
   type ChatActivity,
 } from "./activityTimeline";
 
@@ -261,6 +264,50 @@ describe("context compaction activities", () => {
       family: "search",
       status: "success",
       summary: "搜索会话历史",
+    });
+  });
+
+  it("maps settings.open and settings.edit to friendly Chinese summaries instead of raw capability IDs", () => {
+    expect(toolSummary("settings.open")).toBe("打开设置");
+    expect(toolSummary("settings.edit")).toBe("调整设置草稿");
+    expect(toolProgressLabel("settings.open")).toBe("正在打开设置");
+    expect(toolProgressLabel("settings.edit")).toBe("正在调整设置草稿");
+    expect(toolFamily("settings.open")).toBe("system");
+    expect(toolFamily("settings.edit")).toBe("system");
+
+    const activities = activitiesFromEvents([
+      agentEvent("tool.intent", {
+        invocation_id: "inv-settings-open",
+        capability_id: "settings.open",
+      }),
+      agentEvent("tool.completed", {
+        invocation_id: "inv-settings-open",
+        capability_id: "settings.open",
+        latency_ms: 12,
+      }),
+      agentEvent("tool.intent", {
+        invocation_id: "inv-settings-edit",
+        capability_id: "settings.edit",
+      }),
+      agentEvent("tool.completed", {
+        invocation_id: "inv-settings-edit",
+        capability_id: "settings.edit",
+        latency_ms: 18,
+      }),
+    ]);
+
+    expect(activities).toHaveLength(2);
+    expect(activities[0]).toMatchObject({
+      kind: "tool",
+      family: "system",
+      status: "success",
+      summary: "打开设置",
+    });
+    expect(activities[1]).toMatchObject({
+      kind: "tool",
+      family: "system",
+      status: "success",
+      summary: "调整设置草稿",
     });
   });
 });

@@ -28,6 +28,11 @@ import { useFeatureStore } from "@/stores/useFeatureStore";
 import { GuestWelcomeScreen } from "@/features/Onboarding/GuestWelcomeScreen";
 import { GUIDE_EVENTS } from "@/features/Onboarding/useOnboardingStore";
 import {
+  AppearanceSettingsCard,
+  type AppearanceSettingsCardHandle,
+} from "@/features/Settings/AppearanceSettingsCard";
+import { SETTINGS_TARGET_IDS } from "@/features/Settings/registry";
+import {
   ChatDisclosureBanner,
   ChatDisclosureInlineCard,
   useChatDisclosure,
@@ -164,6 +169,27 @@ type SessionOperation = {
   sessionId: string;
   runId?: string;
 };
+
+interface ActiveAppearanceCardState {
+  cardId: string;
+  sessionId: string;
+  focusSection?: string | null;
+  openedByRunId: string;
+}
+
+interface PendingAppearanceAiPatch {
+  sessionId: string;
+  cardId: string;
+  grantId: string;
+  draftId: string;
+  draftVersion: number;
+  patch: Record<string, unknown>;
+}
+
+const SETTINGS_ACTION_CAPABILITIES = new Set([
+  "settings.open",
+  "settings.edit",
+]);
 
 function newId(): string {
   return globalThis.crypto.randomUUID();
@@ -844,6 +870,14 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const [answeredQuestionKey, setAnsweredQuestionKey] = useState<string | null>(
     null,
   );
+  const [activeAppearanceCard, setActiveAppearanceCard] =
+    useState<ActiveAppearanceCardState | null>(null);
+  const appearanceCardRef = useRef<AppearanceSettingsCardHandle | null>(null);
+  const mountedAppearanceCardRef = useRef<ActiveAppearanceCardState | null>(
+    null,
+  );
+  const processedSettingsInvocationsRef = useRef<Set<string>>(new Set());
+  const pendingAiPatchesRef = useRef<PendingAppearanceAiPatch[]>([]);
   const [sessionSearch, setSessionSearch] = useState("");
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
@@ -921,6 +955,8 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const { isDarkMode } = useAppTheme();
   const router = useRouter();
   const authStatus = useAuthStore((s) => s.status);
+  const authIdentityEpoch = useAuthStore((s) => s.identityEpoch);
+  const lastAuthIdentityEpochRef = useRef(authIdentityEpoch);
   const chatDisclosure = useChatDisclosure();
   const pendingDisclosureSendRef = useRef<{
     text: string;
@@ -1233,6 +1269,136 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     [acknowledgeRead, isCurrentIdentity],
   );
 
+  const clearAppearanceCardState = useCallback(
+    (options?: { resetProcessed?: boolean }) => {
+      setActiveAppearanceCard(null);
+      mountedAppearanceCardRef.current = null;
+      pendingAiPatchesRef.current = [];
+      if (options?.resetProcessed) {
+        processedSettingsInvocationsRef.current.clear();
+      }
+    },
+    [],
+  );
+
+  const flushPendingAiPatches = useCallback(
+    (card: ActiveAppearanceCardState | null) => {
+      if (!card) return;
+      if (activeSessionRef.current !== card.sessionId) return;
+      const handle = appearanceCardRef.current;
+      if (!handle) return;
+      const remaining: PendingAppearanceAiPatch[] = [];
+      for (const item of pendingAiPatchesRef.current) {
+        if (item.sessionId === card.sessionId && item.cardId === card.cardId) {
+          handle.applyAiPatch({
+            grantId: item.grantId,
+            draftId: item.draftId,
+            draftVersion: item.draftVersion,
+            patch: item.patch,
+          });
+        } else if (item.sessionId === card.sessionId) {
+          remaining.push(item);
+        }
+      }
+      pendingAiPatchesRef.current = remaining;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    mountedAppearanceCardRef.current = activeAppearanceCard;
+    if (activeAppearanceCard) {
+      flushPendingAiPatches(activeAppearanceCard);
+    }
+  }, [activeAppearanceCard, flushPendingAiPatches]);
+
+  useEffect(() => {
+    if (lastAuthIdentityEpochRef.current === authIdentityEpoch) return;
+    lastAuthIdentityEpochRef.current = authIdentityEpoch;
+    clearAppearanceCardState({ resetProcessed: true });
+  }, [authIdentityEpoch, clearAppearanceCardState]);
+
+  const handleCloseAppearanceCard = useCallback(() => {
+    clearAppearanceCardState();
+  }, [clearAppearanceCardState]);
+
+  const syncRunSettingsActions = useCallback(
+    async (
+      runId: string,
+      sessionId: string,
+      identity: IdentityRequest,
+    ): Promise<void> => {
+      const capturedAuthEpoch = useAuthStore.getState().identityEpoch;
+      try {
+        const response = await agentClient.getRunSettingsActions(
+          runId,
+          identity.controller.signal,
+        );
+        if (!isCurrentIdentity(identity)) return;
+        if (useAuthStore.getState().identityEpoch !== capturedAuthEpoch) return;
+        if (
+          response.session_id !== sessionId ||
+          activeSessionRef.current !== sessionId
+        ) {
+          return;
+        }
+        const orderedActions = [...response.actions].sort(
+          (a, b) => a.sequence - b.sequence,
+        );
+        for (const action of orderedActions) {
+          if (processedSettingsInvocationsRef.current.has(action.invocation_id)) {
+            continue;
+          }
+          processedSettingsInvocationsRef.current.add(action.invocation_id);
+          if (
+            action.kind === "open" &&
+            action.target_id === SETTINGS_TARGET_IDS.GENERAL_APPEARANCE
+          ) {
+            setActiveAppearanceCard((current) => {
+              if (
+                current &&
+                current.sessionId === sessionId &&
+                current.cardId === action.card_id
+              ) {
+                return current;
+              }
+              return {
+                cardId: action.card_id,
+                sessionId,
+                focusSection: action.focus_section ?? null,
+                openedByRunId: runId,
+              };
+            });
+          } else if (
+            action.kind === "edit" &&
+            action.target_id === SETTINGS_TARGET_IDS.GENERAL_APPEARANCE
+          ) {
+            pendingAiPatchesRef.current.push({
+              sessionId,
+              cardId: action.card_id,
+              grantId: action.grant_id,
+              draftId: action.draft_id,
+              draftVersion: action.draft_version,
+              patch: action.patch,
+            });
+            const mounted = mountedAppearanceCardRef.current;
+            if (
+              mounted &&
+              mounted.sessionId === sessionId &&
+              mounted.cardId === action.card_id &&
+              appearanceCardRef.current
+            ) {
+              flushPendingAiPatches(mounted);
+            }
+          }
+        }
+      } catch {
+        // Projection fetch failure must not break the live chat stream.
+      }
+    },
+    [flushPendingAiPatches, isCurrentIdentity],
+  );
+
   const watchRun = useCallback(
     async (
       sessionId: string,
@@ -1377,6 +1543,13 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                   ? applyActivityEventToMessages(current, runId, event)
                   : current,
               );
+              if (
+                event.event_type === "tool.completed" &&
+                typeof event.payload.capability_id === "string" &&
+                SETTINGS_ACTION_CAPABILITIES.has(event.payload.capability_id)
+              ) {
+                void syncRunSettingsActions(runId, sessionId, identity);
+              }
             }
           },
           onStatus: applyStatus,
@@ -1451,6 +1624,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       isCurrentOperation,
       loadTranscript,
       requestResolvedInteractionDismiss,
+      syncRunSettingsActions,
       updateActiveRun,
     ],
   );
@@ -1629,6 +1803,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         activeSessionRef.current === sessionId;
       activeSessionRef.current = sessionId;
       setActiveSessionId(sessionId);
+      clearAppearanceCardState();
       activeRunRef.current = null;
       setActiveRun(null);
       setMessages([]);
@@ -1761,6 +1936,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       })();
     },
     [
+      clearAppearanceCardState,
       isCurrentIdentity,
       loadTranscript,
       replayRunActivities,
@@ -1918,6 +2094,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     activeSessionRef.current = null;
     activeRunRef.current = null;
     setActiveSessionId(null);
+    clearAppearanceCardState({ resetProcessed: true });
     setActiveRun(null);
     setMessages([]);
     runActivitiesRef.current.clear();
@@ -1976,6 +2153,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     }
   }, [
     acquireWorkingToken,
+    clearAppearanceCardState,
     openingText,
     createSession,
     isCurrentIdentity,
@@ -2012,6 +2190,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       setComposerIdentityEpoch((current) => current + 1);
       setDraftRestore(null);
       setSessionSearch("");
+      clearAppearanceCardState({ resetProcessed: true });
       const { status } = useAuthStore.getState();
       if (status === "unauthenticated" || status === "expired") return;
       void initialize();
@@ -2025,7 +2204,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       watchControllerRef.current?.abort();
       watchGenerationRef.current += 1;
     };
-  }, [initialize]);
+  }, [clearAppearanceCardState, initialize]);
 
   const followWriterRef = useRef<ReturnType<
     typeof createFollowScrollWriter
@@ -2180,6 +2359,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         activeSessionRef.current = null;
         activeRunRef.current = null;
         setActiveSessionId(null);
+        clearAppearanceCardState();
         setActiveRun(null);
         setMessages([]);
         if (nextSessions.length > 0) {
@@ -2194,6 +2374,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     },
     [
       acquireWorkingToken,
+      clearAppearanceCardState,
       isCurrentIdentity,
       refreshSessions,
       releaseWorkingToken,
@@ -2399,6 +2580,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         draftSessionId = sessionId;
         activeRunRef.current = null;
         setActiveSessionId(sessionId);
+        clearAppearanceCardState();
         setActiveRun(null);
         setMessages([]);
         runActivitiesRef.current.clear();
@@ -3581,6 +3763,94 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     return <GuestWelcomeScreen />;
   }
 
+  const blockingTopPanel = chatDisclosure.promptVisible ? (
+    <ChatDisclosureBanner
+      capabilities={chatDisclosure.capabilities}
+      selectedProvider={selection?.provider ?? ""}
+      onAcknowledge={() => {
+        void chatDisclosure.acknowledge().then(() => {
+          const queued = pendingDisclosureSendRef.current;
+          pendingDisclosureSendRef.current = null;
+          if (queued) {
+            void handleSend(queued.text, queued.references, {
+              skipDisclosureGate: true,
+            });
+          }
+        });
+      }}
+      onDismiss={() => {
+        pendingDisclosureSendRef.current = null;
+        chatDisclosure.dismissPrompt();
+      }}
+    />
+  ) : pendingQuestion ? (
+    <AskUserPanel
+      key={pendingQuestion.question_id}
+      question={pendingQuestion}
+      submitting={answeringQuestion}
+      error={answerError}
+      onSubmit={(answers) => void handleAnswerQuestion(answers)}
+    />
+  ) : terminalApprovalSummary ? (
+    <InteractionSummary summary={terminalApprovalSummary} />
+  ) : resolvedInteraction ? (
+    <InteractionSummary summary={resolvedInteraction} />
+  ) : pendingApprovalId ? (
+    <ApprovalPanel
+      key={pendingApprovalId}
+      approvalId={pendingApprovalId}
+      invocationId={currentRun?.pending_invocation_ref ?? null}
+      capabilityId={pendingApprovalActivity?.capabilityId ?? null}
+      actionId={pendingApprovalActivity?.actionId ?? null}
+      detail={approvalDetail}
+      detailLoading={approvalDetailLoading}
+      webRetrievalPricing={
+        webRetrievalDeployment
+          ? {
+              estimatedUnitPrice:
+                webRetrievalDeployment.estimated_unit_price,
+              maxCallsPerModelCall:
+                webRetrievalDeployment.parameters.max_calls_per_run,
+            }
+          : null
+      }
+      submitting={decidingApproval || working}
+      onApprove={() => {
+        if (currentRun) void handleApproval("approve", currentRun);
+      }}
+      onReject={() => {
+        if (currentRun) void handleApproval("reject", currentRun);
+      }}
+    />
+  ) : null;
+
+  const visibleAppearanceCard =
+    activeAppearanceCard && activeAppearanceCard.sessionId === activeSessionId
+      ? activeAppearanceCard
+      : null;
+
+  const composerTopSlot =
+    blockingTopPanel || visibleAppearanceCard ? (
+      <>
+        {blockingTopPanel}
+        {visibleAppearanceCard ? (
+          <div
+            data-testid="chat-appearance-card-slot"
+            hidden={Boolean(blockingTopPanel)}
+            aria-hidden={Boolean(blockingTopPanel) || undefined}
+          >
+            <AppearanceSettingsCard
+              ref={appearanceCardRef}
+              sessionId={visibleAppearanceCard.sessionId}
+              cardId={visibleAppearanceCard.cardId}
+              mode="chat"
+              onCancel={handleCloseAppearanceCard}
+            />
+          </div>
+        ) : null}
+      </>
+    ) : undefined;
+
   return (
     <div className="chat-page flex min-h-0 w-full flex-1 relative overflow-hidden">
       <div className="chat-sidebar-surface hidden h-full w-60 shrink-0 md:block">
@@ -3702,70 +3972,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
               : undefined
           }
           placeholder={composerPlaceholder}
-          topSlot={
-            chatDisclosure.promptVisible ? (
-              <ChatDisclosureBanner
-                capabilities={chatDisclosure.capabilities}
-                selectedProvider={selection?.provider ?? ""}
-                onAcknowledge={() => {
-                  void chatDisclosure.acknowledge().then(() => {
-                    const queued = pendingDisclosureSendRef.current;
-                    pendingDisclosureSendRef.current = null;
-                    if (queued) {
-                      void handleSend(queued.text, queued.references, {
-                        skipDisclosureGate: true,
-                      });
-                    }
-                  });
-                }}
-                onDismiss={() => {
-                  pendingDisclosureSendRef.current = null;
-                  chatDisclosure.dismissPrompt();
-                }}
-              />
-            ) : pendingQuestion ? (
-              <AskUserPanel
-                key={pendingQuestion.question_id}
-                question={pendingQuestion}
-                submitting={answeringQuestion}
-                error={answerError}
-                onSubmit={(answers) => void handleAnswerQuestion(answers)}
-              />
-            ) : terminalApprovalSummary ? (
-              <InteractionSummary summary={terminalApprovalSummary} />
-            ) : resolvedInteraction ? (
-              <InteractionSummary summary={resolvedInteraction} />
-            ) : pendingApprovalId ? (
-              <ApprovalPanel
-                key={pendingApprovalId}
-                approvalId={pendingApprovalId}
-                invocationId={currentRun?.pending_invocation_ref ?? null}
-                capabilityId={pendingApprovalActivity?.capabilityId ?? null}
-                actionId={pendingApprovalActivity?.actionId ?? null}
-                detail={approvalDetail}
-                detailLoading={approvalDetailLoading}
-                webRetrievalPricing={
-                  webRetrievalDeployment
-                    ? {
-                        estimatedUnitPrice:
-                          webRetrievalDeployment.estimated_unit_price,
-                        maxCallsPerModelCall:
-                          webRetrievalDeployment.parameters.max_calls_per_run,
-                      }
-                    : null
-                }
-                submitting={decidingApproval || working}
-                onApprove={() => {
-                  if (currentRun) void handleApproval("approve", currentRun);
-                }}
-                onReject={() => {
-                  if (currentRun) void handleApproval("reject", currentRun);
-                }}
-              />
-            ) : resolvedInteraction ? (
-              <InteractionSummary summary={resolvedInteraction} />
-            ) : undefined
-          }
+          topSlot={composerTopSlot}
           runUsage={currentRunUsage}
           runUsageRunning={runUsageRunning}
           runUsageTerminal={currentRunTerminal}
