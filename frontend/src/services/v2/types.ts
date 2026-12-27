@@ -151,6 +151,77 @@ export interface PasswordChangeInput {
 }
 
 /* ------------------------------------------------------------------ */
+/* Account lifecycle (Cloud only: clear personal data / delete)        */
+/* ------------------------------------------------------------------ */
+
+export type AccountLifecycleAction = "clear_data" | "delete_account";
+
+export interface AccountLifecycleScopeItem {
+  id: string;
+  label: string;
+}
+
+export interface AccountLifecycleScopeInfo {
+  action: AccountLifecycleAction;
+  confirm_text: string;
+  keeps_session: boolean;
+  retained_setting_keys: string[];
+  retained: AccountLifecycleScopeItem[];
+  cleared: AccountLifecycleScopeItem[];
+  untouched: AccountLifecycleScopeItem[];
+}
+
+export interface AccountLifecycleRetentionInfo {
+  status: "enabled" | "disabled";
+  days: number | null;
+}
+
+export interface AccountLifecycleSummary {
+  scope_version: string;
+  confirmation_ttl_seconds: number;
+  confirmation_storage: string;
+  clear_data: AccountLifecycleScopeInfo;
+  delete_account: AccountLifecycleScopeInfo;
+  conversation_retention: AccountLifecycleRetentionInfo;
+  backup_retention_note: string;
+}
+
+export interface AccountConfirmActionInput {
+  action: AccountLifecycleAction;
+  current_password: string;
+  scope_version: string;
+}
+
+export interface AccountConfirmActionResult {
+  confirmation_token: string;
+  action: AccountLifecycleAction;
+  scope_version: string;
+  expires_at: IsoDateTime;
+  confirm_text: string;
+}
+
+export interface AccountClearDataInput {
+  confirmation_token: string;
+  scope_version: string;
+  confirm_text: string;
+}
+
+export interface AccountClearDataResult {
+  status: "completed" | "partial_cleanup_deferred";
+  action: "clear_data";
+  scope_version: string;
+  keeps_session: true;
+  steps: Record<string, string>;
+  deferred_steps: string[];
+}
+
+export interface AccountDeleteInput {
+  confirmation_token: string;
+  scope_version: string;
+  confirm_text: string;
+}
+
+/* ------------------------------------------------------------------ */
 /* Catalog                                                             */
 /* ------------------------------------------------------------------ */
 

@@ -109,20 +109,28 @@ describe("settings target_id registry (RFC-67 §1.2)", () => {
     }
   });
 
-  it("keeps unavailable entries excluded while exposing only read-only account/legal targets", () => {
+  it("keeps unavailable entries excluded while marking cloud account lifecycle dialogs available and open_only", () => {
     const openable = getOpenableSettingsTargetIds();
     expect(openable).toContain(SETTINGS_TARGET_IDS.GENERAL_APPEARANCE);
     expect(openable).toContain(SETTINGS_TARGET_IDS.ACCOUNT_PROFILE);
     expect(openable).toContain(SETTINGS_TARGET_IDS.ACCOUNT_LEGAL);
     expect(openable).not.toContain(SETTINGS_TARGET_IDS.EXTENSIONS_SKILLS);
     expect(openable).not.toContain(SETTINGS_TARGET_IDS.DATA_STORAGE);
-    expect(openable).not.toContain(SETTINGS_TARGET_IDS.ACCOUNT_CLEAR_DATA);
-    expect(openable).not.toContain(SETTINGS_TARGET_IDS.ACCOUNT_DELETE);
-    expect(getSettingsTarget(SETTINGS_TARGET_IDS.ACCOUNT_CLEAR_DATA)?.availability).toBe(
+    expect(getSettingsTarget(SETTINGS_TARGET_IDS.EXTENSIONS_SKILLS)?.availability).toBe(
       "unavailable",
     );
-    expect(getSettingsTarget(SETTINGS_TARGET_IDS.ACCOUNT_DELETE)?.availability).toBe(
+    expect(getSettingsTarget(SETTINGS_TARGET_IDS.DATA_STORAGE)?.availability).toBe(
       "unavailable",
     );
+    expect(getSettingsTarget(SETTINGS_TARGET_IDS.ACCOUNT_CLEAR_DATA)).toMatchObject({
+      availability: "available",
+      deploymentScopes: ["server_multi_user"],
+      aiEditMode: "open_only",
+    });
+    expect(getSettingsTarget(SETTINGS_TARGET_IDS.ACCOUNT_DELETE)).toMatchObject({
+      availability: "available",
+      deploymentScopes: ["server_multi_user"],
+      aiEditMode: "open_only",
+    });
   });
 });

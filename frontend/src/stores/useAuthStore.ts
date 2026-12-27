@@ -60,6 +60,11 @@ export interface AuthStore {
    */
   refreshAfterSignIn: (signedInUser?: User) => Promise<void>;
   logout: () => Promise<void>;
+  /**
+   * Drop client-side identity state immediately after the server has already
+   * deleted the account and cleared its session cookie.
+   */
+  clearLocalSessionAfterDeletion: () => void;
   /** Confirm a business-API 401 and expire the session if it is really invalid. */
   handleUnauthorized: () => Promise<void>;
 }
@@ -220,6 +225,21 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         throw error;
       }
       if (requestGeneration !== generation) return;
+      const current = get();
+      set({
+        status: "unauthenticated",
+        user: null,
+        error: null,
+        identityEpoch: current.identityEpoch + 1,
+      });
+      notifyIdentityChanged();
+    },
+
+    clearLocalSessionAfterDeletion: () => {
+      // Advance generation so any in-flight /me load cannot resurrect the deleted account.
+      generation += 1;
+      inFlight = null;
+      if (cloudIdentity()) clearCloudModelCredentials();
       const current = get();
       set({
         status: "unauthenticated",

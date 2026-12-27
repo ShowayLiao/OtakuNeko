@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button, message } from "antd";
-import { KeyRound, LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { Eraser, KeyRound, LogIn, LogOut, ShieldCheck, UserX } from "lucide-react";
 
 import LoginModal from "@/components/Modal/LoginModal";
 import { StatusTag } from "@/components/ui/StatusTag";
-import type { User } from "@/services/v2/types";
+import type { AccountLifecycleAction, User } from "@/services/v2/types";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
+import { AccountLifecycleModal } from "./AccountLifecycleModal";
 import {
   SettingsKeyValue,
   SettingsPageTitle,
@@ -53,11 +55,13 @@ function authStatusSummary(status: ReturnType<typeof useAuthStore.getState>["sta
 }
 
 /**
- * 账号与安全（只读身份摘要 + 复用既有认证入口）。
+ * 账号与安全（只读身份摘要 + 复用既有认证入口 + 云端数据清除与注销弹窗）。
  *
- * 本页不复制密码修改或恢复码校验表单，也不包含数据清除或账号注销能力。
+ * 本页不复制密码修改或恢复码校验表单；清除个人数据与注销账号仅在云端多用户且已登录时展示，
+ * 并通过独立的双步骤服务端确认弹窗完成。
  */
 export function AccountProfileSettings() {
+  const router = useRouter();
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
   const identityMode = useAuthStore((state) => state.identityMode);
@@ -67,6 +71,7 @@ export function AccountProfileSettings() {
 
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [lifecycleMode, setLifecycleMode] = useState<AccountLifecycleAction | null>(null);
 
   const deploymentMode =
     (snapshot && !snapshot.stale ? snapshot.capabilities?.deployment_mode : null) ??
@@ -263,10 +268,64 @@ export function AccountProfileSettings() {
         </SettingsPanel>
       </SettingsSection>
 
+      {isCloud && status === "authenticated" && (
+        <SettingsSection
+          title="数据与账号管理"
+          description="以下操作仅在云端多用户模式下提供，均需核对实时操作范围、重新验证当前密码并输入确认口令。"
+        >
+          <SettingsPanel className="px-5">
+            <SettingsRow
+              align="start"
+              title="保留账号并清除个人数据"
+              description="清除收藏、进度、计划、个人记忆、第三方绑定与对话记录；保留账号身份、登录状态、协议同意凭证及语言与外观偏好。"
+              control={
+                <Button
+                  icon={<Eraser size={14} aria-hidden="true" />}
+                  style={{
+                    color: "var(--ds-warning, #b45309)",
+                    borderColor: "var(--ds-warning, #d97706)",
+                  }}
+                  data-testid="account-open-clear-data"
+                  onClick={() => setLifecycleMode("clear_data")}
+                >
+                  清除个人数据
+                </Button>
+              }
+            />
+            <SettingsRow
+              align="start"
+              title="注销账号"
+              description="永久删除当前账号、所有个人数据与全部已登录会话，操作不可恢复。"
+              control={
+                <Button
+                  danger
+                  icon={<UserX size={14} aria-hidden="true" />}
+                  data-testid="account-open-delete"
+                  onClick={() => setLifecycleMode("delete_account")}
+                >
+                  注销账号
+                </Button>
+              }
+            />
+          </SettingsPanel>
+        </SettingsSection>
+      )}
+
       <LoginModal
         isOpen={loginModalOpen}
         onClose={() => setLoginModalOpen(false)}
         onLoginSuccess={handleLoginSuccess}
+      />
+
+      <AccountLifecycleModal
+        open={lifecycleMode !== null}
+        mode={lifecycleMode ?? "clear_data"}
+        onClose={() => setLifecycleMode(null)}
+        onAccountDeleted={() => {
+          setLifecycleMode(null);
+          message.success("账号已注销。");
+          router.replace("/");
+        }}
       />
     </div>
   );
