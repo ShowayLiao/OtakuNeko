@@ -25,6 +25,7 @@ import {
 } from "./assistantMascotState";
 import GenuiAnswerParts from "@/components/genui/GenuiParts";
 import RichParts from "@/components/rich/RichParts";
+import ArtifactAnswer, { hasArtifact } from "@/features/Artifacts/ArtifactAnswer";
 import { hasProtocolLine } from "./protocolLine";
 import { isRunInspectorEnabled } from "@/lib/runInspectorVisibility";
 
@@ -40,6 +41,7 @@ const GENUI_READ_ONLY_TERMINAL_STATUSES = new Set([
 ]);
 
 interface MessageListProps {
+  onOpenArtifact?: (message: Message) => void | Promise<void>;
   messages: Message[];
   loading: boolean;
   activeRun?: RunView;
@@ -121,6 +123,7 @@ function countOccurrences(text: string, needle: string): number {
 }
 
 interface MessageRowProps {
+  onOpenArtifact?: (message: Message) => void | Promise<void>;
   message: Message;
   /** Live Run view; only the message owned by the active Run receives it. */
   run?: RunView;
@@ -149,6 +152,7 @@ interface MessageRowProps {
  * 历史行（含 Markdown）跳过重新渲染；只传入真正影响该行的值。
  */
 const MessageRow = memo(function MessageRow({
+  onOpenArtifact,
   message,
   run,
   isStreaming,
@@ -300,7 +304,9 @@ const MessageRow = memo(function MessageRow({
         >
           {message.content && (
             <div data-message-content className="min-w-0">
-              {message.interactiveUi === 2 ||
+              {hasArtifact(message) ? (
+                <ArtifactAnswer message={message} run={run} streaming={isStreaming} onOpen={onOpenArtifact} />
+              ) : message.interactiveUi === 2 ||
               (message.interactiveUi !== 1 && hasProtocolLine(message.content, isStreaming)) ? (
                 <RichParts
                   messageId={message.id}
@@ -405,6 +411,7 @@ const MessageRow = memo(function MessageRow({
 });
 
 export default function MessageList({
+  onOpenArtifact,
   messages,
   loading,
   activeRun,
@@ -708,6 +715,7 @@ export default function MessageList({
         return (
           <MessageRow
             key={message.id}
+            onOpenArtifact={onOpenArtifact}
             message={message}
             run={messageRun}
             isStreaming={isStreaming}

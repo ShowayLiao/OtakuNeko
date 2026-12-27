@@ -21,3 +21,7 @@ GenUI 已启用的 POST /api/v2/agent/models/capabilities 增加顶层 html_arti
 ## 投影
 
 Transcript 仅在组合能力的 assistant 行增加 html_artifact 元数据。status 为 none、invalid 或 ready。ready 时提供 title、mode、first_line 和 last_line，区间为正文按 LF 分行后的 1 基闭区间，不含围栏，CRLF 取去掉末端 CR 的逻辑行。原始 content、entry_id、source_version 不变，不重复传递源码。只有运行成功且客户端支持对应版本才允许交给隔离运行环境。历史上下文仅为有效作品保留标题摘要，失败时提供固定占位。纯 v2 回复沿用 v2 历史投影。未来多轮修改须基于服务端鉴权回读，不能将模型自报的 ID 作为身份。
+
+## 聊天页消费
+
+发送和重试均按当前展示偏好和协商结果决定是否请求作品能力。客户端核对当前消息的 run_id、entry_id、source_version、正文、协议版本和围栏边界。只有同一 Run 的 succeeded 终态和 ready 元数据同时成立才可预览。非法、截断或失败的作品仅供查看文本。历史恢复不自动执行。切换预览与源码保留本次交互状态，重新运行或关闭后重开从原始源码启动。交互状态不回写消息。

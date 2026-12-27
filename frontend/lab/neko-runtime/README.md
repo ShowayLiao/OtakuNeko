@@ -26,7 +26,8 @@ pnpm start
 ## 独立信任边界
 
 - `server.mjs` 只监听回环地址，按固定清单返回资源。无提交源码的服务端接口。父页面通过一次性 MessageChannel 把当前版本发送给新 iframe，只接受本次端口的文本状态、警告和简短日志。
-- 预览使用 iframe sandbox 和独立响应头 CSP。仅授予 `allow-scripts` 给带随机 nonce 的可信引导代码，允许本地 WebAssembly。禁止外部网络加载、子框架、表单提交与宿主同源权限。仅允许内嵌位图、受限 SVG 和本地预制图标。HTML 在进入实际 DOM 前由 DOMPurify 按白名单清理，动态 innerHTML 同样处理。
+- 隔离引擎位于 `frontend/src/features/Artifacts/runtime/`，与聊天侧栏共享。实验页在内存中生成 `/frame`，聊天端由 Next 配置生成 `/artifact-frame.html` 与响应头。修改引擎或 Kit 后需重启开发服务器。生成文件不入库。
+- 预览使用 iframe sandbox 和独立响应头 CSP。仅授予 `allow-scripts`，按 SHA-256 摘要放行固定的引导脚本，允许本地 WebAssembly。禁止外部网络加载、子框架、表单提交与宿主同源权限。仅允许内嵌位图、受限 SVG 和本地预制图标。HTML 在进入实际 DOM 前由 DOMPurify 按白名单清理，动态 innerHTML 同样处理。
 - `guest.mjs` 在 QuickJS 中运行，不能作为宿主页脚本加载。作品 JS 只交给解释器。与 `bridge.mjs` 间仅传递 JSON、节点编号和白名单操作。脚本可使用 root、document.body、getElementById、querySelector(All)、基础节点读写、部分事件、计时器、Canvas 2D 子集和 Neko.chart、toast、icon、table。没有真实 Window、宿主对象、网络、外部模块、持久存储或业务调用能力。
 - 限制包括 131072 个 UTF-16 码元、2500 个累计清理元素、3000 个节点句柄、8 块画布、64 个计时器和 64 段脚本或内联事件。解释器堆限制为 16 MiB，栈限制为 384 KiB，单次脚本或回调目标上限为 220 ms，持续占用过高时停机。错误时清理运行实例。控制台保留最多 60 条短消息。
 - 解释器限额不涵盖浏览器的布局、CSS、图片解码、GPU 或全部原生计算。浏览器验收不构成独立安全审计。合入正式聊天、变更模型指令或接收真实数据前需单独评审。当前 GenUI 协议保持原样。

@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
 import variant from "@jitl/quickjs-singlefile-mjs-release-sync";
 import { newQuickJSWASMModuleFromVariant } from "quickjs-emscripten-core";
-import { mount } from "../../src/features/Artifacts/ui-kit/runtime.mjs";
+import { mount } from "../ui-kit/runtime.mjs";
 import { bridge } from "./bridge.mjs";
 
 const root = document.getElementById("preview");
@@ -250,7 +250,7 @@ async function run(config, port) {
 window.addEventListener(
   "message",
   (event) => {
-    if (event.source === parent && event.ports.length === 1)
+    if (parent !== window && event.source === parent && event.ports.length === 1)
       void run(event.data, event.ports[0]);
   },
   { once: true },

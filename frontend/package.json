@@ -42,6 +42,7 @@
     "zustand": "^5.0.11"
   },
   "devDependencies": {
+    "@jitl/quickjs-singlefile-mjs-release-sync": "0.32.0",
     "@playwright/test": "1.64.1",
     "@tailwindcss/postcss": "^4.1.18",
     "@testing-library/dom": "^10.4.1",
@@ -51,10 +52,13 @@
     "@types/react": "^19.2.13",
     "@types/react-dom": "^19.2.3",
     "babel-plugin-react-compiler": "1.0.0",
+    "dompurify": "3.5.2",
+    "esbuild": "0.28.2",
     "eslint": "^9.39.2",
     "eslint-config-next": "16.1.0",
     "jsdom": "^29.1.1",
     "prettier": "3.6.2",
+    "quickjs-emscripten-core": "0.32.0",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"

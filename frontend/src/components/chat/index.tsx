@@ -97,6 +97,9 @@ import {
 import { knownFailureMessage } from "@/lib/runFailure";
 import { clearGenuiSelectionsForReferences } from "@/components/genui/cardState";
 import { GENUI_COMPOSE_PROMPT } from "@/components/genui/prompt";
+import { useArtifactSidebar } from "@/features/Artifacts/useArtifactSidebar";
+import ArtifactPanel from "@/features/Artifacts/ArtifactPanel";
+import { useGenuiPreferences } from "@/components/rich/preferences";
 import {
   invalidateGenuiSupport,
   isGenuiCapabilityChangeError,
@@ -294,6 +297,9 @@ function transcriptAssistantMessage(
     attemptNo,
     activityTerminalStatus: null,
     citations: entry.citations,
+    ...(entry.html_artifact && entry.html_artifact.status !== "none"
+      ? { artifactEntry: entry }
+      : {}),
     unresolvedCitationCount: entry.unresolved_citation_count ?? null,
     // GENUI: only answers whose Run negotiated the format are parsed/rendered;
     // historical/pre-capability answers keep the Markdown fast path.
@@ -2625,6 +2631,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       if (!isCurrentOperation(resolvedOperation)) return;
       setGenuiAvailable(genuiSupport.supported && genuiSupport.specVersion !== null);
       const genuiSpecVersion = genuiSupport.specVersion;
+      const htmlArtifact = artifactsEnabled ? genuiSupport.htmlArtifact : undefined;
       const accepted: AgentRunAccepted = await agentClient.acceptRun(
         resolvedOperation.sessionId,
         inputText,
@@ -2635,6 +2642,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           permissionMode,
           ...(webRetrievalIntent ? { webRetrieval: webRetrievalIntent } : {}),
           ...(genuiSpecVersion ? { genuiSpecVersion } : {}),
+          ...(htmlArtifact ? { htmlArtifact } : {}),
           // 纯文本消息不携带 references 键，保持与旧请求体一致。
           ...(referenceSnapshot.length > 0
             ? { references: referenceSnapshot }
@@ -2661,6 +2669,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       // 完全允许只作用于本次 Run；其余模式保留为用户为下一次 Run 选定的配置。
       setPermissionMode((mode) => (mode === "full_access" ? "manual" : mode));
       if (!isCurrentOperation(resolvedOperation)) return;
+      if (htmlArtifact) sidebar.watch(resolvedOperation.sessionId, accepted.run_id);
       setMessages((current) =>
         current.map((message) =>
           message.runId === clientRequestId
@@ -2671,7 +2680,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                 turnId: accepted.run_id,
                 attemptNo: 1,
                 ...(interactiveUi !== null && message.role === "assistant"
-                  ? { interactiveUi }
+                  ? { interactiveUi, ...(htmlArtifact ? { artifactPending: true } : {}) }
                   : {}),
               }
             : message,
@@ -2851,6 +2860,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       if (!isCurrentOperation(operation)) return;
       setGenuiAvailable(genuiSupport.supported && genuiSupport.specVersion !== null);
       const genuiSpecVersion = genuiSupport.specVersion;
+      const htmlArtifact = artifactsEnabled ? genuiSupport.htmlArtifact : undefined;
       const accepted = await agentClient.acceptRun(
         operation.sessionId,
         originalText,
@@ -2860,6 +2870,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           reasoning: resolveReasoningSelection(),
           ...(webRetrievalIntent ? { webRetrieval: webRetrievalIntent } : {}),
           ...(genuiSpecVersion ? { genuiSpecVersion } : {}),
+          ...(htmlArtifact ? { htmlArtifact } : {}),
           ...(originalReferences.length > 0
             ? { references: originalReferences }
             : {}),
@@ -2868,6 +2879,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         },
       );
       if (!isCurrentOperation(operation)) return;
+      if (htmlArtifact) sidebar.watch(operation.sessionId, accepted.run_id);
       const acceptedSpecVersion =
         accepted.genui?.spec_version ?? genuiSpecVersion ?? 0;
       const interactiveUiAccepted =
@@ -2902,6 +2914,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             content: "",
             createdAt: null,
             ...(interactiveUi !== null ? { interactiveUi } : {}),
+            ...(htmlArtifact ? { artifactPending: true } : {}),
           };
         });
         if (replaced) return next;
@@ -2916,6 +2929,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             content: "",
             createdAt: null,
             ...(interactiveUi !== null ? { interactiveUi } : {}),
+            ...(htmlArtifact ? { artifactPending: true } : {}),
           },
         ];
       });
@@ -3627,6 +3641,37 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         waitingInput: Boolean(pendingQuestion),
       })
     : undefined;
+  const display = useGenuiPreferences();
+  const artifactsEnabled = display.enabled && display.displayMode === "auto";
+  const sidebar = useArtifactSidebar(messages, activeSessionId, currentRunView, artifactsEnabled);
+  const selectArtifact = sidebar.open;
+  const openArtifact = useCallback(async (message: Message) => {
+    const runId = message.runId;
+    const operation = activeSessionId && operationForSession(activeSessionId);
+    if (!operation || !runId || !message.artifactEntry) return;
+    // Pin the click immediately. A late status response must never reopen a
+    // closed work or override a newer selection.
+    selectArtifact(message);
+    if (message.activityTerminalStatus || activeRunRef.current?.run_id === runId) return;
+    // Activity replay is bounded. Older works need one authenticated status
+    // read on demand, never a fabricated success or a replay of all old Runs.
+    const generation = restoreGenerationRef.current;
+    const current = () => generation === restoreGenerationRef.current && isCurrentOperation(operation);
+    try {
+      const status = await agentClient.getRunStatus(
+        operation.sessionId, runId, operation.identity.controller.signal,
+      );
+      if (!current()) return;
+      const terminal = status.run_id === runId && runTerminalStatus(status.status);
+      if (!terminal) {
+        setErrorMessage("暂时无法确认作品状态，请稍后重试。");
+        return;
+      }
+      setMessages((rows) => current() ? applyActivityTerminalStatus(rows, runId, terminal) : rows);
+    } catch {
+      if (current()) setErrorMessage("暂时无法确认作品状态，请稍后重试。");
+    }
+  }, [activeSessionId, isCurrentOperation, operationForSession, selectArtifact]);
   const toolExecuting = Boolean(
     currentRun &&
       (cachedRuns.get(currentRun.run_id)?.activities ?? []).some(
@@ -3934,6 +3979,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
               />
             )}
             <MessageList
+              onOpenArtifact={artifactsEnabled ? openArtifact : undefined}
               messages={messages}
               loading={Boolean(loadingRun)}
               activeRun={currentRunView}
@@ -4031,6 +4077,14 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           />
         </Drawer>
       </div>
+      {sidebar.work && (
+        <ArtifactPanel
+          key={JSON.stringify([activeSessionId, sidebar.work.entryId, sidebar.work.revision])}
+          work={sidebar.work}
+          dark={isDarkMode}
+          onClose={sidebar.close}
+        />
+      )}
     </div>
   );
 }

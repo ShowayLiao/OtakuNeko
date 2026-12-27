@@ -55,7 +55,9 @@ export const seededProviderConfig = {
 export async function seedChatModel(page: Page) {
   await page.addInitScript(
     (seed) => {
-      if (!/^https?:$/.test(window.location.protocol)) return;
+      // Playwright also injects init scripts in child frames. The model
+      // configuration belongs only to the top-level app, never to a work.
+      if (window !== window.top || !/^https?:$/.test(window.location.protocol)) return;
       window.localStorage.setItem(
         seed.storageKey,
         JSON.stringify({ state: { config: seed.config }, version: 1 }),
