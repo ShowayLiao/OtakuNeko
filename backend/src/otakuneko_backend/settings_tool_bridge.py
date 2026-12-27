@@ -77,6 +77,7 @@ _FORBIDDEN_SETTINGS_ACTION_IDS = frozenset(
         "update_settings",
         "delete_settings",
         "delete_account",
+        "clear_data",
         "clear_personal_data",
     }
 )

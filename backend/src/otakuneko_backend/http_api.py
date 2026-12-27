@@ -88,6 +88,15 @@ from otakuneko_personal.task_memory import personal_task_memory_id
 from otakuneko_personal.types import TrustedPersonalTypeDefinition
 from otakuneko_personal_infrastructure.repository import PersonalRepository
 from otakuneko_services.account_credentials import AccountCredential, credential_expiry
+from otakuneko_services.account_lifecycle import (
+    ACCOUNT_LIFECYCLE_ACTIONS,
+    ACCOUNT_LIFECYCLE_SCOPE_VERSION,
+    ACTION_CONFIRM_TEXT,
+    CLEAR_DATA_CONFIRM_TEXT,
+    DELETE_ACCOUNT_CONFIRM_TEXT,
+    AccountLifecycleConfirmationStore,
+    build_account_lifecycle_summary,
+)
 from otakuneko_services.archive_datasets import MANAGE_SCOPE
 from otakuneko_services.collection_sync import (
     SECTIONS,
@@ -925,6 +934,7 @@ def _error_status(code: str) -> int:
         "request_key_reused",
         "stale_preview",
         "confirmation_invalid",
+        "lifecycle_scope_outdated",
         "oauth_code_reused",
         "web_retrieval_unconfigured",
         "web_retrieval_paused",
@@ -940,6 +950,7 @@ def _error_status(code: str) -> int:
         "grant_expired",
         "grant_field_not_allowed",
         "grant_target_not_editable",
+        "confirmation_expired",
     }:
         return 403
     if code in {"provider_disabled", "provider_capability_unavailable"}:
@@ -2116,6 +2127,7 @@ def create_app(
     # deployment-level identifier instead.
     instance_id = uuid4().hex
     rate_limiter = RateLimiter() if runtime_config.rate_limits_enabled else None
+    account_lifecycle_confirmations = AccountLifecycleConfirmationStore()
     run_guard = RunConcurrencyGuard(
         max_per_user=runtime_config.max_concurrent_runs_per_user,
         max_global=runtime_config.max_concurrent_runs_global,
@@ -2720,24 +2732,37 @@ def create_app(
         payload = await asyncio.to_thread(service.redeem, context.principal_id, code)
         return _json_response(payload, headers={"Cache-Control": "no-store"})
 
-    async def account_delete(request: Request) -> Response:
-        _require_cloud_auth_mode()
-        _require_secure_credential_channel(request, runtime_config)
-        _require_same_origin(request, runtime_config)
-        context = _context(request, runtime_services)
-        data = await _payload(request)
-        _only_keys(data, {"current_password"})
-        current_password = _required_string(data, "current_password")
+    async def _purge_user_runtime_storage(
+        request: Request,
+        context: ServiceRequestContext,
+        *,
+        reason: str,
+    ) -> dict[str, str]:
+        """Best-effort post-transaction cleanup with honest non-sensitive step status."""
+
         actor_owner = context.authorization_subject_ref or context.principal_id
-        await asyncio.to_thread(runtime_services.identity.delete_account, context, current_password)
+        steps: dict[str, str] = {
+            "attachments": "not_configured",
+            "active_runs": "not_configured",
+            "sessions": "not_configured",
+            "assist_store": "not_configured",
+        }
         if runtime_services.attachments is not None:
             try:
                 runtime_services.attachments.purge_owner(
                     AttachmentOwner(owner_ref=actor_owner, tenant_id=context.tenant_id)
                 )
+                steps["attachments"] = "completed"
             except Exception:
-                _logger.warning("account attachment purge failed", exc_info=True)
-        if agent_composition is not None:
+                steps["attachments"] = "deferred"
+                _logger.warning("account lifecycle attachment cleanup deferred (%s)", reason)
+
+        active_composition = getattr(request.app.state, "agent_composition", None)
+        if active_composition is None:
+            active_composition = agent_composition
+        active_assist = getattr(request.app.state, "assist_store", None)
+
+        if active_composition is not None:
             try:
                 from harness_application.identity import AuthenticatedIdentity
                 from harness_core.contracts.execution import TERMINAL_RUN_STATUSES
@@ -2750,53 +2775,239 @@ def create_app(
                     roles=frozenset(),
                     scopes=context.scopes,
                     capability_allowlist=frozenset(),
-                    policy_version="account-deletion",
+                    policy_version=reason,
                 )
-                # Best-effort cancel any active Runs for this user before erasing data.
-                for active in await agent_composition.sessions.list_owned_active_runs(
+                active_runs_failed = False
+                for active in await active_composition.sessions.list_owned_active_runs(
                     actor, limit=100
                 ):
                     if (
                         active.state is not None
                         and active.state.status not in TERMINAL_RUN_STATUSES
                     ):
-                        with suppress(Exception):
-                            await agent_composition.sessions.cancel_run(
+                        try:
+                            await active_composition.sessions.cancel_run(
                                 actor,
                                 active.run_id,
                                 session_id=active.session_id,
-                                command_id=f"account-delete-{active.run_id}",
+                                command_id=f"{reason}-{active.run_id}",
                                 expected_state_version=active.state.state_version,
                             )
+                        except Exception:
+                            active_runs_failed = True
                         run_guard.release_run(active.run_id)
                         if trial_disconnect_watcher is not None:
                             trial_disconnect_watcher.unregister(active.run_id)
-                for session in await agent_composition.sessions.list_sessions(actor):
+                steps["active_runs"] = "deferred" if active_runs_failed else "completed"
+
+                sessions_deferred = False
+                for session in await active_composition.sessions.list_sessions(actor):
                     try:
-                        await purge_session_storage(
+                        cleanup_result = await purge_session_storage(
                             tenant_id=context.tenant_id,
                             principal_id=context.principal_id,
                             session_id=session.session_id,
-                            sessions=agent_composition.sessions,
-                            journal=agent_composition.journal,
-                            catalog_store=getattr(agent_composition, "catalog_store", None),
-                            assist_store=getattr(request.app.state, "assist_store", None),
+                            sessions=active_composition.sessions,
+                            journal=active_composition.journal,
+                            catalog_store=getattr(active_composition, "catalog_store", None),
+                            assist_store=active_assist,
                             business_database=runtime_services.repositories.database,
                             attachments=runtime_services.attachments,
                         )
+                        if cleanup_result.sessions_skipped_active > 0:
+                            sessions_deferred = True
                     except Exception:
+                        sessions_deferred = True
                         _logger.warning(
-                            "account session cleanup deferred for %s", session.session_id
+                            "account lifecycle session cleanup deferred (%s)",
+                            reason,
                         )
-                active_assist = getattr(request.app.state, "assist_store", None)
-                if active_assist is not None and hasattr(active_assist, "purge_owner"):
-                    with suppress(Exception):
-                        await active_assist.purge_owner(
-                            tenant_id=context.tenant_id,
-                            principal_id=context.principal_id,
-                        )
+                steps["sessions"] = "deferred" if sessions_deferred else "completed"
             except Exception:
-                _logger.warning("account harness cleanup failed", exc_info=True)
+                if steps["active_runs"] == "not_configured":
+                    steps["active_runs"] = "deferred"
+                steps["sessions"] = "deferred"
+                _logger.warning("account lifecycle harness cleanup deferred (%s)", reason)
+
+        if active_assist is not None and hasattr(active_assist, "purge_owner"):
+            try:
+                await active_assist.purge_owner(
+                    tenant_id=context.tenant_id,
+                    principal_id=context.principal_id,
+                )
+                steps["assist_store"] = "completed"
+            except Exception:
+                steps["assist_store"] = "deferred"
+                _logger.warning("account lifecycle assist store cleanup deferred (%s)", reason)
+
+        return steps
+
+    async def account_lifecycle_summary(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        context = _context(request, runtime_services)
+        if (
+            context.principal_kind != "user"
+            or context.session_ref is None
+            or context.delegation_ref is not None
+            or context.authorization_subject_ref != context.principal_id
+        ):
+            raise ServiceError("permission_denied")
+        payload = build_account_lifecycle_summary(
+            retention_days=runtime_config.conversation_retention_days
+        )
+        return _json_response(payload, headers={"Cache-Control": "no-store"})
+
+    async def account_confirm_action(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        context = _context(request, runtime_services)
+        if context.principal_kind != "user" or context.session_ref is None:
+            raise ServiceError("authentication_required")
+        if (
+            context.delegation_ref is not None
+            or context.authorization_subject_ref != context.principal_id
+        ):
+            raise ServiceError("permission_denied")
+        _enforce_rate_limit(request, "auth_account", context.principal_id)
+        data = await _payload(request)
+        _only_keys(data, {"action", "current_password", "scope_version"})
+        action = _required_string(data, "action")
+        if action not in ACCOUNT_LIFECYCLE_ACTIONS:
+            raise ServiceError("invalid_arguments")
+        scope_version = _required_string(data, "scope_version")
+        if scope_version != ACCOUNT_LIFECYCLE_SCOPE_VERSION:
+            raise ServiceError("lifecycle_scope_outdated")
+        current_password = _required_string(data, "current_password")
+        await asyncio.to_thread(
+            runtime_services.identity.verify_current_password, context, current_password
+        )
+        store: AccountLifecycleConfirmationStore = request.app.state.account_lifecycle_confirmations
+        token, expires_at = store.issue(
+            tenant_id=context.tenant_id,
+            user_id=context.principal_id,
+            session_id=context.session_ref,
+            action=action,
+            scope_version=scope_version,
+        )
+        return _json_response(
+            {
+                "confirmation_token": token,
+                "action": action,
+                "scope_version": scope_version,
+                "expires_at": expires_at.isoformat(),
+                "confirm_text": ACTION_CONFIRM_TEXT[action],
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    async def account_clear_data(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        context = _context(request, runtime_services)
+        if context.principal_kind != "user" or context.session_ref is None:
+            raise ServiceError("authentication_required")
+        if (
+            context.delegation_ref is not None
+            or context.authorization_subject_ref != context.principal_id
+        ):
+            raise ServiceError("permission_denied")
+        data = await _payload(request)
+        _only_keys(data, {"confirmation_token", "scope_version", "confirm_text"})
+        scope_version = _required_string(data, "scope_version")
+        if scope_version != ACCOUNT_LIFECYCLE_SCOPE_VERSION:
+            raise ServiceError("lifecycle_scope_outdated")
+        confirm_text = _required_string(data, "confirm_text")
+        if confirm_text != CLEAR_DATA_CONFIRM_TEXT:
+            raise ServiceError("confirmation_invalid")
+        confirmation_token = _required_string(data, "confirmation_token")
+        store: AccountLifecycleConfirmationStore = request.app.state.account_lifecycle_confirmations
+        store.consume(
+            token=confirmation_token,
+            tenant_id=context.tenant_id,
+            user_id=context.principal_id,
+            session_id=context.session_ref,
+            action="clear_data",
+            scope_version=scope_version,
+        )
+        await asyncio.to_thread(runtime_services.identity.clear_account_data, context)
+        cleanup_steps = await _purge_user_runtime_storage(
+            request, context, reason="account-clear-data"
+        )
+        steps = {"database": "completed", **cleanup_steps}
+        deferred_steps = [name for name, status in steps.items() if status == "deferred"]
+        overall_status = "partial_cleanup_deferred" if deferred_steps else "completed"
+        return _json_response(
+            {
+                "status": overall_status,
+                "action": "clear_data",
+                "scope_version": ACCOUNT_LIFECYCLE_SCOPE_VERSION,
+                "keeps_session": True,
+                "steps": steps,
+                "deferred_steps": deferred_steps,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    async def account_delete(request: Request) -> Response:
+        _require_cloud_auth_mode()
+        _require_secure_credential_channel(request, runtime_config)
+        _require_same_origin(request, runtime_config)
+        context = _context(request, runtime_services)
+        data = await _payload(request)
+        _only_keys(
+            data, {"current_password", "confirmation_token", "scope_version", "confirm_text"}
+        )
+        if "confirmation_token" in data:
+            if context.principal_kind != "user" or context.session_ref is None:
+                raise ServiceError("authentication_required")
+            if (
+                context.delegation_ref is not None
+                or context.authorization_subject_ref != context.principal_id
+            ):
+                raise ServiceError("permission_denied")
+            scope_version = _required_string(data, "scope_version")
+            if scope_version != ACCOUNT_LIFECYCLE_SCOPE_VERSION:
+                raise ServiceError("lifecycle_scope_outdated")
+            if "confirm_text" in data:
+                confirm_text = _required_string(data, "confirm_text")
+                if confirm_text != DELETE_ACCOUNT_CONFIRM_TEXT:
+                    raise ServiceError("confirmation_invalid")
+            confirmation_token = _required_string(data, "confirmation_token")
+            has_password = "current_password" in data
+            current_password = _required_string(data, "current_password") if has_password else None
+            if current_password is not None:
+                await asyncio.to_thread(
+                    runtime_services.identity.verify_current_password, context, current_password
+                )
+            store: AccountLifecycleConfirmationStore = (
+                request.app.state.account_lifecycle_confirmations
+            )
+            store.consume(
+                token=confirmation_token,
+                tenant_id=context.tenant_id,
+                user_id=context.principal_id,
+                session_id=context.session_ref,
+                action="delete_account",
+                scope_version=scope_version,
+            )
+            if current_password is not None:
+                await asyncio.to_thread(
+                    runtime_services.identity.delete_account, context, current_password
+                )
+            else:
+                await asyncio.to_thread(
+                    runtime_services.identity.delete_account_with_verified_confirmation, context
+                )
+        else:
+            if "scope_version" in data or "confirm_text" in data:
+                raise ServiceError("invalid_arguments")
+            current_password = _required_string(data, "current_password")
+            await asyncio.to_thread(
+                runtime_services.identity.delete_account, context, current_password
+            )
+        await _purge_user_runtime_storage(request, context, reason="account-deletion")
         response = Response(status_code=204, headers={"Cache-Control": "no-store"})
         _clear_session_cookie(response, request)
         return response
@@ -4780,6 +4991,9 @@ def create_app(
         Route("/api/v2/auth/sessions", password_logout_all, methods=["DELETE"]),
         Route("/api/v2/trial/status", managed_trial_status, methods=["GET"]),
         Route("/api/v2/trial/redeem", managed_trial_redeem, methods=["POST"]),
+        Route("/api/v2/account/lifecycle-summary", account_lifecycle_summary, methods=["GET"]),
+        Route("/api/v2/account/confirm-action", account_confirm_action, methods=["POST"]),
+        Route("/api/v2/account/clear-data", account_clear_data, methods=["POST"]),
         Route("/api/v2/account", account_delete, methods=["DELETE"]),
         Route("/api/v2/auth/sessions", external_session, methods=["POST"]),
         Route("/api/v2/auth/session", logout, methods=["DELETE"]),
@@ -5946,6 +6160,7 @@ def create_app(
     app.state.backend_services = runtime_services
     app.state.instance_id = instance_id
     app.state.rate_limiter = rate_limiter
+    app.state.account_lifecycle_confirmations = account_lifecycle_confirmations
     app.state.run_guard = run_guard
     app.state.features = features
     app.state.agent_sessions = selected_agent_sessions
