@@ -80,7 +80,14 @@ describe("settings target_id registry (RFC-67 §1.2)", () => {
       "skills",
     ]);
     const account = settingsGroups.find((group) => group.id === "account")!;
-    expect(account.sections.every((section) => section.availability === "unavailable")).toBe(true);
+    expect(account.sections.map((section) => section.id)).toEqual([
+      "account-profile",
+      "account-legal",
+    ]);
+    expect(account.sections.every((section) => section.availability === "available")).toBe(true);
+    expect(
+      account.sections.find((section) => section.id === "account-legal")?.deploymentScopes,
+    ).toEqual(["server_multi_user"]);
   });
 
   it("forbids AI draft editing on credential, authorization, and destructive targets", () => {
@@ -102,13 +109,20 @@ describe("settings target_id registry (RFC-67 §1.2)", () => {
     }
   });
 
-  it("excludes unavailable entries from openable target ids", () => {
+  it("keeps unavailable entries excluded while exposing only read-only account/legal targets", () => {
     const openable = getOpenableSettingsTargetIds();
     expect(openable).toContain(SETTINGS_TARGET_IDS.GENERAL_APPEARANCE);
+    expect(openable).toContain(SETTINGS_TARGET_IDS.ACCOUNT_PROFILE);
+    expect(openable).toContain(SETTINGS_TARGET_IDS.ACCOUNT_LEGAL);
     expect(openable).not.toContain(SETTINGS_TARGET_IDS.EXTENSIONS_SKILLS);
     expect(openable).not.toContain(SETTINGS_TARGET_IDS.DATA_STORAGE);
-    expect(openable).not.toContain(SETTINGS_TARGET_IDS.ACCOUNT_PROFILE);
     expect(openable).not.toContain(SETTINGS_TARGET_IDS.ACCOUNT_CLEAR_DATA);
     expect(openable).not.toContain(SETTINGS_TARGET_IDS.ACCOUNT_DELETE);
+    expect(getSettingsTarget(SETTINGS_TARGET_IDS.ACCOUNT_CLEAR_DATA)?.availability).toBe(
+      "unavailable",
+    );
+    expect(getSettingsTarget(SETTINGS_TARGET_IDS.ACCOUNT_DELETE)?.availability).toBe(
+      "unavailable",
+    );
   });
 });

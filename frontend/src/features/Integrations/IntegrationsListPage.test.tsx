@@ -340,4 +340,28 @@ describe("IntegrationsListPage", () => {
     expect(textOf(hint)).toContain("TMDB Agent 访问未开启");
     expect(screen.queryByTestId("mcp-server-card-otakuneko-tmdb")).toBeNull();
   });
+
+  it("支持通过「插件」与「MCP 服务」页签筛选视图并保留帮助入口", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(jsonResponse(serversView())),
+    );
+    renderPage();
+
+    expect(await screen.findByTestId("mcp-media-card")).toBeTruthy();
+    expect(screen.getByTestId("registered-server-card-mcp-demo")).toBeTruthy();
+    expect(screen.getByTestId("settings-help-help.integrations")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("integrations-tab-plugins"));
+    expect(screen.getByTestId("mcp-media-card")).toBeTruthy();
+    expect(screen.queryByTestId("registered-server-card-mcp-demo")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("integrations-tab-mcp"));
+    expect(screen.queryByTestId("mcp-media-card")).toBeNull();
+    expect(screen.getByTestId("registered-server-card-mcp-demo")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("integrations-tab-all"));
+    expect(screen.getByTestId("mcp-media-card")).toBeTruthy();
+    expect(screen.getByTestId("registered-server-card-mcp-demo")).toBeTruthy();
+  });
 });

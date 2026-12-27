@@ -1,0 +1,440 @@
+/*
+ * 三幕式对话新手引导样式（RFC-67 §6 / #58 A1–A15）
+ * 全部颜色、边框、阴影与间距复用 --ds-* 语义令牌，自动适配明暗模式与主题色。
+ */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  gap: var(--ds-space-4);
+  padding: var(--ds-space-4) var(--ds-space-3);
+  color: var(--ds-text-primary);
+}
+
+/* ---- 猫咪形象与三幕转场 ---- */
+.mascotStage {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  transition:
+    transform var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out),
+    opacity var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out);
+}
+
+.mascotCentered {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: var(--ds-space-3);
+}
+
+.mascotAvatar {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.mascotBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ds-radius-xl);
+  transition:
+    transform var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out),
+    width var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out),
+    height var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out);
+}
+
+/* ---- 第一幕：居中欢迎 + 模型接入 ---- */
+.welcomeAct {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-space-4);
+  padding-top: clamp(12px, 4vh, 36px);
+}
+
+.welcomeCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.welcomeTitle {
+  margin: 0;
+  font-size: clamp(20px, 3vw, 24px);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ds-text-primary);
+}
+
+.welcomeSubtitle {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ds-text-secondary);
+}
+
+.readinessStatus {
+  width: 100%;
+  max-width: 640px;
+}
+
+.actCardSlot {
+  width: 100%;
+  max-width: 680px;
+  text-align: left;
+}
+
+.welcomeFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-3);
+  font-size: 12.5px;
+  color: var(--ds-text-secondary);
+}
+
+/* ---- 第二幕：AskUser 外壳对话引导 ---- */
+.stepsAct {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+}
+
+.conversationHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: 12px 14px;
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  box-shadow: var(--ds-shadow-card);
+}
+
+.greetingCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.greetingTitle {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ds-text-primary);
+}
+
+.greetingText {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ds-text-secondary);
+}
+
+.headerControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.progressPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepTrack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stepChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-main);
+  color: var(--ds-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: var(--ds-transition-control);
+}
+
+.stepChipActive {
+  border-color: var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent-text);
+  font-weight: 600;
+}
+
+.stepChipDone {
+  border-color: var(--ds-success-border);
+  background: var(--ds-success-bg);
+  color: var(--ds-success);
+}
+
+.stepChipBlocked {
+  border-color: var(--ds-warning-border);
+  background: var(--ds-warning-bg);
+  color: var(--ds-warning);
+}
+
+.unavailableNoticeList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stepShell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+}
+
+/* ---- 非阻塞追问帮助区 ---- */
+.followUpPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--ds-radius-lg);
+  border: 1px dashed var(--ds-border-default);
+  background: var(--ds-surface-sunken);
+}
+
+.followUpHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.followUpTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ds-text-primary);
+}
+
+.followUpHint {
+  font-size: 11.5px;
+  color: var(--ds-text-tertiary);
+}
+
+.followUpRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.followUpReply {
+  padding: 10px 12px;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ds-text-secondary);
+}
+
+.followUpReplyMeta {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ds-accent-text);
+}
+
+.localHelpCard {
+  padding: 10px 12px;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+/* ---- 暂停态恢复条 ---- */
+.pausedBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  font-size: 13px;
+  color: var(--ds-text-secondary);
+}
+
+/* ---- 第三幕：居中探索四卡 ---- */
+.exploreAct {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-space-4);
+  padding-top: clamp(12px, 4vh, 32px);
+  text-align: center;
+}
+
+.summaryStrip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 640px;
+}
+
+.summaryBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  font-size: 12px;
+  color: var(--ds-text-secondary);
+}
+
+.exploreGrid {
+  display: grid;
+  width: 100%;
+  max-width: 640px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-3);
+  text-align: left;
+}
+
+.exploreCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--ds-radius-xl);
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  box-shadow: var(--ds-shadow-card);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--ds-transition-control);
+}
+
+.exploreCard:hover {
+  border-color: var(--ds-accent-border);
+  background: var(--ds-accent-bg);
+}
+
+.exploreCardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-accent-bg);
+  color: var(--ds-accent-text);
+}
+
+.exploreCardTitle {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ds-text-primary);
+}
+
+.exploreCardDesc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ds-text-secondary);
+}
+
+.replaceConfirm {
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--ds-warning-border);
+  background: var(--ds-warning-bg);
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--ds-text-primary);
+}
+
+.replaceConfirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .exploreGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .followUpRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .conversationHeader {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* 遵循系统减少动态效果设置：无大幅位移、无过渡动画 */
+.container[data-reduced-motion="true"] .mascotStage,
+.container[data-reduced-motion="true"] .mascotBadge,
+.container[data-reduced-motion="true"] .stepChip,
+.container[data-reduced-motion="true"] .exploreCard {
+  transition: none !important;
+  transform: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascotStage,
+  .mascotBadge,
+  .stepChip,
+  .exploreCard {
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}

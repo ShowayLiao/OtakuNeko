@@ -72,6 +72,11 @@ vi.mock("../Modal/LoginModal", () => ({
 
 vi.mock("../Modal/ImportModal", () => ({ default: () => null }));
 
+vi.mock("./AboutModal", () => ({
+  AboutModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="about-modal">关于 NekoMeow 弹窗</div> : null,
+}));
+
 import User from "./User";
 import { IDENTITY_CHANGED_EVENT } from "@/services/agent/identity";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -208,5 +213,14 @@ describe("User identity changes", () => {
     render(<User />);
     expect(await screen.findByRole("button", { name: /登录/ })).toBeTruthy();
     expect(mocks.getStats).not.toHaveBeenCalled();
+  });
+
+  it("opens the About dialog from the user menu", async () => {
+    render(<User />);
+    await screen.findByText("Tester");
+
+    fireEvent.click(screen.getByRole("button", { name: /Tester · 账户与设置/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "关于 NekoMeow" }));
+    expect(screen.getByTestId("about-modal")).toBeTruthy();
   });
 });

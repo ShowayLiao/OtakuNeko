@@ -34,6 +34,7 @@ import {
 const SECONDARY_COLOR = "var(--chat-text-secondary)";
 const TERTIARY_COLOR = "var(--chat-text-tertiary)";
 const DANGER_COLOR = "var(--chat-danger)";
+const TOOL_ERROR_COLOR = "var(--chat-tool-error)";
 const WARNING_COLOR = "var(--chat-warning)";
 
 function ActivityKindIcon({ activity }: { activity: ChatActivity }) {
@@ -85,7 +86,9 @@ function ActivityStatusIcon({ status }: { status: ActivityStatus }) {
         />
       );
     case "error":
-      return <XCircle size={size} style={{ color: DANGER_COLOR }} aria-hidden />;
+      return (
+        <XCircle size={size} style={{ color: TOOL_ERROR_COLOR }} aria-hidden />
+      );
     case "denied":
       return <Ban size={size} style={{ color: DANGER_COLOR }} aria-hidden />;
     case "cancelled":
@@ -112,6 +115,7 @@ function ActivityStatusIcon({ status }: { status: ActivityStatus }) {
 function statusTextClass(status: ActivityStatus): string {
   switch (status) {
     case "error":
+      return "text-[var(--chat-tool-error)]";
     case "denied":
       return "text-[var(--chat-danger)]";
     case "timeout":
@@ -146,11 +150,9 @@ export default function ActivityItem({
   const showTerminalLabel =
     terminalLabel !== null && activity.status !== "success";
   const summaryClass =
-    activity.status === "error"
-      ? "text-[var(--chat-danger)]"
-      : activity.status === "cancelled" || activity.status === "rejected"
-        ? "text-[var(--chat-text-tertiary)]"
-        : "text-[var(--chat-text)]";
+    activity.status === "cancelled" || activity.status === "rejected"
+      ? "text-[var(--chat-text-tertiary)]"
+      : "text-[var(--chat-text)]";
 
   const rowContent = (
     <>

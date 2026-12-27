@@ -612,11 +612,61 @@ export type SettingKey = (typeof SETTING_KEYS)[number];
 export const ONBOARDING_STEPS = ["bangumi", "library", "plan", "model"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
+export const ONBOARDING_V2_STEP_IDS = [
+  "appearance",
+  "bangumi",
+  "tmdb",
+  "web_search",
+  "memory",
+] as const;
+export type OnboardingV2StepId = (typeof ONBOARDING_V2_STEP_IDS)[number];
+
+export const ONBOARDING_V2_STEP_STATUSES = [
+  "pending",
+  "saved",
+  "kept_current",
+  "skipped",
+  "unavailable",
+  "failed",
+  "unverified",
+  "dismissed",
+] as const;
+export type OnboardingV2StepStatus = (typeof ONBOARDING_V2_STEP_STATUSES)[number];
+
+export const ONBOARDING_V2_TERMINAL_STATUSES = [
+  "saved",
+  "kept_current",
+  "skipped",
+  "unavailable",
+] as const;
+export type OnboardingV2TerminalStatus =
+  (typeof ONBOARDING_V2_TERMINAL_STATUSES)[number];
+
+export const ONBOARDING_V2_PHASES = [
+  "not_started",
+  "in_progress",
+  "paused",
+  "completed",
+] as const;
+export type OnboardingV2Phase = (typeof ONBOARDING_V2_PHASES)[number];
+
+export type OnboardingV2StepSource = "user" | "server" | "legacy";
+
+export interface OnboardingV2StepRecord {
+  status: OnboardingV2StepStatus;
+  updated_at?: string | null;
+  source?: OnboardingV2StepSource | null;
+}
+
 export interface OnboardingSettings {
   dismissed: boolean;
   completed_at: string | null;
   skipped_steps: OnboardingStep[];
   chat_disclosure_ack_version: string | null;
+  schema_version?: 1 | 2;
+  phase?: OnboardingV2Phase;
+  current_step?: OnboardingV2StepId | null;
+  steps?: Partial<Record<OnboardingV2StepId, OnboardingV2StepRecord>>;
 }
 
 export const THEMES = ["system", "light", "dark"] as const;

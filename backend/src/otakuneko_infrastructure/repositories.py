@@ -394,6 +394,13 @@ class BusinessRepositories:
         )
         return int(cursor.rowcount)
 
+    def clear_user_data(self, tenant_id: str, user_id: str) -> None:
+        """Erase one user's business data while preserving identity and retained preferences."""
+
+        from otakuneko_infrastructure.account_deletion import clear_account_data_rows
+
+        clear_account_data_rows(self.executor, tenant_id=tenant_id, user_id=user_id)
+
     def delete_user_account(self, tenant_id: str, user_id: str, now: str) -> bool:
         """Purge one user's business facts and remove the identity atomically.
 

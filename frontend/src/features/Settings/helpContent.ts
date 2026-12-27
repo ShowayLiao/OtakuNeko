@@ -15,6 +15,8 @@ export type HelpDeploymentMode = "local_single_user" | "server_multi_user";
 
 export const HELP_TOPIC_IDS = {
   APPEARANCE: "help.appearance",
+  EXTERNAL_LINKS: "help.external_links",
+  GENUI: "help.genui",
   MODELS: "help.models",
   MODELS_PROVIDER: "help.models_provider",
   MODELS_TRIAL: "help.models_trial",
@@ -26,6 +28,8 @@ export const HELP_TOPIC_IDS = {
   DATA_SOURCES: "help.data_sources",
   INTEGRATIONS: "help.integrations",
   MCP: "help.mcp",
+  ACCOUNT: "help.account",
+  LEGAL: "help.legal",
 } as const;
 
 export type HelpTopicId = (typeof HELP_TOPIC_IDS)[keyof typeof HELP_TOPIC_IDS];
@@ -87,6 +91,34 @@ const HELP_TOPIC_DEFINITIONS: Readonly<Record<HelpTopicId, HelpTopicDefinition>>
       local_single_user: {
         successCriteria: "界面切换为所选样式，并保存在当前本机配置中。",
       },
+    },
+  },
+
+  [HELP_TOPIC_IDS.EXTERNAL_LINKS]: {
+    base: {
+      title: "外部链接",
+      purpose: "配置作品海报与详情页中跳转到外部平台的快捷链接，仅做展示与浏览器跳转。",
+      required: "可选；应用内置常用平台预设，也可按需新增自定义搜索或直达模板。",
+      whereToGet: "无需外部账号、令牌或 API Key；填写目标网站的 HTTPS 地址模板即可。",
+      howToFill: "点击右上角「新增」打开弹窗，填写名称、方式与 HTTPS 模板；可直接点击可用变量插入占位符，并在预览区确认生成效果。",
+      successCriteria: "保存后平台立即出现在列表中，启用项可在对应作品海报与详情页点击跳转。",
+      costAndQuota: "完全免费，不发起后台抓取，也不会授予助手任何网络或工具权限。",
+      failureGuidance: "若无法保存，请检查模板是否以 https:// 开头、是否仅使用白名单变量且未将变量放入主机名位置。",
+      howToRevoke: "随时可关闭开关停用任意平台、删除自定义平台，或点击「恢复默认」还原内置配置。",
+    },
+  },
+
+  [HELP_TOPIC_IDS.GENUI]: {
+    base: {
+      title: "GenUI 显示偏好",
+      purpose: "控制当前设备上富内容与交互卡片的展示模式、密度、配图、默认布局与动画效果。",
+      required: "可选；默认已启用自动展示。",
+      whereToGet: "无需外部账号或凭据，直接在页面内切换即可立即生效。",
+      howToFill: "选择展示模式、卡片密度、是否显示图片、默认布局与卡片动画；关闭总开关后所有消息将按纯文本展示。",
+      successCriteria: "当前生效值摘要同步更新，且刷新页面后偏好仍保留在本浏览器中。",
+      costAndQuota: "完全免费；仅改变前端展示方式，不会修改服务端能力或模型调用计费。",
+      failureGuidance: "若偏好未按预期保持，请确认浏览器未禁用本地存储；可随时点击「恢复默认」重置。",
+      howToRevoke: "随时可关闭「启用 GenUI 富内容」或点击「恢复默认」还原初始显示设置。",
     },
   },
 
@@ -274,6 +306,34 @@ const HELP_TOPIC_DEFINITIONS: Readonly<Record<HelpTopicId, HelpTopicDefinition>>
       costAndQuota: "每次工具调用会将工具描述与返回结果计入对话模型 Token 消耗；外部服务如单独计费则由其自行结算。",
       failureGuidance: "若连接失败，请核对服务地址、网络连通性与鉴权信息；第一方数据源相关报错请先检查数据源绑定状态。",
       howToRevoke: "可随时关闭单个工具、停用该 MCP 服务，或删除外部 MCP 注册记录。",
+    },
+  },
+
+  [HELP_TOPIC_IDS.ACCOUNT]: {
+    base: {
+      title: "账号与安全",
+      purpose: "查看当前登录身份摘要与部署模式，并提供登录、恢复码重置入口与退出登录操作。",
+      required: "无需在此填写额外配置；仅展示当前会话的只读身份信息。",
+      whereToGet: "账号信息来自服务端当前会话；本地单用户模式无需密码或恢复码。",
+      howToFill: "如需切换账号、重新登录或使用恢复码重置密码，请点击对应入口在统一认证弹窗中完成。",
+      successCriteria: "页面准确反映当前登录状态、显示名称与部署模式。",
+      costAndQuota: "完全免费；账号身份管理本身不消耗模型或检索额度。",
+      failureGuidance: "若身份状态显示异常或未登录，请检查服务是否可达后重新登录。",
+      howToRevoke: "可随时点击「退出登录」结束当前会话；云端模式下退出会同步清理当前标签页会话中的个人模型凭据。",
+    },
+  },
+
+  [HELP_TOPIC_IDS.LEGAL]: {
+    base: {
+      title: "协议与隐私说明",
+      purpose: "随时重新查阅当前云端服务生效的《用户协议》《隐私政策》、运营者信息、协议版本及对话自动清理状态。",
+      required: "仅在云端多用户部署模式下提供，供已登录或访客用户只读查阅。",
+      whereToGet: "协议版本与对话清理期限实时来自服务端公开配置接口，不在前端硬编码天数。",
+      howToFill: "无需填写；点击「查看用户协议」或「查看隐私政策」即可在弹窗内阅读完整正文。",
+      successCriteria: "页面展示当前版本号与服务端实际生效的对话清理策略。",
+      costAndQuota: "完全免费，不涉及模型或外部服务调用。",
+      failureGuidance: "若暂时无法读取协议元数据，请检查网络连接后点击「重试」。",
+      howToRevoke: "本页为只读说明页；如协议更新，系统会在登录或注册流程中提示重新确认。",
     },
   },
 };

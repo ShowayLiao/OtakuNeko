@@ -6,6 +6,7 @@ import {
   Compass,
   Cpu,
   Download,
+  Info,
   LogOut,
   LogIn,
   Film,
@@ -17,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import LoginModal from '../Modal/LoginModal';
 import ImportModal from '../Modal/ImportModal';
+import { AboutModal } from './AboutModal';
 import { dashboardService, type DashboardStats } from '@/services/dashboard';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { User as SignedInUser } from '@/services/v2/types';
@@ -86,6 +88,7 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
   const identityEpoch = useAuthStore((state) => state.identityEpoch);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
   const [stats, setStats] = useState<{
     epoch: number;
     revision: number;
@@ -278,6 +281,10 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
                 openOnboardingChecklist();
                 setPopoverOpen(false);
               }}>新手引导</MenuItem>
+              <MenuItem icon={Info} onClick={() => {
+                setIsAboutModalOpen(true);
+                setPopoverOpen(false);
+              }}>关于 NekoMeow</MenuItem>
             </Flexbox>
 
             {/* Divider */}
@@ -383,6 +390,12 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
       <ImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
+      />
+
+      {/* About Modal */}
+      <AboutModal
+        open={isAboutModalOpen}
+        onClose={() => setIsAboutModalOpen(false)}
       />
     </Flexbox>
   );

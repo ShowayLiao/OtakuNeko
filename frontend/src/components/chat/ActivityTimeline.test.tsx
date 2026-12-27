@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   activitiesFromEvents,
@@ -9,6 +9,7 @@ import {
 import type { AgentEventEnvelope } from "@/services/agent/client";
 
 import ActivityTimeline from "./ActivityTimeline";
+import AgentMessageRenderer from "./AgentMessageRenderer";
 
 const OPERATION_ID = "cmp:run-1:llm-summary-v1:fact-7";
 
@@ -503,5 +504,94 @@ describe("ActivityTimeline live preview window and tool grouping", () => {
     for (const latest of ["步骤三", "步骤四", "步骤五", "最新思考"]) {
       expect(history.contains(screen.getByText(latest))).toBe(false);
     }
+  });
+});
+
+describe("ActivityTimeline Run Inspector visibility", () => {
+  const sampleActivities: ChatActivity[] = [
+    {
+      id: "m1",
+      kind: "thinking",
+      status: "success",
+      label: "思考",
+      summary: "分析问题",
+      family: "thinking",
+    },
+    {
+      id: "t1",
+      kind: "tool",
+      status: "success",
+      label: "工具",
+      summary: "查询资料",
+      family: "catalog",
+      durationMs: 320,
+    },
+  ];
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("shows the Run Inspector deep link in dev/test mode", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    render(
+      <ActivityTimeline
+        activities={sampleActivities}
+        isLive={false}
+        terminalStatus="succeeded"
+        hasContent
+        sessionId="session-1"
+        runId="run-1"
+      />,
+    );
+
+    expandTimeline();
+    const link = screen.getByRole("link", { name: "在 Run Inspector 中查看" });
+    expect(link.getAttribute("href")).toBe(
+      "/run-inspector/?session_id=session-1&run_id=run-1",
+    );
+  });
+
+  it("hides the Run Inspector link in production while keeping thinking, tools, progress, and duration visible", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    render(
+      <AgentMessageRenderer
+        activities={sampleActivities}
+        isStreaming={false}
+        terminalStatus="succeeded"
+        hasContent
+        sessionId="session-1"
+        runId="run-1"
+      >
+        <p>完成回答</p>
+      </AgentMessageRenderer>,
+    );
+
+    expandTimeline();
+    expect(screen.queryByRole("link", { name: "在 Run Inspector 中查看" })).toBeNull();
+    expect(screen.getByText("思考")).toBeTruthy();
+    expect(screen.getByText("分析问题")).toBeTruthy();
+    expect(screen.getByText("工具")).toBeTruthy();
+    expect(screen.getByText("查询资料")).toBeTruthy();
+    expect(screen.getByText("320ms")).toBeTruthy();
+    expect(screen.getByText("完成回答")).toBeTruthy();
+  });
+
+  it("allows explicit opt-in via NEXT_PUBLIC_ENABLE_RUN_INSPECTOR in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_RUN_INSPECTOR", "true");
+    render(
+      <ActivityTimeline
+        activities={sampleActivities}
+        isLive={false}
+        terminalStatus="succeeded"
+        hasContent
+        sessionId="session-1"
+        runId="run-1"
+      />,
+    );
+
+    expandTimeline();
+    expect(screen.getByRole("link", { name: "在 Run Inspector 中查看" })).toBeTruthy();
   });
 });
