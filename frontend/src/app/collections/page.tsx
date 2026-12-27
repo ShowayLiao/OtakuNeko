@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Trash2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { CollectionsEmptyState } from '@/components/collection/CollectionsEmptyState';
 import { FindWorksPanel } from '@/components/collection/FindWorksPanel';
 import CollectionHeader from '@/components/header/CollectionHeader';
 import { MediaListView, MediaPosterGrid, type MediaDensity, type MediaViewMode } from '@/components/media/MediaPosterGrid';
@@ -93,6 +94,8 @@ export default function CollectionPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [addFocusSearch, setAddFocusSearch] = useState(false);
+  const [searchResetKey, setSearchResetKey] = useState(0);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -104,7 +107,10 @@ export default function CollectionPage() {
     setViewMode(readStoredValue<MediaViewMode>(VIEW_KEY, 'poster', ['poster', 'list']));
     const deepLinked = readDeepLinkedMediaId();
     if (deepLinked) openMediaDetail(deepLinked);
-    const openAddWork = () => setAddOpen(true);
+    const openAddWork = () => {
+      setAddFocusSearch(false);
+      setAddOpen(true);
+    };
     window.addEventListener(GUIDE_EVENTS.OPEN_ADD_WORK, openAddWork);
     return () => window.removeEventListener(GUIDE_EVENTS.OPEN_ADD_WORK, openAddWork);
   }, []);
@@ -268,6 +274,25 @@ export default function CollectionPage() {
   };
 
   const loadedLabel = statusValue === 'all' && filterValue === 'all' && !searchKw.trim();
+  const hasActiveFilter = !loadedLabel;
+
+  const openAddModal = () => {
+    setAddFocusSearch(false);
+    setAddOpen(true);
+  };
+
+  const openSearchModal = () => {
+    setAddFocusSearch(true);
+    setAddOpen(true);
+  };
+
+  const resetFilters = () => {
+    setFilterValue('all');
+    setStatusValue('all');
+    setSearchKw('');
+    setSearchResetKey((current) => current + 1);
+  };
+
   const countLabel =
     loading && items.length === 0
       ? '正在读取收藏…'
@@ -293,7 +318,8 @@ export default function CollectionPage() {
           viewMode={viewMode}
           onViewModeChange={changeViewMode}
           totalCount={items.length}
-          onAddWork={() => setAddOpen(true)}
+          searchResetKey={searchResetKey}
+          onAddWork={openAddModal}
           selectionMode={selectionMode}
           onToggleSelectionMode={() => {
             setSelectionMode((current) => {
@@ -349,21 +375,28 @@ export default function CollectionPage() {
           ) : null}
 
           {!loading && !error && items.length === 0 ? (
-            <div style={{ padding: '40px 0' }}>
-              <EmptyState
-                variant="banner"
-                mascot="watch"
-                mascotPlay="once"
-                className="mx-auto max-w-md py-6"
-                action={
-                  <Button type="primary" onClick={() => setAddOpen(true)}>
-                    添加作品
-                  </Button>
-                }
-              >
-                收藏库还是空的
-              </EmptyState>
-            </div>
+            hasActiveFilter ? (
+              <div style={{ padding: '40px 0' }} data-testid="collections-empty-filter">
+                <EmptyState
+                  variant="banner"
+                  mascot="noMatch"
+                  mascotPlay="once"
+                  className="mx-auto max-w-md py-6"
+                  action={
+                    <Button onClick={resetFilters}>
+                      重置筛选
+                    </Button>
+                  }
+                >
+                  没有找到匹配的作品
+                </EmptyState>
+              </div>
+            ) : (
+              <CollectionsEmptyState
+                onSearchWorks={openSearchModal}
+                onAddWork={openAddModal}
+              />
+            )
           ) : null}
 
           {models.length > 0 ? (
@@ -401,17 +434,22 @@ export default function CollectionPage() {
 
       <Modal
         open={addOpen}
-        onCancel={() => setAddOpen(false)}
+        onCancel={() => {
+          setAddOpen(false);
+          setAddFocusSearch(false);
+        }}
         footer={null}
         width={960}
-        title="添加作品"
+        title={addFocusSearch ? '搜索作品' : '添加作品'}
         destroyOnHidden
         styles={{ body: { maxHeight: '78vh', overflowY: 'auto' } }}
       >
         <FindWorksPanel
           libraryItems={items}
+          autoFocusQuery={addFocusSearch}
           onOpenLibraryItem={(item) => {
             setAddOpen(false);
+            setAddFocusSearch(false);
             openMediaDetail(item.media_id);
           }}
           onCollected={(item) => {
@@ -422,6 +460,7 @@ export default function CollectionPage() {
               }),
             );
             setAddOpen(false);
+            setAddFocusSearch(false);
             void fetchItems();
           }}
         />

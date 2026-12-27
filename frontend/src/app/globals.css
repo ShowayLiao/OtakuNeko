@@ -173,6 +173,8 @@ body {
   --chat-danger-muted: var(--ant-color-error-text, #b91c1c);
   --chat-danger-bg: var(--ant-color-error-bg, #fef2f2);
   --chat-warning: var(--ant-color-warning-text, #b45309);
+  /* Muted blue-grey for inline tool failure badges & icons (soft slate in both themes). */
+  --chat-tool-error: var(--ds-text-tertiary, #7f899c);
 }
 
 /* Three-dot "still working" cue. Only the dots animate; the status text stays

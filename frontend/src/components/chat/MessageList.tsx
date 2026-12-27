@@ -26,6 +26,7 @@ import {
 import GenuiAnswerParts from "@/components/genui/GenuiParts";
 import RichParts from "@/components/rich/RichParts";
 import { hasProtocolLine } from "./protocolLine";
+import { isRunInspectorEnabled } from "@/lib/runInspectorVisibility";
 
 /** Terminal run states where already-shown interactive blocks become read-only. */
 const GENUI_READ_ONLY_TERMINAL_STATUSES = new Set([
@@ -427,6 +428,7 @@ export default function MessageList({
   const [highlightedEntryId, setHighlightedEntryId] = useState<string | null>(
     null,
   );
+  const inspectorEnabled = isRunInspectorEnabled();
 
   const latestMessageId = messages.at(-1)?.id;
   // Retry belongs to the newest turn only; older failures are history.
@@ -717,7 +719,7 @@ export default function MessageList({
             genuiAvailable={genuiAvailable}
             reconcilePending={reconcilePending}
             reconcileBlockedReason={reconcileBlockedReason}
-            sessionId={sessionId}
+            sessionId={inspectorEnabled ? sessionId : null}
             roleByEntryId={roleByEntryId}
             expandedReferenceId={
               expandedReference?.messageId === message.id

@@ -26,7 +26,7 @@
 }
 
 .masterTitle {
-  color: var(--text-primary);
+  color: var(--ds-text-primary);
   font-size: 14px;
   font-weight: 500;
   line-height: 22px;
@@ -34,7 +34,7 @@
 
 .masterDescription {
   margin: 2px 0 0;
-  color: var(--text-secondary);
+  color: var(--ds-text-secondary);
   font-size: 13px;
   line-height: 20px;
 }
@@ -47,7 +47,7 @@
   padding: 10px 20px;
   border-top: 1px solid var(--border-subtle);
   background: var(--ds-surface-sunken);
-  color: var(--text-secondary);
+  color: var(--ds-text-secondary);
   font-size: 13px;
   line-height: 20px;
 }
@@ -55,7 +55,7 @@
 .hintIcon {
   flex: none;
   margin-top: 3px;
-  color: var(--text-tertiary);
+  color: var(--ds-text-tertiary);
 }
 
 .choiceRow {
@@ -71,14 +71,14 @@
 }
 
 .choiceTitle {
-  color: var(--text-primary);
+  color: var(--ds-text-primary);
   font-size: 14px;
   line-height: 22px;
 }
 
 .choiceDescription {
   margin: 2px 0 0;
-  color: var(--text-secondary);
+  color: var(--ds-text-secondary);
   font-size: 13px;
   line-height: 20px;
 }
@@ -182,14 +182,14 @@
 
 .summaryLabel {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--ds-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
 
 .summaryValue {
   margin: 2px 0 0;
-  color: var(--text-primary);
+  color: var(--ds-text-primary);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
@@ -213,7 +213,7 @@
 
 .resetTitle {
   margin: 0;
-  color: var(--text-primary);
+  color: var(--ds-text-primary);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
@@ -221,21 +221,21 @@
 
 .resetDescription {
   margin: 2px 0 0;
-  color: var(--text-secondary);
+  color: var(--ds-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
 
 .notice {
   margin: 6px 0 0;
-  color: var(--text-secondary);
+  color: var(--ds-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
 
 .footnote {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--ds-text-secondary);
   font-size: 13px;
   line-height: 20px;
 }

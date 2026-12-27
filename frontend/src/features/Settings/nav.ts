@@ -29,6 +29,12 @@ export const SETTINGS_GENUI_PATH = "/console/settings/genui";
 export const SETTINGS_DATA_SOURCES_PATH = "/console/settings/data-sources";
 /** 「AI 与个性化」下的付费网页检索设置页。 */
 export const SETTINGS_WEB_RETRIEVAL_PATH = "/console/settings/web-retrieval";
+/** 「账号与隐私」下的只读身份与安全入口页。 */
+export const SETTINGS_ACCOUNT_PATH = "/console/settings/account";
+/** 「账号与隐私」下的协议与隐私说明页（仅云端多用户模式）。 */
+export const SETTINGS_LEGAL_PATH = "/console/settings/legal";
+
+export type SettingsDeploymentScope = "local_single_user" | "server_multi_user";
 
 /**
  * 5 分组设置目录（对齐 RFC-67 §1.1）：
@@ -63,6 +69,11 @@ export interface SettingsSection {
    * 基础设置项不设置此字段。
    */
   feature?: string;
+  /**
+   * 可选部署模式限制：未设置时本地与云端均可见；
+   * 设置后仅当已确认的部署模式命中列表时可见且可访问（fail-closed）。
+   */
+  deploymentScopes?: readonly SettingsDeploymentScope[];
 }
 
 export interface SettingsGroup {
@@ -205,7 +216,8 @@ export const settingsGroups: SettingsGroup[] = [
         label: "账号与安全",
         group: "account",
         icon: UserRound,
-        availability: "unavailable",
+        availability: "available",
+        href: SETTINGS_ACCOUNT_PATH,
       },
       {
         id: "account-legal",
@@ -213,7 +225,9 @@ export const settingsGroups: SettingsGroup[] = [
         label: "协议与隐私说明",
         group: "account",
         icon: ShieldCheck,
-        availability: "unavailable",
+        availability: "available",
+        href: SETTINGS_LEGAL_PATH,
+        deploymentScopes: ["server_multi_user"],
       },
     ],
   },
@@ -256,7 +270,13 @@ export type FeatureAccessPredicate = (featureId: string) => FeatureAccess | null
 export function isSettingsSectionVisible(
   section: SettingsSection,
   getAccess: FeatureAccessPredicate,
+  deploymentMode?: SettingsDeploymentScope | null,
 ): boolean {
+  if (section.deploymentScopes && section.deploymentScopes.length > 0) {
+    if (!deploymentMode || !section.deploymentScopes.includes(deploymentMode)) {
+      return false;
+    }
+  }
   if (!section.feature) return true;
   const access = getAccess(section.feature);
   return access === "available" || access === "authentication_required";
@@ -266,15 +286,36 @@ export function isSettingsSectionVisible(
 export function visibleSettingsGroups(
   groups: SettingsGroup[],
   getAccess: FeatureAccessPredicate,
+  deploymentMode?: SettingsDeploymentScope | null,
 ): SettingsGroup[] {
   return groups
     .map((group) => ({
       ...group,
       sections: group.sections.filter((section) =>
-        isSettingsSectionVisible(section, getAccess),
+        isSettingsSectionVisible(section, getAccess, deploymentMode),
       ),
     }))
     .filter((group) => group.sections.length > 0);
+}
+
+/**
+ * 当前路由所属的部署模式限制（最长前缀匹配）；无限制返回 null。
+ */
+export function requiredDeploymentScopesForPath(
+  pathname: string | null | undefined,
+): readonly SettingsDeploymentScope[] | null {
+  if (!pathname) return null;
+  let matched: SettingsSection | null = null;
+  for (const section of settingsSections) {
+    if (!section.deploymentScopes || !section.href) continue;
+    const hit =
+      pathname === section.href || pathname.startsWith(`${section.href}/`);
+    if (!hit) continue;
+    if (!matched || section.href.length > matched.href!.length) {
+      matched = section;
+    }
+  }
+  return matched?.deploymentScopes ?? null;
 }
 
 /**

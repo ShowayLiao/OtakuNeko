@@ -1,6 +1,7 @@
 "use client";
 
 import type { ChatActivity } from "@/lib/activityTimeline";
+import { isRunInspectorEnabled } from "@/lib/runInspectorVisibility";
 
 import ActivityTimeline from "./ActivityTimeline";
 import FinalAnswerBlock from "./FinalAnswerBlock";
@@ -127,6 +128,7 @@ export default function AgentMessageRenderer({
   runId = null,
 }: AgentMessageRendererProps) {
   const resolvedTerminalStatus = resolveTerminalStatus(run, terminalStatus);
+  const inspectorEnabled = isRunInspectorEnabled();
 
   return (
     <div className="flex flex-col gap-2">
@@ -140,8 +142,8 @@ export default function AgentMessageRenderer({
         onReconcile={onReconcile}
         reconcilePending={reconcilePending}
         reconcileBlockedReason={reconcileBlockedReason}
-        sessionId={sessionId}
-        runId={run?.runId ?? runId}
+        sessionId={inspectorEnabled ? sessionId : null}
+        runId={inspectorEnabled ? (run?.runId ?? runId) : null}
       />
 
       <FinalAnswerBlock
