@@ -1275,11 +1275,9 @@ test("自定义设置：默认外观页、分组导航、未实现项禁用与�
     await expect(visibleNav.getByText("数据与服务")).toBeVisible();
     await expect(visibleNav.getByText("账号与隐私")).toBeVisible();
 
-    // 未实现项在桌面可见但不可交互。
-    const skills = visibleNav.getByTestId("settings-nav-skills");
-    await expect(skills).toHaveAttribute("aria-disabled", "true");
-    await expect(skills).toHaveAttribute("title", "暂未开放");
-    await expect(skills).not.toHaveAttribute("href", /.*/);
+    // 未实现项在桌面同样隐藏，不渲染占位入口。
+    await expect(visibleNav.getByTestId("settings-nav-skills")).toHaveCount(0);
+    await expect(visibleNav.getByTestId("settings-nav-storage")).toHaveCount(0);
   }
 
   await expectNoHorizontalOverflow(page);

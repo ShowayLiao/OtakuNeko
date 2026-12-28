@@ -26,6 +26,7 @@ const REQUIRED_TOPIC_IDS = [
   "help.integrations",
   "help.mcp",
   "help.account",
+  "help.account_delete",
   "help.legal",
 ] as const;
 
@@ -50,7 +51,7 @@ const INTERNAL_LEAK_PATTERNS = [
 ];
 
 describe("shared settings help content source (RFC-67 §8)", () => {
-  it("covers all 16 required help topics with complete structured user-facing fields", () => {
+  it("covers all 17 required help topics with complete structured user-facing fields", () => {
     expect(new Set(ALL_HELP_TOPIC_IDS)).toEqual(new Set(REQUIRED_TOPIC_IDS));
 
     const modes: Array<HelpDeploymentMode | undefined> = [
@@ -95,6 +96,15 @@ describe("shared settings help content source (RFC-67 §8)", () => {
 
     const cloudProvider = getHelpContent(HELP_TOPIC_IDS.MODELS_PROVIDER, "server_multi_user");
     expect(cloudProvider.howToFill).toContain("账号隔离");
+
+    const accountDelete = getHelpContent(HELP_TOPIC_IDS.ACCOUNT_DELETE, "server_multi_user");
+    expect(accountDelete.purpose).toContain("清除个人数据");
+    expect(accountDelete.purpose).toContain("注销账号");
+    expect(accountDelete.howToFill).toContain("5 分钟");
+    expect(accountDelete.failureGuidance).toContain("备份");
+    expect(accountDelete.purpose).toContain("自助数据导出");
+    const localAccountDelete = getHelpContent(HELP_TOPIC_IDS.ACCOUNT_DELETE, "local_single_user");
+    expect(localAccountDelete.purpose).toContain("本机");
   });
 
   it("returns null for unknown or empty topic ids via getHelpContentById", () => {

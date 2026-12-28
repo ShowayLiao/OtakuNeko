@@ -49,10 +49,17 @@ export function stripPawsTileMarkup(rawSvg: string): string {
     )
     // 解除外层方形裁切，让前爪自然跨越选中栏底边。
     .replace(/\sclip-path="url\(#nm03-(?:tile|still)\)"/, "")
-    // 猫脸白色填充保留，补齐主题色轮廓（与前爪描边视觉一致）。
+    // 猫脸白色填充保留，补齐主题色轮廓（30×25px 下 1 CSS px ≈ 7.6 SVG 单位；
+    // 配合 scale(0.81) 与 paint-order="stroke"，stroke-width="22" 外露轮廓约 1.17px）。
     .replace(
       '<path fill="#FFFFFF" d="M-125 240',
-      '<path fill="#FFFFFF" stroke="#1B4EC2" style="stroke:var(--nm-edge,var(--ds-accent-text,#1B4EC2))" stroke-width="10" stroke-linejoin="round" paint-order="stroke" d="M-125 240',
+      '<path fill="#FFFFFF" stroke="#1B4EC2" style="stroke:var(--nm-edge,var(--ds-accent-text,#1B4EC2))" stroke-width="22" stroke-linejoin="round" paint-order="stroke" d="M-125 240',
+    )
+    // 同步加粗左右前爪蓝色轮廓（动画版与静态版通用；配合 scale(0.92) 与 paint-order="stroke"，
+    // stroke-width="18" 外露轮廓约 1.09px，与猫脸轮廓视觉一致并跟随主题色）。
+    .replace(
+      /(<rect\b[^>]*fill="#FFFFFF"[^>]*stroke="#1B4EC2"[^>]*?)style="stroke:var\(--nm-edge,#1B4EC2\)"\s+stroke-width="8"(\s*\/>)/g,
+      '$1style="stroke:var(--nm-edge,var(--ds-accent-text,#1B4EC2))" stroke-width="18" paint-order="stroke"$2',
     );
 
   // 将猫脸裁切在 y=209 选中栏底边以上，前爪保持未裁切以搭在底边上。

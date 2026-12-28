@@ -424,7 +424,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
             className={`flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5 md:hidden ${styles.mobileNav}`}
           >
             {/* Compact mobile rail: one scrollable row of reachable destinations.
-                Unimplemented placeholders stay on the spacious desktop sidebar. */}
+                Disabled items stay out of the compact mobile rail. */}
             {navigationGroups
               .flatMap((group) => group.sections)
               .filter((section) => section.availability === "available" && section.href)
