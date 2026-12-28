@@ -1,6 +1,6 @@
 # ADR-0052：富内容输出协议 v3（Rich Content Output v3）
 
-- **Status:** Proposed（2026-12-28 草案，待 Owner 评审与决策；尚未批准或实施）
+- **Status:** Proposed（Owner 已于 2026-12-28 确认 OQ-1–OQ-8 推荐方案并批准按 Phase A–C 实施；待端到端验收证据补齐后晋升为 `Accepted`）
 - **Date:** 2026-12-28
 - **Related Issues:** `#59`（第 09/10/11/12 项）、`#67`、`#58`
 - **Design RFC:** [`docs/design/RFC-rich-content-v3.md`](../design/RFC-rich-content-v3.md)

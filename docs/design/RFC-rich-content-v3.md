@@ -346,15 +346,15 @@
 
 ---
 
-## 9. 需 Owner 决策的开放问题（Open Questions）
+## 9. 需 Owner 决策的开放问题（Open Questions）与决议记录
 
-在修改 [`CONTRACTS.md`](../../CONTRACTS.md) 或启动 Phase A 前，请 Owner 逐项拍板：
+> **Owner 决议（2026-12-28）**：Owner 已确认全部 8 项采纳以下推荐方案，批准合入本设计草案并按 Phase A–C 分阶段实施（`ADR-0052` 保留 `Proposed` 直至 Phase A–C 端到端验收证据补齐后转为 `Accepted`）。
 
-1. **OQ-1（协商字段命名）**：是否沿用现有 `genui.spec_versions: [1, 2, 3]` + `run_options.genui.spec_version: 3` + `interactive_ui_version = 3`（零新字段零迁移，推荐），还是另增顶层 `interactive_ui: 3` 别名？并确认统一能力探测端点的 HTTP 方法（对照后端实际路由解决 v1 `POST` / v2 `GET` 文档差异）。
-2. **OQ-2（独立回退开关）**：除总开关 `OTAKUNEKO_GENUI_ENABLED` 外，是否需要独立的 `OTAKUNEKO_GENUI_V3_ENABLED` 环境变量用于灰度与只回退 v3（推荐：需要）？关闭后错误码沿用 `genui_unavailable` 还是新增 `genui_version_unavailable`？
-3. **OQ-3（`Navigate` 是否允许通用 `id`）**：现行 `restrictedTargets.ts` 限定顶层仅 `["type", "target", "params"]`。v3 是保持零例外（推荐，直接复用现有解析器），还是允许可选通用 `id`？
-4. **OQ-4（`settings.section` 放行范围）**：RFC-59 §3 最初建议仅开放 `"models"`，而 `restrictedTargets.ts` 已按 RFC-67 §1.2 实现 14 个非破坏性 `section`。v3 线协议是直接采纳该 14 项白名单（与 `#58`/`#67` 共享），还是首版收窄为 `"models"`？
-5. **OQ-5（预算与规模上限）**：是否批准 §6.1 维持单行 **48 KiB**、深度 **6**、节点 **80** 以及 §4.1/§5.3 的各数组上限（如 `ScheduleTimeline` 14 天/60 项、`CalendarHeatmap` 366 天、`ScatterChart` 总点 200、`TagCloud` 40）？或者需要把单行上限提到 64 KiB？
-6. **OQ-6（A–F 基础分析组件与 `LineTrendChart` 缺测语义）**：是否允许在 v3 中对继承自 v2 的 `Stats`/`Chart`/`ComparisonTable` 做可选向后兼容字段扩展（例如 `Chart.orientation`、`Chart.dateRange`、`Stats.items[].delta`），以及为支持缺测断口是否允许 `LineTrendChart` 接受 `value: number | null`（或另增 `LineTrend` 节点）？
-7. **OQ-7（删除清理策略）**：用户清除个人数据或删除源记录后，历史 v3 富内容快照是采用**写入时就地净化/重写为不含受限字段的占位**（推荐，物理不残留），还是保留原文并在读取投影时做撤权屏蔽（需证明底层库备份与导出不泄漏）？另请确认是否允许保存 `queried`/`committed` 日程回执绑定元数据到 Transcript 或独立轻量表（涉及持久化 schema 变更）。
-8. **OQ-8（`PeriodicReport` 嵌套权限）**：是否确认 `PeriodicReport.children` 仅允许只读分析/展示节点，禁止嵌套 `PeriodicReport`、`Navigate` 与交互控件（推荐）？
+1. **OQ-1（协商字段命名）** — **已定案**：沿用现有 `genui.spec_versions: [1, 2, 3]` + `run_options.genui.spec_version: 3` + `interactive_ui_version = 3`（零新字段零迁移）；Phase A 对照后端实际路由统一能力探测端点文档。
+2. **OQ-2（独立回退开关）** — **已定案**：保留总开关 `OTAKUNEKO_GENUI_ENABLED` 并新增独立灰度/回退开关 `OTAKUNEKO_GENUI_V3_ENABLED`；关闭后能力列表移除 `3`，显式请求 `3` 返回 `genui_unavailable`。
+3. **OQ-3（`Navigate` 是否允许通用 `id`）** — **已定案**：顶层严格限定 `["type", "target", "params"]`，零例外复用现有 `restrictedTargets.ts` 解析器。
+4. **OQ-4（`settings.section` 放行范围）** — **已定案**：采纳 `restrictedTargets.ts` 已实现的 14 个非破坏性 `section` 白名单（与 `#58`/`#67` 共享，严禁包含凭据直改与清除/注销入口）。
+5. **OQ-5（预算与规模上限）** — **已定案**：维持 §6.1 单行 **48 KiB**、深度 **6**、节点 **80** 及 §4.1/§5.3 逐项数组上限（`ScheduleTimeline` 14 天/60 项、`CalendarHeatmap` 366 天、`ScatterChart` 200 点、`TagCloud` 40）。
+6. **OQ-6（A–F 基础分析组件与 `LineTrendChart` 缺测语义）** — **已定案**：v3 中允许对继承自 v2 的 `Stats`/`Chart`/`ComparisonTable` 做可选向后兼容字段扩展（`Chart.orientation`/`dateRange`、`Stats.items[].delta`），并允许 `LineTrendChart` 接受 `value: number | null` 保留缺测断口。
+7. **OQ-7（删除清理策略）** — **已定案**：清除个人数据或删除源记录时采用写入时就地净化为不含受限实体的静态占位；`queried`/`committed` 日程回执绑定元数据按最小非敏感元数据方案在 Phase A 评审具体持久化形态。
+8. **OQ-8（`PeriodicReport` 嵌套权限）** — **已定案**：`PeriodicReport.children` 仅允许只读分析/展示节点，禁止嵌套 `PeriodicReport`、`Navigate` 与交互控件。
