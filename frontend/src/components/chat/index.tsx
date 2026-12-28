@@ -4271,9 +4271,6 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                   liveMessages={act2LiveMessages}
                   liveThinking={Boolean(loadingRun) && act2InlineChat !== null}
                   onPause={handleCloseOnboarding}
-                  onOpenKeyDialog={() =>
-                    router.push("/console/settings/web-retrieval")
-                  }
                   onOpenMemorySettings={() => router.push("/settings/personal")}
                   initialWebRetrievalConfig={webRetrievalConfig ?? undefined}
                   forceOpen={onboardingForcedOpen}

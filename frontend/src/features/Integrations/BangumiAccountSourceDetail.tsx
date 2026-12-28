@@ -253,6 +253,7 @@ export function BangumiAccountSourceDetail({
   onPersonalAccountChange,
   embedded = false,
   inCard = false,
+  compact = false,
   backTarget,
   onMutationSuccess,
 }: {
@@ -263,6 +264,7 @@ export function BangumiAccountSourceDetail({
   onPersonalAccountChange?: (account: PersonalBangumiAccount) => void;
   embedded?: boolean;
   inCard?: boolean;
+  compact?: boolean;
   backTarget?: DataSourceReturnTarget;
   onMutationSuccess?: (action: "connect" | "disconnect" | "check") => void;
 }) {
@@ -741,9 +743,171 @@ export function BangumiAccountSourceDetail({
     </div>
   );
 
+  const authConnectionBody = (
+    <div className="flex flex-col gap-4">
+      {connected && auth ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            {auth.identity?.avatar_url ? (
+              // 头像来自后端持久化的账户身份，允许空值并回退到占位图标。
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={auth.identity.avatar_url}
+                alt=""
+                className="h-10 w-10 rounded-full object-cover"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 items-center justify-center rounded-full"
+                style={{
+                  background: "var(--surface-hover)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <UserRound size={18} />
+              </span>
+            )}
+            <div className="flex min-w-0 flex-col" data-testid="data-source-account-identity">
+              <span className="text-sm font-semibold">
+                {auth.identity?.display_name ?? "Bangumi 账户"}
+              </span>
+              <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                {auth.identity ? `@${auth.identity.username}` : "已连接"}
+                {auth.identity ? " · 已连接" : ""}
+              </span>
+            </div>
+          </div>
+
+          <SettingsKeyValue
+            items={[
+              {
+                label: "认证方式",
+                value: auth.method ? AUTH_METHOD_LABELS[auth.method] : "—",
+              },
+              {
+                label: "凭据状态",
+                value:
+                  CREDENTIAL_STATUS_LABELS[auth.credential_status] ??
+                  auth.credential_status,
+              },
+              {
+                label: "授权有效期",
+                value: auth.credential_expires_at
+                  ? formatDateTime(auth.credential_expires_at)
+                  : "根据实际凭据显示",
+              },
+              {
+                label: "最近检查时间",
+                value: auth.last_checked_at
+                  ? formatDateTime(auth.last_checked_at)
+                  : "尚未进行连接测试",
+              },
+            ]}
+          />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="small"
+              loading={checking}
+              data-testid="data-source-account-check"
+              onClick={() => void runConnectionCheck()}
+            >
+              检查连接
+            </Button>
+            <Button
+              size="small"
+              data-testid="data-source-account-reauth"
+              onClick={() => setAuthFlowOpen((open) => !open)}
+            >
+              重新授权
+            </Button>
+            <Button
+              size="small"
+              danger
+              className="ml-auto"
+              loading={disconnecting}
+              data-testid="data-source-account-disconnect"
+              onClick={confirmDisconnect}
+            >
+              解除连接
+            </Button>
+          </div>
+          {currentTest && currentTest.state !== "untested" ? (
+            <p
+              className="m-0 text-xs"
+              data-testid="data-source-account-check-status"
+              style={{
+                color:
+                  currentTest.state === "failed"
+                    ? "var(--ant-color-error)"
+                    : "var(--text-secondary)",
+              }}
+            >
+              {connectionTestText(currentTest)}
+              {currentTest.checked_at
+                ? `（${formatDateTime(currentTest.checked_at)}）`
+                : ""}
+            </p>
+          ) : null}
+          {authFlowOpen ? authMethodPicker : null}
+        </>
+      ) : (
+        <>
+          {needsReauth ? (
+            <span
+              className="inline-flex w-fit items-center rounded-md px-1.5 py-0.5 text-xs leading-5"
+              data-testid="data-source-account-status"
+              style={{
+                background: "var(--surface-hover)",
+                color:
+                  status === "expired" ? token.colorWarning : token.colorError,
+              }}
+            >
+              {PROVIDER_AUTH_STATUS_LABELS[status]}
+            </span>
+          ) : null}
+          <div className="flex flex-col gap-1">
+            <strong className="text-sm" data-testid="data-source-account-disconnected">
+              {needsReauth ? PROVIDER_AUTH_STATUS_LABELS[status] : "未连接账户"}
+            </strong>
+            <p
+              className="m-0 text-[13px]"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              授权后可访问个人收藏及相关账户功能。
+            </p>
+          </div>
+          {authFlowOpen ? (
+            authMethodPicker
+          ) : (
+            <div>
+              <Button
+                type="primary"
+                data-testid="data-source-account-reauth-start"
+                onClick={() => setAuthFlowOpen(true)}
+              >
+                重新授权
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      {actionError ? (
+        <Alert
+          type="error"
+          showIcon
+          message={actionError}
+          data-testid="data-source-account-error"
+        />
+      ) : null}
+    </div>
+  );
+
   const content = (
     <>
-      <OnboardingContextBanner slot="bangumi-account" />
+      {!compact ? <OnboardingContextBanner slot="bangumi-account" /> : null}
       {!embedded && !inCard ? (
         <ConsolePageHeader
           title={providerName}
@@ -751,8 +915,8 @@ export function BangumiAccountSourceDetail({
         />
       ) : null}
 
-      <div className="flex flex-col gap-6">
-        {!embedded ? (
+      <div className={compact ? "flex flex-col gap-3" : "flex flex-col gap-6"}>
+        {!embedded && !compact ? (
           <section className="flex flex-col gap-3">
             <ConsoleSectionHeader title="账户数据源" />
             <div className="flex flex-wrap items-center gap-3">
@@ -774,170 +938,14 @@ export function BangumiAccountSourceDetail({
         ) : null}
 
         <section className="flex flex-col gap-3">
-          <ConsoleSectionHeader title="账户连接" />
-          <ConsoleCard>
-            <div className="flex flex-col gap-4">
-              {connected && auth ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {auth.identity?.avatar_url ? (
-                      // 头像来自后端持久化的账户身份，允许空值并回退到占位图标。
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={auth.identity.avatar_url}
-                        alt=""
-                        className="h-10 w-10 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="flex h-10 w-10 items-center justify-center rounded-full"
-                        style={{
-                          background: "var(--surface-hover)",
-                          color: "var(--text-secondary)",
-                        }}
-                      >
-                        <UserRound size={18} />
-                      </span>
-                    )}
-                    <div className="flex min-w-0 flex-col" data-testid="data-source-account-identity">
-                      <span className="text-sm font-semibold">
-                        {auth.identity?.display_name ?? "Bangumi 账户"}
-                      </span>
-                      <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        {auth.identity ? `@${auth.identity.username}` : "已连接"}
-                        {auth.identity ? " · 已连接" : ""}
-                      </span>
-                    </div>
-                  </div>
-
-                  <SettingsKeyValue
-                    items={[
-                      {
-                        label: "认证方式",
-                        value: auth.method ? AUTH_METHOD_LABELS[auth.method] : "—",
-                      },
-                      {
-                        label: "凭据状态",
-                        value:
-                          CREDENTIAL_STATUS_LABELS[auth.credential_status] ??
-                          auth.credential_status,
-                      },
-                      {
-                        label: "授权有效期",
-                        value: auth.credential_expires_at
-                          ? formatDateTime(auth.credential_expires_at)
-                          : "根据实际凭据显示",
-                      },
-                      {
-                        label: "最近检查时间",
-                        value: auth.last_checked_at
-                          ? formatDateTime(auth.last_checked_at)
-                          : "尚未进行连接测试",
-                      },
-                    ]}
-                  />
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="small"
-                      loading={checking}
-                      data-testid="data-source-account-check"
-                      onClick={() => void runConnectionCheck()}
-                    >
-                      检查连接
-                    </Button>
-                    <Button
-                      size="small"
-                      data-testid="data-source-account-reauth"
-                      onClick={() => setAuthFlowOpen((open) => !open)}
-                    >
-                      重新授权
-                    </Button>
-                    <Button
-                      size="small"
-                      danger
-                      className="ml-auto"
-                      loading={disconnecting}
-                      data-testid="data-source-account-disconnect"
-                      onClick={confirmDisconnect}
-                    >
-                      解除连接
-                    </Button>
-                  </div>
-                  {currentTest && currentTest.state !== "untested" ? (
-                    <p
-                      className="m-0 text-xs"
-                      data-testid="data-source-account-check-status"
-                      style={{
-                        color:
-                          currentTest.state === "failed"
-                            ? "var(--ant-color-error)"
-                            : "var(--text-secondary)",
-                      }}
-                    >
-                      {connectionTestText(currentTest)}
-                      {currentTest.checked_at
-                        ? `（${formatDateTime(currentTest.checked_at)}）`
-                        : ""}
-                    </p>
-                  ) : null}
-                  {authFlowOpen ? authMethodPicker : null}
-                </>
-              ) : (
-                <>
-                  {needsReauth ? (
-                    <span
-                      className="inline-flex w-fit items-center rounded-md px-1.5 py-0.5 text-xs leading-5"
-                      data-testid="data-source-account-status"
-                      style={{
-                        background: "var(--surface-hover)",
-                        color:
-                          status === "expired" ? token.colorWarning : token.colorError,
-                      }}
-                    >
-                      {PROVIDER_AUTH_STATUS_LABELS[status]}
-                    </span>
-                  ) : null}
-                  <div className="flex flex-col gap-1">
-                    <strong className="text-sm" data-testid="data-source-account-disconnected">
-                      {needsReauth ? PROVIDER_AUTH_STATUS_LABELS[status] : "未连接账户"}
-                    </strong>
-                    <p
-                      className="m-0 text-[13px]"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      授权后可访问个人收藏及相关账户功能。
-                    </p>
-                  </div>
-                  {authFlowOpen ? (
-                    authMethodPicker
-                  ) : (
-                    <div>
-                      <Button
-                        type="primary"
-                        data-testid="data-source-account-reauth-start"
-                        onClick={() => setAuthFlowOpen(true)}
-                      >
-                        重新授权
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {actionError ? (
-                <Alert
-                  type="error"
-                  showIcon
-                  message={actionError}
-                  data-testid="data-source-account-error"
-                />
-              ) : null}
-            </div>
-          </ConsoleCard>
+          {!compact ? <ConsoleSectionHeader title="账户连接" /> : null}
+          {compact ? (
+            authConnectionBody
+          ) : (
+            <ConsoleCard>{authConnectionBody}</ConsoleCard>
+          )}
           <BangumiSetupTutorial
-            defaultExpanded={!connected && activeSubflow === "bangumi"}
+            defaultExpanded={!compact && !connected && activeSubflow === "bangumi"}
             connected={connected}
             oauthAvailable={oauthAvailable}
           />
@@ -948,63 +956,65 @@ export function BangumiAccountSourceDetail({
           ) : null}
         </section>
 
-        <section className="flex flex-col gap-3">
-          <ConsoleSectionHeader
-            title="账户能力"
-            meta="由后端账户连接器提供，不是 Agent 工具"
-          />
-          {capabilities.length ? (
-            <div className="flex flex-col">
-              {capabilities.map((capability) => (
-                <div
-                  key={capability.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b py-2.5 last:border-b-0"
-                  style={{ borderColor: "var(--border-subtle)" }}
-                >
-                  <div className="flex min-w-0 flex-col">
-                    <span className="text-sm" style={{ color: "var(--text-primary)" }}>
-                      {capability.label}
-                    </span>
-                    {capability.note ? (
-                      <span
-                        className="text-xs"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        {capability.note}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span
-                    className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs leading-5"
-                    data-testid={`data-source-account-capability-${capability.id}`}
-                    style={{
-                      background: "var(--surface-hover)",
-                      color: capabilityTone(token, capability.state),
-                    }}
+        {!compact ? (
+          <section className="flex flex-col gap-3">
+            <ConsoleSectionHeader
+              title="账户能力"
+              meta="由后端账户连接器提供，不是 Agent 工具"
+            />
+            {capabilities.length ? (
+              <div className="flex flex-col">
+                {capabilities.map((capability) => (
+                  <div
+                    key={capability.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b py-2.5 last:border-b-0"
+                    style={{ borderColor: "var(--border-subtle)" }}
                   >
-                    {accountCapabilityStateLabel(capability.state)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <ConsoleEmptyHint testId="data-source-account-capabilities-empty">
-              后端未返回账户能力。
-            </ConsoleEmptyHint>
-          )}
-          {connected ? (
-            <p
-              className="m-0 text-xs"
-              data-testid="data-source-account-capabilities-hint"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              「可用」只表示后端已实现该读取且当前凭据有效。Agent 读取的是本地库：
-              远程收藏与进度需要先在下方「个人收藏同步」合并到本地后才可见。
-            </p>
-          ) : null}
-        </section>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-sm" style={{ color: "var(--text-primary)" }}>
+                        {capability.label}
+                      </span>
+                      {capability.note ? (
+                        <span
+                          className="text-xs"
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          {capability.note}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span
+                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs leading-5"
+                      data-testid={`data-source-account-capability-${capability.id}`}
+                      style={{
+                        background: "var(--surface-hover)",
+                        color: capabilityTone(token, capability.state),
+                      }}
+                    >
+                      {accountCapabilityStateLabel(capability.state)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ConsoleEmptyHint testId="data-source-account-capabilities-empty">
+                后端未返回账户能力。
+              </ConsoleEmptyHint>
+            )}
+            {connected ? (
+              <p
+                className="m-0 text-xs"
+                data-testid="data-source-account-capabilities-hint"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                「可用」只表示后端已实现该读取且当前凭据有效。Agent 读取的是本地库：
+                远程收藏与进度需要先在下方「个人收藏同步」合并到本地后才可见。
+              </p>
+            ) : null}
+          </section>
+        ) : null}
 
-        {connected && auth?.binding_id ? (
+        {!compact && connected && auth?.binding_id ? (
           <section className="flex flex-col gap-3">
             <AdvancedSettingsDisclosure
               title="个人收藏同步"
@@ -1024,14 +1034,16 @@ export function BangumiAccountSourceDetail({
   if (embedded) {
     return (
       <section
-        className="mb-6 flex flex-col gap-3"
+        className={compact ? "flex flex-col gap-3" : "mb-6 flex flex-col gap-3"}
         aria-label="Bangumi 账户配置"
         data-testid="personal-bangumi-account"
       >
-        <ConsoleSectionHeader
-          title="账户配置"
-          meta="仅当前账号；凭据加密保存，不回显"
-        />
+        {!compact ? (
+          <ConsoleSectionHeader
+            title="账户配置"
+            meta="仅当前账号；凭据加密保存，不回显"
+          />
+        ) : null}
         {content}
       </section>
     );
