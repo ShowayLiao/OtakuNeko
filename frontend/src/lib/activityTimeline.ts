@@ -379,6 +379,53 @@ function activityFromEvent(
         sequence,
       };
     }
+    case "approval.review.started": {
+      const reviewId = stringField(payload, "review_id");
+      if (!reviewId) return null;
+      return {
+        id: reviewId,
+        kind: "approval",
+        status: "running",
+        label: "审批",
+        summary: "自动审批评估中",
+        family: "approval",
+        sequence,
+      };
+    }
+    case "approval.review.resolved": {
+      const reviewId = stringField(payload, "review_id");
+      if (!reviewId) return null;
+      return {
+        id: reviewId,
+        kind: "approval",
+        status: "running",
+        label: "审批",
+        summary: "自动审批评估完成",
+        family: "approval",
+        durationMs: numberField(payload, "elapsed_ms"),
+        sequence,
+      };
+    }
+    case "approval.review.applied": {
+      const reviewId = stringField(payload, "review_id");
+      if (!reviewId) return null;
+      const decision = stringField(payload, "decision");
+      const summary =
+        decision === "approved"
+          ? "自动审批已通过"
+          : decision === "escalated"
+            ? "自动审批已转为人工确认"
+            : "自动审批已结束";
+      return {
+        id: reviewId,
+        kind: "approval",
+        status: "success",
+        label: "审批",
+        summary,
+        family: "approval",
+        sequence,
+      };
+    }
     case "approval.requested": {
       const approvalId = stringField(payload, "approval_id");
       if (!approvalId) return null;

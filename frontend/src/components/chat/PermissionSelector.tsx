@@ -21,7 +21,8 @@ const LABELS: Record<PermissionMode, string> = {
 const HINTS: Record<PermissionMode, string> = {
   manual: "需要授权的操作由你确认",
   auto: "由 AI 判断操作风险，必要时请求你的确认",
-  full_access: "无需逐次确认，自动执行允许范围内的操作",
+  full_access:
+    "仅对下一条消息生效，自动执行常规操作（高风险删除与第三方 MCP 仍需确认）",
 };
 
 const ICONS = {
@@ -103,7 +104,9 @@ export const PermissionSelector = ({
               );
             })}
           </div>
-          <div className={styles.footer}>权限模式在下一次发送消息时生效。</div>
+          <div className={styles.footer}>
+            权限模式在下一次发送消息时生效；完全允许仅生效一轮后自动恢复。
+          </div>
         </div>
       }
     >
