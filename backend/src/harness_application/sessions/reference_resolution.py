@@ -41,6 +41,7 @@ from harness_core.contracts.message_input import (
     UiSelectionTarget,
 )
 from harness_core.contracts.rich_output import resolve_rich_selection
+from harness_core.contracts.rich_output_v3 import resolve_rich_v3_selection
 
 _MAX_DISPLAY_EXCERPT_CODE_POINTS = 60
 
@@ -337,7 +338,14 @@ class SessionReferenceResolver:
         if entry.source_version != target.revision_id:
             return self._unavailable(reference, "reference_stale")
         try:
-            if entry.interactive_ui_version == 2:
+            if entry.interactive_ui_version == 3:
+                snapshot = resolve_rich_v3_selection(
+                    entry.content,
+                    block_index=target.block_index,
+                    control_id=target.control_id,
+                    values=target.values,
+                )
+            elif entry.interactive_ui_version == 2:
                 snapshot = resolve_rich_selection(
                     entry.content,
                     block_index=target.block_index,

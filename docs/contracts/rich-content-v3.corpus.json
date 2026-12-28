@@ -1,0 +1,933 @@
+{
+  "$comment": "Shared Rich Content v3 differential corpus (ADR-0052). Both Python and TypeScript v3 validators must agree on ok/error and, where 'root' is given, on the normalized root object.",
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "navigate_settings_default",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "settings"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Navigate",
+          "target": "settings"
+        }
+      }
+    },
+    {
+      "name": "navigate_settings_allowlisted_section",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "settings",
+          "params": {
+            "section": "ai.models"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Navigate",
+          "target": "settings",
+          "params": {
+            "section": "ai.models"
+          }
+        }
+      }
+    },
+    {
+      "name": "navigate_collection_category",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "collection",
+          "params": {
+            "category": "anime"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Navigate",
+          "target": "collection",
+          "params": {
+            "category": "anime"
+          }
+        }
+      }
+    },
+    {
+      "name": "navigate_timeline_leap_day",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "timeline",
+          "params": {
+            "date": "2028-02-29"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Navigate",
+          "target": "timeline",
+          "params": {
+            "date": "2028-02-29"
+          }
+        }
+      }
+    },
+    {
+      "name": "navigate_modal_add_work_empty_params",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "addWork",
+          "params": {}
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Navigate",
+          "target": "addWork"
+        }
+      }
+    },
+    {
+      "name": "navigate_rejects_generic_id",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "id": "nav1",
+          "target": "settings"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "navigate_rejects_custom_url_and_label",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "settings",
+          "href": "https://evil.example/phish",
+          "label": "点击领奖"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "navigate_rejects_destructive_delete_section",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "settings",
+          "params": {
+            "section": "account.delete"
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "navigate_rejects_clear_data_section",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "settings",
+          "params": {
+            "section": "account.clear_data"
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "navigate_rejects_admin_target",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "admin"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "navigate_rejects_rollover_date",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "timeline",
+          "params": {
+            "date": "2026-02-29"
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "navigate_rejects_modal_extra_params",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Navigate",
+          "target": "searchWorks",
+          "params": {
+            "q": "frieren"
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "schedule_timeline_valid_plan_preview",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "ScheduleTimeline",
+          "title": "本周末观影安排",
+          "provenance": "plan_preview",
+          "showTimetableLink": true,
+          "days": [
+            {
+              "date": "2026-12-26",
+              "label": "周六",
+              "items": [
+                {
+                  "id": "sched-1",
+                  "timeSlot": "20:00-20:24",
+                  "title": "葬送的芙莉莲",
+                  "episode": "第 12 集",
+                  "durationMinutes": 24,
+                  "status": "unconfirmed",
+                  "note": "待用户确认"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "ScheduleTimeline",
+          "title": "本周末观影安排",
+          "provenance": "plan_preview",
+          "showTimetableLink": true,
+          "days": [
+            {
+              "date": "2026-12-26",
+              "label": "周六",
+              "items": [
+                {
+                  "id": "sched-1",
+                  "timeSlot": "20:00-20:24",
+                  "title": "葬送的芙莉莲",
+                  "episode": "第 12 集",
+                  "durationMinutes": 24,
+                  "status": "unconfirmed",
+                  "note": "待用户确认"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "schedule_timeline_rejects_spoofed_server_verified",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "ScheduleTimeline",
+          "provenance": "committed",
+          "serverVerified": true,
+          "days": [
+            {
+              "date": "2026-12-26",
+              "items": [
+                {
+                  "title": "示例动画"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "schedule_timeline_rejects_custom_timetable_link_label",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "ScheduleTimeline",
+          "provenance": "plan_preview",
+          "timetableLinkLabel": "立即确认",
+          "days": [
+            {
+              "date": "2026-12-26",
+              "items": []
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "schedule_timeline_rejects_invalid_calendar_date",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "ScheduleTimeline",
+          "provenance": "plan_preview",
+          "days": [
+            {
+              "date": "2026-04-31",
+              "items": []
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "chart_v3_line_with_null_gap_and_metadata",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Chart",
+          "kind": "line",
+          "title": "月度观看集数",
+          "unit": "集",
+          "source": "个人观影记录",
+          "dateRange": "2026-01 至 2026-03",
+          "series": [
+            { "label": "1月", "value": 12 },
+            { "label": "2月", "value": null },
+            { "label": "3月", "value": 18 }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Chart",
+          "kind": "line",
+          "title": "月度观看集数",
+          "unit": "集",
+          "source": "个人观影记录",
+          "dateRange": "2026-01 至 2026-03",
+          "series": [
+            { "label": "1月", "value": 12 },
+            { "label": "2月", "value": null },
+            { "label": "3月", "value": 18 }
+          ]
+        }
+      }
+    },
+    {
+      "name": "chart_v3_bar_rejects_null_value",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Chart",
+          "kind": "bar",
+          "orientation": "horizontal",
+          "series": [
+            { "label": "动画", "value": null }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "stats_v3_with_delta_and_numeric_value",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Stats",
+          "title": "本月概览",
+          "source": "本地收藏",
+          "dateRange": "2026-12",
+          "items": [
+            {
+              "label": "完成集数",
+              "value": 42,
+              "unit": "集",
+              "delta": "+15%"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "root": {
+          "type": "Stats",
+          "title": "本月概览",
+          "source": "本地收藏",
+          "dateRange": "2026-12",
+          "items": [
+            {
+              "label": "完成集数",
+              "value": 42,
+              "unit": "集",
+              "delta": "+15%"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "area_chart_with_null_gap",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "AreaChart",
+          "title": "季度趋势",
+          "source": "本地记录",
+          "dateRange": "2026 Q1-Q3",
+          "unit": "集",
+          "series": [
+            {
+              "key": "anime",
+              "label": "动画",
+              "points": [
+                { "label": "Q1", "value": 24 },
+                { "label": "Q2", "value": null },
+                { "label": "Q3", "value": 36 }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "radar_chart_valid_with_null_dimension",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "RadarChart",
+          "title": "题材偏好",
+          "max": 10,
+          "dimensions": [
+            { "key": "scifi", "label": "科幻" },
+            { "key": "drama", "label": "剧情" },
+            { "key": "mystery", "label": "悬疑" }
+          ],
+          "series": [
+            {
+              "key": "year2026",
+              "label": "2026",
+              "values": {
+                "scifi": 8.5,
+                "drama": null,
+                "mystery": 7.0
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "radar_chart_rejects_fewer_than_three_dimensions",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "RadarChart",
+          "dimensions": [
+            { "key": "a", "label": "A" },
+            { "key": "b", "label": "B" }
+          ],
+          "series": [
+            {
+              "key": "s1",
+              "label": "S1",
+              "values": { "a": 5, "b": 6 }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "radar_chart_rejects_unknown_dimension_key",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "RadarChart",
+          "dimensions": [
+            { "key": "a", "label": "A" },
+            { "key": "b", "label": "B" },
+            { "key": "c", "label": "C" }
+          ],
+          "series": [
+            {
+              "key": "s1",
+              "label": "S1",
+              "values": { "a": 5, "unknown_dim": 3 }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "calendar_heatmap_distinguishes_zero_and_null",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "CalendarHeatmap",
+          "title": "观影热力",
+          "unit": "集",
+          "days": [
+            { "date": "2026-12-01", "count": 0 },
+            { "date": "2026-12-02", "count": null },
+            { "date": "2026-12-03", "count": 3 }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "calendar_heatmap_rejects_duplicate_dates",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "CalendarHeatmap",
+          "days": [
+            { "date": "2026-12-01", "count": 1 },
+            { "date": "2026-12-01", "count": 2 }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "watch_progress_bar_unknown_total_null",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "WatchProgressBar",
+          "label": "海贼王",
+          "completed": 1120,
+          "total": null,
+          "unit": "集"
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "watch_progress_bar_rejects_zero_total",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "WatchProgressBar",
+          "label": "示例",
+          "completed": 0,
+          "total": 0
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "rating_distribution_valid",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "RatingDistribution",
+          "title": "个人评分分布",
+          "bins": [
+            { "range": "0-4", "min": 0, "max": 4, "count": 2 },
+            { "range": "5-7", "min": 5, "max": 7, "count": 11 },
+            { "range": "8-10", "min": 8, "max": 10, "count": 19 }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "rating_distribution_rejects_inverted_min_max",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "RatingDistribution",
+          "bins": [
+            { "range": "bad", "min": 9, "max": 5, "count": 1 }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "scatter_chart_valid",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "ScatterChart",
+          "title": "集数与评分",
+          "xLabel": "集数",
+          "yLabel": "评分",
+          "xUnit": "集",
+          "yUnit": "分",
+          "series": [
+            {
+              "key": "anime",
+              "label": "动画",
+              "points": [
+                { "x": 12, "y": 8.4, "label": "作品甲" },
+                { "x": 28, "y": 9.1, "label": "作品乙" }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "tag_cloud_valid",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "TagCloud",
+          "title": "常看标签",
+          "tags": [
+            { "label": "科幻", "weight": 12 },
+            { "label": "日常", "weight": 8 }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "tag_cloud_rejects_non_positive_weight",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "TagCloud",
+          "tags": [
+            { "label": "科幻", "weight": 0 }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "tag_cloud_rejects_callback_field",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "TagCloud",
+          "onSelectTag": "alert(1)",
+          "tags": [
+            { "label": "科幻", "weight": 5 }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_unknown"
+      }
+    },
+    {
+      "name": "periodic_report_valid_with_readonly_children",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "PeriodicReport",
+          "period": "month",
+          "title": "2026 年 12 月观影月报",
+          "dateRange": "2026-12-01 至 2026-12-31",
+          "source": "本地观影记录",
+          "summary": "本月共完成 3 部动画，科幻题材占比最高。",
+          "metrics": [
+            { "label": "完成作品", "value": 3, "unit": "部", "delta": "+1" }
+          ],
+          "missingRanges": ["2026-12-10 至 2026-12-12 暂无同步记录"],
+          "children": [
+            {
+              "type": "TagCloud",
+              "tags": [{ "label": "科幻", "weight": 9 }]
+            },
+            {
+              "type": "WatchProgressBar",
+              "label": "本季新番",
+              "completed": 10,
+              "total": 12,
+              "unit": "集"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "periodic_report_rejects_nested_periodic_report",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "PeriodicReport",
+          "period": "year",
+          "title": "年报",
+          "dateRange": "2026",
+          "source": "本地",
+          "children": [
+            {
+              "type": "PeriodicReport",
+              "period": "month",
+              "title": "嵌套月报",
+              "dateRange": "2026-12",
+              "source": "本地"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "periodic_report_rejects_indirect_nested_navigate",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "PeriodicReport",
+          "period": "month",
+          "title": "月报",
+          "dateRange": "2026-12",
+          "source": "本地",
+          "children": [
+            {
+              "type": "Stack",
+              "children": [
+                {
+                  "type": "Navigate",
+                  "target": "settings"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "periodic_report_rejects_interactive_button",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "PeriodicReport",
+          "period": "month",
+          "title": "月报",
+          "dateRange": "2026-12",
+          "source": "本地",
+          "children": [
+            {
+              "type": "ChoiceGroup",
+              "id": "g1",
+              "multiple": false,
+              "options": [{ "value": "a", "label": "A" }]
+            },
+            {
+              "type": "Button",
+              "label": "加入",
+              "action": "addSelectionToComposer",
+              "sources": ["g1"]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "field_invalid"
+      }
+    },
+    {
+      "name": "v3_rejects_v2_spec_version",
+      "payload": {
+        "specVersion": 2,
+        "root": {
+          "type": "Text",
+          "text": "wrong version"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "version_invalid"
+      }
+    },
+    {
+      "name": "v3_depth_exceeded",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "Stack",
+              "children": [
+                {
+                  "type": "Stack",
+                  "children": [
+                    {
+                      "type": "Stack",
+                      "children": [
+                        {
+                          "type": "Stack",
+                          "children": [
+                            {
+                              "type": "Stack",
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "text": "too deep"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "depth_exceeded"
+      }
+    },
+    {
+      "name": "v3_inherits_v2_interactive_controls",
+      "payload": {
+        "specVersion": 3,
+        "root": {
+          "type": "Stack",
+          "gap": 8,
+          "children": [
+            {
+              "type": "ChoiceGroup",
+              "id": "genre",
+              "label": "类型",
+              "multiple": false,
+              "options": [
+                { "value": "scifi", "label": "科幻" },
+                { "value": "mystery", "label": "悬疑" }
+              ]
+            },
+            {
+              "type": "Button",
+              "label": "加入输入框",
+              "action": "addSelectionToComposer",
+              "sources": ["genre"],
+              "variant": "primary"
+            },
+            {
+              "type": "Navigate",
+              "target": "collection",
+              "params": { "category": "anime" }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    }
+  ]
+}

@@ -38,6 +38,7 @@ from harness_core.contracts.message_input import (
     reference_items_to_dict,
 )
 from harness_core.contracts.rich_output import project_rich_history_content
+from harness_core.contracts.rich_output_v3 import project_rich_v3_history_content
 
 #: Display cover URLs keep the media read projection's cap so any cover the
 #: catalog can expose also fits a persisted display snapshot.
@@ -219,7 +220,11 @@ class TranscriptEntry:
         """
 
         content = self.content
-        if self.interactive_ui_version == 2:
+        if self.interactive_ui_version == 3:
+            # v3 history projection replaces v3 protocol lines with deterministic
+            # summaries while preserving v1/v2 historical projections byte-for-byte.
+            content = project_rich_v3_history_content(content)
+        elif self.interactive_ui_version == 2:
             # v2 history projection replaces rich protocol lines with deterministic
             # summaries; v1 entries keep their byte-stable placeholder projection.
             content = project_rich_history_content(content)

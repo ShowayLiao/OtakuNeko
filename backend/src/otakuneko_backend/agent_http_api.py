@@ -61,7 +61,11 @@ from harness_core.contracts.reasoning import (
 )
 from harness_core.contracts.rich_output import (
     GENUI_SUPPORTED_SPEC_VERSIONS,
-    genui_run_option_for,
+)
+from harness_core.contracts.rich_output_v3 import (
+    GENUI_V3_SUPPORTED_SPEC_VERSIONS,
+    RICH_V3_SPEC_VERSION,
+    genui_v3_run_option_for,
 )
 from harness_core.contracts.web_retrieval import parse_web_retrieval_options
 from harness_core.ports.admission import AdmissionUnavailable
@@ -90,6 +94,7 @@ from otakuneko_backend.web_retrieval_settings import (
 )
 
 if TYPE_CHECKING:
+    from otakuneko_backend.rich_content_v3_provenance import ScheduleProvenanceProjector
     from otakuneko_backend.settings_tool_bridge import SettingsActionsProjector
     from otakuneko_backend.web_retrieval_access import (
         WebCitationProjection,
@@ -792,10 +797,12 @@ def create_agent_routes(
     attachment_references_enabled: bool = False,
     debug_capture_enabled: bool = False,
     genui_enabled: bool = False,
+    genui_v3_enabled: bool = True,
     unavailable_code: str = "agent_unavailable",
     web_retrieval_authorizer: WebRetrievalAuthorizer | None = None,
     web_citation_projector: WebCitationProjector | None = None,
     settings_actions_projector: SettingsActionsProjector | None = None,
+    schedule_provenance_projector: ScheduleProvenanceProjector | None = None,
     trial_service: Any | None = None,
     run_guard: RunConcurrencyGuard | None = None,
     trial_disconnect_watcher: TrialDisconnectWatcher | None = None,
@@ -947,7 +954,15 @@ def create_agent_routes(
                         )
                     },
                     **(
-                        {"genui": {"spec_versions": list(GENUI_SUPPORTED_SPEC_VERSIONS)}}
+                        {
+                            "genui": {
+                                "spec_versions": list(
+                                    GENUI_V3_SUPPORTED_SPEC_VERSIONS
+                                    if genui_v3_enabled
+                                    else GENUI_SUPPORTED_SPEC_VERSIONS
+                                )
+                            }
+                        }
                         if genui_enabled
                         else {}
                     ),
@@ -1231,6 +1246,24 @@ def create_agent_routes(
                     row["display"] = [entry.to_dict() for entry in item.display]
                 if item.interactive_ui_version is not None:
                     row["genui"] = {"spec_version": item.interactive_ui_version}
+                if (
+                    schedule_provenance_projector is not None
+                    and item.role.value == "assistant"
+                    and item.interactive_ui_version == RICH_V3_SPEC_VERSION
+                    and "ScheduleTimeline" in item.content
+                ):
+                    try:
+                        schedule_blocks = await schedule_provenance_projector(
+                            actor.tenant_id,
+                            actor.owner_ref,
+                            session_id,
+                            item.run_id,
+                            item.content,
+                        )
+                    except Exception:
+                        schedule_blocks = ()
+                    if schedule_blocks:
+                        row["schedule_provenance"] = list(schedule_blocks)
                 projection = (
                     citations_by_run.get(item.run_id) if item.role.value == "assistant" else None
                 )
@@ -1305,9 +1338,9 @@ def create_agent_routes(
             ):
                 # image/file 只接受受管附件 ID；受管上传设施未配置时明确不可用。
                 return _error("reference_type_unavailable", 400)
-            # Optional per-Run GenUI negotiation (ADR-0048/ADR-0049). A missing key
-            # means an old client: request bytes, fingerprint and behavior stay
-            # unchanged. An explicit null is malformed, not absent.
+            # Optional per-Run GenUI negotiation (ADR-0048/ADR-0049/ADR-0052). A
+            # missing key means an old client: request bytes, fingerprint and
+            # behavior stay unchanged. An explicit null is malformed, not absent.
             has_genui = "genui" in data
             genui_run_options: dict[str, object] = {}
             if has_genui:
@@ -1316,14 +1349,18 @@ def create_agent_routes(
                     not isinstance(raw_genui, Mapping)
                     or set(raw_genui) != {"spec_version"}
                     or type(raw_genui.get("spec_version")) is not int
-                    or raw_genui.get("spec_version") not in GENUI_SUPPORTED_SPEC_VERSIONS
+                    or raw_genui.get("spec_version") not in GENUI_V3_SUPPORTED_SPEC_VERSIONS
                 ):
                     # null / booleans / floats / strings / unknown keys are malformed
                     # in every deployment, so validate shape before checking the switch.
                     return _error("invalid_request", 400)
-                if not genui_enabled:
+                requested_version = int(raw_genui["spec_version"])
+                if not genui_enabled or (
+                    requested_version == RICH_V3_SPEC_VERSION and not genui_v3_enabled
+                ):
+                    # Independent v3 kill-switch (OQ-2): zero silent downgrade.
                     return _error("genui_unavailable", 400)
-                genui_run_options = dict(genui_run_option_for(int(raw_genui["spec_version"])))
+                genui_run_options = dict(genui_v3_run_option_for(requested_version))
             if (
                 any(item.type in UI_SELECTION_REFERENCE_TYPES for item in references)
                 and not has_genui

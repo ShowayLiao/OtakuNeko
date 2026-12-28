@@ -110,7 +110,7 @@ def test_capabilities_advertise_genui_when_enabled(tmp_path: Path) -> None:
             json={"schema_version": "1.0", "model": _TEST_MODEL_TARGET},
         )
         assert response.status_code == 200, response.text
-        assert response.json()["genui"] == {"spec_versions": [1, 2]}
+        assert response.json()["genui"] == {"spec_versions": [1, 2, 3]}
 
 
 def test_capabilities_omit_genui_when_deployment_switch_is_off(tmp_path: Path) -> None:
@@ -142,7 +142,7 @@ def test_accept_rejects_malformed_genui_with_invalid_request(tmp_path: Path) -> 
         session_id = _create_agent_session(client, "genui-invalid-session")
         for index, value in enumerate(
             [
-                {"spec_version": 3},
+                {"spec_version": 4},
                 {"spec_version": True},
                 {"spec_version": 1, "extra": 1},
                 {"spec_version": "1"},
