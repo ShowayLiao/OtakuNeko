@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from tests.harness.batch02_support import make_run_request, make_runtime
-from tests.harness.support import make_budget, make_context
+from tests.harness.support import make_budget, make_context, make_invocation
 
 from harness_adapters.fakes.approval_reviewer import ScriptedApprovalReviewer
 from harness_adapters.fakes.models import ScriptedModel, ScriptedTurn
@@ -35,6 +36,10 @@ from harness_core.contracts.models import (
     ToolProposal,
     UsageAvailability,
 )
+from harness_core.contracts.reconciliation import (
+    ReconciliationObservation,
+    ReconciliationOutcome,
+)
 from harness_core.contracts.session import CommandActor
 from harness_core.contracts.tools import (
     CapabilityDefinition,
@@ -47,7 +52,11 @@ from harness_core.contracts.tools import (
     ToolResult,
     ToolStatus,
 )
+from harness_core.policy.authorization import ToolPolicy
+from harness_core.runtime.approval import create_approval_request
 from harness_core.runtime.engine import _SafeProgressPublisher
+from harness_core.tools.executor import PreparedTool, ToolExecutor
+from harness_core.tools.registry import StaticCapabilityRegistry
 from harness_host.composition import build_approval_lifecycle
 
 WRITE_CAPABILITY = CapabilityDefinition(
@@ -322,3 +331,130 @@ def test_unexpected_runtime_error_settles_run_as_failed_instead_of_running(tmp_p
             journal.close()
 
     asyncio.run(run())
+
+
+def test_streamed_multi_tool_manual_reject_feeds_observation_and_continues(tmp_path: Path) -> None:
+    async def run() -> None:
+        journal = SQLiteRunJournal(tmp_path / "journal.sqlite3")
+        try:
+            port = _DualToolPort()
+            harness = make_runtime(
+                model=_multi_proposal_streaming_model(),
+                journal=journal,
+                definitions=(WRITE_CAPABILITY, READ_CAPABILITY),
+                tool=port,
+            )
+            runtime = harness.runtime
+            request = replace(make_run_request(), permission_mode=PermissionMode.MANUAL)
+            context = make_context(
+                run_id="run-stream-manual-reject",
+                scopes=frozenset({"anime:write", "anime:read"}),
+                capability_allowlist=frozenset({"anime"}),
+            )
+
+            waiting = await runtime.run(request, context)
+            assert waiting.state.status is RunStatus.WAITING_APPROVAL
+            assert waiting.state.pending_approval_ref is not None
+            assert port.calls == []
+
+            await runtime.submit_approval(
+                SubmitApprovalCommand(
+                    command_id="cmd-reject-1",
+                    expected_state_version=waiting.state.state_version,
+                    actor=_actor(),
+                    run_id=context.run_id,
+                    approval_id=waiting.state.pending_approval_ref,
+                    decision=ApprovalDecision.REJECT,
+                )
+            )
+            completed = await runtime.resume(request, context)
+            assert completed.state.status is RunStatus.SUCCEEDED
+            assert completed.final_answer is not None
+            assert completed.final_answer.content == "全部完成。"
+            # Rejected write never executed; subsequent read still ran.
+            assert port.calls == [("read", "res-2")]
+            events = await journal.list_events(context.run_id)
+            assert any(
+                event.event_type == "tool.failed"
+                and event.payload.get("status") == ToolStatus.REJECTED.value
+                and event.payload.get("error_code") == "approval_rejected"
+                for event in events
+            )
+        finally:
+            journal.close()
+
+    asyncio.run(run())
+
+
+class _FakeReconciliationPort:
+    async def query_outcome(self, invocation: ToolInvocation, context) -> ReconciliationObservation:
+        del context
+        return ReconciliationObservation(
+            invocation_id=invocation.invocation_id,
+            outcome=ReconciliationOutcome.CONFIRMED_SUCCEEDED,
+            output={"saved": True},
+        )
+
+
+def test_tool_executor_query_outcome_supports_approval_bypassed_runs() -> None:
+    async def run() -> None:
+        registry = StaticCapabilityRegistry((WRITE_CAPABILITY,))
+        executor = ToolExecutor(
+            registry=registry,
+            policy=ToolPolicy(),
+            port=_DualToolPort(),
+            reconciliation_port=_FakeReconciliationPort(),
+        )
+        context = make_context(
+            run_id="run-reconcile-bypass",
+            scopes=frozenset({"anime:write"}),
+            capability_allowlist=frozenset({"anime"}),
+        )
+        prepared = executor.prepare(
+            proposal=ToolProposal(
+                proposal_id="call-1",
+                capability_id="anime",
+                capability_version="1.0.0",
+                action_id="save",
+                arguments={"resource_id": "res-1"},
+            ),
+            context=context,
+            invocation_id="inv-1",
+            step_id="step-1",
+            model_call_id="mc-1",
+            idempotency_key="idem-1",
+            approval_bypassed=True,
+        )
+        assert isinstance(prepared, PreparedTool)
+        observation = await executor.query_outcome(prepared, context)
+        assert observation.outcome is ReconciliationOutcome.CONFIRMED_SUCCEEDED
+        assert observation.output == {"saved": True}
+
+    asyncio.run(run())
+
+
+def test_create_approval_request_truncates_long_mcp_description() -> None:
+    context = make_context(
+        run_id="run-long-desc",
+        scopes=frozenset({"anime:write"}),
+        capability_allowlist=frozenset({"anime"}),
+    )
+    invocation = make_invocation(
+        invocation_id="inv-long-desc",
+        run_id=context.run_id,
+        capability_id=WRITE_CAPABILITY.capability_id,
+        capability_version=WRITE_CAPABILITY.capability_version,
+        action_id=WRITE_CAPABILITY.action_id,
+        arguments={"resource_id": "res-1"},
+    )
+    approval = create_approval_request(
+        approval_id="approval-long-desc",
+        invocation=invocation,
+        definition=WRITE_CAPABILITY,
+        context=context,
+        now=datetime(2026, 10, 28, 0, 0, tzinfo=UTC),
+        capability_description="A" * 2500,
+    )
+    assert approval.capability_description is not None
+    assert len(approval.capability_description) == 1000
+    assert approval.capability_description.endswith("…")

@@ -46,6 +46,9 @@ const KNOWN_FAILURE_MESSAGES: Record<string, string> = {
   retry_conflict: "该回复的状态已变化，请刷新后再试。",
   invalid_request: "请求参数无效或会话协议不匹配，请刷新页面后重试。",
   internal_error: "Agent 服务处理异常，请稍后刷新查看会话状态。",
+  approval_rejected: "该操作已被拒绝，未执行。",
+  approval_revoked: "审批已撤销，操作未执行。",
+  approval_expired: "审批已超时失效，请重新发起请求。",
   run_failed: RUN_FAILED_MESSAGE,
 };
 

@@ -4051,4 +4051,59 @@ describe("ChatPage multi-session concurrency", () => {
       "false",
     );
   });
+
+  it("offers a resume button when an approval is already approved but the Run is stranded in waiting_approval", async () => {
+    vi.mocked(agentClient.listSessions).mockResolvedValueOnce([
+      { session_id: "stranded-session", created_at: null },
+    ]);
+    vi.mocked(agentClient.getTranscript).mockResolvedValue(
+      userTranscript("stranded-session", "stranded-run"),
+    );
+    vi.mocked(agentClient.getRunStatus).mockResolvedValue(
+      status("stranded-run", {
+        status: "waiting_approval",
+        state_version: 3,
+        pending_approval_ref: "approval-stranded",
+      }),
+    );
+    vi.mocked(agentClient.approvalDetail).mockResolvedValue({
+      schema_version: "1.0",
+      approval: {
+        approval_id: "approval-stranded",
+        run_id: "stranded-run",
+        invocation_id: "inv-stranded",
+        capability_id: "otakuneko.library_update",
+        capability_version: "1.0.0",
+        action_id: "write",
+        status: "approved",
+        requested_at: "2026-10-28T00:00:00Z",
+        expires_at: "2026-10-28T00:15:00Z",
+        display_arguments: { media_id: "m-1" },
+      },
+    });
+    vi.mocked(agentClient.resumeRun).mockResolvedValueOnce(
+      status("stranded-run", { status: "succeeded", state_version: 5 }),
+    );
+    vi.mocked(agentClient.watchRun).mockReturnValue(new Promise(() => {}));
+
+    render(<ChatPage />);
+
+    const resumeButton = await screen.findByRole("button", {
+      name: "继续执行",
+    });
+    fireEvent.click(resumeButton);
+
+    await waitFor(() =>
+      expect(agentClient.resumeRun).toHaveBeenCalledWith(
+        "stranded-session",
+        "stranded-run",
+        expect.any(String),
+        3,
+        expect.objectContaining({
+          modelCredential,
+          model: selectedModel,
+        }),
+      ),
+    );
+  });
 });

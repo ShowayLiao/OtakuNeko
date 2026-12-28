@@ -3311,11 +3311,13 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     }
   }
 
-  async function handleResume() {
+  async function handleResume(options?: { allowStrandedApproval?: boolean }) {
     const run = activeRunRef.current;
+    const allowStranded = Boolean(options?.allowStrandedApproval);
     if (
       !run ||
-      !RECOVERABLE_STATUSES.has(run.status) ||
+      (!RECOVERABLE_STATUSES.has(run.status) &&
+        !(allowStranded && run.status === "waiting_approval")) ||
       working ||
       workingTokenRef.current !== null
     ) {
@@ -3339,7 +3341,12 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       );
       if (!isCurrentOperation(operation)) return;
       updateActiveRun(latest, operation.sessionId);
-      if (!RECOVERABLE_STATUSES.has(latest.status)) return;
+      if (
+        !RECOVERABLE_STATUSES.has(latest.status) &&
+        !(allowStranded && latest.status === "waiting_approval")
+      ) {
+        return;
+      }
       if (!isCurrentOperation(operation)) return;
       // Resume commits durable events before it returns, so the live watch must
       // start from the cursor observed before the command, not the returned one.
@@ -3884,6 +3891,11 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         }
       : null;
 
+  const strandedApprovalResumable =
+    currentRun?.status === "waiting_approval" &&
+    (approvalDetail?.status === "approved" ||
+      approvalDetail?.status === "rejected");
+
   if (authStatus === "unauthenticated") {
     return <GuestWelcomeScreen />;
   }
@@ -4071,15 +4083,21 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                   }`
             }`}
           >
-            {currentRun && RECOVERABLE_STATUSES.has(currentRun.status) && (
-              <button
-                type="button"
-                disabled={working}
-                onClick={() => void handleResume()}
-              >
-                继续执行
-              </button>
-            )}
+            {currentRun &&
+              (RECOVERABLE_STATUSES.has(currentRun.status) ||
+                strandedApprovalResumable) && (
+                <button
+                  type="button"
+                  disabled={working}
+                  onClick={() =>
+                    void handleResume({
+                      allowStrandedApproval: strandedApprovalResumable,
+                    })
+                  }
+                >
+                  继续执行
+                </button>
+              )}
             {showConversationalOnboarding && (
               <div
                 className={

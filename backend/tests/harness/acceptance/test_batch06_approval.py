@@ -232,12 +232,22 @@ def test_rejection_and_revocation_never_dispatch_synthetic_write() -> None:
         receipt = await harness.runtime.submit_approval(command)
         assert receipt.status is expected
         outcome = await harness.runtime.resume(request, context)
-        assert outcome.state.status is RunStatus.FAILED
-        assert outcome.result is not None
-        expected_error = (
-            "approval_rejected" if decision is ApprovalDecision.REJECT else "approval_revoked"
-        )
-        assert outcome.result.safe_error_code == expected_error
+        if decision is ApprovalDecision.REJECT:
+            # Reject feeds a REJECTED tool observation back to the model so the
+            # Run can respond gracefully without executing the write.
+            assert outcome.state.status is RunStatus.SUCCEEDED
+            assert outcome.final_answer is not None
+            events = await journal.list_events(context.run_id)
+            assert any(
+                event.event_type == "tool.failed"
+                and event.payload.get("status") == ToolStatus.REJECTED.value
+                and event.payload.get("error_code") == "approval_rejected"
+                for event in events
+            )
+        else:
+            assert outcome.state.status is RunStatus.FAILED
+            assert outcome.result is not None
+            assert outcome.result.safe_error_code == "approval_revoked"
         assert tool.invocations == []
         stored = await journal.load_approval(command.approval_id)
         assert stored is not None and stored.status is expected

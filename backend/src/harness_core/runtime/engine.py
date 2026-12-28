@@ -2993,6 +2993,157 @@ class AgentRuntime:
             loop_state=terminal_loop,
         )
 
+    async def _reject_waiting_approval(
+        self,
+        session: _RunSession,
+        approval: ApprovalRequest,
+    ) -> RunOutcome | None:
+        """Record a user-rejected approval as a REJECTED tool observation and continue the Run."""
+
+        invocation = await self._journal.load_invocation(approval.invocation_id)
+        if invocation is None:
+            return await self._fail_approval(
+                session,
+                approval,
+                error_code="approval_invocation_missing",
+                target_status=ApprovalStatus.REVOKED,
+            )
+        streamed_proposal = next(
+            (
+                item
+                for item in session.loop.streamed_proposals
+                if item.invocation_id == invocation.invocation_id
+            ),
+            None,
+        )
+        if (
+            streamed_proposal is not None
+            and session.loop.model_stream_status is ModelStreamStatus.FAILED
+        ):
+            return await self._fail_approval(
+                session,
+                approval,
+                error_code="model_stream_failed",
+                target_status=ApprovalStatus.REVOKED,
+            )
+        step_id = session.state.current_step_id
+        if step_id is None:
+            raise RecoveryError("waiting approval Run has no active approval Step")
+        step = next((item for item in session.steps if item.step_id == step_id), None)
+        if (
+            step is None
+            or step.kind is not StepKind.APPROVAL
+            or step.status is not StepStatus.STARTED
+        ):
+            raise RecoveryError("pending approval Step is missing or already complete")
+        self._end_step(session, step_id=step_id, status=StepStatus.SUCCEEDED)
+
+        result = ToolResult(
+            invocation_id=invocation.invocation_id,
+            status=ToolStatus.REJECTED,
+            attempt=invocation.attempt,
+            error_category=ToolErrorCategory.AUTHORIZATION,
+            error_code="approval_rejected",
+            effect_started=False,
+        )
+        resolved_stamp = self._stamp(session)
+        resolved_event = self._projector.approval_resolved(
+            event_id=resolved_stamp.event_id,
+            approval=approval,
+            status=ApprovalStatus.REJECTED,
+            sequence=resolved_stamp.sequence,
+            occurred_at=resolved_stamp.occurred_at,
+            step_id=step_id,
+            model_call_id=invocation.model_call_id,
+            correlation_id=session.context.trace_id,
+        )
+        if streamed_proposal is not None:
+            fact_id = (
+                f"{streamed_proposal.model_call_id}:approval-rejected:"
+                f"{streamed_proposal.proposal_index}"
+            )
+            finished_stamp = self._stamp(session, event_id=fact_id)
+            finished_event = self._projector.tool_finished(
+                event_id=finished_stamp.event_id,
+                run_id=session.context.run_id,
+                sequence=finished_stamp.sequence,
+                occurred_at=finished_stamp.occurred_at,
+                result=result,
+                capability_id=invocation.capability_id,
+                action_id=invocation.action_id,
+                step_id=invocation.step_id,
+                model_call_id=streamed_proposal.model_call_id,
+                correlation_id=session.context.trace_id,
+            )
+            await self._accept_stream_loop_fact(
+                session,
+                ProposalRejectedCommitted(
+                    fact_id=fact_id,
+                    model_call_id=streamed_proposal.model_call_id,
+                    invocation_id=invocation.invocation_id,
+                    capability_id=invocation.capability_id,
+                    action_id=invocation.action_id,
+                    status=ToolStatus.REJECTED,
+                    proposal_index=streamed_proposal.proposal_index,
+                ),
+                status=RunStatus.RUNNING,
+                current_step_id=None,
+                pending_invocation_ref=None,
+                pending_approval_ref=None,
+                events=(resolved_event, finished_event),
+                results=(result,),
+                evidence={"tool_result": result.to_dict()},
+            )
+        else:
+            finished_stamp = self._stamp(session)
+            finished_event = self._projector.tool_finished(
+                event_id=finished_stamp.event_id,
+                run_id=session.context.run_id,
+                sequence=finished_stamp.sequence,
+                occurred_at=finished_stamp.occurred_at,
+                result=result,
+                capability_id=invocation.capability_id,
+                action_id=invocation.action_id,
+                step_id=invocation.step_id,
+                model_call_id=invocation.model_call_id,
+                correlation_id=session.context.trace_id,
+            )
+            transition = self._loop.apply(
+                session.loop,
+                ProposalRejectedCommitted(
+                    fact_id=finished_event.event_id,
+                    model_call_id=invocation.model_call_id,
+                    invocation_id=invocation.invocation_id,
+                    capability_id=invocation.capability_id,
+                    action_id=invocation.action_id,
+                    status=ToolStatus.REJECTED,
+                ),
+            )
+            next_loop = with_consumed_fact(transition.next_state, finished_stamp.sequence)
+            await self._advance(
+                session,
+                status=RunStatus.RUNNING,
+                budget=session.budget.budget,
+                current_step_id=None,
+                pending_invocation_ref=None,
+                pending_approval_ref=None,
+                terminal_error=None,
+                events=(resolved_event, finished_event),
+                results=(result,),
+                loop_state=next_loop,
+            )
+            session.loop = next_loop
+
+        self._append_observation(
+            session,
+            Observation.from_result(
+                capability_id=invocation.capability_id,
+                action_id=invocation.action_id,
+                result=result,
+            ),
+        )
+        return None
+
     async def _recover_waiting_approval(self, session: _RunSession) -> RunOutcome | None:
         approval_id = session.state.pending_approval_ref
         if approval_id is None or session.state.pending_invocation_ref is None:
@@ -3041,7 +3192,7 @@ class AgentRuntime:
         if approval.status is ApprovalStatus.PENDING:
             return self._waiting_outcome(session)
         if approval.status is ApprovalStatus.REJECTED:
-            return await self._fail_approval(session, approval, error_code="approval_rejected")
+            return await self._reject_waiting_approval(session, approval)
         if approval.status is ApprovalStatus.REVOKED:
             return await self._fail_approval(session, approval, error_code="approval_revoked")
         if approval.status is ApprovalStatus.EXPIRED:
