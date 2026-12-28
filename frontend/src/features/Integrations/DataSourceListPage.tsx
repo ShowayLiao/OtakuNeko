@@ -12,6 +12,7 @@ import {
   ConsolePageHeader,
   ConsoleScrollPage,
 } from "@/features/AIConsole/ConsolePage";
+import { SettingsPageTitle } from "@/features/Settings/components/SettingsPrimitives";
 import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContextBanner";
 import { bangumiAccountService } from "@/services/v2/bangumiAccount";
 import { request } from "@/services/v2/http";
@@ -252,7 +253,7 @@ function CloudPersonalDataSourceList({
   return (
     <ConsoleScrollPage width="standard">
       <ConsolePageHeader
-        title="数据源"
+        title={<SettingsPageTitle lead="数据" accent="源" as="span" />}
         subtitle="管理个人账户绑定与检索凭据；所有凭据按账号加密隔离。"
       />
 
@@ -363,7 +364,7 @@ function LocalDataSourceList() {
   return (
     <ConsoleScrollPage width="standard">
       <ConsolePageHeader
-        title="数据源"
+        title={<SettingsPageTitle lead="数据" accent="源" as="span" />}
         subtitle="管理作品检索、个人收藏及外部数据连接。"
       />
 
@@ -449,7 +450,7 @@ export function DataSourceListPage() {
   return (
     <ConsoleScrollPage width="standard">
       <ConsolePageHeader
-        title="数据源"
+        title={<SettingsPageTitle lead="数据" accent="源" as="span" />}
         subtitle="管理作品检索、个人收藏及外部数据连接。"
       />
       <ConsoleEmptyHint testId="data-source-list-loading">

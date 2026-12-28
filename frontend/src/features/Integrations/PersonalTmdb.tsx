@@ -20,6 +20,7 @@ export interface PersonalTmdbStatusReport {
 
 export interface PersonalTmdbProps {
   onStatusChange?: (status: PersonalTmdbStatusReport) => void;
+  compact?: boolean;
 }
 
 function saveErrorMessage(error: unknown): string {
@@ -39,7 +40,10 @@ function saveErrorMessage(error: unknown): string {
 }
 
 /** 个人 TMDB 凭据仅在云端多账号能力可用时出现，由「数据源」页面及对话卡片承载。 */
-export function PersonalTmdb({ onStatusChange }: PersonalTmdbProps = {}) {
+export function PersonalTmdb({
+  onStatusChange,
+  compact = false,
+}: PersonalTmdbProps = {}) {
   const available = useFeatureStore(
     (s) =>
       s.snapshot !== null &&
@@ -55,13 +59,17 @@ export function PersonalTmdb({ onStatusChange }: PersonalTmdbProps = {}) {
     }
   }, [available, onStatusChange]);
 
-  return available ? <TokenForm key={epoch} onStatusChange={onStatusChange} /> : null;
+  return available ? (
+    <TokenForm key={epoch} onStatusChange={onStatusChange} compact={compact} />
+  ) : null;
 }
 
 function TokenForm({
   onStatusChange,
+  compact = false,
 }: {
   onStatusChange?: (status: PersonalTmdbStatusReport) => void;
+  compact?: boolean;
 }) {
   const [value, setValue] = useState("");
   const [configured, setConfigured] = useState<boolean | null>(null);
@@ -131,13 +139,27 @@ function TokenForm({
   const loading = configured === null && error === null;
   return (
     <section
-      className="mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+      className={
+        compact ? "" : "mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+      }
       aria-label="个人 TMDB 检索凭据"
       data-testid="tmdb-personal-credential"
     >
-      <OnboardingContextBanner slot="tmdb" />
+      {!compact ? <OnboardingContextBanner slot="tmdb" /> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 text-base font-semibold">TMDB · 个人检索凭据</h2>
+        {compact ? (
+          <p className="m-0 text-[13px] text-[var(--text-secondary)]">
+            {configured === true
+              ? "已保存，仅当前账号使用；可在「添加作品」切换 TMDB 搜索电影与剧集。"
+              : configured === false
+                ? "粘贴你的 TMDB API Read Access Token 以搜索电影和剧集。"
+                : loading
+                  ? "正在读取当前账号的 TMDB 凭据状态…"
+                  : "暂时无法确认当前账号是否已保存 TMDB 凭据。"}
+          </p>
+        ) : (
+          <h2 className="m-0 text-base font-semibold">TMDB · 个人检索凭据</h2>
+        )}
         <Tag
           color={configured ? "green" : "default"}
           className="m-0"
@@ -146,18 +168,20 @@ function TokenForm({
           {configured === null ? (loading ? "读取中…" : "状态未知") : configured ? "已配置" : "未配置"}
         </Tag>
       </div>
-      <p className="my-2 text-sm text-[var(--text-secondary)]">
-        {configured === true
-          ? "已保存，仅当前账号使用；可在「添加作品」切换 TMDB 搜索电影与剧集。"
-          : configured === false
-            ? "使用自己的 TMDB API Read Access Token 搜索电影和剧集。"
-            : loading
-              ? "正在读取当前账号的 TMDB 凭据状态…"
-              : "暂时无法确认当前账号是否已保存 TMDB 凭据。"}
-      </p>
-      <div className="mb-3">
+      {!compact ? (
+        <p className="my-2 text-sm text-[var(--text-secondary)]">
+          {configured === true
+            ? "已保存，仅当前账号使用；可在「添加作品」切换 TMDB 搜索电影与剧集。"
+            : configured === false
+              ? "使用自己的 TMDB API Read Access Token 搜索电影和剧集。"
+              : loading
+                ? "正在读取当前账号的 TMDB 凭据状态…"
+                : "暂时无法确认当前账号是否已保存 TMDB 凭据。"}
+        </p>
+      ) : null}
+      <div className={compact ? "my-3" : "mb-3"}>
         <TmdbSetupTutorial
-          defaultExpanded={configured === false}
+          defaultExpanded={!compact && configured === false}
           configured={configured === true}
         />
       </div>

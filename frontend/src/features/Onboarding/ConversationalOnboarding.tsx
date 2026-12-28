@@ -2343,6 +2343,7 @@ function ConversationalOnboardingInner({
             cardId={`${sessionId}:onboarding-bangumi`}
             targetId={SETTINGS_TARGET_IDS.DATA_SOURCES_BANGUMI_ACCOUNT}
             mode="onboarding"
+            embeddedInModal
             onStepOutcome={(outcome) => {
               setActiveModal(null);
               void commitStepOutcome(
@@ -2371,6 +2372,7 @@ function ConversationalOnboardingInner({
             cardId={`${sessionId}:onboarding-tmdb`}
             targetId={SETTINGS_TARGET_IDS.DATA_SOURCES_TMDB}
             mode="onboarding"
+            embeddedInModal
             onStepOutcome={(outcome) => {
               setActiveModal(null);
               void commitStepOutcome(
@@ -2398,6 +2400,7 @@ function ConversationalOnboardingInner({
             sessionId={sessionId}
             cardId={`${sessionId}:onboarding-web-search`}
             mode="onboarding"
+            embeddedInModal
             initialConfig={initialWebRetrievalConfig}
             initialPreferences={initialWebRetrievalPreferences}
             onOpenKeyDialog={onOpenKeyDialog}
