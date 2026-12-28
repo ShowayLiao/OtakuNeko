@@ -27,6 +27,18 @@ import GenuiAnswerParts from "@/components/genui/GenuiParts";
 import RichParts from "@/components/rich/RichParts";
 import { hasProtocolLine } from "./protocolLine";
 import { isRunInspectorEnabled } from "@/lib/runInspectorVisibility";
+import {
+  createNavReturnContext,
+  type ResolvedRestrictedNavTarget,
+  type RestrictedNavReturnContext,
+} from "@/lib/navigation/restrictedTargets";
+
+/** Message shape accepted by MessageList (compatible with v1/v2 store Message + v3). */
+export type MessageListMessage = Omit<Message, "interactiveUi"> & {
+  interactiveUi?: 1 | 2 | 3;
+  /** Out-of-band server verification receipt for v3 ScheduleTimeline blocks. */
+  richServerVerified?: boolean;
+};
 
 /** Terminal run states where already-shown interactive blocks become read-only. */
 const GENUI_READ_ONLY_TERMINAL_STATUSES = new Set([
@@ -40,7 +52,7 @@ const GENUI_READ_ONLY_TERMINAL_STATUSES = new Set([
 ]);
 
 interface MessageListProps {
-  messages: Message[];
+  messages: MessageListMessage[];
   loading: boolean;
   activeRun?: RunView;
   /** Only called for the latest message of a failed Run. */
@@ -61,11 +73,18 @@ interface MessageListProps {
   onPrefillDraft?: (text: string) => void;
   /**
    * Whether the current model/deployment currently negotiates GenUI.
-   * False degrades historical v1/v2 answers to readable text (no cards, no JSON).
+   * False degrades historical v1/v2/v3 answers to readable text (no cards, no JSON).
    */
   genuiAvailable?: boolean;
   /** Owns these Runs; enabling the Run Inspector deep link. */
   sessionId?: string | null;
+  /** When true, forces historical/read-only presentation (disables v3 Navigate & controls). */
+  readOnly?: boolean;
+  /** Restricted navigation handler for settled v3 Navigate nodes. */
+  onNavigate?: (
+    resolved: ResolvedRestrictedNavTarget,
+    returnContext?: RestrictedNavReturnContext,
+  ) => void;
 }
 
 interface SelectionMenuState {
@@ -121,7 +140,7 @@ function countOccurrences(text: string, needle: string): number {
 }
 
 interface MessageRowProps {
-  message: Message;
+  message: MessageListMessage;
   /** Live Run view; only the message owned by the active Run receives it. */
   run?: RunView;
   isStreaming: boolean;
@@ -134,6 +153,13 @@ interface MessageRowProps {
   sessionId?: string | null;
   /** Current model/deployment GenUI availability; defaults to true for tests. */
   genuiAvailable: boolean;
+  /** True for read-only/historical replay surfaces (forces v3 Navigate/controls inert). */
+  readOnly: boolean;
+  /** Optional restricted navigation handler for settled v3 Navigate buttons. */
+  onNavigate?: (
+    resolved: ResolvedRestrictedNavTarget,
+    returnContext?: RestrictedNavReturnContext,
+  ) => void;
   /** Entry role lookup for quote source labels (identity stays stable per delta). */
   roleByEntryId: ReadonlyMap<string, "user" | "assistant">;
   /** Reference expanded for this message, or null. */
@@ -159,6 +185,8 @@ const MessageRow = memo(function MessageRow({
   reconcileBlockedReason,
   sessionId,
   genuiAvailable,
+  readOnly,
+  onNavigate,
   roleByEntryId,
   expandedReferenceId,
   highlighted,
@@ -219,14 +247,23 @@ const MessageRow = memo(function MessageRow({
   const terminalForGenui = run
     ? run.terminalStatus
     : (message.activityTerminalStatus ?? null);
-  // v1 cards and v2 rich content use different renderers; the tag negotiated by
-  // the Run decides which one may parse the answer body.
+  const abnormalTerminal = GENUI_READ_ONLY_TERMINAL_STATUSES.has(
+    terminalForGenui ?? "",
+  );
+  // v1 cards, v2 rich content, and v3 rich content use strictly isolated parsers;
+  // the spec version negotiated by the Run decides which renderer may parse it.
+  const interactiveUi = message.interactiveUi;
   const genuiEnabled =
-    message.interactiveUi === 1 || message.interactiveUi === 2;
+    interactiveUi === 1 || interactiveUi === 2 || interactiveUi === 3;
   const genuiInteractive =
-    genuiEnabled &&
-    genuiAvailable &&
-    !GENUI_READ_ONLY_TERMINAL_STATUSES.has(terminalForGenui ?? "");
+    !readOnly && genuiEnabled && genuiAvailable && !abnormalTerminal;
+  const v3Committed =
+    !isStreaming && Boolean(message.sourceVersion) && !abnormalTerminal;
+  const v3ReadOnly = readOnly || !genuiInteractive;
+  const navReturnContext = useMemo(
+    () => (sessionId ? createNavReturnContext({ sessionId }) : undefined),
+    [sessionId],
+  );
 
   return (
     <article
@@ -300,13 +337,29 @@ const MessageRow = memo(function MessageRow({
         >
           {message.content && (
             <div data-message-content className="min-w-0">
-              {message.interactiveUi === 2 ||
-              (message.interactiveUi !== 1 && hasProtocolLine(message.content, isStreaming)) ? (
+              {interactiveUi === 3 ? (
+                <RichParts
+                  specVersion={3}
+                  messageId={message.id}
+                  revisionId={message.sourceVersion ?? null}
+                  content={message.content}
+                  enabled
+                  streaming={isStreaming}
+                  interactive={genuiInteractive}
+                  available={genuiAvailable}
+                  committed={v3Committed}
+                  readOnly={v3ReadOnly}
+                  serverVerified={message.richServerVerified === true}
+                  returnContext={navReturnContext}
+                  onNavigate={onNavigate}
+                />
+              ) : interactiveUi === 2 ||
+                (interactiveUi !== 1 && hasProtocolLine(message.content, isStreaming)) ? (
                 <RichParts
                   messageId={message.id}
                   revisionId={message.sourceVersion ?? null}
                   content={message.content}
-                  enabled={message.interactiveUi === 2}
+                  enabled={interactiveUi === 2}
                   streaming={isStreaming}
                   interactive={genuiInteractive}
                   available={genuiAvailable}
@@ -316,7 +369,7 @@ const MessageRow = memo(function MessageRow({
                   messageId={message.id}
                   revisionId={message.sourceVersion ?? null}
                   content={message.content}
-                  enabled={message.interactiveUi === 1}
+                  enabled={interactiveUi === 1}
                   streaming={isStreaming}
                   interactive={genuiInteractive}
                   available={genuiAvailable}
@@ -418,6 +471,8 @@ export default function MessageList({
   onPrefillDraft,
   sessionId = null,
   genuiAvailable = true,
+  readOnly = false,
+  onNavigate,
 }: MessageListProps) {
   const [expandedReference, setExpandedReference] =
     useState<ExpandedReference | null>(null);
@@ -717,6 +772,8 @@ export default function MessageList({
               messageRun?.waitingReconciliation ? onReconcile : undefined
             }
             genuiAvailable={genuiAvailable}
+            readOnly={readOnly}
+            onNavigate={onNavigate}
             reconcilePending={reconcilePending}
             reconcileBlockedReason={reconcileBlockedReason}
             sessionId={inspectorEnabled ? sessionId : null}

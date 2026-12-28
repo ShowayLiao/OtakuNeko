@@ -126,4 +126,50 @@ describe("GenUI capability cache invalidation through the real HTTP client", () 
     expect(caught).toMatchObject({ status: 400, code: "reference_type_unavailable" });
     expect(isGenuiCapabilityChangeError(caught)).toBe(false);
   });
+
+  it("selects v3 when advertised, never silently retries with v2 on genui_unavailable, and renegotiates to v2 on next send", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ schema_version: "1.0", genui: { spec_versions: [1, 2, 3] } }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ error: { code: "genui_unavailable" } }, { status: 400 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ schema_version: "1.0", genui: { spec_versions: [1, 2] } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const support = await resolveGenuiSupport(model);
+    expect(support.specVersion).toBe(3);
+
+    let caught: unknown;
+    try {
+      await agentClient.acceptRun("session-1", "hello v3", "client-request-v3", {
+        modelCredential,
+        model,
+        genuiSpecVersion: support.specVersion ?? undefined,
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    // Must throw immediately and NEVER silently retry with spec_version: 2.
+    expect(caught).toMatchObject({ status: 400, code: "genui_unavailable" });
+    expect(isGenuiCapabilityChangeError(caught)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [, runInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(JSON.parse(String(runInit.body))).toMatchObject({
+      genui: { spec_version: 3 },
+    });
+
+    // Only after explicit cache invalidation does the next send renegotiate to v2.
+    invalidateGenuiSupport(model);
+    await expect(resolveGenuiSupport(model)).resolves.toMatchObject({
+      supported: true,
+      specVersion: 2,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
 });

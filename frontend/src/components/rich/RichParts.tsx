@@ -21,11 +21,16 @@ import Markdown from "@lobehub/ui/es/Markdown/index";
 import { useMemo, type ComponentProps } from "react";
 
 import { markdownComponents } from "@/components/chat/markdownComponents";
+import type {
+  ResolvedRestrictedNavTarget,
+  RestrictedNavReturnContext,
+} from "@/lib/navigation/restrictedTargets";
 
 import { summarizeRichBlock } from "./layout";
 import { parseRichPartsForMessage } from "./parse";
 import { useGenuiPreferences } from "./preferences";
 import RichBlock, { RichFallback } from "./registry";
+import RichPartsV3 from "./v3/RichPartsV3";
 
 /** Markdown presentation shared with the pre-existing chat answer renderer. */
 const MARKDOWN_PROPS = {
@@ -40,12 +45,14 @@ const MARKDOWN_PROPS = {
 } satisfies Partial<ComponentProps<typeof Markdown>>;
 
 export interface RichPartsProps {
+  /** Protocol version negotiated for this message (2 = frozen v2, 3 = v3). */
+  specVersion?: 2 | 3;
   /** Transcript entry id (or live draft message id) that owns these blocks. */
   messageId: string;
   /** Committed entry revision id; null until the answer is settled. */
   revisionId: string | null;
   content: string;
-  /** True only for answers flagged as v2-capable (`genui.spec_version === 2`). */
+  /** True only for answers flagged for this protocol version. */
   enabled: boolean;
   /** While streaming, an unterminated trailing line stays hidden. */
   streaming: boolean;
@@ -53,6 +60,19 @@ export interface RichPartsProps {
   interactive: boolean;
   /** False when the current model/deployment no longer negotiates GenUI. */
   available?: boolean;
+  /** v3 only: true only after the owning assistant message is settled/committed. */
+  committed?: boolean;
+  /** v3 only: true for historical/read-only replays; keeps Navigate & controls inert. */
+  readOnly?: boolean;
+  /** v3 only: trusted out-of-band server verification for ScheduleTimeline. */
+  serverVerified?: boolean;
+  /** v3 only: optional return-location context for restricted navigation. */
+  returnContext?: RestrictedNavReturnContext;
+  /** v3 only: restricted navigation handler invoked only on explicit user click. */
+  onNavigate?: (
+    resolved: ResolvedRestrictedNavTarget,
+    returnContext?: RestrictedNavReturnContext,
+  ) => void;
 }
 
 /**
@@ -61,6 +81,28 @@ export interface RichPartsProps {
  * rows stay cheap, and history restore cannot mix blocks between messages.
  */
 export default function RichParts(props: RichPartsProps) {
+  if (props.specVersion === 3) {
+    return (
+      <RichPartsV3
+        messageId={props.messageId}
+        revisionId={props.revisionId}
+        content={props.content}
+        enabled={props.enabled}
+        streaming={props.streaming}
+        interactive={props.interactive}
+        available={props.available}
+        committed={props.committed}
+        readOnly={props.readOnly}
+        serverVerified={props.serverVerified}
+        returnContext={props.returnContext}
+        onNavigate={props.onNavigate}
+      />
+    );
+  }
+  return <RichPartsV2 {...props} />;
+}
+
+function RichPartsV2(props: RichPartsProps) {
   const {
     messageId,
     revisionId,
