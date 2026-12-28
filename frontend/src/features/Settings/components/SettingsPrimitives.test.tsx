@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { NEKO_ACTIONS } from "@/components/brand";
 import { SettingsPawsCat, stripPawsTileMarkup } from "./SettingsPawsCat";
 import {
   SettingsHelpButton,
@@ -150,6 +151,26 @@ describe("SettingsPawsCat", () => {
     expect(stripped).toContain("nm03-tap-left");
     expect(stripped).not.toContain("#2C70FF");
     expect(stripped).not.toContain("#B7D8FF");
+  });
+
+  it("thickens both face and paw theme-colored outer strokes in animated and static 03-Paws markup", () => {
+    const edgeStyle = "stroke:var(--nm-edge,var(--ds-accent-text,#1B4EC2))";
+    for (const mode of ["animated", "static"] as const) {
+      const stripped = stripPawsTileMarkup(NEKO_ACTIONS["03"][mode]);
+      expect(stripped, `${mode} face outline`).toContain(
+        `<path fill="#FFFFFF" stroke="#1B4EC2" style="${edgeStyle}" stroke-width="22" stroke-linejoin="round" paint-order="stroke" d="M-125 240`,
+      );
+      const pawMatches = stripped.match(
+        /<rect\b[^>]*fill="#FFFFFF"[^>]*stroke="#1B4EC2"[^>]*\/>/g,
+      );
+      expect(pawMatches, `${mode} paw count`).toHaveLength(2);
+      for (const paw of pawMatches ?? []) {
+        expect(paw, `${mode} paw style`).toContain(`style="${edgeStyle}"`);
+        expect(paw, `${mode} paw width`).toContain('stroke-width="18"');
+        expect(paw, `${mode} paw paint-order`).toContain('paint-order="stroke"');
+      }
+      expect(stripped, `${mode} no ledge bar`).not.toContain('fill="#B7D8FF"');
+    }
   });
 });
 

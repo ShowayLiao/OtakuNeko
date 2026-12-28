@@ -233,23 +233,27 @@ describe("settings navigation config", () => {
     ).toBe(true);
     expect(isSettingsSectionVisible(appearance, () => null)).toBe(true);
 
+    const skills = settingsSections.find((section) => section.id === "skills")!;
+    const storage = settingsSections.find((section) => section.id === "storage")!;
+    expect(isSettingsSectionVisible(skills, hasAll)).toBe(false);
+    expect(isSettingsSectionVisible(storage, hasAll)).toBe(false);
+
     const hidden = visibleSettingsGroups(settingsGroups, () => null);
     expect(hidden.map((group) => group.id)).toEqual([
       "general",
       "ai",
       "extensions",
-      "data",
       "account",
     ]);
-    expect(hidden[3].sections.map((section) => section.id)).toEqual(["storage"]);
-    expect(hidden[4].sections.map((section) => section.id)).toEqual(["account-profile"]);
+    expect(hidden[2].sections.map((section) => section.id)).toEqual(["integrations"]);
+    expect(hidden[3].sections.map((section) => section.id)).toEqual(["account-profile"]);
 
     const cloudGroups = visibleSettingsGroups(
       settingsGroups,
       () => null,
       "server_multi_user",
     );
-    expect(cloudGroups[4].sections.map((section) => section.id)).toEqual([
+    expect(cloudGroups[3].sections.map((section) => section.id)).toEqual([
       "account-profile",
       "account-legal",
     ]);
@@ -335,16 +339,12 @@ describe("SettingsShell capability gating", () => {
     expect(within(screen.getByTestId("settings-nav-appearance")).queryByTestId("settings-active-paws")).toBeNull();
   });
 
-  it("keeps unavailable sections visible on desktop but omits them from the compact mobile rail", () => {
+  it("hides unavailable placeholder sections on both desktop and mobile", () => {
     seedFeatureSnapshot(["data_sources"]);
     render(<SettingsShell>content</SettingsShell>);
 
     for (const id of ["skills", "storage"]) {
-      const section = screen.getByTestId(`settings-nav-${id}`);
-      expect(section.tagName).toBe("SPAN");
-      expect(section.getAttribute("aria-disabled")).toBe("true");
-      expect(section.getAttribute("href")).toBeNull();
-      expect(section.getAttribute("title")).toBe("暂未开放");
+      expect(screen.queryByTestId(`settings-nav-${id}`)).toBeNull();
       expect(screen.queryByTestId(`settings-nav-mobile-${id}`)).toBeNull();
     }
     expect(screen.queryByTestId("settings-nav-account-legal")).toBeNull();
