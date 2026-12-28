@@ -592,12 +592,26 @@
 }
 
 @media (max-width: 640px) {
+  .overviewHeader,
   .statePanel {
-    padding: 16px;
+    gap: 12px;
+    padding: 14px 16px;
   }
 
   .stateMain {
     flex-basis: 100%;
+    gap: 12px;
+  }
+
+  .stateIcon,
+  .credentialIcon {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .stateHeading {
+    gap: 6px 8px;
   }
 
   .stateActions {
@@ -606,8 +620,27 @@
   }
 
   .stateActions :global(.ant-btn) {
+    flex: 1 1 auto;
     padding-inline: 10px;
     font-size: 13px;
+  }
+
+  .keyStatusRow {
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .keyStatusMain {
+    flex: 1 1 100%;
+    gap: 12px;
+  }
+
+  .keyStatusActions {
+    width: 100%;
+  }
+
+  .keyStatusActions :global(.ant-btn) {
+    width: 100%;
   }
 
   .credentialRow,
@@ -633,6 +666,23 @@
   .metaGrid {
     grid-template-columns: 1fr;
     gap: 10px;
+    padding-block: 12px 14px;
+  }
+
+  .metaItem {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .metaLabel {
+    flex: none;
+  }
+
+  .metaValue {
+    margin-top: 0;
+    text-align: right;
   }
 
   .stateDescription {

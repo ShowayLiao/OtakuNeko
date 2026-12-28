@@ -192,9 +192,9 @@ export function IntegrationsListPage() {
                 {availableServers.map((server) => (
                   <div
                     key={server.server_id}
-                    className="flex flex-wrap items-center gap-3"
+                    className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3"
                   >
-                    <div className="min-w-0 flex-1">
+                    <div className="w-full min-w-0 sm:flex-1">
                       <IntegrationCard
                         href={serverDetailHref(server)}
                         testId={serverCardTestId(server)}
@@ -261,9 +261,9 @@ export function IntegrationsListPage() {
                     {unavailableServers.map((server) => (
                       <div
                         key={server.server_id}
-                        className="flex flex-wrap items-center gap-3"
+                        className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3"
                       >
-                        <div className="min-w-0 flex-1">
+                        <div className="w-full min-w-0 sm:flex-1">
                           <DiagnosticCard server={server} />
                         </div>
                         {server.origin === "builtin" &&

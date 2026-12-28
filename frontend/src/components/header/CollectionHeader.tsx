@@ -50,12 +50,12 @@ export interface CollectionHeaderProps {
 
 /** Type filter values are the ones the collections page already understands. */
 const TYPE_OPTIONS = [
-  { value: 'all', label: '全部', icon: <Icon icon={LayoutGrid} /> },
-  { value: 'anime', label: '动画', icon: <Icon icon={Clapperboard} /> },
-  { value: 'tv', label: '剧集', icon: <Icon icon={Tv} /> },
-  { value: 'movies', label: '电影', icon: <Icon icon={Film} /> },
-  { value: 'books', label: '书籍', icon: <Icon icon={Book} /> },
-  { value: 'games', label: '游戏', icon: <Icon icon={Gamepad2} /> },
+  { value: 'all', label: '全部', icon: <Icon icon={LayoutGrid} />, mobileIcon: LayoutGrid },
+  { value: 'anime', label: '动画', icon: <Icon icon={Clapperboard} />, mobileIcon: Clapperboard },
+  { value: 'tv', label: '剧集', icon: <Icon icon={Tv} />, mobileIcon: Tv },
+  { value: 'movies', label: '电影', icon: <Icon icon={Film} />, mobileIcon: Film },
+  { value: 'books', label: '书籍', icon: <Icon icon={Book} />, mobileIcon: Book },
+  { value: 'games', label: '游戏', icon: <Icon icon={Gamepad2} />, mobileIcon: Gamepad2 },
 ];
 
 type StatusFilterOption = { value: string; status: LibraryStatus | null; label: string };
@@ -196,92 +196,122 @@ export default function CollectionHeader({
         }
         centerArea={
           <div className="ch-center">
-            <Segmented
-              value={filterValue}
-              onChange={(value) => onFilterChange(value as string)}
-              options={TYPE_OPTIONS}
-            />
-
-            <div className="ch-status">
+            <div className="ch-type-desktop">
               <Segmented
-                value={statusValue}
-                onChange={(value) => onStatusChange?.(value as string)}
-                options={statusSegmented}
+                value={filterValue}
+                onChange={(value) => onFilterChange(value as string)}
+                options={TYPE_OPTIONS.map(({ value, label, icon }) => ({ value, label, icon }))}
               />
             </div>
 
-            {onStatusChange ? (
+            <div className="ch-type-mobile" role="group" aria-label="作品类型筛选">
+              {TYPE_OPTIONS.map(({ value, label, mobileIcon: MobileIcon }) => {
+                const active = filterValue === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    className={`ch-type-mobile__item${active ? ' ch-type-mobile__item--active' : ''}`}
+                    onClick={() => onFilterChange(value)}
+                  >
+                    <MobileIcon size={15} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="ch-actions-row">
+              <div className="ch-status">
+                <Segmented
+                  value={statusValue}
+                  onChange={(value) => onStatusChange?.(value as string)}
+                  options={statusSegmented}
+                />
+              </div>
+
+              {onStatusChange ? (
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: statusMenu,
+                    selectable: true,
+                    selectedKeys: [statusValue],
+                    onClick: ({ key }) => onStatusChange(key),
+                  }}
+                >
+                  <Button
+                    className={`ch-status-compact${
+                      statusValue !== 'all' ? ' ch-status-compact--active' : ''
+                    }`}
+                    size="small"
+                    aria-label="筛选收藏状态"
+                    iconPlacement="end"
+                    icon={<ChevronDown size={13} />}
+                  >
+                    {statusFilters.find((option) => option.value === statusValue)?.label ?? '全部'}
+                  </Button>
+                </Dropdown>
+              ) : null}
+
+              <div className="ch-spacer" />
+
+              <div className="ch-search">
+                <SearchBar
+                  key={searchResetKey}
+                  onSearch={(value) => onSearch?.(value)}
+                  debounceDelay={400}
+                  placeholder="搜索收藏…"
+                  shortKey="k"
+                  allowClear
+                  style={{ width: '100%' }}
+                />
+              </div>
+
               <Dropdown
                 trigger={['click']}
                 menu={{
-                  items: statusMenu,
+                  items: sortMenu,
                   selectable: true,
-                  selectedKeys: [statusValue],
-                  onClick: ({ key }) => onStatusChange(key),
+                  selectedKeys: [sortValue],
+                  onClick: ({ key }) => onSortChange?.(key),
                 }}
               >
-                <Button className="ch-status-compact" size="small" icon={<ChevronDown size={14} />}>
-                  {statusFilters.find((option) => option.value === statusValue)?.label ?? '全部'}
-                </Button>
+                <button
+                  type="button"
+                  className="ch-icon-button"
+                  title={`排序方式：${sortLabel}`}
+                  aria-label={`排序方式：${sortLabel}`}
+                >
+                  <ArrowUpDown aria-hidden size={18} />
+                </button>
               </Dropdown>
-            ) : null}
 
-            <Dropdown
-              trigger={['click']}
-              menu={{
-                items: sortMenu,
-                selectable: true,
-                selectedKeys: [sortValue],
-                onClick: ({ key }) => onSortChange?.(key),
-              }}
-            >
-              <button
-                type="button"
-                className="ch-icon-button"
-                title={`排序方式：${sortLabel}`}
-                aria-label={`排序方式：${sortLabel}`}
-              >
-                <ArrowUpDown aria-hidden size={18} />
-              </button>
-            </Dropdown>
+              <Popover trigger="click" placement="bottomRight" content={viewPanel} arrow={false}>
+                <button type="button" className="ch-icon-button" title="视图设置" aria-label="视图设置">
+                  <SlidersHorizontal aria-hidden size={18} />
+                </button>
+              </Popover>
 
-            <Popover trigger="click" placement="bottomRight" content={viewPanel} arrow={false}>
-              <button type="button" className="ch-icon-button" title="视图设置" aria-label="视图设置">
-                <SlidersHorizontal aria-hidden size={18} />
-              </button>
-            </Popover>
+              {onToggleSelectionMode ? (
+                <button
+                  type="button"
+                  className="ch-icon-button ch-batch-desktop"
+                  onClick={onToggleSelectionMode}
+                  title={selectionMode ? '退出批量选择' : '批量选择'}
+                  aria-label={selectionMode ? '退出批量选择' : '批量选择'}
+                  aria-pressed={selectionMode}
+                >
+                  <CheckSquare aria-hidden size={18} />
+                </button>
+              ) : null}
 
-            {onToggleSelectionMode ? (
-              <button
-                type="button"
-                className="ch-icon-button"
-                onClick={onToggleSelectionMode}
-                title={selectionMode ? '退出批量选择' : '批量选择'}
-                aria-label={selectionMode ? '退出批量选择' : '批量选择'}
-                aria-pressed={selectionMode}
-              >
-                <CheckSquare aria-hidden size={18} />
-              </button>
-            ) : null}
-
-            <div className="ch-spacer" />
-
-            {onAddWork ? (
-              <Button className="ch-add" icon={<Plus size={16} />} onClick={onAddWork}>
-                <span className="ch-add__label">添加作品</span>
-              </Button>
-            ) : null}
-
-            <div className="ch-search">
-              <SearchBar
-                key={searchResetKey}
-                onSearch={(value) => onSearch?.(value)}
-                debounceDelay={400}
-                placeholder="搜索我的收藏…"
-                shortKey="k"
-                allowClear
-                style={{ width: '100%' }}
-              />
+              {onAddWork ? (
+                <Button className="ch-add" icon={<Plus size={16} />} onClick={onAddWork}>
+                  <span className="ch-add__label">添加作品</span>
+                </Button>
+              ) : null}
             </div>
           </div>
         }

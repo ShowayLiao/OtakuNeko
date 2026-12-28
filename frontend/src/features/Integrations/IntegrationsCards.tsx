@@ -112,11 +112,11 @@ export function IntegrationCard({
           : undefined
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
           <span
             aria-hidden="true"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11"
             style={{
               background: "var(--surface-hover)",
               border: "1px solid var(--border-subtle)",
@@ -125,7 +125,7 @@ export function IntegrationCard({
           >
             {icon}
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h3
               className="text-sm font-semibold"
               style={{ color: "var(--text-primary)" }}
@@ -143,7 +143,11 @@ export function IntegrationCard({
             </div>
           </div>
         </div>
-        {href ? <ManageHint testId={manageTestId} /> : null}
+        {href ? (
+          <div className="flex justify-end sm:shrink-0">
+            <ManageHint testId={manageTestId} />
+          </div>
+        ) : null}
       </div>
     </ConsoleCard>
   );
