@@ -150,9 +150,14 @@ export function AppearanceSettings() {
     {
       label: "品牌与形象",
       control: (
-        <div className="flex items-center gap-3">
-          <NekoWordmark height={18} play="still" decorative />
-          <NekoMascot action="tilt" play="still" size={32} decorative />
+        <div className="flex items-center justify-end gap-2.5 sm:gap-3">
+          <NekoWordmark
+            height={18}
+            play="still"
+            decorative
+            className="h-[16px]! w-auto sm:h-[18px]!"
+          />
+          <NekoMascot action="tilt" play="still" size={30} decorative />
         </div>
       ),
     },
@@ -255,10 +260,15 @@ export function AppearanceSettings() {
               }`}
               style={{ borderColor: "var(--border-subtle)" }}
             >
-              <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+              <span
+                className="shrink-0 whitespace-nowrap text-[13px]"
+                style={{ color: "var(--text-secondary)" }}
+              >
                 {row.label}
               </span>
-              <div className="flex shrink-0 items-center gap-3">{row.control}</div>
+              <div className="flex min-w-0 shrink-0 items-center justify-end gap-3">
+                {row.control}
+              </div>
             </div>
           ))}
         </div>
