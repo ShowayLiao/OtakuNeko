@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -139,6 +141,8 @@ import { useTrialStore } from "@/stores/useTrialStore";
 import {
   ConversationalOnboarding,
   ONBOARDING_EXPLORE_CARDS,
+  ONBOARDING_STEP_PLACEHOLDERS,
+  type OnboardingLiveMessage,
 } from "./ConversationalOnboarding";
 import { animateCatFlip, animateElement } from "./onboardingMotion";
 import { useOnboardingStore } from "./useOnboardingStore";
@@ -933,5 +937,107 @@ describe("ConversationalOnboarding (AI-Native Single-Viewport & #58 A1–A15)", 
     animateCatFlip(el, oldRect, false);
     expect(animateSpy).toHaveBeenCalledTimes(1);
     expect(animateSpy.mock.calls[0][1]).toMatchObject({ duration: 750 });
+  });
+
+  it("Act 2 renders live user questions & streaming/final AI replies inside .talk, preserves preview, keeps zero-token local help, and reports act/step changes", () => {
+    const onActChange = vi.fn();
+    const onActiveStepChange = vi.fn();
+    useOnboardingStore.getState().setModelReadiness("ready");
+
+    const { rerender } = render(
+      <ConversationalOnboarding
+        sessionId="s-live"
+        instanceKey="stable-1"
+        onPrefillPrompt={vi.fn()}
+        onActChange={onActChange}
+        onActiveStepChange={onActiveStepChange}
+        liveMessages={[]}
+        liveThinking={false}
+      />,
+    );
+
+    expect(onActChange).toHaveBeenLastCalledWith(2);
+    expect(onActiveStepChange).toHaveBeenLastCalledWith("appearance");
+    expect(screen.getByTestId("onboarding-step-greeting").textContent).toContain(
+      "如何选择？",
+    );
+    expect(screen.getByTestId("onboarding-step-greeting").textContent).toContain(
+      "下方输入框",
+    );
+    expect(ONBOARDING_STEP_PLACEHOLDERS.appearance).toContain("深色模式");
+
+    // Start an unsaved appearance preview.
+    fireEvent.click(screen.getByTestId("appearance-mode-dark"));
+    expect(screen.getByTestId("appearance-diff-mode")).toBeTruthy();
+
+    // Clicking "如何选择？" stays instant & zero-network.
+    fireEvent.click(screen.getByTestId("onboarding-ask-help"));
+    expect(screen.getAllByTestId("onboarding-followup-reply")).toHaveLength(1);
+    expect(mocks.settingsUpdate).not.toHaveBeenCalled();
+    expect(mocks.checkModelConnection).not.toHaveBeenCalled();
+
+    // Simulate live question sent via bottom ChatInput (with lazy sessionId upgrade).
+    const thinkingMessages: OnboardingLiveMessage[] = [
+      { id: "u-1", role: "user", content: "深色模式护眼吗？" },
+      { id: "a-1", role: "assistant", content: "" },
+    ];
+    rerender(
+      <ConversationalOnboarding
+        sessionId="session-created-live"
+        instanceKey="stable-1"
+        onPrefillPrompt={vi.fn()}
+        onActChange={onActChange}
+        onActiveStepChange={onActiveStepChange}
+        liveMessages={thinkingMessages}
+        liveThinking
+      />,
+    );
+
+    const talkThread = screen.getByTestId("onboarding-talk-thread");
+    expect(talkThread.textContent).toContain("深色模式护眼吗？");
+    expect(screen.getByTestId("onboarding-live-thinking").textContent).toContain(
+      "正在思考",
+    );
+    // Unsaved preview & local help survive lazy sessionId change via stable instanceKey!
+    expect(screen.getByTestId("appearance-diff-mode")).toBeTruthy();
+    expect(screen.getAllByTestId("onboarding-followup-reply")).toHaveLength(1);
+    expect(screen.getByTestId("onboarding-step-appearance")).toBeTruthy();
+
+    // Simulate streaming / final answer arriving in .talk.
+    const completedMessages: OnboardingLiveMessage[] = [
+      { id: "u-1", role: "user", content: "深色模式护眼吗？" },
+      {
+        id: "a-1",
+        role: "assistant",
+        content: "暗光环境下深色模式可以减少眩光，白天推荐浅色或跟随系统。",
+      },
+    ];
+    rerender(
+      <ConversationalOnboarding
+        sessionId="session-created-live"
+        instanceKey="stable-1"
+        onPrefillPrompt={vi.fn()}
+        onActChange={onActChange}
+        onActiveStepChange={onActiveStepChange}
+        liveMessages={completedMessages}
+        liveThinking={false}
+      />,
+    );
+
+    expect(screen.queryByTestId("onboarding-live-thinking")).toBeNull();
+    expect(
+      screen.getByTestId("onboarding-live-assistant-message").textContent,
+    ).toContain("暗光环境下深色模式可以减少眩光");
+    expect(screen.getByTestId("onboarding-step-appearance")).toBeTruthy();
+  });
+
+  it("maintains strict single-viewport non-overflowing CSS layout (only .talk scrolls internally)", () => {
+    const css = readFileSync(
+      resolve(__dirname, "ConversationalOnboarding.module.css"),
+      "utf-8",
+    );
+    expect(css).toMatch(/\.container\s*\{[^}]*height:\s*100%;[^}]*overflow:\s*hidden;/);
+    expect(css).toMatch(/\.threadStage\s*\{[^}]*height:\s*100%;[^}]*overflow:\s*hidden;/);
+    expect(css).toMatch(/\.talk\s*\{[^}]*overflow-y:\s*auto;/);
   });
 });
