@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect, useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
 
 import { agentClient } from "@/services/agent/client";
 import type { DeploymentCapabilities } from "@/services/v2/features";
+import type { OnboardingV2StepId } from "@/services/v2/types";
+import { ONBOARDING_STEP_PLACEHOLDERS } from "@/features/Onboarding/ConversationalOnboarding";
 import { OnboardingChecklist } from "@/features/Onboarding/OnboardingChecklist";
 import {
   DEFAULT_ONBOARDING,
@@ -136,43 +138,109 @@ vi.mock("@/features/Onboarding/GuestWelcomeScreen", () => ({
   ),
 }));
 
-vi.mock("@/features/Onboarding/ConversationalOnboarding", () => ({
-  ConversationalOnboarding: ({
-    sessionId,
-    currentDraft,
-    onPrefillPrompt,
-    onPause,
-    forceOpen,
-  }: {
-    sessionId: string;
-    currentDraft?: string;
-    onPrefillPrompt: (text: string) => void;
-    onPause?: () => void;
-    forceOpen?: boolean;
-  }) => (
-    <section
-      data-testid="conversational-onboarding"
-      data-session-id={sessionId}
-      data-force-open={String(Boolean(forceOpen))}
-      data-current-draft={currentDraft ?? ""}
-    >
-      <button
-        type="button"
-        data-testid="explore-card-search"
-        onClick={() => onPrefillPrompt("帮我搜索几部高口碑的近期新番")}
-      >
-        搜索作品
-      </button>
-      <button
-        type="button"
-        data-testid="onboarding-pause"
-        onClick={() => onPause?.()}
-      >
-        暂停引导
-      </button>
-    </section>
-  ),
-}));
+vi.mock("@/features/Onboarding/ConversationalOnboarding", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@/features/Onboarding/ConversationalOnboarding")
+    >();
+  return {
+    ...actual,
+    ConversationalOnboarding: ({
+      sessionId,
+      instanceKey,
+      currentDraft,
+      onPrefillPrompt,
+      onActChange,
+      onActiveStepChange,
+      liveMessages = [],
+      liveThinking = false,
+      onPause,
+      forceOpen,
+    }: {
+      sessionId: string;
+      instanceKey?: string;
+      currentDraft?: string;
+      onPrefillPrompt: (text: string) => void;
+      onActChange?: (act: 1 | 2 | 3) => void;
+      onActiveStepChange?: (step: OnboardingV2StepId | null) => void;
+      liveMessages?: ReadonlyArray<{
+        id: string;
+        role: "user" | "assistant";
+        content: string;
+      }>;
+      liveThinking?: boolean;
+      onPause?: () => void;
+      forceOpen?: boolean;
+    }) => {
+      const modelReadiness = useOnboardingStore((s) => s.modelReadiness);
+      const v2Phase = useOnboardingStore((s) => s.v2Phase);
+      const v2CurrentStep = useOnboardingStore((s) => s.v2CurrentStep);
+      const actNum: 1 | 2 | 3 =
+        v2Phase === "completed" ? 3 : modelReadiness === "ready" ? 2 : 1;
+      const stepId: OnboardingV2StepId | null =
+        actNum === 2 ? (v2CurrentStep ?? "appearance") : null;
+
+      useEffect(() => {
+        onActChange?.(actNum);
+      }, [actNum, onActChange]);
+
+      useEffect(() => {
+        onActiveStepChange?.(stepId);
+      }, [onActiveStepChange, stepId]);
+
+      return (
+        <section
+          data-testid="conversational-onboarding"
+          data-session-id={sessionId}
+          data-instance-key={instanceKey ?? ""}
+          data-act={String(actNum)}
+          data-active-step={stepId ?? ""}
+          data-force-open={String(Boolean(forceOpen))}
+          data-current-draft={currentDraft ?? ""}
+        >
+          {actNum === 2 && (
+            <>
+              <div data-testid="onboarding-talk-thread">
+                {liveMessages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    data-testid={
+                      msg.role === "user"
+                        ? "onboarding-live-user-message"
+                        : "onboarding-live-assistant-message"
+                    }
+                  >
+                    {msg.content}
+                  </div>
+                ))}
+                {liveThinking && (
+                  <div data-testid="onboarding-live-thinking">正在思考…</div>
+                )}
+              </div>
+              <div data-testid={`onboarding-step-${stepId}`}>
+                当前步骤：{stepId}
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            data-testid="explore-card-search"
+            onClick={() => onPrefillPrompt("帮我搜索几部高口碑的近期新番")}
+          >
+            搜索作品
+          </button>
+          <button
+            type="button"
+            data-testid="onboarding-pause"
+            onClick={() => onPause?.()}
+          >
+            暂停引导
+          </button>
+        </section>
+      );
+    },
+  };
+});
 
 vi.mock("./ChatInput", () => ({
   ChatInput: ({
@@ -180,33 +248,47 @@ vi.mock("./ChatInput", () => ({
     ready,
     restoreDraft,
     onDraftChange,
+    placeholder,
     topSlot,
   }: {
     onSend: (text: string) => void;
     ready: boolean;
     restoreDraft?: { text: string } | null;
     onDraftChange?: (text: string) => void;
+    placeholder?: string;
     topSlot?: ReactNode;
-  }) => (
-    <div>
-      {topSlot}
-      <span data-testid="composer-draft-restore">
-        {restoreDraft ? restoreDraft.text : ""}
-      </span>
-      <input
-        aria-label="mock-composer-input"
-        onChange={(e) => onDraftChange?.(e.target.value)}
-      />
-      <button
-        type="button"
-        data-testid="composer-send"
-        disabled={!ready}
-        onClick={() => onSend("你好 NekoMeow")}
-      >
-        发送
-      </button>
-    </div>
-  ),
+  }) => {
+    const [draft, setDraft] = useState("");
+    return (
+      <div>
+        {topSlot}
+        <span data-testid="composer-draft-restore">
+          {restoreDraft ? restoreDraft.text : ""}
+        </span>
+        <input
+          aria-label="mock-composer-input"
+          placeholder={placeholder ?? "输入消息..."}
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            onDraftChange?.(e.target.value);
+          }}
+        />
+        <button
+          type="button"
+          data-testid="composer-send"
+          disabled={!ready}
+          onClick={() => {
+            const textToSend = draft.trim() || restoreDraft?.text || "你好 NekoMeow";
+            setDraft("");
+            onSend(textToSend);
+          }}
+        >
+          发送
+        </button>
+      </div>
+    );
+  },
 }));
 
 vi.mock("./MessageList", () => ({
@@ -540,5 +622,236 @@ describe("ChatPage ConversationalOnboarding wiring", () => {
 
     // Stays mounted so user sees Act 3 celebration & explore tiles until navigating away.
     expect(screen.getByTestId("conversational-onboarding")).toBeTruthy();
+  });
+
+  it("immediately dismisses Act 3 (even when onboardingForcedOpen is true) upon sending a message and shows normal MessageList", async () => {
+    useOnboardingStore.setState({
+      loaded: true,
+      onboarding: {
+        ...DEFAULT_ONBOARDING,
+        schema_version: 2,
+        phase: "completed",
+        current_step: null,
+        completed_at: "2026-12-26T00:00:00Z",
+        steps: {
+          appearance: { status: "saved", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          bangumi: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          tmdb: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          web_search: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          memory: { status: "saved", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+        },
+      },
+      v2Phase: "completed",
+      v2Steps: {
+        appearance: { status: "saved", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+        bangumi: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+        tmdb: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+        web_search: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+        memory: { status: "saved", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+      },
+      forcedOpen: true,
+    });
+    vi.mocked(agentClient.getTranscript).mockResolvedValue([
+      {
+        entry_id: "u-act3",
+        run_id: "run-1",
+        turn_id: "run-1",
+        attempt_no: 1,
+        role: "user",
+        content: "帮我搜索几部高口碑的近期新番",
+      },
+      {
+        entry_id: "a-act3",
+        run_id: "run-1",
+        turn_id: "run-1",
+        attempt_no: 1,
+        role: "assistant",
+        content: "最近高口碑的新番有《葬送的芙莉莲》等。",
+      },
+    ]);
+
+    render(<ChatPage />);
+
+    const onboarding = await screen.findByTestId("conversational-onboarding");
+    expect(onboarding.getAttribute("data-act")).toBe("3");
+    expect(screen.getByTestId("onboarding-close-reopened")).toBeTruthy();
+
+    // Click explore tile to prefill, then send.
+    fireEvent.click(screen.getByTestId("explore-card-search"));
+    await waitFor(() =>
+      expect((screen.getByTestId("composer-send") as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(screen.getByTestId("composer-send"));
+
+    // Act 3 + 收起引导 vanish immediately; only normal MessageList renders!
+    await waitFor(() =>
+      expect(screen.queryByTestId("conversational-onboarding")).toBeNull(),
+    );
+    expect(screen.queryByTestId("onboarding-close-reopened")).toBeNull();
+    expect(useOnboardingStore.getState().forcedOpen).toBe(false);
+    expect(screen.getByTestId("mock-message-list")).toBeTruthy();
+    expect(await screen.findByText("最近高口碑的新番有《葬送的芙莉莲》等。")).toBeTruthy();
+  });
+
+  it("keeps Act 2 mounted during free-form ChatInput Q&A, renders live Q&A inside .talk, and never stacks a duplicate MessageList", async () => {
+    useOnboardingStore.setState({
+      loaded: true,
+      modelReadiness: "ready",
+      onboarding: {
+        ...DEFAULT_ONBOARDING,
+        schema_version: 2,
+        phase: "in_progress",
+        current_step: "tmdb",
+        steps: {
+          appearance: { status: "saved", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          bangumi: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+        },
+      },
+      v2Phase: "in_progress",
+      v2CurrentStep: "tmdb",
+      v2Steps: {
+        appearance: { status: "saved", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+        bangumi: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+      },
+      forcedOpen: false,
+    });
+    vi.mocked(agentClient.getTranscript).mockResolvedValue([
+      {
+        entry_id: "u-act2",
+        run_id: "run-1",
+        turn_id: "run-1",
+        attempt_no: 1,
+        role: "user",
+        content: "TMDB 和 Bangumi 有什么区别？",
+      },
+      {
+        entry_id: "a-act2",
+        run_id: "run-1",
+        turn_id: "run-1",
+        attempt_no: 1,
+        role: "assistant",
+        content: "Bangumi 专注动画和二次元条目，TMDB 覆盖电影与剧集海报资料。",
+      },
+    ]);
+
+    render(<ChatPage />);
+
+    const onboarding = await screen.findByTestId("conversational-onboarding");
+    expect(onboarding.getAttribute("data-act")).toBe("2");
+    const initialInstanceKey = onboarding.getAttribute("data-instance-key");
+    expect(screen.getByTestId("onboarding-step-tmdb")).toBeTruthy();
+    expect(screen.queryByTestId("mock-message-list")).toBeNull();
+
+    // Ask a free-form question in bottom ChatInput during Act 2.
+    const input = screen.getByLabelText("mock-composer-input");
+    fireEvent.change(input, { target: { value: "TMDB 和 Bangumi 有什么区别？" } });
+    await waitFor(() =>
+      expect((screen.getByTestId("composer-send") as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(screen.getByTestId("composer-send"));
+
+    // Live Q&A appears inside Act 2 .talk while step card stays mounted and instanceKey stays stable.
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-talk-thread").textContent).toContain(
+        "Bangumi 专注动画和二次元条目",
+      ),
+    );
+    expect(screen.getByTestId("onboarding-talk-thread").textContent).toContain(
+      "TMDB 和 Bangumi 有什么区别？",
+    );
+    expect(screen.getByTestId("onboarding-step-tmdb")).toBeTruthy();
+    expect(
+      screen.getByTestId("conversational-onboarding").getAttribute("data-instance-key"),
+    ).toBe(initialInstanceKey);
+    // Zero duplicate stacked MessageList below Act 2!
+    expect(screen.queryByTestId("mock-message-list")).toBeNull();
+
+    // Advancing to the next step clears the previous step's live Q&A from .talk cleanly.
+    act(() => {
+      useOnboardingStore.setState({ v2CurrentStep: "web_search" });
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-step-web_search")).toBeTruthy(),
+    );
+    expect(screen.getByTestId("onboarding-talk-thread").textContent).toBe("");
+    expect(screen.queryByTestId("mock-message-list")).toBeNull();
+  });
+
+  it("sets dynamic per-step placeholder on ChatInput during Act 2 and reverts to default when onboarding exits", async () => {
+    useOnboardingStore.setState({
+      loaded: true,
+      modelReadiness: "ready",
+      onboarding: {
+        ...DEFAULT_ONBOARDING,
+        schema_version: 2,
+        phase: "in_progress",
+        current_step: "appearance",
+        steps: {},
+      },
+      v2Phase: "in_progress",
+      v2CurrentStep: "appearance",
+      v2Steps: {},
+      forcedOpen: false,
+    });
+
+    render(<ChatPage />);
+
+    const input = (await screen.findByLabelText(
+      "mock-composer-input",
+    )) as HTMLInputElement;
+    await waitFor(() =>
+      expect(input.placeholder).toBe(ONBOARDING_STEP_PLACEHOLDERS.appearance),
+    );
+
+    for (const step of ["bangumi", "tmdb", "web_search", "memory"] as const) {
+      act(() => {
+        useOnboardingStore.setState({ v2CurrentStep: step });
+      });
+      await waitFor(() =>
+        expect(input.placeholder).toBe(ONBOARDING_STEP_PLACEHOLDERS[step]),
+      );
+    }
+
+    // Exiting onboarding reverts placeholder to default "输入消息...".
+    act(() => {
+      useOnboardingStore.setState({ v2Phase: "paused" });
+    });
+    await waitFor(() => expect(input.placeholder).toBe("输入消息..."));
+  });
+
+  it("does not flash empty WelcomeScreen while sessions are still loading and keeps onboarding instanceKey stable", async () => {
+    let resolveSessions!: (value: unknown[]) => void;
+    vi.mocked(agentClient.listSessions).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSessions = resolve as (value: unknown[]) => void;
+        }) as ReturnType<typeof agentClient.listSessions>,
+    );
+    useOnboardingStore.setState({
+      loaded: true,
+      onboarding: {
+        ...DEFAULT_ONBOARDING,
+        schema_version: 2,
+        phase: "completed",
+        current_step: null,
+        completed_at: "2026-12-26T00:00:00Z",
+        steps: {},
+      },
+      v2Phase: "completed",
+      forcedOpen: false,
+    });
+
+    render(<ChatPage />);
+
+    // Before listSessions settles, neither WelcomeScreen nor onboarding should flash.
+    expect(screen.queryByTestId("chat-welcome-stage")).toBeNull();
+    expect(screen.queryByTestId("mock-message-list")).toBeNull();
+    expect(screen.queryByTestId("conversational-onboarding")).toBeNull();
+
+    await act(async () => {
+      resolveSessions([]);
+    });
+
+    expect(await screen.findByTestId("chat-welcome-stage")).toBeTruthy();
   });
 });
