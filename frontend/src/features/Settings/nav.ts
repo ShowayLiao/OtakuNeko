@@ -261,7 +261,8 @@ export function activeSettingsSection(
 export type FeatureAccessPredicate = (featureId: string) => FeatureAccess | null;
 
 /**
- * 基础设置项始终可见；可选业务功能项必须同时满足：
+ * 基础设置项默认可见；未开放占位项（availability === "unavailable"）隐藏；
+ * 可选业务功能项必须同时满足：
  * - 后端注册了该 Feature（能力快照中存在）；
  * - 当前身份可发现它（access 为 available 或 authentication_required）。
  *
@@ -272,6 +273,9 @@ export function isSettingsSectionVisible(
   getAccess: FeatureAccessPredicate,
   deploymentMode?: SettingsDeploymentScope | null,
 ): boolean {
+  if (section.availability === "unavailable") {
+    return false;
+  }
   if (section.deploymentScopes && section.deploymentScopes.length > 0) {
     if (!deploymentMode || !section.deploymentScopes.includes(deploymentMode)) {
       return false;
