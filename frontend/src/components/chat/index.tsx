@@ -352,6 +352,7 @@ function transcriptMessages(entries: TranscriptEntry[]): Message[] {
             // A failed attempt persists no assistant entry; keep its placeholder
             // bound to the attempt so activity replay can report the failure.
             id: `assistant-${turn.latestRunId}`,
+            artifactPending: true,
             role: "assistant",
             content: "",
             createdAt: null,
@@ -1738,7 +1739,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             );
           },
         });
-        if (!isCurrentReplay()) return;
+        if (!isCurrentReplay() || status.run_id !== runId) return;
         const observedErrorCode = runEventErrorsRef.current.get(runId);
         runEventErrorsRef.current.delete(runId);
         const currentRun = activeRunRef.current;
@@ -2649,7 +2650,12 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             : {}),
           signal: resolvedOperation.identity.controller.signal,
         },
-      );
+      ).catch((error: unknown) => {
+        if (htmlArtifact && error instanceof ApiError && error.status === 400 && error.code === "invalid_request") {
+          invalidateGenuiSupport(modelCommand.target.model);
+        }
+        throw error;
+      });
       // 202 回显优先；未回显时以能力协商结果为准（后端仅在协商通过后接受）。
       const acceptedSpecVersion =
         accepted.genui?.spec_version ?? genuiSpecVersion ?? 0;
@@ -2877,7 +2883,12 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           retryOfRunId: failedRun.run_id,
           signal: operation.identity.controller.signal,
         },
-      );
+      ).catch((error: unknown) => {
+        if (htmlArtifact && error instanceof ApiError && error.status === 400 && error.code === "invalid_request") {
+          invalidateGenuiSupport(modelCommand.target.model);
+        }
+        throw error;
+      });
       if (!isCurrentOperation(operation)) return;
       if (htmlArtifact) sidebar.watch(operation.sessionId, accepted.run_id);
       const acceptedSpecVersion =

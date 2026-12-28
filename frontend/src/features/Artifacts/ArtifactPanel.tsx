@@ -16,7 +16,8 @@ import {
 import type { Work } from "./useArtifactSidebar";
 import styles from "./Artifact.module.css";
 
-function Preview({ work, dark }: { work: Work; dark: boolean }) {
+function Preview({ work, dark: initialDark }: { work: Work; dark: boolean }) {
+  const [dark] = useState(initialDark);
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("正在启动…");
   const [warning, setWarning] = useState("");
@@ -230,7 +231,7 @@ export default function ArtifactPanel({
         {stopped ? (
           <div className={styles.failure}>作品已停止</div>
         ) : (
-          <Preview key={attempt + String(dark)} work={work} dark={dark} />
+          <Preview key={attempt} work={work} dark={dark} />
         )}
       </div>
       {source && (

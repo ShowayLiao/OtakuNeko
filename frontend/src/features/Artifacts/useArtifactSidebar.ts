@@ -70,14 +70,18 @@ export function useArtifactSidebar(
   );
   const close = useCallback(() => setSelection(null), []);
   function watch(owner: string, runId: string) {
-    setSelection({
-      sessionId: owner,
-      watching: runId,
-      selected:
-        work && owner === sessionId
-          ? { entryId: work.entryId, revision: work.revision }
-          : undefined,
-    });
+    setSelection((current) =>
+      current !== selection
+        ? current
+        : {
+            sessionId: owner,
+            watching: runId,
+            selected:
+              work && owner === sessionId
+                ? { entryId: work.entryId, revision: work.revision }
+                : undefined,
+          },
+    );
   }
   return { work, open, close, watch };
 }

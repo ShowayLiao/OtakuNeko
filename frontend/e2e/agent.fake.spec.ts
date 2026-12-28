@@ -279,26 +279,26 @@ test("same-origin Fake Agent streams and reconciles a Run without a second POST"
     permission_mode: "manual",
   });
   const runBody = runPost.body as Record<string, unknown>;
-  // GENUI-V1 adds exactly one optional top-level field after capability
-  // discovery confirms it; every other key must stay closed.
-  expect(Object.keys(runBody).filter((key) => key !== "genui").sort()).toEqual([
+  // This fake backend offers GenUI v2 and HTML v1. Keep the request schema closed.
+  expect(Object.keys(runBody).sort()).toEqual([
     "client_request_id",
+    "genui",
+    "html_artifact",
     "input",
     "model",
     "permission_mode",
     "reasoning",
     "schema_version",
   ]);
-  if ("genui" in runBody) {
-    expect(runBody.genui).toEqual({ spec_version: 2 });
-    expect(
-      requests.some(
-        (request) =>
-          request.method === "POST" &&
-          request.path === "/api/v2/agent/models/capabilities",
-      ),
-    ).toBe(true);
-  }
+  expect(runBody.genui).toEqual({ spec_version: 2 });
+  expect(runBody.html_artifact).toEqual({ spec_version: 1, kit_version: "1.0" });
+  expect(
+    requests.some(
+      (request) =>
+        request.method === "POST" &&
+        request.path === "/api/v2/agent/models/capabilities",
+    ),
+  ).toBe(true);
   const runHeaders = await runPost.headers;
   expect(runHeaders.authorization).toBeUndefined();
   expect(runHeaders["x-model-credential"]).toBe(MODEL_CREDENTIAL);

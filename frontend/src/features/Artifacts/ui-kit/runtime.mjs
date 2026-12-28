@@ -24,7 +24,7 @@ const collator = new Intl.Collator("zh-CN", {
   sensitivity: "base",
 });
 const collections = new WeakMap();
-export function table(root) {
+export function table(root, reserve = () => {}, signal) {
   const members = (selector) => owned(root, "[data-list]", selector);
   const container = members("[data-items]")[0];
   if (!container) return;
@@ -33,6 +33,9 @@ export function table(root) {
     1,
     Math.floor(Number(root.dataset.size) || items.length || 1),
   );
+  const outlets = members("[data-pages]").slice(0, 2);
+  const maxPages = Math.ceil(items.length / pageSize);
+  if (maxPages > 1) reserve(outlets.length * Math.min(7, maxPages));
   let page = 1;
   const filters = members("button[data-filter]");
   let filter =
@@ -70,19 +73,21 @@ export function table(root) {
     for (const count of members("[data-count]"))
       count.textContent = String(rows.length);
     for (const empty of members("[data-empty]")) empty.hidden = rows.length > 0;
-    for (const nav of members("[data-pages]")) {
+    for (const nav of outlets) {
       nav.replaceChildren();
       if (pages < 2) continue;
-      for (let i = 1; i <= pages; i++) {
+      const start = Math.max(1, Math.min(page - 3, pages - 6));
+      for (let i = start; i <= Math.min(pages, start + 6); i++) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.textContent = String(i);
         btn.setAttribute("aria-label", "第 " + i + " 页");
         if (page === i) btn.setAttribute("aria-current", "page");
         btn.onclick = () => {
+          if (signal?.aborted) return;
           page = i;
           draw();
-          nav.children[i - 1].focus();
+          nav.querySelector('[aria-current="page"]')?.focus();
         };
         nav.append(btn);
       }
@@ -107,7 +112,7 @@ function selectTab(root, index) {
   panels.forEach((panel, i) => (panel.hidden = i !== index));
 }
 
-export function mount(root) {
+export function mount(root, reserve = () => {}) {
   const controller = new AbortController();
   const on = (target, event, fn) =>
     target.addEventListener(event, fn, { signal: controller.signal });
@@ -133,7 +138,8 @@ export function mount(root) {
     }
     chart(el, el.dataset.chart, values, el.dataset.unit);
   }
-  for (const el of all(root, "[data-list]")) table(el);
+  const bindTable = (el) => table(el, reserve, controller.signal);
+  for (const el of all(root, "[data-list]")) bindTable(el);
   for (const el of all(root, "[data-tabs]")) {
     const tabs = owned(el, "[data-tabs]", "[data-tab]");
     selectTab(
@@ -206,7 +212,7 @@ export function mount(root) {
   });
   return {
     chart,
-    table,
+    table: bindTable,
     icon,
     toast,
     destroy() {

@@ -27,6 +27,7 @@ export default function ArtifactAnswer({
   onOpen?: (message: Message) => void | Promise<void>;
 }) {
   const [verifying, setVerifying] = useState(false);
+  const lines = message.content.split("\n");
   const meta = message.artifactEntry?.html_artifact;
   const work = workForMessage(message, run);
   const terminal = run ? run.terminalStatus : message.activityTerminalStatus;
@@ -56,35 +57,43 @@ export default function ArtifactAnswer({
     const checking = meta?.status === "ready" && !terminal;
     if (checking && !run && !streaming && onOpen) {
       return (
-        <button
-          type="button"
-          className={styles.card}
-          disabled={verifying}
-          onClick={async () => {
-            setVerifying(true);
-            try {
-              await onOpen(message);
-            } finally {
-              setVerifying(false);
-            }
-          }}
-        >
-          <FileCode2 size={20} className={styles.mark} />
-          <span className={styles.caption}><strong>{meta.title}</strong></span>
-          <span className={styles.open}>{verifying ? "确认中…" : "确认并打开"}</span>
-        </button>
+        <>
+          {prose(lines.slice(0, meta.first_line - 2).join("\n"), "lead")}
+          <button
+            type="button"
+            className={styles.card}
+            disabled={verifying}
+            onClick={async () => {
+              setVerifying(true);
+              try {
+                await onOpen(message);
+              } finally {
+                setVerifying(false);
+              }
+            }}
+          >
+            <FileCode2 size={20} className={styles.mark} />
+            <span className={styles.caption}>
+              <strong>{meta.title}</strong>
+            </span>
+            <span className={styles.open}>
+              {verifying ? "确认中…" : "确认并打开"}
+            </span>
+          </button>
+          {prose(lines.slice(meta.last_line + 1).join("\n"), "tail")}
+        </>
       );
     }
     return (
       <details className={styles.fallback}>
         <summary>
-          {checking && onOpen ? "正在确认作品状态" : "未运行作品"} · 查看原始回答
+          {checking && onOpen ? "正在确认作品状态" : "未运行作品"} ·
+          查看原始回答
         </summary>
         <pre>{message.content}</pre>
       </details>
     );
   }
-  const lines = message.content.split("\n");
   return (
     <>
       {prose(lines.slice(0, meta.first_line - 2).join("\n"), "lead")}

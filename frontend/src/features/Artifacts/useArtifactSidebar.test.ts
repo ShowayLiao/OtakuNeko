@@ -75,3 +75,18 @@ it("only opens on local acceptance or a click and closes on scope change", () =>
   rerender({ session: "s", enabled: false });
   expect(result.current.work).toBeNull();
 });
+
+it("ignores late acceptance after closing or reselecting", () => {
+  const { result } = renderHook(() =>
+    useArtifactSidebar([message], "s", undefined, true),
+  );
+  act(() => result.current.open(message));
+  const pending = result.current.watch;
+  act(() => result.current.close());
+  act(() => pending("s", "next"));
+  expect(result.current.work).toBeNull();
+  const retry = result.current.watch;
+  act(() => result.current.open(message));
+  act(() => retry("s", "next"));
+  expect(result.current.work?.entryId).toBe("entry");
+});

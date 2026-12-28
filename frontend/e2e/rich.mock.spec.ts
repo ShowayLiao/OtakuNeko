@@ -568,14 +568,14 @@ test("older HTML works verify the original Run on demand after restore", async (
       genui: { spec_version: 2 },
       html_artifact: {
         spec_version: 1, kit_version: "1.0", mode: "kit", status: "ready", title,
-        first_line: 2, last_line: 2,
+        first_line: 3, last_line: 3,
       },
     };
     entries.push({
       ...row, entry_id: "a" + i, role: "assistant",
       ...(i < 2 ? artifact : {}),
       content: i < 2
-        ? fence + "otaku-artifact-v1 kit " + title + "\n<p>合成示例</p>\n" + fence
+        ? "作品前文\n" + fence + "otaku-artifact-v1 kit " + title + "\n<p>合成示例</p>\n" + fence + "\n作品后文"
         : "回答" + i,
     });
   }
@@ -589,6 +589,8 @@ test("older HTML works verify the original Run on demand after restore", async (
   const first = assistantArticle(page, "a0");
   const second = assistantArticle(page, "a1");
   await expect(first.getByText("确认并打开")).toBeVisible();
+  await expect(first.getByText("作品前文")).toBeVisible();
+  await expect(first.getByText("作品后文")).toBeVisible();
   expect(checks).toEqual([]);
   await first.getByText("确认并打开").click();
   await expect(first).toContainText("未运行作品");

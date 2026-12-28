@@ -148,16 +148,19 @@ class SessionContextProjection:
         )
         summary_refs = summary_entry_refs if summary_is_current else set()
         if summary is not None and summary_refs:
-            # Keep the full search index separate from the frozen model-visible range.
+            # Search keeps raw terms. The model sees only projected history.
+            visible_terms: dict[str, list[str]] = {}
+            for entry in summary_entries:
+                for term in set(self._terms(entry.history_content)):
+                    visible_terms.setdefault(term, []).append(entry.entry_id)
             index = TranscriptIndex(
                 session_id=session_id,
                 version=summary.version,
                 source_version=summary.source_version,
                 covered_entry_refs=summary.covered_entry_refs,
                 terms=tuple(
-                    TranscriptIndexTerm(term=item.term, entry_refs=refs)
-                    for item in index.terms
-                    if (refs := tuple(ref for ref in item.entry_refs if ref in summary_refs))
+                    TranscriptIndexTerm(term=term, entry_refs=tuple(refs))
+                    for term, refs in sorted(visible_terms.items())
                 ),
             )
         # ADR-0032: summarization is budget-driven in the Runtime. The projection

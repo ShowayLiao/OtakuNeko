@@ -10,13 +10,17 @@ const allowed =
     " ",
   );
 const attrs =
-  "id class title style role type value placeholder step min max checked disabled selected hidden open rows cols colspan rowspan width height src alt viewBox viewbox d x y x1 y1 x2 y2 cx cy r rx ry fill stroke stroke-width stroke-dasharray opacity points transform text-anchor".split(
+  "id name class title style role type value placeholder step min max checked disabled selected hidden open rows cols colspan rowspan width height src alt viewBox viewbox d x y x1 y1 x2 y2 cx cy r rx ry fill stroke stroke-width stroke-dasharray opacity points transform text-anchor".split(
     " ",
   );
 let cost = 0;
 let canvases = 0;
 function countCanvas() {
   if (++canvases > 8) throw Error("画布数量超限");
+}
+function reserve(count) {
+  cost += count;
+  if (cost > 2500) throw Error("作品节点总量超过 2500");
 }
 function clean(html) {
   const fragment = DOMPurify.sanitize(html, {
@@ -25,9 +29,13 @@ function clean(html) {
     RETURN_DOM_FRAGMENT: true,
   });
   const elements = fragment.querySelectorAll("*");
-  cost += elements.length;
-  if (cost > 2500) throw Error("作品节点总量超过 2500");
+  reserve(elements.length);
   for (const el of elements) {
+    if (el.hasAttribute("name")) {
+      if (el.localName === "input" && el.type === "radio" && el.name)
+        el.name = "artifact-radio-" + el.name;
+      else el.removeAttribute("name");
+    }
     if (
       el.hasAttribute("src") &&
       !(
@@ -141,7 +149,7 @@ async function run(config, port) {
     const { scripts, blocked } = prepare(config);
     if (blocked)
       report("warn", "已忽略 " + blocked + " 个外部资源、导航或不支持的元素");
-    const kit = mount(root);
+    const kit = mount(root, reserve);
     if (!scripts.length) {
       report("ready", "静态预览");
       return;
