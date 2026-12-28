@@ -44,7 +44,12 @@ from harness_core.contracts.approval import (
 )
 from harness_core.contracts.codec import ContractValidationError
 from harness_core.contracts.events import EventEnvelope, public_event
-from harness_core.contracts.execution import TERMINAL_RUN_STATUSES, RunRequest, UserInput
+from harness_core.contracts.execution import (
+    TERMINAL_RUN_STATUSES,
+    RunRequest,
+    RunStatus,
+    UserInput,
+)
 from harness_core.contracts.interaction import UserInputAnswer, question_projection
 from harness_core.contracts.message_input import (
     ATTACHMENT_REFERENCE_TYPES,
@@ -138,7 +143,11 @@ _SAFE_TRIAL_ERRORS = frozenset(
         "trial_ledger_unavailable",
     }
 )
-_SAFE_TERMINAL_ERRORS = _SAFE_PROVIDER_ERRORS | _SAFE_TRIAL_ERRORS | {"budget_exhausted"}
+_SAFE_TERMINAL_ERRORS = (
+    _SAFE_PROVIDER_ERRORS
+    | _SAFE_TRIAL_ERRORS
+    | {"budget_exhausted", "approval_rejected", "approval_revoked", "approval_expired"}
+)
 _BUDGET_DIMENSION_ORDER = ("model_calls", "steps", "tool_calls")
 _logger = logging.getLogger(__name__)
 _PROGRESS_DEDUPE_LIMIT = 2048
@@ -853,12 +862,18 @@ def create_agent_routes(
                 headers={"Retry-After": str(decision.retry_after_seconds)},
             )
 
-    async def resolve_trial(request: Request, actor: AuthenticatedIdentity) -> TrialCallContext:
+    async def resolve_trial(
+        request: Request,
+        actor: AuthenticatedIdentity,
+        *,
+        bucket: str = "agent_trial",
+        limit: int = 6,
+    ) -> TrialCallContext:
         if not credential_channel(request):
             raise HTTPException(403, detail="secure_transport_required")
         if request.headers.get("x-model-credential", "").strip():
             raise HTTPException(400, detail="invalid_request")
-        enforce_agent_rate(request, actor, "agent_trial", 6)
+        enforce_agent_rate(request, actor, bucket, limit)
         return await trial_preflight(trial_service, actor.principal_id)
 
     def trial_target(context: TrialCallContext) -> ModelTarget:
@@ -1707,7 +1722,7 @@ def create_agent_routes(
                 return _error("invalid_request", 400)
             mode = request_model_mode(data)
             if mode == "managed_trial":
-                context = await resolve_trial(request, actor)
+                context = await resolve_trial(request, actor, bucket="agent_trial_resume", limit=30)
                 with use_trial_context(context), use_model_target(trial_target(context)):
                     outcome = await service.resume_agent_run(
                         actor,
@@ -1718,7 +1733,10 @@ def create_agent_routes(
                         expected_state_version=expected_state_version,
                     )
                 if trial_disconnect_watcher is not None:
-                    if outcome.state.status in TERMINAL_RUN_STATUSES:
+                    if outcome.state.status in TERMINAL_RUN_STATUSES or outcome.state.status in {
+                        RunStatus.WAITING_APPROVAL,
+                        RunStatus.WAITING_INPUT,
+                    }:
                         trial_disconnect_watcher.unregister(outcome.state.run_id)
                     else:
                         trial_disconnect_watcher.register(actor, session_id, outcome.state.run_id)
@@ -1734,6 +1752,8 @@ def create_agent_routes(
                         agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
                         expected_state_version=expected_state_version,
                     )
+            if run_guard is not None and outcome.state.status in TERMINAL_RUN_STATUSES:
+                run_guard.release_run(outcome.state.run_id)
             return JSONResponse(
                 await _status_body(
                     service,

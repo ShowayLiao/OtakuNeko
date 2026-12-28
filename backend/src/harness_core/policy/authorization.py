@@ -53,7 +53,7 @@ class ToolPolicy:
         if missing:
             return PolicyDecision.deny("missing_scope")
         requires_approval = requires_human_approval(definition)
-        if requires_approval and definition.approval_policy_ref is None and not approval_bypassed:
+        if requires_approval and definition.approval_policy_ref is None:
             return PolicyDecision.deny("approval_policy_missing")
         if requires_approval and not approved and not approval_bypassed:
             return PolicyDecision.require_approval()

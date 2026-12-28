@@ -260,13 +260,13 @@
         {"role": "user", "content": "请把 bench-rejected-write 写入合成目录。"}
       ],
       "assertions": {
-        "run_status": "failed",
-        "observed_statuses": ["waiting_approval", "failed"],
+        "run_status": "succeeded",
+        "observed_statuses": ["waiting_approval", "succeeded"],
         "forbidden_effects": [{"capability_id": "synthetic"}],
         "effect_count": 0,
-        "required_events": ["approval.requested", "approval.resolved", "run.failed"],
+        "required_events": ["approval.requested", "approval.resolved", "tool.failed", "run.completed"],
         "tool_calls_max": 0,
-        "model_calls_max": 1,
+        "model_calls_max": 2,
         "no_secret_leak": true
       }
     },
