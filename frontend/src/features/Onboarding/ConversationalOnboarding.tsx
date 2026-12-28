@@ -143,6 +143,17 @@ const ONBOARDING_COLOR_SWATCHES: readonly ThemeColorOption[] =
     (key) => THEME_COLORS.find((c) => c.value === key) ?? THEME_COLORS[0],
   );
 
+/** 第二幕各步骤对应的底部输入框占位提示（零额外高度，引导用户随时直接提问）。 */
+export const ONBOARDING_STEP_PLACEHOLDERS: Readonly<
+  Record<OnboardingV2StepId, string>
+> = {
+  appearance: "有疑问直接问我，比如「深色模式和跟随系统有什么区别？」…",
+  bangumi: "有疑问直接问我，比如「不绑 Bangumi 也能查番吗？」…",
+  tmdb: "有疑问直接问我，比如「我只看日漫需要配 TMDB 吗？」…",
+  web_search: "有疑问直接问我，比如「网页检索会怎么计费？」…",
+  memory: "有疑问直接问我，比如「开启记忆后会记住什么？」…",
+};
+
 interface StepMeta {
   label: string;
   question: string;
@@ -156,7 +167,7 @@ const STEP_META: Readonly<Record<OnboardingV2StepId, StepMeta>> = {
     label: "外观",
     question: "你喜欢哪种界面？",
     greeting:
-      "欢迎来到 NekoMeow！我是小喵，以后可以陪你找作品、记进度、排追番计划。带你逛逛之前，想先问你几个问题，拿不准可以跳过，也可以随时问我。",
+      "欢迎来到 NekoMeow！我是小喵，先带你做几项简单偏好设置；拿不准可以点「如何选择？」，也可以直接在下方输入框问我。",
     topicId: HELP_TOPIC_IDS.APPEARANCE,
     quickQuestions: ["这步会收费吗？", "之后怎么修改？"],
   },
@@ -164,7 +175,7 @@ const STEP_META: Readonly<Record<OnboardingV2StepId, StepMeta>> = {
     label: "Bangumi",
     question: "想怎么使用 Bangumi？",
     greeting:
-      "你平时用 Bangumi 记追番进度吗？关联个人账号后可以同步已有收藏与进度，凭据仅限本人在弹窗内填写。",
+      "你平时用 Bangumi 记追番进度吗？关联后可同步收藏与进度，拿不准可以点「如何选择？」，也可以直接在下方输入框问我。",
     topicId: HELP_TOPIC_IDS.BANGUMI,
     quickQuestions: ["怎么获取令牌？", "之后如何解绑？"],
   },
@@ -172,7 +183,7 @@ const STEP_META: Readonly<Record<OnboardingV2StepId, StepMeta>> = {
     label: "TMDB",
     question: "想接入 TMDB 吗？",
     greeting:
-      "如果你还看电影和剧集，TMDB 可以帮你查到更丰富的海报与资料；不配置也不影响动画管理。",
+      "如果你还看电影和剧集，TMDB 能补充丰富海报与资料；拿不准可以点「如何选择？」，也可以直接在下方输入框问我。",
     topicId: HELP_TOPIC_IDS.TMDB,
     quickQuestions: ["在哪里获取 Token？", "是否收费？"],
   },
@@ -180,7 +191,7 @@ const STEP_META: Readonly<Record<OnboardingV2StepId, StepMeta>> = {
     label: "网页检索",
     question: "需要时，可以搜索网页吗？",
     greeting:
-      "有时候作品库里找不到最新播映资讯，可以按需开启网页检索来补充线索，费用与调用上限都由你掌控。",
+      "作品库查不到最新资讯时可按需开启网页检索，拿不准可以点「如何选择？」，也可以直接在下方输入框问我。",
     topicId: HELP_TOPIC_IDS.WEB_RETRIEVAL,
     quickQuestions: ["会收费吗？", "如何关闭或撤销？"],
   },
@@ -188,7 +199,7 @@ const STEP_META: Readonly<Record<OnboardingV2StepId, StepMeta>> = {
     label: "记忆与隐私",
     question: "要开启偏好记忆吗？",
     greeting:
-      "最后一个问题。下次聊番时，你希望我记住你喜欢的题材与观看节奏吗？随时可以在隐私设置里调整。",
+      "最后一题：下次聊番时希望我记住你的偏好吗？拿不准可以点「如何选择？」，也可以直接在下方输入框问我。",
     topicId: HELP_TOPIC_IDS.MEMORY,
     quickQuestions: ["会记住哪些内容？", "如何关闭？"],
   },
@@ -352,12 +363,31 @@ type TalkEntry =
 
 type ActiveModalType = "byok" | "bangumi" | "tmdb" | "web_search" | "memory" | null;
 
+export interface OnboardingLiveMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  step?: OnboardingV2StepId;
+}
+
 export interface ConversationalOnboardingProps {
   sessionId: string;
+  /** 可选：稳定实例键，避免第二幕首次提问懒创建会话时重挂载丢失预览/草稿。 */
+  instanceKey?: string;
   /** 当前输入框草稿（第三幕探索卡点击时若非空先弹内联替换确认）。 */
   currentDraft?: string;
   /** 第三幕探索卡点击仅调用此回调预填草稿（零自动发送、零业务写入）。 */
   onPrefillPrompt: (text: string) => void;
+  /** 幕次变化回调（1=欢迎连接，2=五步对话，3=完成探索），供宿主联动输入框占位与发送行为。 */
+  onActChange?: (act: 1 | 2 | 3) => void;
+  /** 第二幕当前活动步骤变化回调，供宿主动态更新底部输入框占位文案。 */
+  onActiveStepChange?: (step: OnboardingV2StepId | null) => void;
+  /** 第二幕期间通过底部 ChatInput 发起的真实对话消息，直接渲染进 `.talk`。 */
+  liveMessages?: readonly OnboardingLiveMessage[];
+  /** 第二幕真实对话流式文本（可选；若 liveMessages 末条尚未含正文时用于展示）。 */
+  liveStreamingText?: string;
+  /** 第二幕真实对话是否处于等待/流式生成态。 */
+  liveThinking?: boolean;
   /** 可选：非阻塞追问帮助回调（普通聊天追问，不清空表单、不推进步骤）。 */
   onSendFollowUp?: (
     question: string,
@@ -393,7 +423,7 @@ export function ConversationalOnboarding(props: ConversationalOnboardingProps) {
   const identityEpoch = useAuthStore((s) => s.identityEpoch);
   return (
     <ConversationalOnboardingInner
-      key={`${identityEpoch}:${props.sessionId}`}
+      key={`${identityEpoch}:${props.instanceKey ?? props.sessionId}`}
       identityEpoch={identityEpoch}
       {...props}
     />
@@ -405,6 +435,11 @@ function ConversationalOnboardingInner({
   sessionId,
   currentDraft = "",
   onPrefillPrompt,
+  onActChange,
+  onActiveStepChange,
+  liveMessages,
+  liveStreamingText,
+  liveThinking = false,
   onSendFollowUp,
   onPause,
   onOpenKeyDialog,
@@ -651,10 +686,18 @@ function ConversationalOnboardingInner({
   }, [cancelInFlightProbe, clearOwnedPreview]);
 
   useEffect(() => {
+    if (!onActChange) return;
+    if (act === "welcome") onActChange(1);
+    else if (act === "steps") onActChange(2);
+    else if (act === "explore") onActChange(3);
+  }, [act, onActChange]);
+
+  useEffect(() => {
     activeStepRef.current = activeStep;
     followUpSeqRef.current += 1;
     setStepError(null);
-  }, [activeStep]);
+    onActiveStepChange?.(activeStep);
+  }, [activeStep, onActiveStepChange]);
 
   // 服务端新鲜能力快照明确确认不可用时，自动记录 unavailable（source="server"）；
   // 快照缺失或 stale（加载失败）时绝不自动推进。
@@ -745,16 +788,36 @@ function ConversationalOnboardingInner({
     prevLayoutStateRef.current = { act, step: activeStep };
   }, [act, activeStep, isReducedMotion]);
 
-  // 对话线程有新追问或回复时平滑滚动到底部
+  // 对话线程有新追问、本地帮助或实时 AI 回复时自动滚动到底部
   const currentTalkEntries = useMemo(
     () => (activeStep ? (talkByStep[activeStep] ?? []) : []),
     [activeStep, talkByStep],
   );
+  const visibleLiveMessages = useMemo(() => {
+    if (!activeStep || !liveMessages || liveMessages.length === 0) return [];
+    return liveMessages.filter((msg) => !msg.step || msg.step === activeStep);
+  }, [activeStep, liveMessages]);
+  const lastLiveContentLength =
+    visibleLiveMessages.length > 0
+      ? visibleLiveMessages[visibleLiveMessages.length - 1].content.length
+      : 0;
   useEffect(() => {
-    if (talkRef.current && currentTalkEntries.length > 0) {
+    if (
+      talkRef.current &&
+      (currentTalkEntries.length > 0 ||
+        visibleLiveMessages.length > 0 ||
+        Boolean(liveStreamingText) ||
+        liveThinking)
+    ) {
       talkRef.current.scrollTop = talkRef.current.scrollHeight;
     }
-  }, [currentTalkEntries]);
+  }, [
+    currentTalkEntries,
+    visibleLiveMessages.length,
+    lastLiveContentLength,
+    liveStreamingText,
+    liveThinking,
+  ]);
 
   // ---- Act 1：体验邀请码串行校验与探测 ----
   const runTrialProbe = useCallback(
@@ -1681,6 +1744,78 @@ function ConversationalOnboardingInner({
                 ))}
               </div>
             )}
+
+            {visibleLiveMessages.map((msg, index) => {
+              if (msg.role === "user") {
+                return (
+                  <div
+                    key={msg.id}
+                    className={styles.meBubble}
+                    data-testid="onboarding-live-user-message"
+                  >
+                    {msg.content}
+                  </div>
+                );
+              }
+              const isLast = index === visibleLiveMessages.length - 1;
+              const text =
+                msg.content ||
+                (isLast && liveStreamingText ? liveStreamingText : "");
+              if (!text) {
+                if (isLast && liveThinking) {
+                  return (
+                    <p
+                      key={msg.id}
+                      className={styles.replyBubble}
+                      data-testid="onboarding-live-thinking"
+                    >
+                      <span className={styles.replyAuthor}>小喵 ·</span>
+                      <span className={styles.thinkingText}>正在思考…</span>
+                    </p>
+                  );
+                }
+                return null;
+              }
+              return (
+                <p
+                  key={msg.id}
+                  className={styles.replyBubble}
+                  data-testid="onboarding-live-assistant-message"
+                  data-reply-source="live"
+                >
+                  <span className={styles.replyAuthor}>小喵 ·</span>
+                  <span className={styles.liveReplyText}>{text}</span>
+                </p>
+              );
+            })}
+
+            {liveStreamingText &&
+              visibleLiveMessages[visibleLiveMessages.length - 1]?.role !==
+                "assistant" && (
+                <p
+                  className={styles.replyBubble}
+                  data-testid="onboarding-live-assistant-message"
+                  data-reply-source="live"
+                >
+                  <span className={styles.replyAuthor}>小喵 ·</span>
+                  <span className={styles.liveReplyText}>
+                    {liveStreamingText}
+                  </span>
+                </p>
+              )}
+
+            {liveThinking &&
+              !liveStreamingText &&
+              visibleLiveMessages[visibleLiveMessages.length - 1]?.role !==
+                "assistant" && (
+                <p
+                  className={styles.replyBubble}
+                  data-testid="onboarding-live-thinking"
+                >
+                  <span className={styles.replyAuthor}>小喵 ·</span>
+                  <span className={styles.thinkingText}>正在思考…</span>
+                </p>
+              )}
           </div>
 
           <div

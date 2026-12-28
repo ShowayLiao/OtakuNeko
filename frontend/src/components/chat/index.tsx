@@ -25,13 +25,21 @@ import {
   resolveAgentModelTarget,
 } from "@/services/agent/modelTarget";
 import { useFeatureStore } from "@/stores/useFeatureStore";
-import { ConversationalOnboarding } from "@/features/Onboarding/ConversationalOnboarding";
+import {
+  ConversationalOnboarding,
+  ONBOARDING_STEP_PLACEHOLDERS,
+  type OnboardingLiveMessage,
+} from "@/features/Onboarding/ConversationalOnboarding";
 import { GuestWelcomeScreen } from "@/features/Onboarding/GuestWelcomeScreen";
 import {
   GUIDE_EVENTS,
   isLegacyV1Suppressed,
+  isTerminalV2StepStatus,
+  isV2StepsComplete,
+  resolveNextV2Step,
   useOnboardingStore,
 } from "@/features/Onboarding/useOnboardingStore";
+import type { OnboardingV2StepId } from "@/services/v2/types";
 import {
   canForwardSettingsAiPatch,
   isSupportedSettingsCardTarget,
@@ -971,6 +979,20 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const onboardingSettings = useOnboardingStore((s) => s.onboarding);
   const onboardingForcedOpen = useOnboardingStore((s) => s.forcedOpen);
   const onboardingV2Phase = useOnboardingStore((s) => s.v2Phase);
+  const onboardingV2CurrentStep = useOnboardingStore((s) => s.v2CurrentStep);
+  const onboardingV2Steps = useOnboardingStore((s) => s.v2Steps);
+  const onboardingModelReadiness = useOnboardingStore((s) => s.modelReadiness);
+  const [reportedOnboardingAct, setReportedOnboardingAct] = useState<
+    1 | 2 | 3 | null
+  >(null);
+  const [reportedOnboardingStep, setReportedOnboardingStep] =
+    useState<OnboardingV2StepId | null>(null);
+  const [act2InlineChat, setAct2InlineChat] = useState<{
+    sessionId: string | null;
+    startIndex: number;
+  } | null>(null);
+  const [onboardingInstanceEpoch, setOnboardingInstanceEpoch] = useState(0);
+  const prevOnboardingStepRef = useRef<OnboardingV2StepId | null>(null);
   const lastAuthIdentityEpochRef = useRef(authIdentityEpoch);
 
   useEffect(() => {
@@ -1346,6 +1368,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     if (lastAuthIdentityEpochRef.current === authIdentityEpoch) return;
     lastAuthIdentityEpochRef.current = authIdentityEpoch;
     clearSettingsCardState({ resetProcessed: true });
+    setAct2InlineChat(null);
+    setReportedOnboardingAct(null);
+    setReportedOnboardingStep(null);
+    setOnboardingInstanceEpoch((n) => n + 1);
   }, [authIdentityEpoch, clearSettingsCardState]);
 
   const handleCloseSettingsCard = useCallback(() => {
@@ -2305,6 +2331,8 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const handleCreateSession = useCallback(async () => {
     if (working || workingTokenRef.current !== null) return;
     setShowingFreshAct3(false);
+    setAct2InlineChat(null);
+    setOnboardingInstanceEpoch((n) => n + 1);
     const identity = identityRequestRef.current ?? undefined;
     const workingToken = acquireWorkingToken();
     setErrorMessage(null);
@@ -2334,6 +2362,8 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         return;
       }
       setShowingFreshAct3(false);
+      setAct2InlineChat(null);
+      setOnboardingInstanceEpoch((n) => n + 1);
       const identity = identityRequestRef.current ?? undefined;
       const workingToken = acquireWorkingToken();
       try {
@@ -2399,6 +2429,8 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         activeSessionRef.current = null;
         activeRunRef.current = null;
         setActiveSessionId(null);
+        setAct2InlineChat(null);
+        setOnboardingInstanceEpoch((n) => n + 1);
         clearSettingsCardState();
         setActiveRun(null);
         setMessages([]);
@@ -2566,6 +2598,25 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     const identity = identityRequestRef.current;
     if (!identity || !isCurrentIdentity(identity)) return;
 
+    // 第三幕（或非第二幕）发送消息时立即收起引导，切入全高度正常会话；
+    // 第二幕发送问题时保持留在第二幕，并在 `.talk` 内联展示实时问答。
+    const isInAct2Onboarding =
+      showConversationalOnboarding && currentOnboardingAct === 2;
+    if (showConversationalOnboarding && !isInAct2Onboarding) {
+      useOnboardingStore.setState({ forcedOpen: false });
+      setShowingFreshAct3(false);
+      setAct2InlineChat(null);
+    } else if (isInAct2Onboarding) {
+      setAct2InlineChat((prev) =>
+        prev && prev.sessionId === activeSessionRef.current
+          ? prev
+          : {
+              sessionId: activeSessionRef.current,
+              startIndex: messagesRef.current.length,
+            },
+      );
+    }
+
     // 在首次 await 前取得发送操作锁并绑定发起时的会话；刷新检索配置
     // 期间切换会话或新建会话不能把这条消息改投到其他会话。
     const boundSessionId = activeSessionRef.current;
@@ -2620,6 +2671,13 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         draftSessionId = sessionId;
         activeRunRef.current = null;
         setActiveSessionId(sessionId);
+        if (isInAct2Onboarding) {
+          setAct2InlineChat((prev) =>
+            prev && prev.sessionId === null
+              ? { sessionId, startIndex: 0 }
+              : prev,
+          );
+        }
         clearSettingsCardState();
         setActiveRun(null);
         setMessages([]);
@@ -2806,6 +2864,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
 
   const handleCloseOnboarding = useCallback(() => {
     setShowingFreshAct3(false);
+    setAct2InlineChat(null);
     useOnboardingStore.setState({ forcedOpen: false });
   }, []);
 
@@ -3703,6 +3762,115 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       : webRetrievalConfigLoading
         ? "正在读取网页检索配置"
         : "网页检索配置不可用";
+  const onboardingLegacySuppressed = isLegacyV1Suppressed(onboardingSettings);
+  const onboardingStepsComplete = isV2StepsComplete(onboardingV2Steps);
+  const derivedOnboardingAct: 1 | 2 | 3 =
+    onboardingStepsComplete || onboardingV2Phase === "completed"
+      ? 3
+      : onboardingModelReadiness === "ready"
+        ? 2
+        : 1;
+  const currentOnboardingAct: 1 | 2 | 3 =
+    reportedOnboardingAct ?? derivedOnboardingAct;
+  const derivedOnboardingStep: OnboardingV2StepId | null =
+    currentOnboardingAct === 2
+      ? onboardingV2CurrentStep &&
+        !isTerminalV2StepStatus(
+          onboardingV2Steps[onboardingV2CurrentStep]?.status,
+        )
+        ? onboardingV2CurrentStep
+        : resolveNextV2Step(onboardingV2Steps)
+      : null;
+  const activeOnboardingStep: OnboardingV2StepId | null =
+    currentOnboardingAct === 2
+      ? (reportedOnboardingStep ?? derivedOnboardingStep)
+      : null;
+  const hasPriorChatHistory =
+    sessions.length > 0 &&
+    sessions.some((session) => {
+      if (session.id !== activeSessionId) return true;
+      const meta = cachedSessionMeta.get(session.id);
+      if (
+        meta &&
+        (meta.maxPosition > 0 ||
+          Boolean(meta.activeRunId) ||
+          Boolean(meta.lastRunId) ||
+          Boolean(meta.lastRunStatus))
+      ) {
+        return true;
+      }
+      return session.title !== "新对话";
+    });
+  const isAct2InlineChatActive =
+    act2InlineChat !== null &&
+    act2InlineChat.sessionId === activeSessionId &&
+    currentOnboardingAct === 2 &&
+    onboardingV2Phase !== "paused" &&
+    onboardingV2Phase !== "completed";
+  const canAutoOpenOnboarding =
+    sessionsLoaded &&
+    !onboardingLegacySuppressed &&
+    (showingFreshAct3 ||
+      isAct2InlineChatActive ||
+      (!hasPriorChatHistory &&
+        messages.length === 0 &&
+        !currentRunView &&
+        onboardingV2Phase !== "completed" &&
+        onboardingV2Phase !== "paused"));
+  const showConversationalOnboarding =
+    authStatus === "authenticated" &&
+    onboardingLoaded &&
+    (onboardingForcedOpen || canAutoOpenOnboarding);
+  const isAct2OnboardingVisible =
+    showConversationalOnboarding && currentOnboardingAct === 2;
+  const act2Placeholder =
+    isAct2OnboardingVisible && activeOnboardingStep
+      ? ONBOARDING_STEP_PLACEHOLDERS[activeOnboardingStep]
+      : undefined;
+
+  useEffect(() => {
+    if (!showConversationalOnboarding) {
+      setReportedOnboardingAct(null);
+      setReportedOnboardingStep(null);
+      setAct2InlineChat(null);
+      prevOnboardingStepRef.current = null;
+      return;
+    }
+    if (currentOnboardingAct !== 2) {
+      setAct2InlineChat(null);
+      prevOnboardingStepRef.current = null;
+      return;
+    }
+    const prevStep = prevOnboardingStepRef.current;
+    if (prevStep && activeOnboardingStep && prevStep !== activeOnboardingStep) {
+      setAct2InlineChat((prev) =>
+        prev ? { ...prev, startIndex: messagesRef.current.length } : null,
+      );
+    }
+    prevOnboardingStepRef.current = activeOnboardingStep;
+  }, [activeOnboardingStep, currentOnboardingAct, showConversationalOnboarding]);
+
+  const act2LiveMessages = useMemo<OnboardingLiveMessage[]>(() => {
+    if (
+      !isAct2OnboardingVisible ||
+      !act2InlineChat ||
+      act2InlineChat.sessionId !== activeSessionId
+    ) {
+      return [];
+    }
+    return messages
+      .slice(act2InlineChat.startIndex)
+      .filter(
+        (m): m is Message & { role: "user" | "assistant" } =>
+          m.role === "user" || m.role === "assistant",
+      )
+      .map((m) => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+      }));
+  }, [act2InlineChat, activeSessionId, isAct2OnboardingVisible, messages]);
+
   const composerPlaceholder = authorizedExecution
     ? authorizedExecution
     : answeringQuestion || decidingApproval
@@ -3717,7 +3885,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             ? toolExecuting
               ? "正在处理..."
               : "正在生成回复..."
-            : undefined;
+            : act2Placeholder;
 
   useEffect(() => {
     setAnswerError(null);
@@ -3874,41 +4042,14 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       ? activeSettingsCard
       : null;
 
-  const onboardingLegacySuppressed = isLegacyV1Suppressed(onboardingSettings);
-  const hasPriorChatHistory =
-    sessions.length > 0 &&
-    sessions.some((session) => {
-      if (session.id !== activeSessionId) return true;
-      const meta = cachedSessionMeta.get(session.id);
-      if (
-        meta &&
-        (meta.maxPosition > 0 ||
-          Boolean(meta.activeRunId) ||
-          Boolean(meta.lastRunId) ||
-          Boolean(meta.lastRunStatus))
-      ) {
-        return true;
-      }
-      return session.title !== "新对话";
-    });
-  const canAutoOpenOnboarding =
-    sessionsLoaded &&
-    !hasPriorChatHistory &&
+  const waitingForSessionsBeforeWelcome =
+    authStatus === "authenticated" &&
+    !sessionsLoaded &&
     messages.length === 0 &&
     !currentRunView &&
-    !onboardingLegacySuppressed &&
-    ((onboardingV2Phase !== "completed" && onboardingV2Phase !== "paused") ||
-      showingFreshAct3);
-  const showConversationalOnboarding =
-    authStatus === "authenticated" &&
-    onboardingLoaded &&
-    (onboardingForcedOpen || canAutoOpenOnboarding);
-  const hideEmptyWelcomeStage =
-    showConversationalOnboarding && messages.length === 0 && !currentRunView;
+    !showConversationalOnboarding;
   const showFullStageOnboarding =
     showConversationalOnboarding &&
-    hideEmptyWelcomeStage &&
-    !errorMessage &&
     !(currentRun && RECOVERABLE_STATUSES.has(currentRun.status));
 
   const composerTopSlot =
@@ -3983,7 +4124,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
               showFullStageOnboarding
                 ? "h-full min-h-0"
                 : `gap-4 ${
-                    messages.length === 0 && !hideEmptyWelcomeStage
+                    messages.length === 0 && !showConversationalOnboarding
                       ? "min-h-full justify-center"
                       : messages.length === 0
                         ? "min-h-full"
@@ -3994,7 +4135,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             {errorMessage && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-500/30 p-3 text-sm"
+                className="shrink-0 rounded-lg border border-red-500/30 p-3 text-sm"
               >
                 {errorMessage}
               </div>
@@ -4016,22 +4157,28 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                     : "flex flex-col gap-2"
                 }
               >
-                {onboardingForcedOpen && messages.length > 0 && (
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      data-testid="onboarding-close-reopened"
-                      className="cursor-pointer rounded-md border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-raised)] px-2.5 py-1 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
-                      onClick={handleCloseOnboarding}
-                    >
-                      收起引导
-                    </button>
-                  </div>
-                )}
+                {onboardingForcedOpen &&
+                  (messages.length > 0 || currentOnboardingAct === 3) && (
+                    <div className="flex shrink-0 justify-end">
+                      <button
+                        type="button"
+                        data-testid="onboarding-close-reopened"
+                        className="cursor-pointer rounded-md border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-raised)] px-2.5 py-1 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
+                        onClick={handleCloseOnboarding}
+                      >
+                        收起引导
+                      </button>
+                    </div>
+                  )}
                 <ConversationalOnboarding
                   sessionId={activeSessionId ?? "onboarding-new"}
+                  instanceKey={`onboarding-${onboardingInstanceEpoch}`}
                   currentDraft={currentComposerDraft}
                   onPrefillPrompt={prefillComposerDraft}
+                  onActChange={setReportedOnboardingAct}
+                  onActiveStepChange={setReportedOnboardingStep}
+                  liveMessages={act2LiveMessages}
+                  liveThinking={Boolean(loadingRun) && act2InlineChat !== null}
                   onPause={handleCloseOnboarding}
                   onOpenMemorySettings={() => router.push("/settings/personal")}
                   initialWebRetrievalConfig={webRetrievalConfig ?? undefined}
@@ -4041,7 +4188,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             )}
             {messages.length === 0 &&
               !currentRunView &&
-              !hideEmptyWelcomeStage &&
+              !showConversationalOnboarding &&
               authStatus === "authenticated" &&
               chatDisclosure.needsAck && (
                 <ChatDisclosureInlineCard
@@ -4050,7 +4197,8 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                   onAcknowledge={() => void chatDisclosure.acknowledge()}
                 />
               )}
-            {!hideEmptyWelcomeStage && (
+            {!showConversationalOnboarding &&
+              !waitingForSessionsBeforeWelcome && (
               <MessageList
                 messages={messages}
                 loading={Boolean(loadingRun)}
