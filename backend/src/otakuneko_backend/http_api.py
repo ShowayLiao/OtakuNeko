@@ -5334,6 +5334,9 @@ def create_app(
                 "Browser Agent support requires web retrieval agent dependencies; "
                 "compose the full Harness entry adapter"
             )
+        from otakuneko_backend.rich_content_v3_provenance import (
+            make_schedule_provenance_projector,
+        )
         from otakuneko_backend.settings_tool_bridge import make_settings_actions_projector
 
         routes.extend(
@@ -5353,6 +5356,7 @@ def create_app(
                 attachment_references_enabled=runtime_services.attachments is not None,
                 debug_capture_enabled=agent_debug_capture_enabled,
                 genui_enabled=runtime_config.genui_enabled,
+                genui_v3_enabled=runtime_config.genui_v3_enabled,
                 trial_service=runtime_services.trial,
                 run_guard=run_guard,
                 trial_disconnect_watcher=trial_disconnect_watcher,
@@ -5364,6 +5368,13 @@ def create_app(
                     lambda: None if agent_composition is None else agent_composition.journal
                 ),
                 settings_actions_projector=make_settings_actions_projector(
+                    lambda: (
+                        agent_composition.journal
+                        if agent_composition is not None
+                        else getattr(agent_sessions, "_journal", None)
+                    )
+                ),
+                schedule_provenance_projector=make_schedule_provenance_projector(
                     lambda: (
                         agent_composition.journal
                         if agent_composition is not None

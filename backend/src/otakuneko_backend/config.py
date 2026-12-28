@@ -93,10 +93,13 @@ class BackendConfig:
     # context compaction remain enforced in both modes.
     agent_environment: str = "production"
     agent_budget_mode: str = "unbounded"
-    # Interactive GenUI serving switch (ADR-0048). Off keeps the capability out of
-    # discovery and rejects opted-in Runs, so a deployment can roll back without
-    # changing any persisted Run fact.
+    # Interactive GenUI serving switch (ADR-0048/ADR-0049) and independent v3
+    # kill-switch (ADR-0052 / OQ-2). Default off during Phase A until Phase C
+    # frontend live v3 wiring flips negotiation on atomically. Turning off v3
+    # removes spec_version 3 from discovery and returns 400 genui_unavailable
+    # for explicit v3 requests while keeping v1/v2 untouched.
     genui_enabled: bool = True
+    genui_v3_enabled: bool = False
     mcp_issuer_url: str | None = None
     mcp_introspection_url: str | None = None
     mcp_introspection_client_id: str | None = None
@@ -646,7 +649,8 @@ class BackendConfig:
         ).strip()
         if agent_budget_mode not in {"bounded", "unbounded"}:
             raise ValueError("OTAKUNEKO_AGENT_BUDGET_MODE must be bounded or unbounded")
-        # Deployment switch for the interactive GenUI output contract (ADR-0048).
+        # Deployment switch for the interactive GenUI output contract (ADR-0048/ADR-0049)
+        # plus independent v3 kill-switch (ADR-0052 / OQ-2).
         # Default on: capability-negotiating clients only; a Run opts in explicitly.
         genui_enabled = os.environ.get("OTAKUNEKO_GENUI_ENABLED", "1").strip().lower() in {
             "1",
@@ -654,6 +658,10 @@ class BackendConfig:
             "yes",
             "on",
         }
+        genui_v3_enabled = genui_enabled and (
+            os.environ.get("OTAKUNEKO_GENUI_V3_ENABLED", "0").strip().lower()
+            in {"1", "true", "yes", "on"}
+        )
         http_tls_certfile = Path(raw_cert) if raw_cert else None
         http_tls_keyfile = Path(raw_key) if raw_key else None
         oauth_client_id = os.environ.get("OTAKUNEKO_BANGUMI_CLIENT_ID") or None
@@ -771,6 +779,7 @@ class BackendConfig:
                 agent_environment=agent_environment,
                 agent_budget_mode=agent_budget_mode,
                 genui_enabled=genui_enabled,
+                genui_v3_enabled=genui_v3_enabled,
                 mcp_issuer_url=mcp_issuer_url,
                 mcp_introspection_url=mcp_introspection_url,
                 mcp_introspection_client_id=mcp_introspection_client_id,
@@ -864,6 +873,7 @@ class BackendConfig:
             agent_environment=agent_environment,
             agent_budget_mode=agent_budget_mode,
             genui_enabled=genui_enabled,
+            genui_v3_enabled=genui_v3_enabled,
             mcp_issuer_url=mcp_issuer_url,
             mcp_introspection_url=mcp_introspection_url,
             mcp_introspection_client_id=mcp_introspection_client_id,

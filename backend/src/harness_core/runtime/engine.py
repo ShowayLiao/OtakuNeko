@@ -192,6 +192,7 @@ from harness_core.contracts.reconciliation import (
     ReconciliationSource,
 )
 from harness_core.contracts.rich_output import rich_instruction_component
+from harness_core.contracts.rich_output_v3 import rich_v3_instruction_component
 from harness_core.contracts.session import validate_history_projection
 from harness_core.contracts.task_query import TaskQueryRecord, TaskRunStart
 from harness_core.contracts.tools import (
@@ -6760,6 +6761,9 @@ class AgentRuntime:
             # Rich-content v2 reuses the same extension slot: still exactly one
             # trusted instruction component and no extra model call.
             injected_instructions.append(rich_instruction_component())
+        elif session.context.genui_spec_version == 3:
+            # Rich-content v3 (ADR-0052) reuses the same EXTENSION_PROTOCOL slot.
+            injected_instructions.append(rich_v3_instruction_component())
         if injected_instructions:
             declared_components = context_builder.instruction_components
             if declared_components:

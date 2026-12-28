@@ -232,6 +232,17 @@ web 工具经既有 ToolBundle→Registry→Schema→ToolPolicy→Approval→Inv
 
 [GenUI Interactive Output Contract v1](docs/contracts/genui-interactive-output-v1.md) 定义回答内交互卡片（GenUI spec v1）与 `ui_selection` 引用增量。仅当客户端在 `POST /api/v2/runs` 顶层显式携带 `genui:{spec_version:1}` 且部署开关启用时，该 Run 才注入固定 `EXTENSION_PROTOCOL` 指令（`genui-output-v1`）；模型以公开回答正文中的独占行 `:::otaku-ui-v1 <紧凑 JSON>` 输出白名单原语块（九类型、深度 ≤6、节点 ≤60、单行 ≤16 KiB、每答 ≤6 块）。未启用 Run、旧客户端、旧服务器与纯文本路径逐字节不变；不按关键词/正文自动启用。用户点击卡片仅把选择加入 Composer 草稿（`addSelectionToComposer`），确认后经既有结构化引用链路发送；`ui_selection` 由应用层按已提交 assistant 正文重新授权（version/块序号/控件/action 来源/选项/日期 min-max），卡片与客户端文本不授予权限、审批或工具能力。启用事实随 `run_options` 持久化；Transcript schema 15 新增可空 `interactive_ui_version`，历史上下文对启用条目以确定性控件摘要替代协议行，不重放整段 JSON。部署开关 `OTAKUNEKO_GENUI_ENABLED` 默认开启，可一键回退。依据 [ADR-0048](docs/adr/ADR-0048-genui-interactive-output-v1.md)（Proposed）。
 
+### 1.12 富内容输出协议 v3（Rich Content Output v3，Phase A 后端契约）
+
+在完整冻结 [Rich Content v2](docs/contracts/rich-content-v2.md)（[v2 schema](docs/contracts/rich-content-v2.schema.json) / [ADR-0049](docs/adr/ADR-0049-rich-content-output-v2.md)）且保持 v1 只读不变的前提下，v3 引入独立协商主版本 `specVersion: 3` 与线前缀 `:::otaku-ui-v3 `，规范定义以 [rich-content-v3.schema.json](docs/contracts/rich-content-v3.schema.json)、差分语料 [rich-content-v3.corpus.json](docs/contracts/rich-content-v3.corpus.json) 与 [兼容矩阵](docs/contracts/rich-content-compatibility-matrix.md) 为准（依据 `ADR-0052` 及 Owner 2026-12-28 确认的 OQ-1–OQ-8）：
+
+- **能力协商与独立回退开关（OQ-1 / OQ-2）**：沿用现有 `POST /api/v2/agent/models/capabilities` 与 Run 创建请求顶层 `genui: {"spec_version": 3}` 及 Transcript 列 `interactive_ui_version = 3`（零新表迁移）。保留总开关 `OTAKUNEKO_GENUI_ENABLED` 并新增独立开关 `OTAKUNEKO_GENUI_V3_ENABLED`（Phase A 默认关闭，待 Phase C 前端全链路接入完成后默认开启）：v3 开启时能力端点公布 `genui.spec_versions: [1, 2, 3]`，关闭 v3 时仅公布 `[1, 2]`；当总开关关闭或 v3 关闭时显式请求 `spec_version: 3` 返回 HTTP 400 `genui_unavailable`，**禁止静默降级为 v2 或自动重发 Run**。协商到 `3` 的 Run 在 Runtime 注入固定 `EXTENSION_PROTOCOL` 指令组件 `rich-ui-v3`。
+- **载荷预算与继承扩展（OQ-5 / OQ-6）**：单行 UTF-8 ≤48 KiB（49,152 B）、树最大深度 6、单块最大节点数 80、历史投影单块摘要 ≤600 字符、单条总摘要预算 6,000 字符；继承全部 v2 节点与 `ui_selection` 重授权，并在 v3 允许 `Chart` 可选扩展 `orientation` / `dateRange` / `expandable`（且 `kind="line"` 允许缺测 `value: null`）、`Stats` 可选扩展 `title` / `source` / `dateRange` / `items[].delta`、`ComparisonTable` 可选扩展 `source` / `dateRange` / `expandable`。
+- **受限导航意图 `Navigate`（OQ-3 / OQ-4）**：顶层严格限定 `["type", "target", "params"]`（`additionalProperties: false`，禁止通用 `id`、任意 URL、自定义文案/图标与原型污染键）；`target` 严格限定 `settings`、`collection`、`timeline`、`searchWorks`、`addWork`、`addSchedule`；`settings.section` 严格限定 14 项已实现非破坏性白名单，`timeline.date` 必须为 `1970-01-01`–`2100-12-31` 的真实公历日；点击不产生任何写入或 Run 提交。
+- **只读日程时间条 `ScheduleTimeline`（fail-closed 回执绑定）**：1..14 天、≤20 项/天、总条目 ≤60、真实公历日 `YYYY-MM-DD`；线协议**禁止**模型传入 `serverVerified` 或 `timetableLinkLabel`（出现即以 `field_unknown` 拒绝）。`provenance: "committed"` 及条目级 `status: "confirmed"` 绝不由模型自证——服务端仅凭同一 `(tenant_id, user_id, session_id, run_id)` 已提交的日程操作回执核验放行，无有效回执一律 fail-closed 降级为 `plan_preview`（条目降级为 `unconfirmed`）；`queried` 须绑定同会话同 Run 查询回执且 `queriedAt` 由服务端时间戳填充。
+- **扩展分析节点与防嵌套（OQ-8）**：新增 `AreaChart`、`RadarChart`、`CalendarHeatmap`、`WatchProgressBar`、`RatingDistribution`、`ScatterChart`、`TagCloud`、`PeriodicReport`（全部强制有限数、缺测 `null` 不补零、无回调字段）；`PeriodicReport.children`（0..8）仅允许只读分析/展示节点，递归禁止 `PeriodicReport`、`Navigate`、`ChoiceGroup`、`DatePicker`、`Button`。
+- **隐私清理（OQ-7）**：清除个人数据或删除源记录时，提供就地净化辅助将受影响的 v3 快照替换为确定性无敏感实体占位 `[相关记录已清除，快照不可用]`，防止历史快照与 `history_content` 摘要残留已清除内容。
+
 ## 2. Context Protocol
 
 ### 2.1 输入/输出契约

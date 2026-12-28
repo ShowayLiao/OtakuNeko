@@ -107,7 +107,9 @@ from harness_core.contracts.reconciliation import (
     ReconcileInvocationCommand,
     ReconciliationOutcome,
 )
-from harness_core.contracts.rich_output import supported_genui_spec_version
+from harness_core.contracts.rich_output_v3 import (
+    supported_genui_v3_spec_version as supported_genui_spec_version,
+)
 from harness_core.contracts.session import (
     CancelRunCommand,
     CommandActor,

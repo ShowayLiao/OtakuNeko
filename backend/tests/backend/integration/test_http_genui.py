@@ -142,7 +142,7 @@ def test_accept_rejects_malformed_genui_with_invalid_request(tmp_path: Path) -> 
         session_id = _create_agent_session(client, "genui-invalid-session")
         for index, value in enumerate(
             [
-                {"spec_version": 3},
+                {"spec_version": 4},
                 {"spec_version": True},
                 {"spec_version": 1, "extra": 1},
                 {"spec_version": "1"},
