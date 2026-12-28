@@ -430,7 +430,7 @@ describe("ChatPage ConversationalOnboarding wiring", () => {
     );
   });
 
-  it("shows compact paused onboarding alongside ChatWelcomeStage when paused", async () => {
+  it("does not auto-open onboarding for paused users, keeping clean ChatWelcomeStage until reopened from menu", async () => {
     useOnboardingStore.setState({
       loaded: true,
       onboarding: {
@@ -445,7 +445,100 @@ describe("ChatPage ConversationalOnboarding wiring", () => {
     });
     render(<ChatPage />);
 
+    expect(await screen.findByTestId("chat-welcome-stage")).toBeTruthy();
+    expect(screen.queryByTestId("conversational-onboarding")).toBeNull();
+
+    // User can still resume on demand via User menu ("新手引导").
+    act(() => useOnboardingStore.setState({ forcedOpen: true }));
     expect(await screen.findByTestId("conversational-onboarding")).toBeTruthy();
-    expect(screen.getByTestId("chat-welcome-stage")).toBeTruthy();
+  });
+
+  it("does not auto-open onboarding for returning users whose v2 onboarding is already completed", async () => {
+    useOnboardingStore.setState({
+      loaded: true,
+      onboarding: {
+        ...DEFAULT_ONBOARDING,
+        schema_version: 2,
+        phase: "completed",
+        current_step: null,
+        completed_at: "2026-12-26T00:00:00Z",
+        steps: {
+          appearance: { status: "saved", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          bangumi: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          tmdb: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          web_search: { status: "skipped", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+          memory: { status: "saved", updated_at: "2026-12-26T00:00:00Z", source: "user" },
+        },
+      },
+      v2Phase: "completed",
+      forcedOpen: false,
+    });
+    render(<ChatPage />);
+
+    expect(await screen.findByTestId("chat-welcome-stage")).toBeTruthy();
+    expect(screen.queryByTestId("conversational-onboarding")).toBeNull();
+
+    // Still re-openable on demand via User menu ("新手引导").
+    act(() => useOnboardingStore.setState({ forcedOpen: true }));
+    const reopened = await screen.findByTestId("conversational-onboarding");
+    expect(reopened.getAttribute("data-force-open")).toBe("true");
+  });
+
+  it("does not auto-open onboarding for returning users who already have prior chat sessions in sidebar", async () => {
+    vi.mocked(agentClient.listSessions).mockResolvedValue([
+      {
+        session_id: "session-existing-1",
+        title: "我想把一部刚看完的作品添加到收藏",
+        fallback_title: null,
+        created_at: "2026-12-25T10:00:00Z",
+        active_run_id: null,
+        read_position: 2,
+        max_position: 2,
+        unread_count: 0,
+        unread_run_id: null,
+        last_run: {
+          run_id: "run-old-1",
+          status: "succeeded",
+          state_version: 2,
+          last_durable_sequence: 2,
+          updated_at: "2026-12-25T10:01:00Z",
+        },
+      },
+    ]);
+    vi.mocked(agentClient.getTranscript).mockResolvedValue([]);
+
+    render(<ChatPage />);
+
+    expect(await screen.findByTestId("chat-welcome-stage")).toBeTruthy();
+    expect(screen.queryByTestId("conversational-onboarding")).toBeNull();
+
+    // Manual reopen via User menu still works for returning users.
+    act(() => useOnboardingStore.setState({ forcedOpen: true }));
+    expect(await screen.findByTestId("conversational-onboarding")).toBeTruthy();
+  });
+
+  it("keeps live Act 3 visible when a brand-new user completes step 5 in the current view", async () => {
+    useOnboardingStore.setState({
+      loaded: true,
+      onboarding: {
+        ...DEFAULT_ONBOARDING,
+        schema_version: 2,
+        phase: "in_progress",
+        current_step: "memory",
+        steps: {},
+      },
+      v2Phase: "in_progress",
+      forcedOpen: false,
+    });
+    render(<ChatPage />);
+
+    expect(await screen.findByTestId("conversational-onboarding")).toBeTruthy();
+
+    act(() => {
+      useOnboardingStore.setState({ v2Phase: "completed" });
+    });
+
+    // Stays mounted so user sees Act 3 celebration & explore tiles until navigating away.
+    expect(screen.getByTestId("conversational-onboarding")).toBeTruthy();
   });
 });
