@@ -46,6 +46,7 @@ import { useFeatureStore } from "@/stores/useFeatureStore";
 import { SettingsShell } from "./SettingsShell";
 import {
   activeSettingsSection,
+  hasCloudPersonalDataSources,
   isSettingsSectionVisible,
   requiredDeploymentScopesForPath,
   requiredFeatureForPath,
@@ -257,6 +258,61 @@ describe("settings navigation config", () => {
       "account-profile",
       "account-legal",
     ]);
+
+    const cloudPersonalGroups = visibleSettingsGroups(
+      settingsGroups,
+      () => "forbidden",
+      "server_multi_user",
+      true,
+    );
+    expect(cloudPersonalGroups.map((group) => group.id)).toEqual([
+      "general",
+      "ai",
+      "extensions",
+      "data",
+      "account",
+    ]);
+    expect(cloudPersonalGroups[3].sections.map((section) => section.id)).toEqual([
+      "data-sources",
+    ]);
+    expect(
+      isSettingsSectionVisible(dataSources, () => "forbidden", "local_single_user", true),
+    ).toBe(false);
+    expect(
+      isSettingsSectionVisible(dataSources, () => "forbidden", "server_multi_user", false),
+    ).toBe(false);
+    expect(
+      hasCloudPersonalDataSources({
+        stale: false,
+        capabilities: {
+          deployment_mode: "server_multi_user",
+          personal_tmdb: true,
+          personal_bangumi: false,
+          trial_model: { available: false, paused: false },
+          bangumi_sync: { available: false },
+          personal_background_learning: { available: false },
+          mcp_dynamic_registration: { available: false },
+          web_retrieval: { available: false, billing_mode: "user_self_billed" },
+          conversation_retention_days: 14,
+        },
+      }),
+    ).toBe(true);
+    expect(
+      hasCloudPersonalDataSources({
+        stale: true,
+        capabilities: {
+          deployment_mode: "server_multi_user",
+          personal_tmdb: true,
+          personal_bangumi: true,
+          trial_model: { available: false, paused: false },
+          bangumi_sync: { available: false },
+          personal_background_learning: { available: false },
+          mcp_dynamic_registration: { available: false },
+          web_retrieval: { available: false, billing_mode: "user_self_billed" },
+          conversation_retention_days: 14,
+        },
+      }),
+    ).toBe(false);
     expect(requiredDeploymentScopesForPath("/console/settings/legal")).toEqual([
       "server_multi_user",
     ]);
@@ -683,5 +739,56 @@ describe("SettingsShell capability gating", () => {
     );
     expect(screen.queryByText("数据源页面内容")).toBeNull();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("shows and allows data-sources in cloud mode only when personal capabilities are fresh and enabled", () => {
+    seedFeatureSnapshot([{ id: "data_sources", access: "forbidden" }], "server_multi_user");
+    const baseCaps = {
+      deployment_mode: "server_multi_user" as const,
+      trial_model: { available: false, paused: false },
+      bangumi_sync: { available: true },
+      personal_background_learning: { available: false },
+      mcp_dynamic_registration: { available: false },
+      web_retrieval: { available: false, billing_mode: "user_self_billed" as const },
+      conversation_retention_days: 14,
+    };
+    useFeatureStore.setState({
+      status: "ready",
+      snapshot: {
+        ...useFeatureStore.getState().snapshot!,
+        capabilities: { ...baseCaps, personal_tmdb: true, personal_bangumi: false },
+      },
+    });
+    pathname = DATA_SOURCES_PATH;
+    const { rerender, unmount } = render(<SettingsShell>云端个人数据源</SettingsShell>);
+    expect(screen.getByTestId("settings-nav-data-sources")).toBeTruthy();
+    expect(screen.getByTestId("settings-nav-mobile-data-sources")).toBeTruthy();
+    expect(screen.getByText("云端个人数据源")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+
+    // When stale, hide nav entry and block content without premature redirect.
+    act(() => {
+      useFeatureStore.getState().markStale();
+    });
+    rerender(<SettingsShell>云端个人数据源</SettingsShell>);
+    expect(screen.queryByTestId("settings-nav-data-sources")).toBeNull();
+    expect(screen.getByTestId("settings-connection-stale")).toBeTruthy();
+    expect(screen.queryByText("云端个人数据源")).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    unmount();
+
+    // When both personal capabilities are false, hide entry and redirect away.
+    useFeatureStore.setState({
+      status: "ready",
+      snapshot: {
+        ...useFeatureStore.getState().snapshot!,
+        stale: false,
+        capabilities: { ...baseCaps, personal_tmdb: false, personal_bangumi: false },
+      },
+    });
+    render(<SettingsShell>云端个人数据源</SettingsShell>);
+    expect(screen.queryByTestId("settings-nav-data-sources")).toBeNull();
+    expect(screen.queryByText("云端个人数据源")).toBeNull();
+    expect(replace).toHaveBeenCalledWith("/console");
   });
 });
