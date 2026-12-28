@@ -405,11 +405,21 @@ class ManagedTrialModelGateway(ModelGateway):
         )
 
     def _estimate_input_tokens(self, request: ModelRequest) -> int:
+        # Count only replayed text in memory, without recording provider payloads.
+        replay = {
+            item.ref: item.payload.get("reasoning_content")
+            for item in request.continuations
+            if item.protocol == DEEPSEEK_THINKING_PROTOCOL and item.provider_id == self.provider_id
+        }
         tokens = self._estimator.request_wrapper_tokens
         for message in request.messages:
             tokens += self._estimator.message_wrapper_tokens + self._estimator.count(
                 message.content
             )
+            if message.continuation_ref:
+                text = replay.get(message.continuation_ref)
+                if isinstance(text, str):
+                    tokens += self._estimator.count(text)
             if message.assistant_tool_calls:
                 tokens += self._estimator.json(
                     [call.to_dict() for call in message.assistant_tool_calls]

@@ -28,6 +28,8 @@ from harness_core.contracts.context import (
     TrustLabel,
 )
 from harness_core.contracts.models import ModelRequest
+from harness_core.contracts.reasoning import ProviderContinuation
+from harness_host.model_injection import DEEPSEEK_THINKING_PROTOCOL
 from otakuneko_backend.cloud_guard import (
     CloudConcurrencyExceeded,
     RateLimiter,
@@ -544,3 +546,36 @@ def test_managed_trial_gateway_reserves_settles_usage_and_marks_missing_usage_pe
     serialized = json.dumps(result)
     assert "sk-trial-server-only-canary" not in serialized
     assert code not in serialized
+
+
+def test_trial_reserve_counts_only_matching_replayed_reasoning():
+    profile = replace(_profile(), model_name="deepseek-flash", reasoning_policy="max")
+    request = _request()
+    assistant = replace(request.messages[0], role=MessageRole.ASSISTANT, continuation_ref="prior")
+    request = replace(request, messages=(assistant, *request.messages))
+
+    async def scenario():
+        async with httpx.AsyncClient() as client:
+            gateway = ManagedTrialModelGateway(_BaseGateway(), trial=None, client=client)
+            with use_trial_context(TrialCallContext(user_id="owner", profile=profile)):
+                item = ProviderContinuation(
+                    ref="prior",
+                    provider_id=gateway.provider_id,
+                    protocol=DEEPSEEK_THINKING_PROTOCOL,
+                    payload={
+                        "content": assistant.content,
+                        "reasoning_content": "token " * 1024,
+                        "tool_calls": [],
+                    },
+                )
+                baseline = gateway._estimate_input_tokens(request)
+                for mismatch in (
+                    replace(item, ref="other", payload_digest=None),
+                    replace(item, provider_id="other", payload_digest=None),
+                ):
+                    other = replace(request, continuations=(mismatch,))
+                    assert gateway._estimate_input_tokens(other) == baseline
+                replay = replace(request, continuations=(item,))
+                assert gateway._estimate_input_tokens(replay) > baseline + 500
+
+    asyncio.run(scenario())

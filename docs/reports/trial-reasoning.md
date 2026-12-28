@@ -12,7 +12,7 @@
 
 - uv sync --locked
 - uv run --locked python -c "import sys;print(sys.executable)" 确认为当前工作树 backend/.venv。
-- uv run --locked python -m pytest -q tests/backend/unit/test_cloud_foundations.py tests/backend/integration/test_cloud_trial_http.py tests/backend/unit/test_trial_invite.py tests/backend/contracts/test_trial_service.py tests/backend/integration/test_agent_assist_api.py tests/backend/integration/test_agent_assist_tasks.py tests/backend/architecture/test_dependencies.py tests/harness/architecture --tb=short，104 passed，Starlette 有一条弃用警告。覆盖模拟上游请求、旧配置、额度结算、敏感字段保护、辅助功能和架构依赖。
+- uv run --locked python -m pytest -q tests/backend/unit/test_cloud_foundations.py tests/backend/unit/test_cloud_rfc03_04_completions.py tests/backend/integration/test_cloud_trial_http.py tests/backend/unit/test_trial_invite.py tests/backend/contracts/test_trial_service.py tests/backend/integration/test_agent_assist_api.py tests/backend/integration/test_agent_assist_tasks.py tests/backend/architecture/test_dependencies.py tests/harness/architecture --tb=short，112 passed，Starlette 有一条弃用警告。覆盖多轮推理输入预扣、模拟上游请求、旧配置、额度结算、敏感字段保护、辅助功能和架构依赖。
 - uv run --locked python -m ruff check (git diff --name-only --relative -- '*.py')
 - git diff --check
 - PowerShell Parser.ParseFile 加载 Action-ConfigureProfile 和 Read-DefaultInput，模拟读写、输入和容器状态。逐次输入无效值再输入 0、1、2、3、空值，解析保存结果为 off、low、high、max、max。未操作实际配置。
