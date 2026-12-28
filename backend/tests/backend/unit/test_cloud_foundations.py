@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -443,14 +444,18 @@ def test_session_listing_and_summaries_check_owner_expiry_and_read_state_once():
     assert transcript.read_state_calls == ["active"]
 
 
+@pytest.mark.parametrize("policy", ["legacy", "off", "low", "high", "max"])
 def test_managed_trial_gateway_reserves_settles_usage_and_marks_missing_usage_pending(
     tmp_path: Path,
+    policy: str,
 ):
     repositories = SqliteRepositorySet(SqliteDatabase(tmp_path / "business.sqlite3"))
     repositories.migrate()
     identity = IdentityService(repositories, local_setup_secret="local-owner-secret")
     owner = identity.initialize_local_owner("local-owner-secret", display_name="Owner")
     profile = _profile()
+    if policy != "legacy":
+        profile = replace(profile, reasoning_policy=policy, model_name="deepseek-flash")
     verifier = AeadInviteCodeVerifier(SECRET)
     service = TrialService(
         repositories,
@@ -506,7 +511,7 @@ def test_managed_trial_gateway_reserves_settles_usage_and_marks_missing_usage_pe
         gateway = ManagedTrialModelGateway(_BaseGateway(), trial=service, client=client)
         context = TrialCallContext(user_id=owner.user_id, profile=profile)
         with use_trial_context(context), use_model_credential(None), use_model_target(None):
-            assert gateway.capabilities.reasoning.supported is False
+            assert gateway.capabilities.reasoning.supported == (profile.reasoning_policy != "off")
             response = await gateway.infer(_request("mcall-1"))
             assert response.usage is not None
             first_status = service.status(owner.user_id)
@@ -524,9 +529,17 @@ def test_managed_trial_gateway_reserves_settles_usage_and_marks_missing_usage_pe
     report = service.report()
     assert report["ledger"]["settled"] == 1
     assert report["ledger"]["pending_reconciliation"] == 1
-    assert all(body["model"] == "deepseek-chat" for body in seen_requests)
+    for body in seen_requests:
+        assert body["model"] == profile.model_name
+        if policy == "legacy":
+            assert "thinking" not in body and "reasoning_effort" not in body
+        elif policy == "off":
+            assert body["thinking"] == {"type": "disabled"}
+            assert "reasoning_effort" not in body
+        else:
+            assert body["thinking"] == {"type": "enabled"}
+            assert body["reasoning_effort"] == policy
     assert all("sk-trial-server-only-canary" not in json.dumps(body) for body in seen_requests)
-    assert all("reasoning_effort" not in body for body in seen_requests)
     assert all(body["max_tokens"] == 100 for body in seen_requests)
     serialized = json.dumps(result)
     assert "sk-trial-server-only-canary" not in serialized
