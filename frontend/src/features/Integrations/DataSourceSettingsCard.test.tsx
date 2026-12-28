@@ -622,4 +622,22 @@ describe("DataSourceSettingsCard", () => {
     expect(mocks.providerGet).toHaveBeenCalledWith("bangumi.account");
     expect(screen.queryByTestId("chat-settings-request-ai-edit")).toBeNull();
   });
+
+  it("renders flat compact layout without ChatSettingsCard chrome or 账户能力 list when embeddedInModal is true", async () => {
+    renderCard(
+      <DataSourceSettingsCard
+        cardId="card-bgm-modal"
+        sessionId="sess-modal"
+        targetId={SETTINGS_TARGET_IDS.DATA_SOURCES_BANGUMI_ACCOUNT}
+        mode="onboarding"
+        embeddedInModal
+      />,
+    );
+
+    expect(await screen.findByTestId("personal-bangumi-account")).toBeTruthy();
+    expect(screen.queryByTestId("chat-settings-card-toggle")).toBeNull();
+    expect(screen.queryByText("账户能力")).toBeNull();
+    expect(screen.getByTestId("data-source-user-only-notice")).toBeTruthy();
+    expect(screen.getByTestId("data-source-onboarding-skip")).toBeTruthy();
+  });
 });

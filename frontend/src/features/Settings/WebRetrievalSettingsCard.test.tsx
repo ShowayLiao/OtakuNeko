@@ -306,4 +306,32 @@ describe("WebRetrievalSettingsCard", () => {
     );
     expect(settingsActions.update).not.toHaveBeenCalled();
   });
+
+  it("opens WebRetrievalKeyModal in-place when onOpenKeyDialog is omitted, formats billed_principal in Chinese, and flattens chrome with embeddedInModal", async () => {
+    render(
+      <WebRetrievalSettingsCard
+        sessionId="sess-inplace"
+        cardId="card-inplace"
+        mode="onboarding"
+        embeddedInModal
+        initialConfig={{
+          ...INITIAL_CONFIG,
+          deployment: {
+            ...INITIAL_CONFIG.deployment,
+            configured: false,
+            billed_principal: "deployment_owner",
+          },
+        }}
+        initialPreferences={{ allow_paid_calls: false, confirm_each_call: true }}
+      />,
+    );
+
+    const card = screen.getByTestId("web-retrieval-settings-card");
+    expect(card.textContent).toContain("部署方承担");
+    expect(card.textContent).not.toContain("deployment_owner");
+    expect(screen.queryByTestId("chat-settings-card-toggle")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("web-retrieval-card-open-key-dialog"));
+    expect(await screen.findByTestId("web-retrieval-key-dialog")).toBeTruthy();
+  });
 });

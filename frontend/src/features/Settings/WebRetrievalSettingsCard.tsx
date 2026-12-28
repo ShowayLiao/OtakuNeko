@@ -32,6 +32,10 @@ import type {
 import { useAuthStore } from "@/stores/useAuthStore";
 import { SettingsHelpButton } from "./components/SettingsPrimitives";
 import { SETTINGS_TARGET_IDS } from "./registry";
+import {
+  WebRetrievalKeyModal,
+  formatBilledPrincipal,
+} from "./WebRetrievalKeyModal";
 
 export const WEB_RETRIEVAL_ALLOWED_FIELDS = [
   "allow_paid_calls",
@@ -130,8 +134,10 @@ export interface WebRetrievalSettingsCardProps {
   onGrantRevoked?: (grantId: string) => void;
   onApplied?: (value: WebRetrievalDraftValue) => void;
   onCancel?: () => void;
-  /** 点击「管理密钥（仅限本人）」时由宿主打开专用密钥弹窗。 */
+  /** 点击「管理密钥（仅限本人）」时由宿主打开专用密钥弹窗；未提供时原位弹出 WebRetrievalKeyModal。 */
   onOpenKeyDialog?: () => void;
+  /** 是否嵌入弹窗内：为 true 时扁平渲染，避免外层嵌套双重卡片边框与标题。 */
+  embeddedInModal?: boolean;
   onStepOutcome?: (
     outcome: WebRetrievalOnboardingOutcome,
     value: WebRetrievalDraftValue,
@@ -263,6 +269,7 @@ const WebRetrievalSettingsCardInner = forwardRef<
     onApplied,
     onCancel,
     onOpenKeyDialog,
+    embeddedInModal = false,
     onStepOutcome,
   },
   ref,
@@ -307,6 +314,7 @@ const WebRetrievalSettingsCardInner = forwardRef<
   const [error, setError] = useState<string | null>(null);
   const [onboardingOutcome, setOnboardingOutcome] =
     useState<WebRetrievalOnboardingOutcome | null>(null);
+  const [keyModalOpen, setKeyModalOpen] = useState(false);
 
   const savedValueRef = useRef<WebRetrievalDraftValue>(savedValue);
   const draftRef = useRef<WebRetrievalDraftValue>(draft);
@@ -923,46 +931,34 @@ const WebRetrievalSettingsCardInner = forwardRef<
       </div>
     ) : undefined;
 
-  return (
-    <ChatSettingsCard
-      cardId={cardId}
-      targetId={targetId}
-      title={title}
-      status={cardStatus}
-      readOnly={readOnly}
-      icon={<Globe size={18} strokeWidth={2} />}
-      helpSlot={
-        <SettingsHelpButton
-          topicId="help.web_retrieval"
-          title="网页检索草稿与安全边界"
-          content="草稿预览不会写入配置，也不会发起任何外部搜索或网页读取。DeepSeek API Key 仅限本人在专用弹窗中管理，AI 无法读取或修改密钥。"
-          ariaLabel="查看网页检索卡片帮助"
-        />
-      }
-      diffSummary={diffSummary}
-      readOnlySummary={
-        readOnlySummary ? (
-          <p className="m-0 text-[13px]">{readOnlySummary}</p>
-        ) : undefined
-      }
-      error={error}
-      busy={busy}
-      defaultCollapsed={defaultCollapsed}
-      collapsed={collapsed}
-      onCollapsedChange={onCollapsedChange}
-      actions={onboardingActions}
-      onRequestAiEdit={
-        canRequestAiEdit && !isStepFinalized
-          ? handleOpenScopeConfirm
-          : undefined
-      }
-      onUndo={mode === "chat" ? handleUndo : undefined}
-      canUndo={history.length > 0}
-      onCancel={mode === "chat" ? handleCancel : undefined}
-      onConfirmApply={mode === "chat" ? () => void handleConfirmApply() : undefined}
-      canConfirmApply={hasDiff}
-      testId="web-retrieval-settings-card"
-    >
+  const handleOpenKeyModal = useCallback(() => {
+    if (onOpenKeyDialog) {
+      onOpenKeyDialog();
+      return;
+    }
+    setKeyModalOpen(true);
+  }, [onOpenKeyDialog]);
+
+  const handleKeyModalUpdated = useCallback((nextConfig: WebRetrievalConfig) => {
+    setDeploymentConfig(nextConfig);
+    deploymentConfigRef.current = nextConfig;
+    const isDirty = !isSameDraft(draftRef.current, savedValueRef.current);
+    const nextSaved: WebRetrievalDraftValue = {
+      ...savedValueRef.current,
+      max_calls_per_run: nextConfig.deployment.parameters.max_calls_per_run,
+      default_search_results:
+        nextConfig.deployment.parameters.default_search_results,
+    };
+    savedValueRef.current = nextSaved;
+    setSavedValue(nextSaved);
+    if (!isDirty) {
+      draftRef.current = nextSaved;
+      setDraft(nextSaved);
+    }
+  }, []);
+
+  const bodyContent = (
+    <>
       {scopeConfirmOpen && canRequestAiEdit && !isStepFinalized ? (
         <div
           data-testid="web-retrieval-grant-scope-confirm"
@@ -1045,12 +1041,12 @@ const WebRetrievalSettingsCardInner = forwardRef<
               </p>
             </div>
           </div>
-          {!readOnly && onOpenKeyDialog ? (
+          {!readOnly ? (
             <Button
               size="small"
               data-testid="web-retrieval-card-open-key-dialog"
               disabled={busy}
-              onClick={onOpenKeyDialog}
+              onClick={handleOpenKeyModal}
             >
               管理密钥（仅限本人）
             </Button>
@@ -1065,7 +1061,7 @@ const WebRetrievalSettingsCardInner = forwardRef<
               </div>
               <p className="m-0 text-[12px] text-[var(--text-secondary)]">
                 开启后实际检索会将搜索词与网址发送给 DeepSeek，可能产生费用（费用承担方：
-                {deployment?.billed_principal || "部署默认"}）。
+                {formatBilledPrincipal(deployment?.billed_principal)}）。
               </p>
             </div>
             <Switch
@@ -1162,6 +1158,92 @@ const WebRetrievalSettingsCardInner = forwardRef<
           />
         ) : null}
       </div>
-    </ChatSettingsCard>
+    </>
+  );
+
+  const keyModalElement = !onOpenKeyDialog ? (
+    <WebRetrievalKeyModal
+      open={keyModalOpen}
+      config={deploymentConfig}
+      onClose={() => setKeyModalOpen(false)}
+      onUpdated={handleKeyModalUpdated}
+    />
+  ) : null;
+
+  if (embeddedInModal && !readOnly) {
+    return (
+      <div
+        className="flex flex-col gap-3"
+        data-testid="web-retrieval-settings-card"
+        data-card-mode={mode}
+      >
+        {diffSummary ? (
+          <div
+            className="rounded-xl border px-3 py-2"
+            style={{
+              borderColor: "var(--ds-accent-border, #a3c7fa)",
+              background: "var(--ds-accent-bg, #eaf1ff)",
+            }}
+          >
+            {diffSummary}
+          </div>
+        ) : null}
+        {error ? <Alert type="error" showIcon title={error} /> : null}
+        {bodyContent}
+        {onboardingActions ? (
+          <div className="flex justify-end border-t border-[var(--border-subtle)] pt-3">
+            {onboardingActions}
+          </div>
+        ) : null}
+        {keyModalElement}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <ChatSettingsCard
+        cardId={cardId}
+        targetId={targetId}
+        title={title}
+        status={cardStatus}
+        readOnly={readOnly}
+        icon={<Globe size={18} strokeWidth={2} />}
+        helpSlot={
+          <SettingsHelpButton
+            topicId="help.web_retrieval"
+            title="网页检索草稿与安全边界"
+            content="草稿预览不会写入配置，也不会发起任何外部搜索或网页读取。DeepSeek API Key 仅限本人在专用弹窗中管理，AI 无法读取或修改密钥。"
+            ariaLabel="查看网页检索卡片帮助"
+          />
+        }
+        diffSummary={diffSummary}
+        readOnlySummary={
+          readOnlySummary ? (
+            <p className="m-0 text-[13px]">{readOnlySummary}</p>
+          ) : undefined
+        }
+        error={error}
+        busy={busy}
+        defaultCollapsed={defaultCollapsed}
+        collapsed={collapsed}
+        onCollapsedChange={onCollapsedChange}
+        actions={onboardingActions}
+        onRequestAiEdit={
+          canRequestAiEdit && !isStepFinalized
+            ? handleOpenScopeConfirm
+            : undefined
+        }
+        onUndo={mode === "chat" ? handleUndo : undefined}
+        canUndo={history.length > 0}
+        onCancel={mode === "chat" ? handleCancel : undefined}
+        onConfirmApply={mode === "chat" ? () => void handleConfirmApply() : undefined}
+        canConfirmApply={hasDiff}
+        testId="web-retrieval-settings-card"
+      >
+        {bodyContent}
+      </ChatSettingsCard>
+      {keyModalElement}
+    </>
   );
 });

@@ -366,4 +366,12 @@ describe("DataSourceListPage", () => {
     expect(screen.getByTestId("data-source-list-loading")).toBeTruthy();
     expect(mocks.list).not.toHaveBeenCalled();
   });
+
+  it("uses dual-color SettingsPageTitle for 数据源 header", async () => {
+    mocks.list.mockResolvedValue({ items: [] });
+    render(<DataSourceListPage />);
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading.textContent).toContain("数据源");
+    expect(heading.querySelectorAll("span").length).toBeGreaterThanOrEqual(2);
+  });
 });

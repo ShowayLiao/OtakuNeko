@@ -30,6 +30,7 @@ export interface PersonalBangumiStatusReport {
 
 export interface PersonalBangumiAccountProps {
   onStatusChange?: (status: PersonalBangumiStatusReport) => void;
+  compact?: boolean;
 }
 
 /**
@@ -38,6 +39,7 @@ export interface PersonalBangumiAccountProps {
  */
 export function PersonalBangumiAccount({
   onStatusChange,
+  compact = false,
 }: PersonalBangumiAccountProps = {}) {
   const available = useFeatureStore(
     (state) =>
@@ -67,7 +69,11 @@ export function PersonalBangumiAccount({
   if (authStatus === "idle" || authStatus === "checking") {
     return (
       <section
-        className="mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+        className={
+          compact
+            ? "py-2 text-[13px]"
+            : "mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+        }
         aria-label="Bangumi 账户配置"
         data-testid="personal-bangumi-loading"
         role="status"
@@ -77,13 +83,15 @@ export function PersonalBangumiAccount({
     );
   }
   if (authStatus !== "authenticated") return null;
-  return <Panel key={epoch} onStatusChange={onStatusChange} />;
+  return <Panel key={epoch} onStatusChange={onStatusChange} compact={compact} />;
 }
 
 function Panel({
   onStatusChange,
+  compact = false,
 }: {
   onStatusChange?: (status: PersonalBangumiStatusReport) => void;
+  compact?: boolean;
 }) {
   const [account, setAccount] = useState<PersonalBangumiAccountView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,7 +144,9 @@ function Panel({
   if (error) {
     return (
       <section
-        className="mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+        className={
+          compact ? "" : "mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+        }
         aria-label="Bangumi 账户配置"
         data-testid="personal-bangumi-error"
       >
@@ -158,7 +168,11 @@ function Panel({
   if (!account) {
     return (
       <section
-        className="mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+        className={
+          compact
+            ? "py-2 text-[13px]"
+            : "mb-6 rounded-2xl border border-[var(--border-subtle)] p-5"
+        }
         aria-label="Bangumi 账户配置"
         data-testid="personal-bangumi-loading"
         role="status"
@@ -171,6 +185,7 @@ function Panel({
   return (
     <BangumiAccountSourceDetail
       embedded
+      compact={compact}
       personalAccount={account}
       onPersonalAccountChange={setAccount}
       onReload={reload}

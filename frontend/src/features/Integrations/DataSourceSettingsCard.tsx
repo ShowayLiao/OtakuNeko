@@ -64,6 +64,8 @@ export interface DataSourceSettingsCardProps {
   defaultCollapsed?: boolean;
   collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
+  /** 是否嵌入弹窗内：为 true 时扁平渲染，去掉外层嵌套卡片边框与折叠标题。 */
+  embeddedInModal?: boolean;
   /** Onboarding-mode explicit step completion callback (sanitized summary only). */
   onStepOutcome?: (
     outcome: DataSourceOnboardingOutcome,
@@ -135,8 +137,10 @@ const TARGET_META: Readonly<
 
 function LocalBangumiAccountAdapter({
   onStatusChange,
+  compact = false,
 }: {
   onStatusChange: (status: InternalFormStatus) => void;
+  compact?: boolean;
 }) {
   const [provider, setProvider] = useState<ProviderView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -225,6 +229,7 @@ function LocalBangumiAccountAdapter({
   return (
     <BangumiAccountSourceDetail
       inCard
+      compact={compact}
       provider={provider}
       onProviderChange={setProvider}
       onReload={reload}
@@ -371,6 +376,7 @@ function DataSourceSettingsCardInner({
   defaultCollapsed = false,
   collapsed,
   onCollapsedChange,
+  embeddedInModal = false,
   onStepOutcome,
 }: DataSourceSettingsCardProps) {
   const meta = TARGET_META[targetId];
@@ -592,6 +598,135 @@ function DataSourceSettingsCardInner({
       )
     ) : undefined;
 
+  const bodyContent = (
+    <div className="flex flex-col gap-3">
+      {embeddedInModal ? (
+        <p
+          className="m-0 text-xs leading-5"
+          style={{ color: "var(--text-secondary)" }}
+          data-testid="data-source-user-only-notice"
+        >
+          {USER_ONLY_CREDENTIAL_NOTICE}
+        </p>
+      ) : (
+        <div
+          className="rounded-xl border px-3 py-2 text-xs leading-5"
+          style={{
+            borderColor: "var(--border-subtle)",
+            background: "var(--surface-hover)",
+            color: "var(--text-secondary)",
+          }}
+          data-testid="data-source-user-only-notice"
+        >
+          {USER_ONLY_CREDENTIAL_NOTICE}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span
+          style={{
+            color: isLoadFailed
+              ? "var(--ant-color-error)"
+              : "var(--text-secondary)",
+          }}
+          data-testid="data-source-card-status-summary"
+        >
+          {statusSummaryText}
+        </span>
+        {mode === "onboarding" && canMarkSaved && onboardingOutcome === null ? (
+          <span
+            className="font-medium"
+            style={{ color: "var(--ant-color-success)" }}
+            data-testid="data-source-onboarding-saved-badge"
+          >
+            已保存，可点击「完成此步」继续
+          </span>
+        ) : null}
+      </div>
+
+      {gate === "loading" ? (
+        <p
+          className="m-0 text-[13px]"
+          style={{ color: "var(--text-secondary)" }}
+          data-testid="data-source-card-loading"
+          role="status"
+        >
+          正在确认数据源权限与状态…
+        </p>
+      ) : gate === "load_failed" ? (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="data-source-card-load-failed"
+          message="暂时无法确认数据源权限"
+          description="能力快照尚未就绪或已过期，请待连接恢复后重试。加载失败不会计为已完成。"
+        />
+      ) : gate === "no_permission" ? (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="data-source-card-no-permission"
+          message="当前账号无权操作个人数据源"
+          description="请先登录有效账号后再进行个人凭据或 Bangumi 账户配置。"
+        />
+      ) : gate === "unavailable" ? (
+        <Alert
+          type="info"
+          showIcon
+          data-testid="data-source-card-unavailable"
+          message="当前不可用"
+          description={meta.unavailableText}
+        />
+      ) : gate === "cloud_personal" ? (
+        isBangumi ? (
+          <PersonalBangumiAccount
+            compact={embeddedInModal}
+            onStatusChange={handleBangumiStatus}
+          />
+        ) : (
+          <PersonalTmdb
+            compact={embeddedInModal}
+            onStatusChange={handleTmdbStatus}
+          />
+        )
+      ) : isBangumi ? (
+        <LocalBangumiAccountAdapter
+          compact={embeddedInModal}
+          onStatusChange={setFormStatus}
+        />
+      ) : (
+        <LocalTmdbStatusAdapter onStatusChange={setFormStatus} />
+      )}
+
+      {isTmdb ? (
+        <p
+          className="m-0 text-xs"
+          style={{ color: "var(--text-secondary)" }}
+          data-testid="data-source-card-tmdb-attribution"
+        >
+          {TMDB_FALLBACK_ATTRIBUTION}
+        </p>
+      ) : null}
+    </div>
+  );
+
+  if (embeddedInModal && !readOnly) {
+    return (
+      <div
+        className="flex flex-col gap-3"
+        data-testid={`data-source-settings-card-${isBangumi ? "bangumi" : "tmdb"}`}
+        data-card-mode={mode}
+      >
+        {bodyContent}
+        {onboardingActions ? (
+          <div className="flex justify-end border-t border-[var(--border-subtle)] pt-3">
+            {onboardingActions}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <ChatSettingsCard
       cardId={cardId}
@@ -637,96 +772,7 @@ function DataSourceSettingsCardInner({
       actions={onboardingActions}
       testId={`data-source-settings-card-${isBangumi ? "bangumi" : "tmdb"}`}
     >
-      <div className="flex flex-col gap-3">
-        <div
-          className="rounded-xl border px-3 py-2 text-xs leading-5"
-          style={{
-            borderColor: "var(--border-subtle)",
-            background: "var(--surface-hover)",
-            color: "var(--text-secondary)",
-          }}
-          data-testid="data-source-user-only-notice"
-        >
-          {USER_ONLY_CREDENTIAL_NOTICE}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span
-            style={{
-              color: isLoadFailed
-                ? "var(--ant-color-error)"
-                : "var(--text-secondary)",
-            }}
-            data-testid="data-source-card-status-summary"
-          >
-            {statusSummaryText}
-          </span>
-          {mode === "onboarding" && canMarkSaved && onboardingOutcome === null ? (
-            <span
-              className="font-medium"
-              style={{ color: "var(--ant-color-success)" }}
-              data-testid="data-source-onboarding-saved-badge"
-            >
-              已保存，可点击「完成此步」继续
-            </span>
-          ) : null}
-        </div>
-
-        {gate === "loading" ? (
-          <p
-            className="m-0 text-[13px]"
-            style={{ color: "var(--text-secondary)" }}
-            data-testid="data-source-card-loading"
-            role="status"
-          >
-            正在确认数据源权限与状态…
-          </p>
-        ) : gate === "load_failed" ? (
-          <Alert
-            type="warning"
-            showIcon
-            data-testid="data-source-card-load-failed"
-            message="暂时无法确认数据源权限"
-            description="能力快照尚未就绪或已过期，请待连接恢复后重试。加载失败不会计为已完成。"
-          />
-        ) : gate === "no_permission" ? (
-          <Alert
-            type="warning"
-            showIcon
-            data-testid="data-source-card-no-permission"
-            message="当前账号无权操作个人数据源"
-            description="请先登录有效账号后再进行个人凭据或 Bangumi 账户配置。"
-          />
-        ) : gate === "unavailable" ? (
-          <Alert
-            type="info"
-            showIcon
-            data-testid="data-source-card-unavailable"
-            message="当前不可用"
-            description={meta.unavailableText}
-          />
-        ) : gate === "cloud_personal" ? (
-          isBangumi ? (
-            <PersonalBangumiAccount onStatusChange={handleBangumiStatus} />
-          ) : (
-            <PersonalTmdb onStatusChange={handleTmdbStatus} />
-          )
-        ) : isBangumi ? (
-          <LocalBangumiAccountAdapter onStatusChange={setFormStatus} />
-        ) : (
-          <LocalTmdbStatusAdapter onStatusChange={setFormStatus} />
-        )}
-
-        {isTmdb ? (
-          <p
-            className="m-0 text-xs"
-            style={{ color: "var(--text-secondary)" }}
-            data-testid="data-source-card-tmdb-attribution"
-          >
-            {TMDB_FALLBACK_ATTRIBUTION}
-          </p>
-        ) : null}
-      </div>
+      {bodyContent}
     </ChatSettingsCard>
   );
 }

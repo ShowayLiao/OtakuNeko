@@ -472,7 +472,7 @@ describe("ConversationalOnboarding (AI-Native Single-Viewport & #58 A1–A15)", 
     expect(screen.queryByTestId("data-source-settings-card-bangumi")).toBeNull();
     fireEvent.click(screen.getByTestId("bangumi-option-connect"));
     await waitFor(() =>
-      expect(screen.getByText("Bangumi 个人账户")).toBeTruthy(),
+      expect(screen.getByTestId("data-source-settings-card-bangumi")).toBeTruthy(),
     );
   });
 

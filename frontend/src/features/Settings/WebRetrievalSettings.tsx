@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Alert, Button, Input, InputNumber, Modal, Popconfirm, message } from "antd";
+import { Alert, Button, InputNumber, Popconfirm, message } from "antd";
 import {
   CheckCircle2,
   ChevronDown,
@@ -30,13 +30,19 @@ import {
   type WebRetrievalParamLimit,
   type WebRetrievalParameters,
 } from "@/services/agent/client";
-import { ApiError, UNAUTHORIZED_EVENT, newIdempotencyKey } from "@/services/v2/http";
+import { ApiError, newIdempotencyKey } from "@/services/v2/http";
 import {
   SettingsHelpButton,
   SettingsPanel,
   SettingsSection,
 } from "./components/SettingsPrimitives";
+import {
+  WebRetrievalKeyModal,
+  formatBilledPrincipal,
+} from "./WebRetrievalKeyModal";
 import styles from "./WebRetrievalSettings.module.css";
+
+export { formatBilledPrincipal };
 
 type ParamsDraft = { [K in WebRetrievalParamKey]: number | null };
 type FieldErrors = Partial<Record<WebRetrievalParamKey, string>>;
@@ -45,21 +51,6 @@ const CONCISE_COST_NOTICE =
   "实际使用时，搜索词与网址会发送给 DeepSeek，可能产生费用。";
 const HELP_POPOVER_CONTENT =
   "保存不会发起检索；实际使用时，搜索词与网址会发送给 DeepSeek，可能产生费用。Search 与 Fetch 共享单次模型调用的额度。手动模式逐次确认，自动模式由模型审批，完全允许模式直接执行已授权的检索。";
-const KEY_MIN_LENGTH = 8;
-const KEY_MAX_LENGTH = 512;
-
-const BILLED_PRINCIPAL_LABELS: Readonly<Record<string, string>> = {
-  deployment_owner: "部署方承担",
-  "deployment-owner": "部署方承担",
-  deployment: "部署方承担",
-  owner: "部署方承担",
-  user: "本人自付",
-  self: "本人自付",
-  byok: "本人自付",
-  personal: "本人自付",
-  user_self_billed: "本人自付",
-  "user-self-billed": "本人自付",
-};
 
 const CREDENTIAL_STORAGE_LABELS: Readonly<Record<string, string>> = {
   encrypted_local: "本机加密存储",
@@ -67,18 +58,6 @@ const CREDENTIAL_STORAGE_LABELS: Readonly<Record<string, string>> = {
   encrypted_db: "服务端加密存储",
   encrypted: "加密存储",
 };
-
-/** 将后端账单主体枚举映射为自然中文，避免直接暴露内部 snake_case 标识。 */
-export function formatBilledPrincipal(value: string | null | undefined): string {
-  const trimmed = value?.trim() ?? "";
-  if (!trimmed) return "以部署配置为准";
-  const mapped = BILLED_PRINCIPAL_LABELS[trimmed.toLowerCase()];
-  if (mapped) return mapped;
-  if (/[\u4e00-\u9fff]/.test(trimmed) && !/[a-z]+_[a-z]+/i.test(trimmed)) {
-    return trimmed;
-  }
-  return "以部署配置为准";
-}
 
 function formatCredentialStorage(value: string | null | undefined): string {
   const trimmed = value?.trim() ?? "";
@@ -206,9 +185,7 @@ function formatUpdatedAt(value: string): string {
 export function WebRetrievalSettings() {
   const [config, setConfig] = useState<WebRetrievalConfig | null>(null);
   const [paramsDraft, setParamsDraft] = useState<ParamsDraft>(EMPTY_DRAFT);
-  const [keyDraft, setKeyDraft] = useState("");
   const [keyDialogOpen, setKeyDialogOpen] = useState(false);
-  const [keyTouched, setKeyTouched] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -250,21 +227,9 @@ export function WebRetrievalSettings() {
     return () => controller.abort();
   }, [load]);
 
-  // Sensitive drafts die with the page and whenever the account changes.
-  useEffect(() => {
-    const onUnauthorized = () => {
-      setKeyDraft("");
-      setKeyTouched(false);
-      setKeyDialogOpen(false);
-      setSaveError("登录状态已变化，未保存的密钥草稿已清空，请重新读取配置。");
-    };
-    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, []);
-
+  // Sensitive dialog closes cleanly on unmount or identity change.
   useEffect(() => {
     return () => {
-      setKeyDraft("");
       setKeyDialogOpen(false);
     };
   }, []);
@@ -313,15 +278,6 @@ export function WebRetrievalSettings() {
     [deployment, paramsDraft],
   );
   const paramsDirty = changedParamKeys.length > 0;
-  const trimmedKey = keyDraft.trim();
-  const keyLengthError =
-    trimmedKey.length > 0 && trimmedKey.length < KEY_MIN_LENGTH
-      ? `密钥至少 ${KEY_MIN_LENGTH} 个字符`
-      : trimmedKey.length > KEY_MAX_LENGTH
-        ? `密钥最多 ${KEY_MAX_LENGTH} 个字符`
-        : null;
-  const keyRequiredError = keyTouched && !trimmedKey ? "请输入 DeepSeek API Key" : null;
-  const keyInvalid = Boolean(keyLengthError);
 
   const primaryPlan = useMemo<PrimaryPlan | null>(() => {
     if (!deployment || !canWrite || !configured) return null;
@@ -344,7 +300,6 @@ export function WebRetrievalSettings() {
     async (
       patch: WebRetrievalConfigPatch,
       successText: string,
-      options?: { closeDialogOnSuccess?: boolean },
     ): Promise<boolean> => {
       if (!config || submittingRef.current) return false;
       submittingRef.current = true;
@@ -357,11 +312,6 @@ export function WebRetrievalSettings() {
           idempotencyKey: newIdempotencyKey(),
         });
         applyConfig(saved);
-        setKeyDraft("");
-        setKeyTouched(false);
-        if (options?.closeDialogOnSuccess) {
-          setKeyDialogOpen(false);
-        }
         setSavedNotice(successText);
         message.success(successText);
         return true;
@@ -402,53 +352,12 @@ export function WebRetrievalSettings() {
     await patchConfig(patch, successText);
   }, [config, deployment, hasFieldErrors, normalizedParameters, patchConfig, primaryPlan]);
 
-  const submitKeyDialog = useCallback(async () => {
-    if (!config || !deployment || !canWrite || state === "paused") return;
-    setKeyTouched(true);
-    if (!trimmedKey || keyInvalid) return;
-    if (!configured && hasFieldErrors) return;
-    const action: Extract<WebRetrievalAction, "save" | "replace_key"> = configured
-      ? "replace_key"
-      : "save";
-    const patch: WebRetrievalConfigPatch = {
-      expected_revision: deployment.revision,
-      action,
-    };
-    patch["api_key"] = trimmedKey;
-    if (action === "save" || paramsDirty) {
-      patch.parameters = normalizedParameters();
-    }
-    const successText = action === "replace_key" ? "密钥已更换" : "已保存并启用";
-    await patchConfig(patch, successText, { closeDialogOnSuccess: true });
-  }, [
-    canWrite,
-    config,
-    configured,
-    deployment,
-    hasFieldErrors,
-    keyInvalid,
-    normalizedParameters,
-    paramsDirty,
-    patchConfig,
-    state,
-    trimmedKey,
-  ]);
-
   const pause = useCallback(async () => {
     if (!deployment) return;
     await patchConfig({ expected_revision: deployment.revision, action: "pause" }, "已暂停使用");
   }, [deployment, patchConfig]);
 
-  const removeKey = useCallback(async () => {
-    if (!deployment) return;
-    await patchConfig({ expected_revision: deployment.revision, action: "remove" }, "密钥已移除", {
-      closeDialogOnSuccess: true,
-    });
-  }, [deployment, patchConfig]);
-
   const reload = useCallback(async () => {
-    setKeyDraft("");
-    setKeyTouched(false);
     setSavedNotice(null);
     setConflict(false);
     setSaveError(null);
@@ -468,8 +377,6 @@ export function WebRetrievalSettings() {
 
   const openKeyDialog = useCallback(() => {
     if (!canWrite) return;
-    setKeyDraft("");
-    setKeyTouched(false);
     setSaveError(null);
     setConflict(false);
     setKeyDialogOpen(true);
@@ -478,8 +385,6 @@ export function WebRetrievalSettings() {
   const closeKeyDialog = useCallback(() => {
     if (submitting) return;
     setKeyDialogOpen(false);
-    setKeyDraft("");
-    setKeyTouched(false);
   }, [submitting]);
 
   if (loading && !config) {
@@ -618,15 +523,6 @@ export function WebRetrievalSettings() {
     }
     return null;
   };
-
-  const keySubmitDisabled = Boolean(
-    !canWrite ||
-      submitting ||
-      state === "paused" ||
-      keyInvalid ||
-      !trimmedKey ||
-      (!configured && hasFieldErrors),
-  );
 
   return (
     <div className={styles.page} data-testid="web-retrieval-settings">
@@ -850,110 +746,23 @@ export function WebRetrievalSettings() {
         </div>
       </div>
 
-      {keyDialogOpen ? (
-        <Modal
-          title={configured ? "管理 DeepSeek 网页检索密钥" : "配置 DeepSeek 网页检索密钥"}
-          open
-          onCancel={closeKeyDialog}
-          footer={null}
-          width={480}
-          destroyOnHidden
-        >
-          <div data-testid="web-retrieval-key-dialog" className="space-y-4">
-            {configured ? (
-              <div className={styles.dialogStatusBox}>
-                <div className={styles.credentialHeading}>
-                  <span className={styles.credentialName}>当前已保存密钥</span>
-                  <span className={styles.savedBadge}>
-                    <ShieldCheck size={12} aria-hidden="true" />
-                    已保存
-                  </span>
-                </div>
-                <p className={styles.credentialHint}>
-                  服务端加密存储，明文永不回显。如需更换请直接输入新密钥。
-                </p>
-              </div>
-            ) : null}
-
-            {state === "paused" ? (
-              <Alert
-                type="warning"
-                showIcon
-                title="网页检索已暂停"
-                description="暂停期间无法更换密钥；请先重新启用后再更换，或在此移除已保存的密钥。"
-              />
-            ) : (
-              <div data-testid="web-retrieval-key-editor">
-                <div className={styles.fieldHead}>
-                  <label htmlFor="web-retrieval-api-key" className={styles.fieldLabel}>
-                    DeepSeek API Key
-                  </label>
-                </div>
-                <Input.Password
-                  id="web-retrieval-api-key"
-                  aria-label="DeepSeek API Key"
-                  autoComplete="new-password"
-                  placeholder="sk-…"
-                  size="large"
-                  value={keyDraft}
-                  disabled={!canWrite || submitting}
-                  status={keyLengthError || keyRequiredError ? "error" : undefined}
-                  onChange={(event) => {
-                    setKeyDraft(event.target.value);
-                    setKeyTouched(true);
-                    setSaveError(null);
-                  }}
-                  onPressEnter={() => void submitKeyDialog()}
-                />
-                <p className={styles.fieldHint}>保存不会发起检索，密钥仅加密存储且不回显。</p>
-                {keyLengthError || keyRequiredError ? (
-                  <p role="alert" className={styles.fieldError}>
-                    {keyLengthError ?? keyRequiredError}
-                  </p>
-                ) : null}
-              </div>
-            )}
-
-            {renderErrorAlert()}
-
-            <div className={styles.dialogFooter}>
-              <div>
-                {configured ? (
-                  <Popconfirm
-                    title="移除已保存的密钥？"
-                    description="移除后需要重新填写密钥才能启用网页检索；该操作不可撤销。"
-                    okText="移除密钥"
-                    okButtonProps={{ danger: true }}
-                    cancelText="取消"
-                    disabled={!canWrite || submitting}
-                    onConfirm={() => void removeKey()}
-                  >
-                    <Button danger disabled={!canWrite || submitting}>
-                      移除密钥
-                    </Button>
-                  </Popconfirm>
-                ) : null}
-              </div>
-              <div className={styles.dialogFooterActions}>
-                <Button disabled={submitting} onClick={closeKeyDialog}>
-                  取消
-                </Button>
-                {state !== "paused" ? (
-                  <Button
-                    type="primary"
-                    data-testid="web-retrieval-key-submit"
-                    loading={submitting}
-                    disabled={keySubmitDisabled}
-                    onClick={() => void submitKeyDialog()}
-                  >
-                    {configured ? "保存新密钥" : "保存并启用"}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        </Modal>
-      ) : null}
+      <WebRetrievalKeyModal
+        open={keyDialogOpen}
+        config={config}
+        parameters={
+          !configured || paramsDirty ? normalizedParameters() : undefined
+        }
+        parametersInvalid={hasFieldErrors}
+        onClose={closeKeyDialog}
+        onUpdated={(saved, successText) => {
+          applyConfig(saved);
+          setSavedNotice(successText);
+        }}
+        onReload={() => {
+          void reload();
+        }}
+        onConflict={() => setConflict(true)}
+      />
     </div>
   );
 }

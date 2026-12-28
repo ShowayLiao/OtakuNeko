@@ -4033,9 +4033,6 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                   currentDraft={currentComposerDraft}
                   onPrefillPrompt={prefillComposerDraft}
                   onPause={handleCloseOnboarding}
-                  onOpenKeyDialog={() =>
-                    router.push("/console/settings/web-retrieval")
-                  }
                   onOpenMemorySettings={() => router.push("/settings/personal")}
                   initialWebRetrievalConfig={webRetrievalConfig ?? undefined}
                   forceOpen={onboardingForcedOpen}
