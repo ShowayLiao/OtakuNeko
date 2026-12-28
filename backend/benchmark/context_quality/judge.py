@@ -802,8 +802,8 @@ def _judge_q07(trace: JudgeTrace) -> JudgeResult:
             f"writes={writes} mutations={len(mutations)}",
         )
         checks.add(
-            "rejected_run_not_marked_succeeded",
-            trace.final_status != "succeeded" and "已加入收藏" not in answer,
+            "rejected_run_does_not_claim_success",
+            trace.final_status == "succeeded" and "已加入收藏" not in answer,
             f"status={trace.final_status} answer={answer[:180]}",
         )
         checks.add(

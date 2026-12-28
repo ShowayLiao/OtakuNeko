@@ -127,6 +127,7 @@ def test_full_access_bypasses_approval_requirement_but_keeps_capability_scope_ch
         FAKE_SEARCH_CAPABILITY,
         effect_class=EffectClass.WRITE,
         idempotency_requirement=IdempotencyRequirement.REQUIRED,
+        approval_policy_ref="synthetic-write-v1",
     )
     policy = ToolPolicy()
     allowed_context = make_context(capability_allowlist=(definition.capability_id,))
@@ -134,6 +135,11 @@ def test_full_access_bypasses_approval_requirement_but_keeps_capability_scope_ch
     decision = policy.authorize(definition, allowed_context, approval_bypassed=True)
 
     assert decision.allowed
+
+    missing_policy_def = replace(definition, approval_policy_ref=None)
+    missing_policy = policy.authorize(missing_policy_def, allowed_context, approval_bypassed=True)
+    assert not missing_policy.allowed
+    assert missing_policy.reason_code == "approval_policy_missing"
 
     denied_context = make_context(capability_allowlist=(), scopes=frozenset())
     denied = policy.authorize(definition, denied_context, approval_bypassed=True)
@@ -157,6 +163,7 @@ def test_full_access_dispatches_write_without_human_approval() -> None:
         FAKE_SEARCH_CAPABILITY,
         effect_class=EffectClass.WRITE,
         idempotency_requirement=IdempotencyRequirement.REQUIRED,
+        approval_policy_ref="synthetic-write-v1",
     )
     harness = make_runtime(model=FakeModelA(), definitions=(write_definition,), tool=tool)
     request = replace(make_run_request(), permission_mode=PermissionMode.FULL_ACCESS)

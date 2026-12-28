@@ -36,6 +36,7 @@ export interface ApprovalPanelProps {
 const APPROVAL_STATUS_LABELS: Record<string, string> = {
   pending: "待批准",
   approved: "已允许",
+  consumed: "已批准",
   granted: "已允许",
   authorized: "已允许",
   dispatched: "已外呼",
@@ -240,7 +241,9 @@ export const ApprovalPanel = ({
         )}
         <p className={styles.operationMeta}>授权范围：本次工具调用</p>
         <p className={styles.operationMeta}>
-          批准后 Agent 将继续执行该操作；拒绝则不会执行，也不会产生费用。
+          {isWebRetrieval
+            ? "批准后 Agent 将继续执行该操作；拒绝则不会执行，也不会产生费用。"
+            : "批准后 Agent 将继续执行该操作；拒绝则不会执行，Agent 会根据你的决定继续回复。"}
         </p>
       </div>
       {isWebRetrieval && (

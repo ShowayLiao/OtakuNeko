@@ -1296,8 +1296,32 @@ export const agentClient = {
   ): Promise<AgentRunStatus> {
     const signal = options.signal;
     const reconnectDelayMs = options.reconnectDelayMs ?? 250;
+    const maxTransientRetries = 4;
     let lastSequence = options.afterSequence ?? 0;
+    let transientFailures = 0;
     const seenEphemeralIds = new Set<string>();
+
+    const retryTransientOrThrow = async (error: unknown): Promise<boolean> => {
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (
+        error instanceof ApiError &&
+        isTransientStreamStatus(error.status) &&
+        transientFailures < maxTransientRetries
+      ) {
+        transientFailures += 1;
+        const backoffMs = Math.min(
+          reconnectDelayMs * 2 ** (transientFailures - 1),
+          4_000,
+        );
+        const retryAfterMs =
+          error.retryAfterSeconds && error.retryAfterSeconds > 0
+            ? Math.min(error.retryAfterSeconds * 1000, 5_000)
+            : 0;
+        await delay(Math.max(backoffMs, retryAfterMs), signal);
+        return true;
+      }
+      throw error;
+    };
 
     while (!signal?.aborted) {
       let sequenceGap = false;
@@ -1319,7 +1343,14 @@ export const agentClient = {
       }
       if (streamDisconnected) {
         if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-        const status = await this.getRunStatus(sessionId, runId, signal);
+        let status: AgentRunStatus;
+        try {
+          status = await this.getRunStatus(sessionId, runId, signal);
+        } catch (error) {
+          if (await retryTransientOrThrow(error)) continue;
+          throw error;
+        }
+        transientFailures = 0;
         if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
         options.onStatus?.(status);
         if (isTerminal(status.status)) return status;
@@ -1328,9 +1359,13 @@ export const agentClient = {
       }
       if (!response)
         throw new Error("Agent events request returned no response");
-      if (!response.ok)
-        throw await eventStreamError(response, "GET Agent events");
+      if (!response.ok) {
+        const error = await eventStreamError(response, "GET Agent events");
+        if (await retryTransientOrThrow(error)) continue;
+        throw error;
+      }
       if (!response.body) throw new Error("Agent events response has no body");
+      transientFailures = 0;
 
       try {
         for await (const frame of parseSSEStream(response.body)) {
@@ -1375,7 +1410,14 @@ export const agentClient = {
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       if (sequenceGap) continue;
 
-      const status = await this.getRunStatus(sessionId, runId, signal);
+      let status: AgentRunStatus;
+      try {
+        status = await this.getRunStatus(sessionId, runId, signal);
+      } catch (error) {
+        if (await retryTransientOrThrow(error)) continue;
+        throw error;
+      }
+      transientFailures = 0;
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       options.onStatus?.(status);
       if (isTerminal(status.status)) return status;

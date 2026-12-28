@@ -62,7 +62,12 @@ from harness_core.contracts.approval import (
     SubmitApprovalCommand,
 )
 from harness_core.contracts.artifacts import MAX_ARTIFACT_READ_CHARS
-from harness_core.contracts.codec import canonical_json_bytes, digest_json, utc_now
+from harness_core.contracts.codec import (
+    ContractValidationError,
+    canonical_json_bytes,
+    digest_json,
+    utc_now,
+)
 from harness_core.contracts.context import (
     ContextMessage,
     ContextSummaryRequest,
@@ -112,6 +117,7 @@ from harness_core.contracts.session import (
 )
 from harness_core.contracts.task_query import TaskQueryAuthority, TaskQueryStatus, TaskRunStart
 from harness_core.contracts.tools import ToolInvocation, ToolResult
+from harness_core.loop.state import LoopStateError
 from harness_core.ports.admission import (
     AdmissionPhase,
     AdmissionState,
@@ -138,7 +144,11 @@ from harness_core.runtime.commands import (
     can_cancel_run,
     can_pause_run,
 )
-from harness_core.runtime.engine import AgentRuntime, ModelProgressSink, RunOutcome
+from harness_core.runtime.engine import (
+    AgentRuntime,
+    ModelProgressSink,
+    RunOutcome,
+)
 from harness_core.runtime.recovery import RecoveryPolicy
 from harness_core.runtime.store_executor import StoreExecutorClosed
 
@@ -3215,6 +3225,20 @@ class SessionService:
                 outcome,
             )
             return outcome
+        except (
+            LoopStateError,
+            ContractValidationError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+            AssertionError,
+        ):
+            try:
+                await self._runtime.fail_unexpected(run_id, error_code="internal_error")
+            except Exception:
+                logger.warning("unexpected run failure settlement skipped: run_id=%s", run_id)
+            raise
         finally:
             await self._settle_run_durably(command, run_id)
 
@@ -3290,6 +3314,23 @@ class SessionService:
                 outcome,
             )
             return outcome
+        except (
+            LoopStateError,
+            ContractValidationError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+            AssertionError,
+        ):
+            try:
+                await self._runtime.fail_unexpected(run_id, error_code="internal_error")
+            except Exception:
+                logger.warning(
+                    "unexpected resume failure settlement skipped: run_id=%s",
+                    run_id,
+                )
+            raise
         finally:
             await self._settle_run_durably(command, run_id)
 
