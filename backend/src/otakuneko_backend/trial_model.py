@@ -34,6 +34,7 @@ from harness_core.contracts.models import (
 )
 from harness_core.contracts.reasoning import ReasoningConfig, ReasoningMode
 from harness_core.ports.models import ModelCapabilityError, ModelGateway, ModelRejectedError
+from harness_host.model_injection import DEEPSEEK_THINKING_PROTOCOL
 from harness_host.model_probe import PROBE_TIMEOUT_SECONDS, ModelProbeError
 from otakuneko_services.contracts import ServiceError
 from otakuneko_services.trial import TrialProfile, TrialService
@@ -76,7 +77,7 @@ def clear_trial_context() -> None:
 
 
 def trial_profile_feature_profile(profile: TrialProfile) -> ChatCompletionsFeatureProfile:
-    """Managed profiles are non-thinking tool-capable DeepSeek-chat endpoints."""
+    """Expose no user-selectable reasoning. Only the upstream gateway applies policy."""
 
     return ChatCompletionsFeatureProfile(
         supports_tools=True,
@@ -258,6 +259,11 @@ async def probe_managed_trial(
         "max_tokens": _TRIAL_PROBE_MAX_TOKENS,
         "stream": False,
     }
+    if context.profile.reasoning_policy != "off":
+        payload["thinking"] = {"type": "enabled"}
+        payload["reasoning_effort"] = context.profile.reasoning_policy
+    elif target.model.startswith(("deepseek-flash", "deepseek-v")):
+        payload["thinking"] = {"type": "disabled"}
     headers = {"Authorization": f"Bearer {context.profile.upstream_api_key}"}
 
     try:
@@ -340,18 +346,36 @@ class ManagedTrialModelGateway(ModelGateway):
         context = current_trial_context()
         if context is None:
             return self._base.provider_id
-        return f"managed-trial:{context.profile.profile_id}"
+        if context.profile.reasoning_policy == "off":
+            return f"managed-trial:{context.profile.profile_id}"
+        return self._gateway(context.profile).provider_id
 
     @property
     def capabilities(self) -> ProviderCapabilities:
         context = current_trial_context()
         if context is None:
             return self._base.capabilities
+        if context.profile.reasoning_policy != "off":
+            return self._gateway(context.profile).capabilities
         return trial_profile_feature_profile(context.profile).capabilities
 
     def _gateway(self, profile: TrialProfile) -> ChatCompletionsModelGateway:
         gateway = self._gateways.get(profile.profile_id)
         if gateway is None:
+            features = trial_profile_feature_profile(profile)
+            if profile.reasoning_policy != "off" or profile.model_name.startswith(
+                ("deepseek-flash", "deepseek-v")
+            ):
+                features = replace(
+                    features,
+                    reasoning_protocol=DEEPSEEK_THINKING_PROTOCOL,
+                    supports_reasoning=True,
+                    reasoning_supported_modes=frozenset(ReasoningMode),
+                    reasoning_efforts=(profile.reasoning_policy,)
+                    if profile.reasoning_policy != "off"
+                    else (),
+                    reasoning_requires_continuation_with_tools=True,
+                )
             gateway = ChatCompletionsModelGateway(
                 config=ChatCompletionsConfig(
                     endpoint_url=profile.endpoint,
@@ -360,7 +384,7 @@ class ManagedTrialModelGateway(ModelGateway):
                     api_key=profile.upstream_api_key,
                     timeout_seconds=120.0,
                 ),
-                feature_profile=trial_profile_feature_profile(profile),
+                feature_profile=features,
                 client=self._client,
             )
             self._gateways[profile.profile_id] = gateway
@@ -372,16 +396,30 @@ class ManagedTrialModelGateway(ModelGateway):
             reserved = profile.max_output_tokens
         return replace(
             request,
-            reasoning=ReasoningConfig(mode=ReasoningMode.DISABLED),
+            reasoning=(
+                ReasoningConfig(mode=ReasoningMode.DISABLED)
+                if profile.reasoning_policy == "off"
+                else ReasoningConfig(mode=ReasoningMode.ENABLED, effort=profile.reasoning_policy)
+            ),
             output_reserve_tokens=reserved,
         )
 
     def _estimate_input_tokens(self, request: ModelRequest) -> int:
+        # Count only replayed text in memory, without recording provider payloads.
+        replay = {
+            item.ref: item.payload.get("reasoning_content")
+            for item in request.continuations
+            if item.protocol == DEEPSEEK_THINKING_PROTOCOL and item.provider_id == self.provider_id
+        }
         tokens = self._estimator.request_wrapper_tokens
         for message in request.messages:
             tokens += self._estimator.message_wrapper_tokens + self._estimator.count(
                 message.content
             )
+            if message.continuation_ref:
+                text = replay.get(message.continuation_ref)
+                if isinstance(text, str):
+                    tokens += self._estimator.count(text)
             if message.assistant_tool_calls:
                 tokens += self._estimator.json(
                     [call.to_dict() for call in message.assistant_tool_calls]
