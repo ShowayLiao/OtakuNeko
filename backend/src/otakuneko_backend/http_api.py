@@ -5575,12 +5575,17 @@ def create_app(
                     async def _cancel_disconnected_trial(
                         actor: Any, session_id: str, run_id: str
                     ) -> None:
-                        from harness_core.contracts.execution import TERMINAL_RUN_STATUSES
+                        from harness_core.contracts.execution import (
+                            TERMINAL_RUN_STATUSES,
+                            RunStatus,
+                        )
 
                         view = await composition.sessions.get_run_view(actor, session_id, run_id)
                         if (
                             view.state is not None
                             and view.state.status not in TERMINAL_RUN_STATUSES
+                            and view.state.status
+                            not in {RunStatus.WAITING_APPROVAL, RunStatus.WAITING_INPUT}
                         ):
                             await composition.sessions.cancel_run(
                                 actor,

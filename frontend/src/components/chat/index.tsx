@@ -3370,11 +3370,13 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     }
   }
 
-  async function handleResume() {
+  async function handleResume(options?: { allowStrandedApproval?: boolean }) {
     const run = activeRunRef.current;
+    const allowStranded = Boolean(options?.allowStrandedApproval);
     if (
       !run ||
-      !RECOVERABLE_STATUSES.has(run.status) ||
+      (!RECOVERABLE_STATUSES.has(run.status) &&
+        !(allowStranded && run.status === "waiting_approval")) ||
       working ||
       workingTokenRef.current !== null
     ) {
@@ -3398,7 +3400,12 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       );
       if (!isCurrentOperation(operation)) return;
       updateActiveRun(latest, operation.sessionId);
-      if (!RECOVERABLE_STATUSES.has(latest.status)) return;
+      if (
+        !RECOVERABLE_STATUSES.has(latest.status) &&
+        !(allowStranded && latest.status === "waiting_approval")
+      ) {
+        return;
+      }
       if (!isCurrentOperation(operation)) return;
       // Resume commits durable events before it returns, so the live watch must
       // start from the cursor observed before the command, not the returned one.
@@ -3677,9 +3684,15 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const currentRunUsage = currentRun
     ? (runUsages.get(currentRun.run_id) ?? emptyRunUsage(currentRun.run_id))
     : null;
-  // 状态栏由 ChatInput 内的 RunUsageStatus 渲染：运行中显示实时累计，终态保留
-  // 最后一次结算口径；从未有模型调用时整栏隐藏。
-  const runUsageRunning = currentRun !== null && !currentRunTerminal;
+  // 状态栏由 ChatInput 内的 RunUsageStatus 渲染：仅在仍在实时跟踪或处于
+  // 明确等待态时显示「运行中」，避免流异常退出后与输入框状态分裂。
+  const runUsageRunning =
+    currentRun !== null &&
+    !currentRunTerminal &&
+    (loadingRun ||
+      currentRun.status === "waiting_approval" ||
+      currentRun.status === "waiting_input" ||
+      currentRun.status === "waiting_reconciliation");
   // 权限模式始终表示「下一次发送时生效」的选择。Run 进行中仍可修改，但当前
   // Run 使用提交时的权限快照，修改只影响下一轮，界面不暴露「新 Run / 当前 Run」。
   const pendingQuestion =
@@ -3921,6 +3934,80 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     requestResolvedInteractionDismiss();
   }, [currentRun, requestResolvedInteractionDismiss, resolvedInteraction]);
 
+  // GlobalEventsProvider writes authoritative `run.state` updates (including
+  // `waiting_approval` / `waiting_input` / terminal states) into the shared
+  // execution store. Mirror advances back into ChatPage's local `activeRun` so
+  // ApprovalPanel still appears even if the per-Run SSE stream lagged or dropped.
+  const cachedCurrentRun = currentRun
+    ? cachedRuns.get(currentRun.run_id)
+    : undefined;
+  const cachedCurrentRunStatus =
+    cachedCurrentRun?.sessionId === currentRun?.sessionId
+      ? (cachedCurrentRun?.status ?? null)
+      : null;
+  const cachedCurrentRunVersion =
+    cachedCurrentRun?.sessionId === currentRun?.sessionId
+      ? (cachedCurrentRun?.stateVersion ?? 0)
+      : 0;
+  const lastSyncedCacheKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentRun || !cachedCurrentRunStatus) return;
+    if (isTerminal(currentRun.status)) return;
+    const localProjected = toRunExecutionStatus(currentRun.status);
+    const statusAdvanced = cachedCurrentRunStatus !== localProjected;
+    const versionAdvanced =
+      cachedCurrentRunVersion > (currentRun.state_version ?? 0);
+    if (!statusAdvanced && !versionAdvanced) return;
+    if (
+      cachedCurrentRunStatus !== "waiting_approval" &&
+      cachedCurrentRunStatus !== "waiting_input" &&
+      cachedCurrentRunStatus !== "waiting_reconciliation" &&
+      !RUN_EXECUTION_TERMINAL_STATUSES.has(cachedCurrentRunStatus)
+    ) {
+      return;
+    }
+    const syncKey = `${currentRun.run_id}:${cachedCurrentRunStatus}:${cachedCurrentRunVersion}`;
+    if (lastSyncedCacheKeyRef.current === syncKey) return;
+    lastSyncedCacheKeyRef.current = syncKey;
+    const identity = identityRequestRef.current;
+    if (!identity || !isCurrentIdentity(identity)) return;
+    const sessionId = currentRun.sessionId;
+    const runId = currentRun.run_id;
+    let cancelled = false;
+    void agentClient
+      .getRunStatus(sessionId, runId, identity.controller.signal)
+      .then((latest) => {
+        if (
+          cancelled ||
+          !isCurrentIdentity(identity) ||
+          activeSessionRef.current !== sessionId ||
+          activeRunRef.current?.run_id !== runId
+        ) {
+          return;
+        }
+        updateActiveRun(latest, sessionId);
+        if (isTerminal(latest.status)) {
+          void loadTranscript(sessionId, identity, undefined, runId);
+        }
+      })
+      .catch(() => {
+        if (lastSyncedCacheKeyRef.current === syncKey) {
+          lastSyncedCacheKeyRef.current = null;
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    cachedCurrentRunStatus,
+    cachedCurrentRunVersion,
+    currentRun?.run_id,
+    currentRun?.sessionId,
+    currentRun?.status,
+    currentRun?.state_version,
+  ]);
+
   useEffect(() => {
     setApprovalDetail(null);
     if (!pendingApprovalId || !currentRun) {
@@ -3971,6 +4058,11 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           approvalId: approvalDetail.approval_id,
         }
       : null;
+
+  const strandedApprovalResumable =
+    currentRun?.status === "waiting_approval" &&
+    (approvalDetail?.status === "approved" ||
+      approvalDetail?.status === "rejected");
 
   if (authStatus === "unauthenticated") {
     return <GuestWelcomeScreen />;
@@ -4132,23 +4224,22 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                   }`
             }`}
           >
-            {errorMessage && (
-              <div
-                role="alert"
-                className="shrink-0 rounded-lg border border-red-500/30 p-3 text-sm"
-              >
-                {errorMessage}
-              </div>
-            )}
-            {currentRun && RECOVERABLE_STATUSES.has(currentRun.status) && (
-              <button
-                type="button"
-                disabled={working}
-                onClick={() => void handleResume()}
-              >
-                继续执行
-              </button>
-            )}
+            {currentRun &&
+              (RECOVERABLE_STATUSES.has(currentRun.status) ||
+                strandedApprovalResumable) && (
+                <button
+                  type="button"
+                  className="shrink-0"
+                  disabled={working}
+                  onClick={() =>
+                    void handleResume({
+                      allowStrandedApproval: strandedApprovalResumable,
+                    })
+                  }
+                >
+                  继续执行
+                </button>
+              )}
             {showConversationalOnboarding && (
               <div
                 className={
@@ -4220,6 +4311,17 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             )}
           </div>
         </div>
+
+        {errorMessage && (
+          <div className="shrink-0 px-3 pb-2 sm:px-4">
+            <div
+              role="alert"
+              className="chat-reading-column rounded-lg border border-red-500/30 bg-[var(--ds-surface-raised)] p-3 text-sm"
+            >
+              {errorMessage}
+            </div>
+          </div>
+        )}
 
         <ChatInput
           key={`${composerIdentityEpoch}:${activeSessionId ?? "new"}`}

@@ -365,6 +365,7 @@ class ToolExecutor:
             prepared.definition,
             context,
             approved=prepared.approval_granted and invocation.approval_ref is not None,
+            approval_bypassed=prepared.approval_bypassed,
         )
         if not decision.allowed or decision.approval_required:
             raise PermissionError(decision.reason_code or "policy_denied")

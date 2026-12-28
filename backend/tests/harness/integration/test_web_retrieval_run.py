@@ -371,9 +371,15 @@ def test_rejected_human_confirmation_never_reaches_the_provider(
             rejected = await composition.sessions.resume_run(
                 identity, waiting.state.run_id, request
             )
-            assert rejected.state.status is RunStatus.FAILED
-            assert rejected.result is not None
-            assert rejected.result.safe_error_code == "approval_rejected"
+            assert rejected.state.status is RunStatus.SUCCEEDED
+            assert rejected.final_answer is not None
+            events = await composition.journal.list_events(waiting.state.run_id)
+            assert any(
+                event.event_type == "tool.failed"
+                and event.payload.get("status") == ToolStatus.REJECTED.value
+                and event.payload.get("error_code") == "approval_rejected"
+                for event in events
+            )
             assert provider.requests == []
             approval = await composition.journal.load_approval(approval_id)
             assert approval is not None and approval.status is ApprovalStatus.REJECTED
