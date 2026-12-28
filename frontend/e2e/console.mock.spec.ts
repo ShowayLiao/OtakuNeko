@@ -494,7 +494,7 @@ test("个性化列表：内置风格、空状态、唯一新建入口与工作�
   await expectNoHorizontalOverflow(page);
   await shot(page, testInfo, "models-page");
 
-  // 点击「添加服务商」打开可搜索弹窗，选择服务商后关闭弹窗并进入独立配置页（无叠窗）。
+  // 点击「添加服务商」打开两步弹窗：Step 1 搜索并选中服务商后直接在同弹窗内进入 Step 2 配置并保存，不跳转页面。
   await page.getByTestId("add-provider-button").click();
   await expect(page.getByTestId("provider-catalog-openai")).toBeVisible();
   await expect(page.getByTestId("provider-catalog-openai")).toContainText("OpenAI");
@@ -503,6 +503,17 @@ test("个性化列表：内置风格、空状态、唯一新建入口与工作�
   await expect(page.getByTestId("provider-catalog-deepseek")).toBeVisible();
   await expect(page.getByTestId("provider-catalog-openai")).toHaveCount(0);
   await page.getByTestId("provider-catalog-deepseek").click();
+  await expect(page).toHaveURL(/\/console\/models$/);
+  await expect(page.getByTestId("add-provider-modal-config")).toBeVisible();
+  await expect(page.getByTestId("provider-modal-back")).toBeVisible();
+  await expect(page.getByTestId("provider-settings-form-deepseek")).toBeVisible();
+  await page.getByPlaceholder("输入 API Key").fill("your-api-key");
+  await page.getByTestId("provider-save-draft").click();
+  await expect(page.getByTestId("add-provider-modal-config")).toHaveCount(0);
+  await expect(page.getByTestId("provider-row-deepseek")).toBeVisible();
+
+  // 点击已添加服务商的「管理配置」仍进入独立配置页（无叠窗）。
+  await page.getByTestId("provider-row-deepseek").getByRole("button", { name: "管理配置" }).click();
   await expect(page).toHaveURL(/\/console\/models\/deepseek$/);
   await expect(page.getByRole("heading", { name: "DeepSeek" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
