@@ -328,4 +328,42 @@ describe("DataSourceListPage", () => {
     expect(screen.queryByTestId("data-source-name-bangumi.archive")).toBeNull();
     expect(mocks.list).not.toHaveBeenCalled();
   });
+
+  it("兼容本地能力快照未携带 deployment_mode 的场景，但云端身份仍 fail-closed", async () => {
+    const entries = [{ id: "data_sources", version: 1, access: "available" as const }];
+    useAuthStore.setState({
+      status: "authenticated",
+      identityMode: null,
+      identityEpoch: 1,
+    });
+    useFeatureStore.setState({
+      status: "ready",
+      error: null,
+      snapshot: {
+        entries,
+        byId: new Map(entries.map((entry) => [entry.id, entry])),
+        capabilities: null,
+        backendKey: "http://localhost:3000",
+        instanceId: null,
+        identityEpoch: 1,
+        stale: false,
+      },
+    });
+    mocks.list.mockResolvedValueOnce({ items: SOURCES });
+
+    const localView = render(<DataSourceListPage />);
+    expect(await screen.findByText("公开 API")).toBeTruthy();
+    expect(mocks.list).toHaveBeenCalledTimes(1);
+    localView.unmount();
+
+    mocks.list.mockReset();
+    useAuthStore.setState({
+      status: "authenticated",
+      identityMode: "server_multi_user",
+      identityEpoch: 2,
+    });
+    render(<DataSourceListPage />);
+    expect(screen.getByTestId("data-source-list-loading")).toBeTruthy();
+    expect(mocks.list).not.toHaveBeenCalled();
+  });
 });

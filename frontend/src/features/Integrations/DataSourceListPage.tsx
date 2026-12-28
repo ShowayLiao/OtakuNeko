@@ -417,11 +417,13 @@ function LocalDataSourceList() {
 export function DataSourceListPage() {
   const snapshot = useFeatureStore((state) => state.snapshot);
   const authStatus = useAuthStore((state) => state.status);
+  const authIdentityMode = useAuthStore((state) => state.identityMode);
   const identityEpoch = useAuthStore((state) => state.identityEpoch);
 
   const snapshotFresh = snapshot !== null && !snapshot.stale;
   const capabilities = snapshotFresh ? snapshot.capabilities : null;
   const deploymentMode = capabilities?.deployment_mode ?? null;
+  const effectiveDeploymentMode = deploymentMode ?? authIdentityMode;
   const dataSourcesAccess = snapshotFresh
     ? (snapshot.byId.get("data_sources")?.access ?? null)
     : null;
@@ -437,7 +439,10 @@ export function DataSourceListPage() {
     );
   }
 
-  if (deploymentMode === "local_single_user" && dataSourcesAccess === "available") {
+  if (
+    effectiveDeploymentMode !== "server_multi_user" &&
+    dataSourcesAccess === "available"
+  ) {
     return <LocalDataSourceList />;
   }
 

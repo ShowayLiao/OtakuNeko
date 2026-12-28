@@ -906,4 +906,43 @@ describe("DataSourceDetailPage · 云端多账号个人数据源", () => {
       expect(mocks.get).not.toHaveBeenCalled();
     },
   );
+
+  it("兼容本地能力快照未携带 deployment_mode 的场景，但云端身份仍 fail-closed", async () => {
+    const entries = [{ id: "data_sources", version: 1, access: "available" as const }];
+    useAuthStore.setState({
+      status: "authenticated",
+      identityMode: "local_single_user",
+      identityEpoch: 1,
+    });
+    useFeatureStore.setState({
+      status: "ready",
+      error: null,
+      snapshot: {
+        entries,
+        byId: new Map(entries.map((entry) => [entry.id, entry])),
+        capabilities: null,
+        backendKey: "http://localhost:3000",
+        instanceId: null,
+        identityEpoch: 1,
+        stale: false,
+      },
+    });
+    mocks.routeId.value = "bangumi.account";
+    mocks.get.mockResolvedValueOnce(accountView());
+
+    const localView = renderPage();
+    expect(await screen.findByText("Bangumi 账户 API")).toBeTruthy();
+    expect(mocks.get).toHaveBeenCalledWith("bangumi.account");
+    localView.unmount();
+
+    mocks.get.mockReset();
+    useAuthStore.setState({
+      status: "authenticated",
+      identityMode: "server_multi_user",
+      identityEpoch: 2,
+    });
+    renderPage();
+    expect(screen.getByTestId("data-source-detail-loading")).toBeTruthy();
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
 });

@@ -20,6 +20,7 @@ import {
   type ProviderJobView,
   type ProviderView,
 } from "@/services/v2/providers";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
 import { BangumiAccountSourceDetail } from "./BangumiAccountSourceDetail";
 import { BangumiPublicSourceDetail } from "./BangumiPublicSourceDetail";
@@ -120,9 +121,11 @@ export function DataSourceDetailPage() {
   const providerId = params?.id ?? "";
   const backTarget = useDataSourceReturnTarget();
   const snapshot = useFeatureStore((state) => state.snapshot);
+  const authIdentityMode = useAuthStore((state) => state.identityMode);
   const snapshotFresh = snapshot !== null && !snapshot.stale;
   const capabilities = snapshotFresh ? snapshot.capabilities : null;
   const deploymentMode = capabilities?.deployment_mode ?? null;
+  const effectiveDeploymentMode = deploymentMode ?? authIdentityMode;
   const dataSourcesAccess = snapshotFresh
     ? (snapshot.byId.get("data_sources")?.access ?? null)
     : null;
@@ -182,23 +185,26 @@ export function DataSourceDetailPage() {
     );
   }
 
-  if (deploymentMode !== "local_single_user" || dataSourcesAccess !== "available") {
-    return (
-      <ConsoleScrollPage width="standard">
-        <IntegrationsBackLink
-          href={backTarget.href}
-          label={backTarget.label}
-          testId="data-source-back-link"
-        />
-        <ConsolePageHeader title="数据源" />
-        <ConsoleEmptyHint testId="data-source-detail-loading">
-          正在确认数据源访问权限…
-        </ConsoleEmptyHint>
-      </ConsoleScrollPage>
-    );
+  if (
+    effectiveDeploymentMode !== "server_multi_user" &&
+    dataSourcesAccess === "available"
+  ) {
+    return <LocalDataSourceDetailPage providerId={providerId} backTarget={backTarget} />;
   }
 
-  return <LocalDataSourceDetailPage providerId={providerId} backTarget={backTarget} />;
+  return (
+    <ConsoleScrollPage width="standard">
+      <IntegrationsBackLink
+        href={backTarget.href}
+        label={backTarget.label}
+        testId="data-source-back-link"
+      />
+      <ConsolePageHeader title="数据源" />
+      <ConsoleEmptyHint testId="data-source-detail-loading">
+        正在确认数据源访问权限…
+      </ConsoleEmptyHint>
+    </ConsoleScrollPage>
+  );
 }
 
 function LocalDataSourceDetailPage({
