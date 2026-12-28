@@ -1275,11 +1275,9 @@ test("自定义设置：默认外观页、分组导航、未实现项禁用与�
     await expect(visibleNav.getByText("数据与服务")).toBeVisible();
     await expect(visibleNav.getByText("账号与隐私")).toBeVisible();
 
-    // 未实现项在桌面可见但不可交互。
-    const skills = visibleNav.getByTestId("settings-nav-skills");
-    await expect(skills).toHaveAttribute("aria-disabled", "true");
-    await expect(skills).toHaveAttribute("title", "暂未开放");
-    await expect(skills).not.toHaveAttribute("href", /.*/);
+    // 未实现项在桌面同样隐藏，不渲染占位入口。
+    await expect(visibleNav.getByTestId("settings-nav-skills")).toHaveCount(0);
+    await expect(visibleNav.getByTestId("settings-nav-storage")).toHaveCount(0);
   }
 
   await expectNoHorizontalOverflow(page);
@@ -1315,6 +1313,7 @@ function builtinPersonalServer(
     description,
     icon,
     version: "1.0.0",
+    agent_enabled: true,
     tools: [],
     tool_count: 0,
     sections: [{ id: "tools", title: "工具", type: "mcp_tools" }],
@@ -1643,8 +1642,9 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(accountView(state)) });
   });
 
-  // Start from the real plugin list and click each card's “管理” entry.
+  // Start from the real plugin list and verify sidebar exposes 数据与服务 → 数据源 in cloud mode.
   await page.goto("/console/integrations");
+  await expect(consoleNav(page, "data-sources")).toBeVisible();
   await expect(page.getByTestId("tmdb-personal-credential")).toHaveCount(0);
   const tmdbCardOnList = page.getByTestId("mcp-server-card-otakuneko-tmdb");
   await expect(tmdbCardOnList).toBeVisible();
@@ -1653,11 +1653,23 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   await tmdbCardOnList.getByText("管理", { exact: true }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations/mcp/server/otakuneko-tmdb");
 
+  // MCP detail page must contain NO inline credential form — only read-only status and a link to data sources.
+  await expect(page.getByTestId("tmdb-personal-credential")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-personal-source-state")).toHaveText("未配置");
+  await expect(page.getByTestId("mcp-tmdb-attribution")).toHaveText("This product uses the TMDB API but is not endorsed or certified by TMDB.");
+  await expect(page.getByTestId("mcp-tmdb-personal-credential-note")).toContainText("按账号加密隔离");
+  await expect(page.getByTestId("mcp-source-manage-tmdb.api")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-tmdb-token-hint")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-agent-toggle-otakuneko-tmdb")).toBeVisible();
+
+  await page.getByTestId("mcp-goto-data-source-config").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources/tmdb.personal");
+  await expect(page.getByTestId("data-source-back-link")).toContainText("返回 TMDB MCP");
+
   const tmdbCard = page.getByTestId("tmdb-personal-credential");
   await expect(tmdbCard).toBeVisible();
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("未配置");
   const tmdbInput = tmdbCard.getByRole("textbox");
-  await expect(page.getByTestId("mcp-tmdb-attribution")).toHaveText("This product uses the TMDB API but is not endorsed or certified by TMDB.");
   await tmdbInput.fill(tmdbRejectedToken);
   await tmdbCard.getByRole("button", { name: /保.存/ }).click();
   await expect(tmdbCard.getByText("Token 格式无效，请粘贴完整的 API Read Access Token。")).toBeVisible();
@@ -1669,9 +1681,6 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
   await expect(tmdbCard.getByText("凭据已保存，仅当前账号使用。")).toBeVisible();
   expect(await tmdbInput.inputValue()).toBe("");
-  await expect(page.getByTestId("mcp-tmdb-personal-credential-note")).toContainText("按账号加密隔离");
-  await expect(page.getByTestId("mcp-source-manage-tmdb.api")).toHaveCount(0);
-  await expect(page.getByTestId("mcp-tmdb-token-hint")).toHaveCount(0);
   await expectNoBrowserSecretPersistence();
   await expectNoHorizontalOverflow(page);
   await resetConsoleScroll(page);
@@ -1680,22 +1689,23 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   await tmdbInput.fill(tmdbToken2);
   await tmdbCard.getByRole("button", { name: /保.存/ }).click();
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
-  await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
   expect(await tmdbInput.inputValue()).toBe("");
   expect(recordedTmdbWrites.length === 3).toBe(true);
 
   // Reload only exposes configuration state, never the saved credential.
   await page.reload();
-  await expect(page.getByTestId("media-back-link")).toBeVisible();
+  await expect(page.getByTestId("data-source-back-link")).toBeVisible();
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
   await expect(tmdbCard.getByRole("textbox")).toHaveValue("");
   await expectNoBrowserSecretPersistence();
 
-  // Return to the list, re-enter, then remove and save again.
-  await page.getByTestId("media-back-link").click();
-  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations");
-  await page.getByTestId("mcp-server-card-otakuneko-tmdb").getByText("管理", { exact: true }).click();
+  // Return to TMDB MCP detail page, verify read-only status reflects 已配置, then re-enter data source to remove and save again.
+  await page.getByTestId("data-source-back-link").click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations/mcp/server/otakuneko-tmdb");
+  await expect(page.getByTestId("mcp-personal-source-state")).toHaveText("已配置");
+  await expect(page.getByTestId("tmdb-personal-credential")).toHaveCount(0);
+  await page.getByTestId("mcp-goto-data-source-config").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources/tmdb.personal");
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
   await tmdbCard.getByRole("button", { name: /移.除/ }).click();
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("未配置");
@@ -1705,11 +1715,31 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   await tmdbCard.getByRole("button", { name: /保.存/ }).click();
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
 
-  // Navigate to Bangumi through the list's real “管理” entry.
-  await page.getByTestId("media-back-link").click();
+  // Navigate to data sources list via sidebar and verify cloud mode lists ONLY personal sources.
+  await consoleNav(page, "data-sources").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources");
+  await expect(page.getByTestId("data-source-group-personal")).toBeVisible();
+  await expect(page.getByTestId("data-source-status-bangumi.account")).toHaveText("未配置");
+  await expect(page.getByTestId("data-source-status-tmdb.personal")).toHaveText("已配置");
+  await expect(page.getByTestId("data-source-name-bangumi.public")).toHaveCount(0);
+  await expect(page.getByTestId("data-source-name-tmdb.api")).toHaveCount(0);
+  await expect(page.getByTestId("data-source-name-bangumi.archive")).toHaveCount(0);
+
+  // Navigate to Bangumi through the plugin list's real “管理” entry, then jump to data sources.
+  await consoleNav(page, "integrations").click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations");
   await page.getByTestId("mcp-server-card-otakuneko-bangumi").getByText("管理", { exact: true }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations/mcp/server/otakuneko-bangumi");
+  await expect(page.getByTestId("personal-bangumi-account")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-personal-source-state")).toHaveText("未配置");
+  await expect(page.getByTestId("mcp-source-dependency-bangumi.public")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-source-manage-bangumi.public")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-source-manage-bangumi.archive")).toHaveCount(0);
+  await expect(page.getByTestId("mcp-agent-toggle-otakuneko-bangumi")).toBeVisible();
+
+  await page.getByTestId("mcp-goto-data-source-config").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources/bangumi.account");
+  await expect(page.getByTestId("data-source-back-link")).toContainText("返回 Bangumi MCP");
   const bangumiPanel = page.getByTestId("personal-bangumi-account");
   await expect(bangumiPanel).toBeVisible();
   await expect(page.getByTestId("data-source-account-disconnected")).toHaveText("未连接账户");
@@ -1749,8 +1779,6 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   expect(panelText.includes(expectedChecked)).toBe(true);
   await expect(page.getByTestId("data-source-account-check-status")).toContainText("连接正常");
   await expectNoBrowserSecretPersistence();
-  await expect(page.getByTestId("mcp-source-manage-bangumi.public")).toHaveCount(0);
-  await expect(page.getByTestId("mcp-source-manage-bangumi.archive")).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 
   // Reload keeps the backend projection coherent: checked time and status agree.
@@ -1763,7 +1791,7 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   expect(panelText.includes("尚未进行连接测试")).toBe(false);
   expect(panelText.includes(expectedChecked)).toBe(true);
   await expectNoBrowserSecretPersistence();
-  await expectCompactMobileSettingsNav(page, 9);
+  await expectCompactMobileSettingsNav(page, 10);
   await resetConsoleScroll(page);
   await expectPointerReachable(page, page.getByTestId("data-source-account-identity"));
   await shot(page, testInfo, "cloud-bangumi-personal-account");
@@ -1824,9 +1852,10 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   await expect(page.getByTestId("personal-bangumi-account")).not.toContainText("Synthetic Alice");
   await expectNoBrowserSecretPersistence();
 
-  await page.getByTestId("media-back-link").click();
-  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/integrations");
-  await page.getByTestId("mcp-server-card-otakuneko-tmdb").getByText("管理", { exact: true }).click();
+  await consoleNav(page, "data-sources").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources");
+  await page.getByTestId("data-source-manage-tmdb.personal").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources/tmdb.personal");
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("未配置");
   await expect(page.getByTestId("tmdb-personal-credential").getByRole("textbox")).toHaveValue("");
   await expectNoBrowserSecretPersistence();
@@ -1837,8 +1866,9 @@ test("cloud personal TMDB and Bangumi credentials follow full account lifecycle"
   await expect(page.getByTestId("tmdb-credential-state")).toHaveText("已配置");
   await expect(page.getByTestId("tmdb-personal-credential").getByRole("textbox")).toHaveValue("");
   await expectNoBrowserSecretPersistence();
-  await page.getByTestId("media-back-link").click();
-  await page.getByTestId("mcp-server-card-otakuneko-bangumi").getByText("管理", { exact: true }).click();
+  await consoleNav(page, "data-sources").click();
+  await page.getByTestId("data-source-manage-bangumi.account").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources/bangumi.account");
   await expect(page.getByTestId("data-source-account-identity")).toContainText("Synthetic Alice");
   await expect(page.getByTestId("data-source-account-check-status")).toContainText("连接正常");
   await expectNoBrowserSecretPersistence();
@@ -2114,6 +2144,9 @@ test("R02B: lost binding response reconciles current state before any blind writ
   const state = await mockRemediationBangumi(page);
   const token = "synthetic-browser-token-one";
   await page.goto("/console/integrations/mcp/server/otakuneko-bangumi");
+  await expect(page.getByTestId("personal-bangumi-account")).toHaveCount(0);
+  await page.getByTestId("mcp-goto-data-source-config").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources/bangumi.account");
   await expect(page.getByTestId("personal-bangumi-account")).toBeVisible();
   await page.getByTestId("data-source-account-method").getByText("Access Token", { exact: true }).click();
   await page.getByLabel("Bangumi Access Token").fill(token);
@@ -2147,6 +2180,9 @@ test("R02B: unresolved retry reuses the key and a new credential gets a new key"
   const tokenOne = "synthetic-browser-token-one";
   const tokenTwo = "synthetic-browser-token-two";
   await page.goto("/console/integrations/mcp/server/otakuneko-bangumi");
+  await expect(page.getByTestId("personal-bangumi-account")).toHaveCount(0);
+  await page.getByTestId("mcp-goto-data-source-config").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources/bangumi.account");
   await expect(page.getByTestId("personal-bangumi-account")).toBeVisible();
   await page.getByTestId("data-source-account-method").getByText("Access Token", { exact: true }).click();
   await page.getByLabel("Bangumi Access Token").fill(tokenOne);
@@ -2266,6 +2302,9 @@ test("R10: confirmed Bangumi import refresh raises avatar stats from 10 to 15", 
 
   expect(state.connected).toBe(true);
   await page.goto("/console/integrations/mcp/server/otakuneko-bangumi");
+  await expect(page.getByTestId("personal-bangumi-account")).toHaveCount(0);
+  await page.getByTestId("mcp-goto-data-source-config").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/console/settings/data-sources/bangumi.account");
   await expect(page.getByTestId("personal-bangumi-account")).toBeVisible();
   const trigger = page.getByRole("button", { name: /Owner.*账户与设置/ });
   await trigger.click();

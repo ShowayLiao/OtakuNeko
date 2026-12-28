@@ -166,6 +166,8 @@ interface ChatInputProps {
   initialText?: string;
   /** 发送确定失败时的输入快照（不覆盖用户较新的编辑）。 */
   restoreDraft?: ChatDraftRestore | null;
+  /** 草稿文本变更回调（供对话式引导第三幕检测非空草稿替换确认）。 */
+  onDraftChange?: (text: string) => void;
 }
 
 const TOP_SLOT_ANIMATION_MS = 220;
@@ -258,6 +260,7 @@ export const ChatInput = ({
   draftScope,
   initialText,
   restoreDraft,
+  onDraftChange,
 }: ChatInputProps) => {
   const hydrated = useSyncExternalStore(
     subscribeHydration,
@@ -303,6 +306,11 @@ export const ChatInput = ({
     if (editText != null || !draftScope) return;
     rememberChatDraft(draftScope, { text, references });
   }, [draftScope, editText, text, references]);
+
+  useEffect(() => {
+    if (editText != null) return;
+    onDraftChange?.(text);
+  }, [editText, onDraftChange, text]);
 
   // 发送确定失败后恢复快照，但不覆盖用户已经输入的新内容；
   // 欢迎区显式预填（replaceText）可替换文本，仍不覆盖已有引用。

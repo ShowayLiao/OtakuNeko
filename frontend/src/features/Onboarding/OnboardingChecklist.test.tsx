@@ -104,8 +104,8 @@ beforeEach(() => {
   mocks.httpRequest.mockResolvedValue({ configured: false });
 });
 
-describe("Onboarding redesign", () => {
-  it("shows roadmap welcome modal, TMDB tutorial, and keeps Bangumi subflow alive", async () => {
+describe("Onboarding orchestrator (with ConversationalOnboarding wired)", () => {
+  it("suppresses legacy modal and floating dock pill while syncing events and TMDB state", async () => {
     setCapabilities({
       deployment_mode: "server_multi_user",
       personal_tmdb: true,
@@ -117,79 +117,81 @@ describe("Onboarding redesign", () => {
       conversation_retention_days: 14,
     });
 
-    render(
-      <>
-        <OnboardingChecklist />
-        <OnboardingContextBanner slot="collections" />
-      </>,
-    );
+    render(<OnboardingChecklist />);
 
-    await waitFor(() =>
-      expect(screen.getByTestId("onboarding-checklist")).toBeTruthy(),
-    );
-    expect(screen.getByText(/可选：配置 TMDB 电影\/剧集检索/)).toBeTruthy();
+    await waitFor(() => expect(useOnboardingStore.getState().loaded).toBe(true));
+    // Never renders competing legacy welcome modal or floating `新手任务 0/3` pill.
+    expect(screen.queryByTestId("onboarding-checklist")).toBeNull();
+    expect(screen.queryByTestId("onboarding-dock-pill")).toBeNull();
+    expect(screen.queryByTestId("onboarding-dock")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /开始引导/ }));
-    expect(mocks.push).toHaveBeenCalledWith("/collections");
-
-    // Dock pill appears after starting.
-    const pill = screen.getByTestId("onboarding-dock-pill");
-    expect(pill.textContent).toContain("0/3");
-
-    // Collections banner shows Bangumi option and does NOT dismiss onboarding.
-    fireEvent.click(screen.getByRole("button", { name: "授权 Bangumi 预览导入" }));
-    expect(mocks.push).toHaveBeenCalledWith("/console/settings/data-sources");
-    expect(useOnboardingStore.getState().activeSubflow).toBe("bangumi");
-    expect(useOnboardingStore.getState().onboarding.dismissed).toBe(false);
-
-    // Expanding Dock reveals both Bangumi & TMDB 3-step setup tutorials.
-    fireEvent.click(pill);
-    expect(screen.getByTestId("bangumi-setup-tutorial")).toBeTruthy();
-    expect(screen.getByTestId("tmdb-setup-tutorial")).toBeTruthy();
-    const expandButtons = screen.getAllByRole("button", { name: "展开 3 步教程" });
-    fireEvent.click(expandButtons[0]);
-    expect(screen.getByText(/next\.bgm\.tv\/demo\/access-token/)).toBeTruthy();
-    fireEvent.click(expandButtons[1]);
-    expect(screen.getByText(/API Read Access Token/)).toBeTruthy();
-
-    // Completing steps updates progress badge to 2/3.
+    // Still wires GUIDE_EVENTS listeners to keep completion state live.
     act(() => {
       window.dispatchEvent(
         new CustomEvent("guide:collected", { detail: { title: "葬送的芙莉莲" } }),
       );
       window.dispatchEvent(new Event("guide:planned"));
     });
-    expect(pill.textContent).toContain("2/3");
-
-    fireEvent.click(screen.getByRole("button", { name: /个人 TMDB 电影\/剧集检索/ }));
-    expect(mocks.push).toHaveBeenCalledWith(
-      "/console/integrations/mcp/server/otakuneko-tmdb",
-    );
+    expect(useOnboardingStore.getState().completion.hasLibraryItem).toBe(true);
+    expect(useOnboardingStore.getState().completion.firstItemTitle).toBe("葬送的芙莉莲");
+    expect(useOnboardingStore.getState().completion.hasProgressOrPlan).toBe(true);
   });
 
-  it("routes the optional TMDB welcome entry to the TMDB tool detail", async () => {
+  it("sets forcedOpen without mounting legacy dock when openOnboardingChecklist is triggered", async () => {
+    mocks.settingsGet.mockResolvedValue({
+      settings: {
+        onboarding: {
+          dismissed: true,
+          completed_at: "2026-12-20T00:00:00Z",
+          skipped_steps: [],
+          chat_disclosure_ack_version: null,
+        },
+      },
+      revisions: {},
+    });
+    setCapabilities({
+      deployment_mode: "local_single_user",
+      personal_tmdb: false,
+      trial_model: { available: false, paused: false },
+      bangumi_sync: { available: false },
+      personal_background_learning: { available: true },
+      mcp_dynamic_registration: { available: true },
+      web_retrieval: { available: false, billing_mode: "user_self_billed" },
+      conversation_retention_days: 0,
+    });
+
+    render(<OnboardingChecklist />);
+
+    await waitFor(() => expect(useOnboardingStore.getState().loaded).toBe(true));
+    act(() => openOnboardingChecklist());
+
+    await waitFor(() => expect(useOnboardingStore.getState().forcedOpen).toBe(true));
+    expect(screen.queryByTestId("onboarding-checklist")).toBeNull();
+    expect(screen.queryByTestId("onboarding-dock-pill")).toBeNull();
+  });
+
+  it("derives TMDB configured status from server on reload without showing legacy modal", async () => {
+    mocks.httpRequest.mockResolvedValue({ configured: true });
     setCapabilities({
       deployment_mode: "server_multi_user",
       personal_tmdb: true,
-      trial_model: { available: true, paused: false },
-      bangumi_sync: { available: true },
+      trial_model: { available: false, paused: false },
+      bangumi_sync: { available: false },
       personal_background_learning: { available: false },
       mcp_dynamic_registration: { available: false },
       web_retrieval: { available: false, billing_mode: "user_self_billed" },
       conversation_retention_days: 14,
     });
+
     render(<OnboardingChecklist />);
 
-    const row = await screen.findByRole("button", {
-      name: /可选：配置 TMDB 电影\/剧集检索/,
-    });
-    fireEvent.click(row);
-    expect(mocks.push).toHaveBeenCalledWith(
-      "/console/integrations/mcp/server/otakuneko-tmdb",
-    );
+    await waitFor(() => expect(useOnboardingStore.getState().loaded).toBe(true));
+    expect(mocks.httpRequest).toHaveBeenCalledWith("/tmdb/credential");
+    expect(useOnboardingStore.getState().completion.tmdbConfigured).toBe(true);
+    expect(screen.queryByTestId("onboarding-checklist")).toBeNull();
   });
 
-  it("hides trial/Bangumi in local mode, persists skip/dismiss, and reopens dock", async () => {
+  it("keeps OnboardingContextBanner working for non-chat flows without Bangumi in local mode", async () => {
     setCapabilities({
       deployment_mode: "local_single_user",
       personal_tmdb: false,
@@ -208,12 +210,8 @@ describe("Onboarding redesign", () => {
       </>,
     );
 
-    await waitFor(() =>
-      expect(screen.getByTestId("onboarding-checklist")).toBeTruthy(),
-    );
-    expect(screen.queryByText(/可选：配置 TMDB/)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /开始引导/ }));
+    await waitFor(() => expect(useOnboardingStore.getState().loaded).toBe(true));
+    act(() => useOnboardingStore.getState().startGuidedFlow());
     expect(
       screen.queryByRole("button", { name: "授权 Bangumi 预览导入" }),
     ).toBeNull();
@@ -229,39 +227,6 @@ describe("Onboarding redesign", () => {
         },
       }),
     );
-
-    fireEvent.click(screen.getByTestId("onboarding-dock-pill"));
-    fireEvent.click(screen.getByRole("button", { name: "关闭新手引导" }));
-    await waitFor(() =>
-      expect(screen.queryByTestId("onboarding-checklist")).toBeNull(),
-    );
-
-    act(() => openOnboardingChecklist());
-    await waitFor(() =>
-      expect(screen.getByTestId("onboarding-checklist")).toBeTruthy(),
-    );
-  });
-
-  it("derives TMDB configured status from server on reload", async () => {
-    mocks.httpRequest.mockResolvedValue({ configured: true });
-    setCapabilities({
-      deployment_mode: "server_multi_user",
-      personal_tmdb: true,
-      trial_model: { available: false, paused: false },
-      bangumi_sync: { available: false },
-      personal_background_learning: { available: false },
-      mcp_dynamic_registration: { available: false },
-      web_retrieval: { available: false, billing_mode: "user_self_billed" },
-      conversation_retention_days: 14,
-    });
-
-    render(<OnboardingChecklist />);
-
-    await waitFor(() =>
-      expect(screen.getByTestId("onboarding-checklist")).toBeTruthy(),
-    );
-    expect(mocks.httpRequest).toHaveBeenCalledWith("/tmdb/credential");
-    expect(screen.getByText("已配置 →")).toBeTruthy();
   });
 
   it.each([

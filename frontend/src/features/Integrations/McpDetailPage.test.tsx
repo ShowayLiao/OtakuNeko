@@ -402,7 +402,7 @@ describe("McpDetailPage", () => {
     expect(hint.textContent).toContain("部署未开启");
   });
 
-  it("embeds personal Bangumi account configuration in cloud mode without dead data-source links", async () => {
+  it("shows read-only personal Bangumi status in cloud mode with a link to data sources and no inline form", async () => {
     useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
     useFeatureStore.setState({
       status: "ready",
@@ -499,10 +499,20 @@ describe("McpDetailPage", () => {
 
     renderPage("otakuneko-bangumi");
 
-    const panel = await screen.findByTestId("personal-bangumi-account");
-    expect(panel.textContent).toContain("仅当前账号；凭据加密保存，不回显");
-    expect(await screen.findByText("未连接账户")).toBeTruthy();
-    expect(screen.getByTestId("mcp-source-dependency-bangumi.public")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId("mcp-personal-source-state").textContent).toBe("未配置"),
+    );
+    expect(screen.queryByTestId("personal-bangumi-account")).toBeNull();
+    expect(screen.queryByLabelText("Bangumi Access Token")).toBeNull();
+    expect(screen.getByTestId("mcp-agent-toggle-otakuneko-bangumi")).toBeTruthy();
+    const gotoLink = screen.getByTestId("mcp-goto-data-source-config");
+    expect(gotoLink.textContent).toContain("前往数据源处管理");
+    expect(gotoLink.getAttribute("href")).toBe(
+      `/console/settings/data-sources/bangumi.account?from=${encodeURIComponent(
+        "/console/integrations/mcp/server/otakuneko-bangumi?section=tools#mcp-source-dependencies",
+      )}`,
+    );
+    expect(screen.queryByTestId("mcp-source-dependency-bangumi.public")).toBeNull();
     expect(screen.queryByTestId("mcp-source-manage-bangumi.public")).toBeNull();
     expect(screen.queryByTestId("mcp-source-manage-bangumi.archive")).toBeNull();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -510,7 +520,8 @@ describe("McpDetailPage", () => {
     expect(init.credentials).toBe("same-origin");
   });
 
-  it("shows personal TMDB credentials inside the TMDB tool only in cloud mode", async () => {
+  it("shows read-only personal TMDB status in cloud mode with a link to data sources and no inline form", async () => {
+    useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
     useFeatureStore.setState({
       status: "ready",
       error: null,
@@ -557,13 +568,21 @@ describe("McpDetailPage", () => {
 
     renderPage("otakuneko-tmdb");
 
-    const credential = await screen.findByTestId("tmdb-personal-credential");
-    expect(credential.textContent).toContain("TMDB · 个人检索凭据");
     await waitFor(() =>
-      expect(screen.getByTestId("tmdb-credential-state").textContent).toBe("未配置"),
+      expect(screen.getByTestId("mcp-personal-source-state").textContent).toBe("未配置"),
     );
+    expect(screen.queryByTestId("tmdb-personal-credential")).toBeNull();
+    expect(screen.queryByLabelText("TMDB Token")).toBeNull();
+    expect(screen.getByTestId("mcp-agent-toggle-otakuneko-tmdb")).toBeTruthy();
     expect(screen.getByTestId("mcp-tmdb-personal-credential-note").textContent).toContain(
       "按账号加密隔离",
+    );
+    const gotoLink = screen.getByTestId("mcp-goto-data-source-config");
+    expect(gotoLink.textContent).toContain("前往数据源处管理");
+    expect(gotoLink.getAttribute("href")).toBe(
+      `/console/settings/data-sources/tmdb.personal?from=${encodeURIComponent(
+        "/console/integrations/mcp/server/otakuneko-tmdb?section=tools#mcp-source-dependencies",
+      )}`,
     );
     expect(screen.queryByTestId("mcp-source-manage-tmdb.api")).toBeNull();
     expect(screen.queryByTestId("mcp-tmdb-token-hint")).toBeNull();

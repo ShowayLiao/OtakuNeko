@@ -38,7 +38,7 @@ function saveErrorMessage(error: unknown): string {
   return "无法更新 TMDB 凭据，请检查网络后重试。";
 }
 
-/** 个人 TMDB 凭据仅在云端多账号能力可用时出现，由 TMDB 工具详情页承载。 */
+/** 个人 TMDB 凭据仅在云端多账号能力可用时出现，由「数据源」页面及对话卡片承载。 */
 export function PersonalTmdb({ onStatusChange }: PersonalTmdbProps = {}) {
   const available = useFeatureStore(
     (s) =>

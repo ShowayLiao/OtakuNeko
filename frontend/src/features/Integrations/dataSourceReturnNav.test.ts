@@ -38,6 +38,14 @@ describe("dataSourceReturnNav allowlist & return location helpers", () => {
       href: `/console/integrations/mcp/server/otakuneko-tmdb#${MCP_DEPENDENCIES_ANCHOR}`,
       label: "返回 TMDB MCP",
     });
+
+    const tmdbPersonalHref = buildDataSourceConfigHref(
+      "/console/settings/data-sources/tmdb.personal",
+      tmdbResolved!.href,
+    );
+    expect(tmdbPersonalHref).toBe(
+      `/console/settings/data-sources/tmdb.personal?from=${encodeURIComponent(tmdbResolved!.href)}`,
+    );
   });
 
   it("allows registered static settings routes as safe return targets", () => {
