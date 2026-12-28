@@ -115,22 +115,8 @@ def _wait_for_entries(client: TestClient, session_id: str, expected: int) -> lis
 
 def test_capabilities_advertise_v3_and_respect_independent_kill_switch(tmp_path: Path) -> None:
     harness = _service(_final_model("好的"), _GatedReadTool())
-    # Default: both genui_enabled & genui_v3_enabled are True -> [1, 2, 3]
-    app_on = _app(_secure_agent_config(tmp_path / "on.sqlite3"), harness)
-    with _client(app_on) as client:
-        _setup_owner(client)
-        client.headers.pop("x-model-credential", None)
-        res = client.post(
-            "/api/v2/agent/models/capabilities",
-            json={"schema_version": "1.0", "model": _TEST_MODEL_TARGET},
-        )
-        assert res.status_code == 200, res.text
-        assert res.json()["genui"] == {"spec_versions": [1, 2, 3]}
-
-    # Independent v3 kill-switch off -> [1, 2]
-    config_v3_off = replace(
-        _secure_agent_config(tmp_path / "v3off.sqlite3"), genui_v3_enabled=False
-    )
+    # Default in Phase A: genui_enabled=True, genui_v3_enabled=False -> [1, 2]
+    config_v3_off = _secure_agent_config(tmp_path / "v3off.sqlite3")
     app_off = _app(config_v3_off, harness)
     with _client(app_off) as client:
         _setup_owner(client)
@@ -141,6 +127,21 @@ def test_capabilities_advertise_v3_and_respect_independent_kill_switch(tmp_path:
         )
         assert res.status_code == 200, res.text
         assert res.json()["genui"] == {"spec_versions": [1, 2]}
+
+    # Explicitly enabling OTAKUNEKO_GENUI_V3_ENABLED -> [1, 2, 3]
+    app_on = _app(
+        replace(_secure_agent_config(tmp_path / "on.sqlite3"), genui_v3_enabled=True),
+        harness,
+    )
+    with _client(app_on) as client:
+        _setup_owner(client)
+        client.headers.pop("x-model-credential", None)
+        res = client.post(
+            "/api/v2/agent/models/capabilities",
+            json={"schema_version": "1.0", "model": _TEST_MODEL_TARGET},
+        )
+        assert res.status_code == 200, res.text
+        assert res.json()["genui"] == {"spec_versions": [1, 2, 3]}
 
 
 def test_v3_kill_switch_rejects_spec_version_3_without_silent_downgrade(tmp_path: Path) -> None:
@@ -243,7 +244,10 @@ def test_v3_run_end_to_end_instruction_provenance_history_and_ui_selection(
         budget=make_budget(max_input_tokens=32768),
     )
     harness._reference_resolver = SessionReferenceResolver(harness._transcript)
-    app = _app(_secure_agent_config(tmp_path / "business.sqlite3"), harness)
+    app = _app(
+        replace(_secure_agent_config(tmp_path / "business.sqlite3"), genui_v3_enabled=True),
+        harness,
+    )
     with _client(app) as client:
         _setup_owner(client)
         session_id = _create_agent_session(client, "rich-v3-e2e-session")
