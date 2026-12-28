@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Button, Radio } from "antd";
 import { Info, RotateCcw, Sparkles } from "lucide-react";
 import {
@@ -43,28 +42,6 @@ const LAYOUT_OPTIONS: ReadonlyArray<{ label: string; value: GenuiDefaultLayout }
   { label: "轮播", value: "carousel" },
   { label: "列表", value: "list" },
 ];
-
-const DISPLAY_MODE_LABELS: Record<GenuiDisplayMode, string> = {
-  auto: "自动",
-  text: "纯文本",
-};
-
-const DENSITY_LABELS: Record<GenuiDensity, string> = {
-  compact: "紧凑",
-  standard: "标准",
-  cozy: "宽松",
-};
-
-const IMAGES_LABELS: Record<GenuiImages, string> = {
-  on: "显示",
-  off: "不显示",
-};
-
-const LAYOUT_LABELS: Record<GenuiDefaultLayout, string> = {
-  grid: "网格",
-  carousel: "轮播",
-  list: "列表",
-};
 
 interface ChoiceRowProps {
   title: string;
@@ -114,10 +91,7 @@ function ChoiceRow({
 }
 
 /**
- * GenUI 显示设置（仅前端偏好）。
- *
- * 这里只修改本设备的富内容展示方式，不配置模型能力、Prompt 或 Provider 密钥；
- * 服务端 GenUI 能力始终可用，外部数据源在「插件与 MCP」中管理。
+ * GenUI 显示设置（仅本设备前端偏好，修改后立即生效）。
  */
 export function GenuiSettings() {
   const prefs = useGenuiPreferences();
@@ -135,21 +109,9 @@ export function GenuiSettings() {
 
   const choicesDisabled = !prefs.enabled;
 
-  const summaryItems = [
-    { label: "总开关", value: prefs.enabled ? "已启用" : "已关闭" },
-    { label: "展示模式", value: DISPLAY_MODE_LABELS[prefs.displayMode] },
-    { label: "卡片密度", value: DENSITY_LABELS[prefs.density] },
-    { label: "图片", value: IMAGES_LABELS[prefs.images] },
-    { label: "卡片动画", value: prefs.animations ? "已启用" : "已关闭" },
-    { label: "默认布局", value: LAYOUT_LABELS[prefs.defaultLayout] },
-  ];
-
   return (
     <div data-testid="genui-settings">
-      <SettingsSection
-        title="显示总开关"
-        description="仅影响本设备的富内容展示；不会修改服务端 GenUI 能力、模型配置或数据源配置。"
-      >
+      <SettingsSection title="显示总开关">
         <SettingsPanel>
           <div className={styles.masterRow}>
             <span className={styles.masterIcon} aria-hidden="true">
@@ -158,7 +120,7 @@ export function GenuiSettings() {
             <div className={styles.masterCopy}>
               <div className={styles.masterTitle}>启用 GenUI 富内容</div>
               <p className={styles.masterDescription}>
-                关闭后消息按纯文本显示，服务端能力不变。
+                关闭后消息按纯文本显示。
               </p>
             </div>
             <SettingsSwitch
@@ -175,7 +137,7 @@ export function GenuiSettings() {
               className={styles.disabledHint}
             >
               <Info size={14} aria-hidden="true" className={styles.hintIcon} />
-              <span>GenUI 已关闭：所有消息按纯文本显示，服务端 GenUI 能力不受影响。</span>
+              <span>GenUI 已关闭：所有消息按纯文本显示。</span>
             </p>
           )}
         </SettingsPanel>
@@ -183,7 +145,7 @@ export function GenuiSettings() {
 
       <SettingsSection
         title="展示方式"
-        description="修改后立即保存在本设备并生效，无需保存按钮。"
+        description="修改后立即生效，无需手动保存。"
       >
         <SettingsPanel>
           <ChoiceRow
@@ -239,49 +201,22 @@ export function GenuiSettings() {
         </SettingsPanel>
       </SettingsSection>
 
-      <SettingsSection
-        title="当前生效值"
-        description="以下偏好保存在本设备浏览器中（nkn:genui:prefs:v1）。"
-      >
-        <SettingsPanel>
-          <dl data-testid="genui-current-values" className={styles.summaryGrid}>
-            {summaryItems.map((item) => (
-              <div key={item.label} className={styles.summaryItem}>
-                <dt className={styles.summaryLabel}>{item.label}</dt>
-                <dd className={styles.summaryValue}>{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className={styles.resetRow}>
-            <div className={styles.resetCopy}>
-              <p className={styles.resetTitle}>恢复默认显示设置</p>
-              <p className={styles.resetDescription}>
-                将总开关、展示模式、卡片密度、图片、动画与默认布局恢复为默认值；只影响本设备，不会删除聊天记录或服务端数据。
-              </p>
-              {notice && (
-                <p role="status" data-testid="genui-notice" className={styles.notice}>
-                  {notice}
-                </p>
-              )}
-            </div>
-            <Button
-              data-testid="genui-reset"
-              icon={<RotateCcw size={14} aria-hidden="true" />}
-              onClick={restoreDefaults}
-            >
-              恢复默认
-            </Button>
-          </div>
-        </SettingsPanel>
-      </SettingsSection>
-
-      <p className={styles.footnote}>
-        此处不会修改服务端 GenUI 能力或 Provider 配置；外部数据源请前往{" "}
-        <Link href="/console/integrations" className={styles.footnoteLink}>
-          「插件与 MCP」管理外部数据源
-        </Link>
-        。
-      </p>
+      <div className={styles.resetBar}>
+        {notice ? (
+          <p role="status" data-testid="genui-notice" className={styles.notice}>
+            {notice}
+          </p>
+        ) : (
+          <span />
+        )}
+        <Button
+          data-testid="genui-reset"
+          icon={<RotateCcw size={14} aria-hidden="true" />}
+          onClick={restoreDefaults}
+        >
+          恢复默认
+        </Button>
+      </div>
     </div>
   );
 }

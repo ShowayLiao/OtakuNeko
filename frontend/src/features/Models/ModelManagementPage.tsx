@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Button, Input, Modal, Tag } from "antd";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Alert, Button, Input, Modal, Tag } from "antd";
+import { ArrowLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   ConsoleEmptyHint,
@@ -14,12 +14,14 @@ import { OnboardingContextBanner } from "@/features/Onboarding/OnboardingContext
 import { SettingsPageTitle } from "@/features/Settings/components/SettingsPrimitives";
 import { SettingsTopicHelpButton } from "@/features/Settings/components/SettingsTopicHelp";
 import { HELP_TOPIC_IDS } from "@/features/Settings/helpContent";
-import { useApiStore } from "@/store/useApiStore";
+import { useApiStore, type ProviderKey } from "@/store/useApiStore";
 import { useChatModelStore } from "@/store/useChatModelStore";
+import { ProviderSettingsForm } from "./ProviderSettingsForm";
 import {
   isProviderAdded,
   isProviderConfigured,
   PROVIDER_LIST,
+  PROVIDERS,
   type ProviderMeta,
 } from "./providers";
 import { TrialModelCard } from "./TrialModelCard";
@@ -147,13 +149,21 @@ function ProviderCatalogCard({
 /**
  * 模型管理首页（#60 + RFC-67 §4.2 & §8）：
  * - 沿用「星空苏打」A 版体验卡（由服务端能力真实显隐）与双列服务商列表（手机单列）；
- * - 标题右侧「＋ 添加服务商」打开可搜索服务商网格弹窗，选中即关闭弹窗进入二级配置页（无叠窗）。
+ * - 「添加服务商」打开弹窗内两步流：Step 1 可搜索服务商网格，Step 2 就在同一弹窗内完成凭据与地址配置，保存后关闭并回显到列表；
+ * - 已添加的服务商卡片仍点击进入 `/console/models/[provider]` 做完整管理与移除。
  */
 export function ModelManagementPage() {
   const router = useRouter();
   const config = useApiStore((state) => state.config);
   const chatSelection = useChatModelStore((state) => state.selection);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedProvider, setSelectedProvider] = useState<ProviderKey | null>(
+    null,
+  );
+  const [step2Dirty, setStep2Dirty] = useState(false);
+  const [discardIntent, setDiscardIntent] = useState<"back" | "close" | null>(
+    null,
+  );
   const [query, setQuery] = useState("");
 
   const addedProviders = useMemo(
@@ -179,16 +189,99 @@ export function ModelManagementPage() {
     );
   }, [config, query]);
 
-  const openProvider = (key: ProviderMeta["key"]) => {
+  const closeModal = useCallback(() => {
     setPickerOpen(false);
+    setSelectedProvider(null);
+    setStep2Dirty(false);
+    setDiscardIntent(null);
     setQuery("");
+  }, []);
+
+  const openProviderDetail = (key: ProviderKey) => {
+    closeModal();
     router.push(`/console/models/${key}`);
   };
 
   const openPicker = () => {
+    setSelectedProvider(null);
+    setStep2Dirty(false);
+    setDiscardIntent(null);
     setQuery("");
     setPickerOpen(true);
   };
+
+  const handleSelectCatalogProvider = (meta: ProviderMeta, added: boolean) => {
+    if (added) {
+      openProviderDetail(meta.key);
+      return;
+    }
+    setSelectedProvider(meta.key);
+    setStep2Dirty(false);
+    setDiscardIntent(null);
+  };
+
+  const handleRequestBack = () => {
+    if (step2Dirty) {
+      setDiscardIntent("back");
+      return;
+    }
+    setSelectedProvider(null);
+    setDiscardIntent(null);
+  };
+
+  const handleRequestClose = () => {
+    if (selectedProvider && step2Dirty) {
+      setDiscardIntent("close");
+      return;
+    }
+    closeModal();
+  };
+
+  const handleConfirmDiscard = () => {
+    if (discardIntent === "back") {
+      setSelectedProvider(null);
+      setStep2Dirty(false);
+      setDiscardIntent(null);
+      return;
+    }
+    closeModal();
+  };
+
+  const handleStep2DirtyChange = useCallback((dirty: boolean) => {
+    setStep2Dirty(dirty);
+    if (!dirty) {
+      setDiscardIntent(null);
+    }
+  }, []);
+
+  const selectedMeta = selectedProvider ? PROVIDERS[selectedProvider] : null;
+  const SelectedIcon = selectedMeta?.icon ?? null;
+
+  const modalTitle = selectedMeta ? (
+    <div className="flex flex-wrap items-center gap-2 pr-8">
+      <Button
+        type="text"
+        size="small"
+        icon={<ArrowLeft size={14} aria-hidden="true" />}
+        data-testid="provider-modal-back"
+        className="-ml-1.5 px-2"
+        onClick={handleRequestBack}
+      >
+        更换服务商
+      </Button>
+      <span
+        className="inline-block h-4 w-px"
+        style={{ background: "var(--border-subtle)" }}
+        aria-hidden="true"
+      />
+      <span className="inline-flex items-center gap-2">
+        {SelectedIcon ? <SelectedIcon size={20} /> : null}
+        <span>{selectedMeta.name}</span>
+      </span>
+    </div>
+  ) : (
+    "添加模型服务商"
+  );
 
   return (
     <ConsoleScrollPage>
@@ -256,55 +349,110 @@ export function ModelManagementPage() {
                 configured={isProviderConfigured(meta.key, config[meta.key])}
                 isCurrentChatProvider={chatSelection?.provider === meta.key}
                 meta={meta}
-                onManage={() => openProvider(meta.key)}
+                onManage={() => openProviderDetail(meta.key)}
               />
             ))}
           </div>
         )}
       </section>
 
-      <Modal
-        open={pickerOpen}
-        title="添加模型服务商"
-        footer={null}
-        width={680}
-        onCancel={() => {
-          setPickerOpen(false);
-          setQuery("");
-        }}
-      >
-        <div data-testid="add-provider-modal" className="flex flex-col gap-4 pt-1">
-          <Input
-            allowClear
-            autoFocus
-            aria-label="搜索服务商"
-            placeholder="搜索服务商名称或标识…"
-            prefix={
-              <Search
-                size={14}
-                aria-hidden="true"
-                style={{ color: searchIconColor }}
-              />
-            }
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {pickerProviders.length === 0 ? (
-            <ConsoleEmptyHint>没有匹配的服务商。</ConsoleEmptyHint>
-          ) : (
-            <div className="grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 sm:grid-cols-2 md:grid-cols-3">
-              {pickerProviders.map((meta) => (
-                <ProviderCatalogCard
-                  key={meta.key}
-                  meta={meta}
-                  added={isProviderAdded(meta.key, config[meta.key])}
-                  onOpen={() => openProvider(meta.key)}
+      {pickerOpen ? (
+        <Modal
+          open
+          title={modalTitle}
+          footer={null}
+          width={680}
+          destroyOnHidden
+          onCancel={handleRequestClose}
+        >
+          {selectedProvider ? (
+            <div
+              data-testid="add-provider-modal-config"
+              className="flex flex-col gap-3 pt-1"
+            >
+              {discardIntent ? (
+                <Alert
+                  data-testid="provider-modal-discard-confirm"
+                  type="warning"
+                  showIcon
+                  title="当前有未保存的更改"
+                  description={
+                    discardIntent === "back"
+                      ? "返回选择其他服务商将丢弃当前草稿。"
+                      : "关闭窗口将丢弃当前草稿。"
+                  }
+                  action={
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="small"
+                        onClick={() => setDiscardIntent(null)}
+                      >
+                        继续编辑
+                      </Button>
+                      <Button
+                        size="small"
+                        danger
+                        type="primary"
+                        data-testid="provider-modal-confirm-discard"
+                        onClick={handleConfirmDiscard}
+                      >
+                        放弃更改
+                      </Button>
+                    </div>
+                  }
                 />
-              ))}
+              ) : null}
+
+              <ProviderSettingsForm
+                key={selectedProvider}
+                providerKey={selectedProvider}
+                compact
+                autoCheckOnSave={false}
+                onDirtyChange={handleStep2DirtyChange}
+                onSaved={closeModal}
+              />
+            </div>
+          ) : (
+            <div
+              data-testid="add-provider-modal"
+              className="flex flex-col gap-4 pt-1"
+            >
+              <Input
+                allowClear
+                autoFocus
+                aria-label="搜索服务商"
+                placeholder="搜索服务商名称或标识…"
+                prefix={
+                  <Search
+                    size={14}
+                    aria-hidden="true"
+                    style={{ color: searchIconColor }}
+                  />
+                }
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              {pickerProviders.length === 0 ? (
+                <ConsoleEmptyHint>没有匹配的服务商。</ConsoleEmptyHint>
+              ) : (
+                <div className="grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 sm:grid-cols-2 md:grid-cols-3">
+                  {pickerProviders.map((meta) => {
+                    const added = isProviderAdded(meta.key, config[meta.key]);
+                    return (
+                      <ProviderCatalogCard
+                        key={meta.key}
+                        meta={meta}
+                        added={added}
+                        onOpen={() => handleSelectCatalogProvider(meta, added)}
+                      />
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-        </div>
-      </Modal>
+        </Modal>
+      ) : null}
     </ConsoleScrollPage>
   );
 }

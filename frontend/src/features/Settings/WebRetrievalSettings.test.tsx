@@ -21,7 +21,7 @@ vi.mock("@/services/agent/client", async (importOriginal) => {
 });
 vi.mock("@/services/v2/settings", () => ({ settingsService: {} }));
 
-import { WebRetrievalSettings } from "./WebRetrievalSettings";
+import { WebRetrievalSettings, formatBilledPrincipal } from "./WebRetrievalSettings";
 
 const SERVER_PARAMS = {
   max_calls_per_run: 5,
@@ -117,20 +117,39 @@ describe("WebRetrievalSettings", () => {
     agentActions.getWebRetrievalConfig.mockResolvedValue(config());
   });
 
-  it("removes redundant return-to-chat button and keeps cost, shared-quota, and approval copy with folded advanced params", async () => {
+  it("declutters duplicated copy, maps billed_principal enums to Chinese, and keeps folded advanced params", async () => {
+    agentActions.getWebRetrievalConfig.mockResolvedValue(
+      config({ deployment: { billed_principal: "deployment_owner" } }),
+    );
     render(<WebRetrievalSettings />);
 
     expect(await screen.findByText("已启用")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "返回聊天" })).toBeNull();
     expect(screen.getByText("费用承担方")).toBeTruthy();
-    expect(screen.getByText("团队付费主体")).toBeTruthy();
-    expect(screen.getAllByText(/可能产生费用/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/共享单次模型调用的额度/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/手动模式逐次确认/)).toBeTruthy();
-    // 高级参数默认折叠，首屏聚焦上限与每次结果数
-    expect(screen.getByLabelText("单次模型调用的检索上限")).toBeTruthy();
-    expect(screen.getByLabelText("每次搜索结果数")).toBeTruthy();
+    expect(screen.getByTestId("web-retrieval-billed-principal").textContent).toBe(
+      "部署方承担",
+    );
+    const pageText = screen.getByTestId("web-retrieval-settings").textContent ?? "";
+    expect(pageText).not.toContain("deployment_owner");
+    expect(pageText).not.toContain("手动模式逐次确认");
+    expect(pageText).not.toContain("只重置本页草稿");
+    expect(screen.getAllByText(/可能产生费用/).length).toBe(1);
+    // 高级参数默认折叠，首屏聚焦单次检索上限与每次结果数
+    expect(screen.getByLabelText("单次检索上限")).toBeTruthy();
+    expect(screen.getByLabelText("每次结果数")).toBeTruthy();
     expect(screen.queryByLabelText("搜索超时")).toBeNull();
+  });
+
+  it("maps all billing principal enum variants to plain Chinese and never leaks snake_case", () => {
+    expect(formatBilledPrincipal("deployment_owner")).toBe("部署方承担");
+    expect(formatBilledPrincipal("deployment-owner")).toBe("部署方承担");
+    expect(formatBilledPrincipal("user")).toBe("本人自付");
+    expect(formatBilledPrincipal("self")).toBe("本人自付");
+    expect(formatBilledPrincipal("byok")).toBe("本人自付");
+    expect(formatBilledPrincipal("user_self_billed")).toBe("本人自付");
+    expect(formatBilledPrincipal("unknown_raw_enum")).toBe("以部署配置为准");
+    expect(formatBilledPrincipal("")).toBe("以部署配置为准");
+    expect(formatBilledPrincipal("团队付费主体")).toBe("团队付费主体");
   });
 
   it("never configured: configures key inside dedicated dialog with idempotency and never echoes key", async () => {
@@ -188,7 +207,7 @@ describe("WebRetrievalSettings", () => {
     const primary = screen.getByTestId("web-retrieval-primary") as HTMLButtonElement;
     expect(primary.hasAttribute("disabled")).toBe(true);
 
-    fireEvent.change(screen.getByLabelText("单次模型调用的检索上限"), {
+    fireEvent.change(screen.getByLabelText("单次检索上限"), {
       target: { value: "4" },
     });
     expect(screen.getByTestId("web-retrieval-dirty-hint")).toBeTruthy();
@@ -261,7 +280,7 @@ describe("WebRetrievalSettings", () => {
     render(<WebRetrievalSettings />);
 
     const calls = (await screen.findByLabelText(
-      "单次模型调用的检索上限",
+      "单次检索上限",
     )) as HTMLInputElement;
     expect(calls.disabled).toBe(true);
 
@@ -353,7 +372,7 @@ describe("WebRetrievalSettings", () => {
   it("validates parameter ranges in place and blocks submission", async () => {
     render(<WebRetrievalSettings />);
 
-    const calls = (await screen.findByLabelText("单次模型调用的检索上限")) as HTMLInputElement;
+    const calls = (await screen.findByLabelText("单次检索上限")) as HTMLInputElement;
     fireEvent.change(calls, { target: { value: "" } });
 
     expect(
@@ -382,11 +401,11 @@ describe("WebRetrievalSettings", () => {
   it("restore defaults only touches the draft and does not submit or enable", async () => {
     render(<WebRetrievalSettings />);
 
-    const calls = (await screen.findByLabelText("单次模型调用的检索上限")) as HTMLInputElement;
+    const calls = (await screen.findByLabelText("单次检索上限")) as HTMLInputElement;
     fireEvent.change(calls, { target: { value: "6" } });
     expect(screen.getByTestId("web-retrieval-dirty-hint")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "恢复默认参数" }));
+    fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
 
     expect(calls.value).toBe("5");
     expect(screen.queryByTestId("web-retrieval-dirty-hint")).toBeNull();
@@ -434,7 +453,7 @@ describe("WebRetrievalSettings", () => {
     expect(screen.queryByTestId("web-retrieval-primary")).toBeNull();
     expect(screen.queryByTestId("web-retrieval-manage-key")).toBeNull();
     expect(
-      (screen.getByLabelText("单次模型调用的检索上限") as HTMLInputElement).disabled,
+      (screen.getByLabelText("单次检索上限") as HTMLInputElement).disabled,
     ).toBe(true);
   });
 

@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe("GenuiSettings", () => {
-  it("默认展示全部设置项、默认值与生效值回显", () => {
+  it("默认展示全部设置项与默认值，且不渲染冗余生效值摘要或内部存储键", () => {
     render(<GenuiSettings />);
 
     expect(screen.getByTestId("genui-settings")).toBeTruthy();
@@ -43,12 +43,12 @@ describe("GenuiSettings", () => {
       screen.getByRole("switch", { name: "启用卡片动画" }).getAttribute("aria-checked"),
     ).toBe("true");
 
-    const currentValues = screen.getByTestId("genui-current-values");
-    expect(currentValues.textContent).toContain("已启用");
-    expect(currentValues.textContent).toContain("自动");
-    expect(currentValues.textContent).toContain("标准");
-    expect(currentValues.textContent).toContain("网格");
+    expect(screen.queryByTestId("genui-current-values")).toBeNull();
     expect(screen.queryByTestId("genui-disabled-hint")).toBeNull();
+    const pageText = screen.getByTestId("genui-settings").textContent ?? "";
+    expect(pageText).not.toContain("当前生效值");
+    expect(pageText).not.toContain(GENUI_PREF_STORAGE_KEY);
+    expect(pageText).not.toContain("此处不会修改服务端 GenUI 能力");
   });
 
   it("切换展示方式后立即持久化到本地偏好", () => {
@@ -73,10 +73,6 @@ describe("GenuiSettings", () => {
     expect(stored.images).toBe("off");
     expect(stored.defaultLayout).toBe("carousel");
     expect(stored.animations).toBe(false);
-
-    expect(screen.getByTestId("genui-current-values").textContent).toContain("纯文本");
-    expect(screen.getByTestId("genui-current-values").textContent).toContain("宽松");
-    expect(screen.getByTestId("genui-current-values").textContent).toContain("轮播");
   });
 
   it("关闭总开关后禁用其余控件并显示说明", () => {
@@ -124,14 +120,6 @@ describe("GenuiSettings", () => {
       .querySelector<HTMLElement>(".ant-radio-button-wrapper-checked");
     expect(checkedDensity?.textContent).toBe("标准");
     expect(screen.queryByTestId("genui-disabled-hint")).toBeNull();
-  });
-
-  it("提供外部数据源管理入口且不承诺配置服务端能力", () => {
-    render(<GenuiSettings />);
-
-    const link = screen.getByRole("link", { name: /插件与 MCP/ });
-    expect(link.getAttribute("href")).toBe("/console/integrations");
-    expect(screen.getByTestId("genui-settings").textContent).toContain("不会修改服务端 GenUI 能力");
   });
 
   it("读取旧版偏好时把 rich/图片 auto 归一化为 auto/on", () => {

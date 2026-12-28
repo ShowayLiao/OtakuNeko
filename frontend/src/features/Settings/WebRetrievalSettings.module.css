@@ -548,15 +548,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 12px 20px;
-}
-
-.paramsFooterHint {
-  color: var(--text-tertiary);
-  font-size: 12px;
-  line-height: 18px;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 20px;
 }
 
 .footer {
@@ -574,7 +568,7 @@
 }
 
 .actionCopy {
-  flex: 1 1 320px;
+  flex: 1 1 200px;
   min-width: 0;
 }
 
@@ -582,7 +576,7 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin: 0 0 2px;
+  margin: 0;
   color: var(--text-primary);
   font-size: 13px;
   line-height: 20px;
@@ -595,13 +589,6 @@
   margin-top: 7px;
   border-radius: 999px;
   background: var(--ds-warning);
-}
-
-.confirmCaption {
-  margin: 0;
-  color: var(--text-tertiary);
-  font-size: 12px;
-  line-height: 18px;
 }
 
 @media (max-width: 640px) {
