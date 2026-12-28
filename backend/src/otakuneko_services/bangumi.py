@@ -36,7 +36,7 @@ PUBLIC_SOURCE_ID = "bangumi.public"
 ARCHIVE_SOURCE_ID = "bangumi.archive"
 _SOURCE_IDS = (PUBLIC_SOURCE_ID, ARCHIVE_SOURCE_ID)
 _DETAIL_FIELDS = frozenset({"summary", "date", "platform", "eps", "volumes", "tags", "rank"})
-_SEARCH_TIMEOUT_SECONDS = 3.0
+_SEARCH_TIMEOUT_SECONDS = 10.0
 _BANGUMI_USER_AGENT = "OtakuNeko/1.0"
 
 
