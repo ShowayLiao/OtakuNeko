@@ -1,15 +1,14 @@
 /**
- * GENUI 客户端能力协商（spec v1 / v2）。
+ * GENUI 客户端能力协商（spec v1 / v2 / v3）。
  *
  * 能力端点复用现有的 `POST /api/v2/agent/models/capabilities`（与
  * `modelCheck.ts` 的模型能力探测同一路径与请求体）。后端在该响应顶层新增
- * 可选字段 `{"genui": {"spec_versions": [1, 2]}}`；客户端在自身支持的版本
- * （`RICH_SUPPORTED_SPEC_VERSIONS`）与服务端列表的交集中选最高版本，只有协商
+ * 可选字段 `{"genui": {"spec_versions": [1, 2, 3]}}`；客户端在自身支持的版本
+ * （`RICH_V3_SUPPORTED_SPEC_VERSIONS`）与服务端列表的交集中选最高版本，只有协商
  * 成功后才在 Run 请求体里发送顶层 `genui`。
  *
- * 这段逻辑保持无 UI、可单测：成功结果按“模型（endpoint + name）”缓存，
- * 避免切换模型后串用旧能力；失败退避一段时间再试，失败期间一律按“不支持”
- * 处理（`otaku-ui` 行会以降级文本显示），绝不猜测。
+ * 协商或创建 Run 失败（如 `genui_unavailable`）时绝不静默改写版本重发，仅
+ * 失效该模型缓存供下一次用户主动发送重新协商。
  */
 import {
   isManagedTrialModelTarget,
@@ -17,15 +16,15 @@ import {
 } from "@/services/agent/modelCheck";
 import { request } from "@/services/v2/http";
 import {
-  negotiateRichSpecVersion,
-  type RichSpecVersion,
-} from "@/components/rich/schema";
+  negotiateRichV3SpecVersion,
+  type RichV3SpecVersion,
+} from "@/components/rich/v3/types";
 
 export interface GenuiSupport {
   supported: boolean;
   specVersions: readonly number[];
   /** Highest version supported by both sides; null when unsupported. */
-  specVersion: RichSpecVersion | null;
+  specVersion: RichV3SpecVersion | null;
 }
 
 export const UNAVAILABLE_GENUI_SUPPORT: GenuiSupport = {
@@ -52,7 +51,7 @@ function parseSupport(body: unknown): GenuiSupport {
   const specVersions = rawVersions.filter(
     (value): value is number => typeof value === "number" && Number.isInteger(value),
   );
-  const specVersion = negotiateRichSpecVersion(specVersions);
+  const specVersion = negotiateRichV3SpecVersion(specVersions);
   return {
     supported: specVersion !== null,
     specVersions,
