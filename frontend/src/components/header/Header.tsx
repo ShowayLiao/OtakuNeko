@@ -41,13 +41,13 @@ export const Header = ({
         zIndex: 50,
       }}
     >
-      <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 px-3 md:h-16 md:flex-nowrap md:gap-3 md:px-4">
-        <div className="order-1 flex min-w-0 flex-1 items-center gap-1 md:min-w-48 md:flex-none md:gap-3">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-2 px-2.5 sm:min-h-16 sm:gap-x-3 sm:px-3 md:h-16 md:flex-nowrap md:gap-3 md:px-4">
+        <div className="order-1 flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1 md:min-w-48 md:flex-none md:gap-3">
           {!hideNavigation && (
             <button
               type="button"
               aria-label="打开导航菜单"
-              className="flex h-11 w-11 flex-none items-center justify-center rounded-lg md:hidden"
+              className="flex h-9 w-9 flex-none items-center justify-center rounded-lg sm:h-10 sm:w-10 md:hidden"
               title="打开导航菜单"
               onClick={(event) => openDrawer(event.currentTarget)}
             >
@@ -59,13 +59,13 @@ export const Header = ({
               type="button"
               aria-label="打开会话历史"
               title="打开会话历史"
-              className="flex h-11 w-11 flex-none items-center justify-center rounded-lg md:hidden"
+              className="flex h-9 w-9 flex-none items-center justify-center rounded-lg sm:h-10 sm:w-10 md:hidden"
               onClick={(event) => onOpenChatHistory(event.currentTarget)}
             >
               <History size={20} aria-hidden="true" />
             </button>
           )}
-          <div className="min-w-0">{leftArea}</div>
+          <div className="min-w-0 flex-1 overflow-hidden md:flex-none md:overflow-visible">{leftArea}</div>
         </div>
 
         {centerArea && (
@@ -75,7 +75,7 @@ export const Header = ({
         )}
 
         <div
-          className={`order-2 flex flex-none items-center justify-end gap-1 md:order-3 md:gap-2 ${
+          className={`order-2 flex shrink-0 flex-none items-center justify-end gap-1 sm:gap-1.5 md:order-3 md:gap-2 ${
             rightArea ? "md:w-auto" : "md:min-w-48 md:w-auto"
           }`}
         >
@@ -84,7 +84,7 @@ export const Header = ({
               type="button"
               aria-label="新建聊天"
               title="新建聊天"
-              className="flex h-11 w-11 items-center justify-center rounded-lg md:hidden"
+              className="flex h-9 w-9 flex-none items-center justify-center rounded-lg sm:h-10 sm:w-10 md:hidden"
               onClick={onCreateNewChat}
             >
               <Plus size={20} aria-hidden="true" />

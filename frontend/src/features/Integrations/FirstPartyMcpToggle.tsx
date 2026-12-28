@@ -30,8 +30,13 @@ export function FirstPartyMcpToggle({
   }
 
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1.5">
-      <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+    <div
+      className="flex w-full shrink-0 flex-col items-stretch gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-main)] px-4 py-2.5 sm:w-auto sm:items-end sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+    >
+      <label
+        className="flex w-full items-center justify-between gap-2 text-xs sm:w-auto sm:justify-end"
+        style={{ color: "var(--text-secondary)" }}
+      >
         <span>Agent 启用</span>
         <Switch
           size="small"

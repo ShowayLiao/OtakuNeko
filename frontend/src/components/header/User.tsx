@@ -199,7 +199,7 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
           content: styles.content,
         }}
         content={
-          <Flexbox gap={12} style={{ width: 360 }}>
+          <Flexbox gap={12} style={{ width: 360, maxWidth: 'calc(100vw - 24px)' }}>
             {/* User Info Section with gradient background */}
             <Flexbox align="center" gap={14} horizontal style={{
                 background: 'linear-gradient(135deg, var(--lobe-color-fill-secondary) 0%, var(--lobe-color-fill-tertiary) 100%)',
@@ -346,24 +346,25 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
       >
         <button
           aria-label={`${username} · 账户与设置`}
+          className={
+            dense
+              ? 'flex cursor-pointer items-center gap-1 rounded-[10px] px-1.5 py-[3px] whitespace-nowrap outline-none transition-all duration-200'
+              : 'flex cursor-pointer items-center gap-1 rounded-[10px] px-1.5 py-1 whitespace-nowrap outline-none transition-all duration-200 sm:gap-3 sm:rounded-[14px] sm:px-4 sm:py-2.5'
+          }
           style={{
             background: 'var(--lobe-color-fill-secondary)',
             border: '1px solid var(--lobe-color-border)',
-            borderRadius: dense ? 10 : 14,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: dense ? 4 : 12,
-            padding: dense ? '3px 6px' : '10px 16px',
-            transition: 'all 0.2s',
-            whiteSpace: 'nowrap',
-            outline: 'none',
           }}
           onClick={() => setPopoverOpen(!popoverOpen)}
         >
           <Avatar
             avatar={avatarUrl}
             size={dense ? 26 : 42}
+            className={
+              dense
+                ? undefined
+                : '!h-7 !w-7 !rounded-[7px] !shadow-none sm:!h-[42px] sm:!w-[42px] sm:!rounded-[12px] sm:!shadow-[0_2px_8px_rgba(0,0,0,0.1)]'
+            }
             style={{
               borderRadius: dense ? 7 : 12,
               boxShadow: dense ? 'none' : '0 2px 8px rgba(0,0,0,0.1)',
@@ -371,7 +372,10 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
           />
           <Flexbox align="center" gap={6} horizontal style={{ minWidth: 0 }}>
             {dense ? null : (
-              <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
+              <span
+                className="hidden max-w-[120px] truncate sm:inline"
+                style={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}
+              >
                 {username}
               </span>
             )}

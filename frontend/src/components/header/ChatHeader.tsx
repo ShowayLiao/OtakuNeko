@@ -19,13 +19,20 @@ export default function ChatHeader() {
     <Header
       hideNavigation={hideGuestChrome}
       leftArea={
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <span className="hidden md:inline-flex">
             <NekoMascot action="tilt" play="still" size={28} decorative />
           </span>
-          <NekoWordmark height={22} play="loop" label="NekoMeow" />
+          <NekoWordmark
+            height={22}
+            play="loop"
+            label="NekoMeow"
+            className="h-[18px]! w-auto sm:h-[22px]!"
+          />
           {authStatus === "authenticated" && (
-            <CostSourceBadge selectedProvider={selectedProvider} />
+            <span className="hidden shrink-0 sm:inline-flex">
+              <CostSourceBadge selectedProvider={selectedProvider} />
+            </span>
           )}
         </div>
       }

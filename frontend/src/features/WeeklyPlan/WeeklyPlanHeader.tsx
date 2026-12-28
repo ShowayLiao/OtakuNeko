@@ -26,7 +26,7 @@ export function WeeklyPlanHeader({
   return (
     <Header
       leftArea={
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <CalendarDays
             size={20}
             className="flex-none"
@@ -34,14 +34,14 @@ export function WeeklyPlanHeader({
             aria-hidden="true"
           />
           <span
-            className="whitespace-nowrap text-xl font-bold font-sans leading-none tracking-tight"
+            className="whitespace-nowrap text-[17px] font-bold font-sans leading-none tracking-tight sm:text-xl"
             style={{ color: token.colorPrimaryText }}
           >
             周计划
           </span>
 
           {/* 页面操作入口放在标题旁，右侧只保留用户信息 */}
-          <div className="flex flex-none items-center gap-2 pl-1">
+          <div className="flex flex-none items-center gap-1.5 sm:gap-2 sm:pl-1">
             {/* 移动端让位给标题与头像：同步/导出目前只是占位入口，先隐藏 */}
             <div className="hidden items-center gap-2 sm:flex">
               <button
@@ -74,6 +74,7 @@ export function WeeklyPlanHeader({
               onClick={onToggleLibrary}
               className={cn(
                 toolbarButtonClassName,
+                'px-2 sm:px-3',
                 libraryOpen &&
                   'border-[var(--wp-border-strong)] bg-[var(--wp-surface-selected)] text-[var(--wp-text-strong)] hover:border-[var(--wp-border-strong)] hover:bg-[var(--wp-surface-selected)]',
               )}
