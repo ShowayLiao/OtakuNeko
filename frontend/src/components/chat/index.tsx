@@ -828,6 +828,8 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const [openingText] = useState(guestDraft);
   const [firstComposer, setFirstComposer] = useState(true);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  const [showingFreshAct3, setShowingFreshAct3] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   // 记住当前会话，离开聊天页面（如进入自定义设置）再返回时可恢复原会话。
   // 初始挂载时 activeSessionId 为 null，此时不能清空已保存的会话，
@@ -970,6 +972,16 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const onboardingForcedOpen = useOnboardingStore((s) => s.forcedOpen);
   const onboardingV2Phase = useOnboardingStore((s) => s.v2Phase);
   const lastAuthIdentityEpochRef = useRef(authIdentityEpoch);
+
+  useEffect(() => {
+    return useOnboardingStore.subscribe((next, prev) => {
+      if (prev.v2Phase === "in_progress" && next.v2Phase === "completed") {
+        setShowingFreshAct3(true);
+      } else if (next.v2Phase !== "completed") {
+        setShowingFreshAct3(false);
+      }
+    });
+  }, []);
   const chatDisclosure = useChatDisclosure();
   const pendingDisclosureSendRef = useRef<{
     text: string;
@@ -2020,6 +2032,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       if (identity && !isCurrentIdentity(identity)) return [];
       const nextSessions = summaries.map(sessionView);
       setSessions(nextSessions);
+      setSessionsLoaded(true);
       // Session activity and the durable unread watermark are server-owned:
       // replace the projection instead of deriving it from local timestamps.
       const meta = new Map<string, SessionActivityMeta>();
@@ -2124,6 +2137,8 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     runUsageCacheRef.current.clear();
     setRunUsages(new Map());
     setSessions([]);
+    setSessionsLoaded(false);
+    setShowingFreshAct3(false);
     setLoading(false);
     setCancelling(false);
     setWorking(false);
@@ -2289,6 +2304,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
 
   const handleCreateSession = useCallback(async () => {
     if (working || workingTokenRef.current !== null) return;
+    setShowingFreshAct3(false);
     const identity = identityRequestRef.current ?? undefined;
     const workingToken = acquireWorkingToken();
     setErrorMessage(null);
@@ -2317,6 +2333,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       ) {
         return;
       }
+      setShowingFreshAct3(false);
       const identity = identityRequestRef.current ?? undefined;
       const workingToken = acquireWorkingToken();
       try {
@@ -2788,6 +2805,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   }, [prefillComposerDraft]);
 
   const handleCloseOnboarding = useCallback(() => {
+    setShowingFreshAct3(false);
     useOnboardingStore.setState({ forcedOpen: false });
   }, []);
 
@@ -3857,24 +3875,41 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       : null;
 
   const onboardingLegacySuppressed = isLegacyV1Suppressed(onboardingSettings);
+  const hasPriorChatHistory =
+    sessions.length > 0 &&
+    sessions.some((session) => {
+      if (session.id !== activeSessionId) return true;
+      const meta = cachedSessionMeta.get(session.id);
+      if (
+        meta &&
+        (meta.maxPosition > 0 ||
+          Boolean(meta.activeRunId) ||
+          Boolean(meta.lastRunId) ||
+          Boolean(meta.lastRunStatus))
+      ) {
+        return true;
+      }
+      return session.title !== "新对话";
+    });
+  const canAutoOpenOnboarding =
+    sessionsLoaded &&
+    !hasPriorChatHistory &&
+    messages.length === 0 &&
+    !currentRunView &&
+    !onboardingLegacySuppressed &&
+    ((onboardingV2Phase !== "completed" && onboardingV2Phase !== "paused") ||
+      showingFreshAct3);
   const showConversationalOnboarding =
     authStatus === "authenticated" &&
     onboardingLoaded &&
-    (onboardingForcedOpen ||
-      (messages.length === 0 &&
-        !currentRunView &&
-        !onboardingLegacySuppressed));
-  const showConversationalPausedWithWelcome =
-    showConversationalOnboarding &&
-    !onboardingForcedOpen &&
-    onboardingV2Phase === "paused" &&
-    messages.length === 0 &&
-    !currentRunView;
+    (onboardingForcedOpen || canAutoOpenOnboarding);
   const hideEmptyWelcomeStage =
+    showConversationalOnboarding && messages.length === 0 && !currentRunView;
+  const showFullStageOnboarding =
     showConversationalOnboarding &&
-    !showConversationalPausedWithWelcome &&
-    messages.length === 0 &&
-    !currentRunView;
+    hideEmptyWelcomeStage &&
+    !errorMessage &&
+    !(currentRun && RECOVERABLE_STATUSES.has(currentRun.status));
 
   const composerTopSlot =
     blockingTopPanel || visibleSettingsCard ? (
@@ -3921,7 +3956,11 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       <div className="chat-canvas relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-y-auto px-3 pt-4 pb-8 sm:px-4"
+          className={
+            showFullStageOnboarding
+              ? "flex-1 min-h-0 overflow-hidden px-3 py-2 sm:px-4"
+              : "flex-1 overflow-y-auto px-3 pt-4 pb-8 sm:px-4"
+          }
           onScroll={(event) => {
             const element = event.currentTarget;
             const previousTop = lastScrollTopRef.current;
@@ -3940,12 +3979,16 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           }}
         >
           <div
-            className={`chat-reading-column flex flex-col gap-4 ${
-              messages.length === 0 && !hideEmptyWelcomeStage
-                ? "min-h-full justify-center"
-                : messages.length === 0
-                  ? "min-h-full"
-                  : ""
+            className={`chat-reading-column flex flex-col ${
+              showFullStageOnboarding
+                ? "h-full min-h-0"
+                : `gap-4 ${
+                    messages.length === 0 && !hideEmptyWelcomeStage
+                      ? "min-h-full justify-center"
+                      : messages.length === 0
+                        ? "min-h-full"
+                        : ""
+                  }`
             }`}
           >
             {errorMessage && (
@@ -3966,7 +4009,13 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
               </button>
             )}
             {showConversationalOnboarding && (
-              <div className="flex flex-col gap-2">
+              <div
+                className={
+                  showFullStageOnboarding
+                    ? "flex min-h-0 flex-1 flex-col"
+                    : "flex flex-col gap-2"
+                }
+              >
                 {onboardingForcedOpen && messages.length > 0 && (
                   <div className="flex justify-end">
                     <button

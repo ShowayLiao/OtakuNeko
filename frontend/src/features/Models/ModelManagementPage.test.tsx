@@ -152,7 +152,7 @@ describe("ModelManagementPage", () => {
     await waitFor(() => expect(mocks.status).toHaveBeenCalledOnce());
   });
 
-  it("opens searchable provider grid modal, filters providers, closes modal and navigates on selection", async () => {
+  it("opens 2-step modal, transitions to inline provider form without route jump, protects dirty drafts, and shows newly added provider after save", async () => {
     setCaps(LOCAL_CAPS);
     render(<ModelManagementPage />);
 
@@ -166,7 +166,40 @@ describe("ModelManagementPage", () => {
     expect(screen.getByTestId("provider-catalog-deepseek")).toBeTruthy();
     expect(screen.queryByTestId("provider-catalog-openai")).toBeNull();
 
+    // Step 1 -> Step 2 inside the SAME modal (no navigation).
     fireEvent.click(screen.getByTestId("provider-catalog-deepseek"));
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("add-provider-modal-config")).toBeTruthy();
+    expect(screen.getByTestId("provider-modal-back")).toBeTruthy();
+    expect(screen.getByTestId("provider-settings-form-deepseek")).toBeTruthy();
+
+    // Clean Step 2 -> back immediately returns to Step 1.
+    fireEvent.click(screen.getByTestId("provider-modal-back"));
+    expect(await screen.findByTestId("add-provider-modal")).toBeTruthy();
+
+    // Enter Step 2 again, edit draft, verify dirty guard on back.
+    fireEvent.click(screen.getByTestId("provider-catalog-deepseek"));
+    const keyInput = await screen.findByPlaceholderText("输入 API Key");
+    fireEvent.change(keyInput, { target: { value: "your-api-key" } });
+
+    fireEvent.click(screen.getByTestId("provider-modal-back"));
+    expect(
+      await screen.findByTestId("provider-modal-discard-confirm"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "继续编辑" }));
+    expect(screen.queryByTestId("provider-modal-discard-confirm")).toBeNull();
+
+    // Save inside Step 2 -> modal closes cleanly and provider appears in list.
+    fireEvent.click(screen.getByTestId("provider-save-draft"));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("add-provider-modal-config")).toBeNull(),
+    );
+    expect(screen.getByTestId("provider-row-deepseek")).toBeTruthy();
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    // Clicking an already-added provider card STILL navigates to detail page.
+    fireEvent.click(screen.getByRole("button", { name: "管理配置" }));
     expect(mocks.push).toHaveBeenCalledWith("/console/models/deepseek");
   });
 });

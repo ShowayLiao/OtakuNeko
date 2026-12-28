@@ -1,393 +1,878 @@
 /*
- * 三幕式对话新手引导样式（RFC-67 §6 / #58 A1–A15）
- * 全部颜色、边框、阴影与间距复用 --ds-* 语义令牌，自动适配明暗模式与主题色。
+ * AI 原生三幕式对话新手引导样式（对齐 NekoMeow.html 视觉语言、紧凑单屏与明暗自适应）
+ * 严格约束：桌面端 Act 1 / Act 2（全 5 步）/ Act 3 均在单视口内完整呈现，无外层纵向滚动条。
  */
 
 .container {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-  gap: var(--ds-space-4);
-  padding: var(--ds-space-4) var(--ds-space-3);
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  padding: 6px 12px 10px;
   color: var(--ds-text-primary);
 }
 
-/* ---- 猫咪形象与三幕转场 ---- */
-.mascotStage {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-3);
-  transition:
-    transform var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out),
-    opacity var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out);
+/* ---- 居中环境光点阵 Halo ---- */
+.halo {
+  pointer-events: none;
+  position: absolute;
+  top: -88px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 860px);
+  height: 320px;
+  background:
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ds-accent) 20%, transparent) 1.3px,
+      transparent 1.7px
+    )
+    center / 24px 24px,
+    radial-gradient(
+      ellipse,
+      color-mix(in srgb, var(--ds-accent) 13%, transparent),
+      transparent 68%
+    );
+  mask-image: radial-gradient(ellipse, #000, transparent 71%);
+  -webkit-mask-image: radial-gradient(ellipse, #000, transparent 71%);
+  z-index: 0;
 }
 
-.mascotCentered {
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-  gap: var(--ds-space-3);
-}
-
-.mascotAvatar {
-  flex-direction: row;
-  justify-content: flex-start;
-  text-align: left;
-}
-
-.mascotBadge {
+/* ---- 猫咪圆角方砖（居中 Hero 108px / 对话头像 48px） ---- */
+.catHero {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--ds-radius-xl);
-  transition:
-    transform var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out),
-    width var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out),
-    height var(--ds-motion-panel, 280ms) var(--ds-ease-out, ease-out);
+  width: 108px;
+  height: 108px;
+  padding: 7px;
+  border-radius: 31%;
+  background: #ffffff;
+  box-shadow:
+    0 10px 28px color-mix(in srgb, var(--ds-accent) 22%, transparent),
+    0 1px 4px rgba(51, 85, 140, 0.14);
+  margin: 0 auto;
+  flex-shrink: 0;
 }
 
-/* ---- 第一幕：居中欢迎 + 模型接入 ---- */
-.welcomeAct {
+.catHero::after {
+  content: "✦";
+  position: absolute;
+  color: #ffcf59;
+  right: -22px;
+  top: -15px;
+  font-size: 27px;
+  line-height: 1;
+  text-shadow: -140px 92px color-mix(in srgb, var(--ds-accent) 36%, #accfff);
+  pointer-events: none;
+}
+
+.catAvatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  border-radius: 31%;
+  background: #ffffff;
+  box-shadow:
+    0 6px 18px color-mix(in srgb, var(--ds-accent) 18%, transparent),
+    0 1px 4px rgba(51, 85, 140, 0.14);
+  flex: none;
+}
+
+:global(:root[data-appearance="dark"]) .catHero,
+:global(:root[data-appearance="dark"]) .catAvatar {
+  background: #1f2738;
+  box-shadow:
+    0 10px 28px color-mix(in srgb, var(--ds-accent) 28%, rgba(0, 0, 0, 0.5)),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* ---- Act 1 & Act 3 居中 Hero 舞台 ---- */
+.heroStage {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--ds-space-4);
-  padding-top: clamp(12px, 4vh, 36px);
+  justify-content: center;
+  width: min(860px, 100%);
+  max-height: 100%;
+  text-align: center;
 }
 
-.welcomeCopy {
-  display: flex;
-  flex-direction: column;
+.wordmarkWrap {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  max-width: 560px;
+  justify-content: center;
+  margin: 16px auto 8px;
 }
 
-.welcomeTitle {
-  margin: 0;
-  font-size: clamp(20px, 3vw, 24px);
+.wordmarkCompact {
+  margin: 12px auto 6px;
+}
+
+.heroTitle {
+  margin: 4px 0 4px;
+  font-size: clamp(21px, 2.5vw, 25px);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   color: var(--ds-text-primary);
 }
 
-.welcomeSubtitle {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.6;
+.heroSubtitle {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--ds-text-secondary);
 }
 
-.readinessStatus {
-  width: 100%;
-  max-width: 640px;
-}
-
-.actCardSlot {
-  width: 100%;
-  max-width: 680px;
+/* ---- Act 1 紧凑连接卡片 ---- */
+.connectBox {
+  width: min(420px, 100%);
+  padding: 16px;
+  border-radius: 21px;
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  box-shadow:
+    0 9px 29px rgba(37, 70, 117, 0.06),
+    0 1px 3px rgba(37, 70, 117, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   text-align: left;
 }
 
-.welcomeFooter {
+:global(:root[data-appearance="dark"]) .connectBox,
+:global(:root[data-appearance="dark"]) .askCard,
+:global(:root[data-appearance="dark"]) .exploreTile {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+}
+
+.tabs {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: var(--ds-space-3);
-  font-size: 12.5px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--ds-surface-sunken);
+}
+
+.tabBtn {
+  flex: 1;
+  border: none;
+  background: transparent;
   color: var(--ds-text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 7px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
 }
 
-/* ---- 第二幕：AskUser 外壳对话引导 ---- */
-.stepsAct {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-3);
-}
-
-.conversationHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-space-3);
-  padding: 12px 14px;
-  border-radius: var(--ds-radius-xl);
-  border: 1px solid var(--ds-border-subtle);
-  background: var(--ds-surface-raised);
-  box-shadow: var(--ds-shadow-card);
-}
-
-.greetingCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.greetingTitle {
-  margin: 0;
-  font-size: 14.5px;
-  font-weight: 650;
+.tabBtn:hover:not(:disabled) {
   color: var(--ds-text-primary);
 }
 
-.greetingText {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--ds-text-secondary);
+.tabBtnActive {
+  background: var(--ds-surface-raised);
+  color: var(--ds-accent-text);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(20, 50, 85, 0.09);
 }
 
-.headerControls {
+.inviteInput {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--ds-surface-sunken);
+  color: var(--ds-text-primary);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  padding: 10px 13px;
+  outline: none;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.inviteInput:focus {
+  border-color: var(--ds-accent);
+  background: var(--ds-surface-raised);
+}
+
+.inviteInput::placeholder {
+  color: var(--ds-text-tertiary);
+  letter-spacing: 0;
+}
+
+.providerPickRow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.progressPill {
+.providerSelect {
+  flex: 1;
+  min-width: 0;
+}
+
+.primaryBtn {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
-  border-radius: var(--ds-radius-pill);
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: 12px;
+  background: var(--ds-accent);
+  color: var(--ds-accent-foreground);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition:
+    filter 160ms ease,
+    transform 160ms ease,
+    opacity 160ms ease;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.primaryBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.primaryBtnFull {
+  width: 100%;
+}
+
+.ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ds-text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 13px;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.ghostBtn:hover:not(:disabled) {
+  background: var(--ds-surface-hover);
+  color: var(--ds-text-primary);
+  transform: translateY(-1px);
+}
+
+.ghostBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.boxStatusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: var(--ds-surface-sunken);
+  font-size: 12.5px;
+  color: var(--ds-text-secondary);
+}
+
+.boxStatusTitle {
+  font-weight: 600;
+  color: var(--ds-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inlineFeedback {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ds-text-secondary);
+}
+
+.inlineError {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ds-error-border);
+  background: var(--ds-error-bg);
+  color: var(--ds-error);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.inlineWarning {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ds-warning-border);
+  background: var(--ds-warning-bg);
+  color: var(--ds-warning);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.inlineInfo {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
   border: 1px solid var(--ds-accent-border);
   background: var(--ds-accent-bg);
   color: var(--ds-accent-text);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
-.stepTrack {
+.heroFooter {
+  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--ds-text-tertiary);
+}
+
+.subtleLink {
+  border: none;
+  background: transparent;
+  padding: 3px 8px;
+  border-radius: 8px;
+  color: var(--ds-text-secondary);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.subtleLink:hover {
+  background: var(--ds-surface-hover);
+  color: var(--ds-text-primary);
+}
+
+/* ---- Act 2：AI 原生对话线程（严格单视口） ---- */
+.threadStage {
+  position: relative;
+  z-index: 1;
+  width: min(740px, 100%);
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  padding: 4px 0 6px;
+}
+
+.threadTopBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+  padding: 0 2px;
+}
+
+.progressCluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stepDots {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.stepChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--ds-radius-pill);
-  border: 1px solid var(--ds-border-subtle);
-  background: var(--ds-surface-main);
-  color: var(--ds-text-secondary);
+.stepDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ds-border-default);
+  transition:
+    width 200ms ease,
+    background-color 200ms ease;
+}
+
+.stepDotActive {
+  width: 20px;
+  background: var(--ds-accent);
+}
+
+.stepDotDone {
+  background: color-mix(in srgb, var(--ds-accent) 45%, var(--ds-border-default));
+}
+
+.stepDotBlocked {
+  background: var(--ds-warning);
+}
+
+.progressCount {
   font-size: 12px;
-  font-weight: 500;
-  transition: var(--ds-transition-control);
-}
-
-.stepChipActive {
-  border-color: var(--ds-accent-border);
-  background: var(--ds-accent-bg);
-  color: var(--ds-accent-text);
   font-weight: 600;
-}
-
-.stepChipDone {
-  border-color: var(--ds-success-border);
-  background: var(--ds-success-bg);
-  color: var(--ds-success);
-}
-
-.stepChipBlocked {
-  border-color: var(--ds-warning-border);
-  background: var(--ds-warning-bg);
-  color: var(--ds-warning);
-}
-
-.unavailableNoticeList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.stepShell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-3);
-}
-
-/* ---- 非阻塞追问帮助区 ---- */
-.followUpPanel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--ds-radius-lg);
-  border: 1px dashed var(--ds-border-default);
-  background: var(--ds-surface-sunken);
-}
-
-.followUpHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.followUpTitle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ds-text-primary);
-}
-
-.followUpHint {
-  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   color: var(--ds-text-tertiary);
 }
 
-.followUpRow {
+/* 上半对话流：仅此处在用户多次追问时允许内部滚动 */
+.talk {
+  flex: 1 1 auto;
+  min-height: 88px;
+  overflow-y: auto;
+  padding: 6px 4px;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.followUpReply {
-  padding: 10px 12px;
-  border-radius: var(--ds-radius-md);
-  border: 1px solid var(--ds-border-subtle);
-  background: var(--ds-surface-raised);
+.talkRow {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.msg {
+  flex: 1;
+  min-width: 0;
+  max-width: 620px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--ds-text-primary);
+}
+
+.msgName {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ds-text-primary);
+}
+
+.prevSummary {
+  display: inline-block;
+  margin-bottom: 4px;
   font-size: 12.5px;
-  line-height: 1.55;
+  color: var(--ds-text-tertiary);
+}
+
+.unavailableInline {
+  margin-bottom: 4px;
+  font-size: 12.5px;
   color: var(--ds-text-secondary);
 }
 
-.followUpReplyMeta {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 11.5px;
+.msgText {
+  margin: 0;
+  color: var(--ds-text-primary);
+}
+
+.meBubble {
+  align-self: flex-end;
+  margin: 2px 0;
+  padding: 6px 14px;
+  max-width: 82%;
+  border-radius: 14px;
+  background: var(--ds-surface-sunken);
+  color: var(--ds-text-primary);
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.replyBubble {
+  margin: 0 0 0 62px;
+  max-width: 600px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ds-text-secondary);
+}
+
+.replyAuthor {
   font-weight: 600;
   color: var(--ds-accent-text);
+  margin-right: 4px;
 }
 
-.localHelpCard {
-  padding: 10px 12px;
-  border-radius: var(--ds-radius-md);
+.quickChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0 62px;
+}
+
+.quickChip {
   border: 1px solid var(--ds-border-subtle);
   background: var(--ds-surface-raised);
-  max-height: 220px;
-  overflow-y: auto;
+  color: var(--ds-text-secondary);
+  border-radius: 999px;
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
 }
 
-/* ---- 暂停态恢复条 ---- */
-.pausedBar {
+.quickChip:hover:not(:disabled) {
+  border-color: var(--ds-accent-border);
+  color: var(--ds-accent-text);
+  background: var(--ds-accent-bg);
+}
+
+/* ---- Act 2 中部浮动配置卡片 (.ask) ---- */
+.askCard {
+  flex: none;
+  padding: 20px 22px 16px;
+  border-radius: 21px;
+  border: 1px solid var(--ds-border-subtle);
+  border-top: 2px solid color-mix(in srgb, var(--ds-accent) 52%, var(--ds-border-subtle));
+  background: var(--ds-surface-raised);
+  box-shadow: 0 9px 32px rgba(35, 103, 213, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.askTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--ds-text-primary);
+}
+
+.optionsRow {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.optionBtn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  color: var(--ds-text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease,
+    color 160ms ease;
+}
+
+.optionBtn:hover:not(:disabled) {
+  background: var(--ds-surface-hover);
+  border-color: var(--ds-accent-border);
+  transform: translateY(-2px);
+}
+
+.optionBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.optionBtnSelected {
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 1px var(--ds-accent);
+  color: var(--ds-accent-text);
+  background: color-mix(in srgb, var(--ds-accent) 6%, var(--ds-surface-raised));
+  font-weight: 600;
+}
+
+.choiceCard {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  color: var(--ds-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.choiceCard:hover:not(:disabled) {
+  border-color: var(--ds-accent);
+  background: color-mix(in srgb, var(--ds-accent) 5%, var(--ds-surface-raised));
+  transform: translateY(-2px);
+}
+
+.choiceCard:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.choiceCardPrimary {
+  border-color: color-mix(in srgb, var(--ds-accent) 42%, var(--ds-border-subtle));
+}
+
+.choiceTitle {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ds-text-primary);
+}
+
+.choiceDesc {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ds-text-secondary);
+}
+
+/* ---- 迷你窗口主题预览 (.mock / .m1 / .m2) ---- */
+.mock {
+  width: 100%;
+  height: 64px;
+  border-radius: 8px;
+  background: #eff4fb;
+  overflow: hidden;
+  display: block;
+  position: relative;
+  border: 1px solid rgba(29, 35, 52, 0.06);
+}
+
+.mock::before {
+  content: "";
+  position: absolute;
+  inset: 0 74% 0 0;
+  background: #dbe6f7;
+  border-right: 1px solid #cdd8ec;
+}
+
+.mock::after {
+  content: "";
+  position: absolute;
+  width: 36%;
+  height: 9px;
+  top: 14px;
+  left: 34%;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow:
+    16px 15px var(--ds-accent),
+    0 30px #ffffff;
+}
+
+.mockDark {
+  background: #232d42;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.mockDark::before {
+  background: #172034;
+  border-right-color: transparent;
+}
+
+.mockDark::after {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    16px 15px var(--ds-accent),
+    0 30px rgba(255, 255, 255, 0.16);
+}
+
+.mockAuto {
+  background: linear-gradient(110deg, #eff4fb 52%, #232d42 52%);
+}
+
+/* ---- 主题色圆点行 ---- */
+.colorsRow {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 13.5px;
+  color: var(--ds-text-secondary);
+  padding: 2px 0;
+}
+
+.colorSwatch {
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.colorSwatch:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+
+.colorSwatchSelected {
+  outline: 2px solid var(--swatch-color, var(--ds-accent));
+  outline-offset: 3px;
+}
+
+.previewTag {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ds-accent-text);
+  font-weight: 500;
+}
+
+/* ---- 卡片底部操作栏 (.foot) ---- */
+.askFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--ds-border-subtle);
+  padding-top: 12px;
+  margin-top: 2px;
+}
+
+.askFootLeft {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- Act 3：2×2 探索卡片网格 ---- */
+.exploreGrid {
+  display: grid;
+  width: min(740px, 100%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 4px auto 12px;
+}
+
+.exploreTile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 15px 17px;
+  border-radius: 20px;
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  box-shadow: 0 9px 29px rgba(37, 70, 117, 0.05);
+  cursor: pointer;
+  color: var(--ds-text-primary);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.exploreTile:hover {
+  border-color: var(--ds-accent);
+  background: color-mix(in srgb, var(--ds-accent) 4%, var(--ds-surface-raised));
+  transform: translateY(-2px);
+}
+
+.exploreTile::after {
+  content: "↗";
+  margin-left: auto;
+  font-size: 16px;
+  color: var(--ds-text-tertiary);
+  flex: none;
+  transition:
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.exploreTile:hover::after {
+  color: var(--ds-accent-text);
+  transform: translate(2px, -2px);
+}
+
+.exploreTileText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exploreTileTitle {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--ds-text-primary);
+}
+
+.exploreTileDesc {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ds-text-secondary);
+}
+
+.exploreTip {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ds-text-tertiary);
+}
+
+.replaceConfirm {
+  width: min(740px, 100%);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 10px 14px;
-  border-radius: var(--ds-radius-lg);
-  border: 1px solid var(--ds-border-subtle);
-  background: var(--ds-surface-raised);
-  font-size: 13px;
-  color: var(--ds-text-secondary);
-}
-
-/* ---- 第三幕：居中探索四卡 ---- */
-.exploreAct {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ds-space-4);
-  padding-top: clamp(12px, 4vh, 32px);
-  text-align: center;
-}
-
-.summaryStrip {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  max-width: 640px;
-}
-
-.summaryBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: var(--ds-radius-pill);
-  border: 1px solid var(--ds-border-subtle);
-  background: var(--ds-surface-raised);
-  font-size: 12px;
-  color: var(--ds-text-secondary);
-}
-
-.exploreGrid {
-  display: grid;
-  width: 100%;
-  max-width: 640px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ds-space-3);
-  text-align: left;
-}
-
-.exploreCard {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: var(--ds-radius-xl);
-  border: 1px solid var(--ds-border-subtle);
-  background: var(--ds-surface-raised);
-  box-shadow: var(--ds-shadow-card);
-  text-align: left;
-  cursor: pointer;
-  transition: var(--ds-transition-control);
-}
-
-.exploreCard:hover {
-  border-color: var(--ds-accent-border);
-  background: var(--ds-accent-bg);
-}
-
-.exploreCardIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-accent-bg);
-  color: var(--ds-accent-text);
-}
-
-.exploreCardTitle {
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--ds-text-primary);
-}
-
-.exploreCardDesc {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ds-text-secondary);
-}
-
-.replaceConfirm {
-  width: 100%;
-  max-width: 640px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--ds-radius-lg);
+  border-radius: 14px;
   border: 1px solid var(--ds-warning-border);
   background: var(--ds-warning-bg);
   text-align: left;
@@ -397,44 +882,89 @@
 
 .replaceConfirmActions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  flex: none;
 }
 
-@media (max-width: 767px) {
+/* ---- 暂停态恢复条 ---- */
+.pausedBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(740px, 100%);
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--ds-border-subtle);
+  background: var(--ds-surface-raised);
+  font-size: 13px;
+  color: var(--ds-text-secondary);
+}
+
+.modalCardWrap {
+  max-height: 72vh;
+  overflow-y: auto;
+  padding-top: 4px;
+}
+
+/* ---- 响应式微调（小屏） ---- */
+@media (max-width: 640px) {
+  .container {
+    padding: 4px 6px 8px;
+  }
+
+  .catHero {
+    width: 84px;
+    height: 84px;
+    padding: 5px;
+  }
+
+  .heroTitle {
+    font-size: 20px;
+  }
+
+  .askCard {
+    padding: 14px 14px 12px;
+  }
+
+  .optionsRow {
+    gap: 8px;
+  }
+
+  .mock {
+    height: 48px;
+  }
+
+  .replyBubble,
+  .quickChips {
+    margin-left: 0;
+  }
+
   .exploreGrid {
     grid-template-columns: 1fr;
+    gap: 8px;
   }
 
-  .followUpRow {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .conversationHeader {
-    flex-direction: column;
-    align-items: flex-start;
+  .exploreTile {
+    padding: 10px 14px;
   }
 }
 
-/* 遵循系统减少动态效果设置：无大幅位移、无过渡动画 */
-.container[data-reduced-motion="true"] .mascotStage,
-.container[data-reduced-motion="true"] .mascotBadge,
-.container[data-reduced-motion="true"] .stepChip,
-.container[data-reduced-motion="true"] .exploreCard {
+/* ---- 遵循系统减少动态效果设置 ---- */
+.container[data-reduced-motion="true"] *,
+.container[data-reduced-motion="true"] *::before,
+.container[data-reduced-motion="true"] *::after {
   transition: none !important;
-  transform: none !important;
   animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mascotStage,
-  .mascotBadge,
-  .stepChip,
-  .exploreCard {
+  .container *,
+  .container *::before,
+  .container *::after {
     transition: none !important;
-    transform: none !important;
     animation: none !important;
   }
 }
