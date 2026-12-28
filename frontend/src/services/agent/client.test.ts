@@ -901,4 +901,62 @@ describe("Agent browser client", () => {
     expect(delivered).toEqual([7]);
     expect(cursors).toEqual([7]);
   });
+
+  it("retries transient gateway errors while watching a Run event stream", async () => {
+    const encoder = new TextEncoder();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json(
+          { error: { code: "upstream_unavailable" } },
+          { status: 502 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(stream) {
+              stream.enqueue(
+                encoder.encode(
+                  `id: 2\nevent: run.event\ndata: ${JSON.stringify({
+                    schema_version: "1.0",
+                    event_id: "evt-2",
+                    run_id: "run-1",
+                    sequence: 2,
+                    occurred_at: "2026-11-26T00:00:00Z",
+                    event_type: "run.completed",
+                    payload_type: "RunCompleted",
+                    durability: "durable_fact",
+                    payload: { status: "succeeded" },
+                  })}\n\n`,
+                ),
+              );
+              stream.close();
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "text/event-stream" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          schema_version: "1.0",
+          run_id: "run-1",
+          status: "succeeded",
+          state_version: 2,
+          last_durable_sequence: 2,
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const received: string[] = [];
+
+    const finalStatus = await agentClient.watchRun("session-1", "run-1", {
+      afterSequence: 1,
+      reconnectDelayMs: 0,
+      onEvent: (event) => received.push(event.event_type),
+    });
+
+    expect(finalStatus.status).toBe("succeeded");
+    expect(received).toEqual(["run.completed"]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
 });

@@ -389,13 +389,14 @@ class _SafeProgressPublisher:
 
     def __init__(self, sink: ModelProgressSink) -> None:
         self._sink = sink
-        self._queue: asyncio.Queue[ModelStreamEvent] = asyncio.Queue(
+        self._queue: asyncio.Queue[ModelStreamEvent | None] = asyncio.Queue(
             maxsize=_PROGRESS_QUEUE_CAPACITY
         )
+        self._closed = False
         self._task = asyncio.create_task(self._dispatch())
 
     def publish(self, event: ModelStreamEvent) -> None:
-        if self._task.done():
+        if self._closed or self._task.done():
             return
         try:
             self._queue.put_nowait(event)
@@ -412,15 +413,36 @@ class _SafeProgressPublisher:
     async def _dispatch(self) -> None:
         while True:
             event = await self._queue.get()
+            if event is None:
+                return
             try:
                 await self._sink(event)
             except Exception:
                 return
 
     async def close(self) -> None:
-        if not self._task.done():
-            self._task.cancel()
-            await asyncio.gather(self._task, return_exceptions=True)
+        self._closed = True
+        if self._task.done():
+            return
+        try:
+            self._queue.put_nowait(None)
+        except asyncio.QueueFull:
+            try:
+                self._queue.get_nowait()
+                self._queue.put_nowait(None)
+            except (asyncio.QueueEmpty, asyncio.QueueFull):
+                pass
+        try:
+            await asyncio.wait_for(asyncio.shield(self._task), timeout=0.5)
+        except TimeoutError:
+            if not self._task.done():
+                self._task.cancel()
+                await asyncio.gather(self._task, return_exceptions=True)
+        except asyncio.CancelledError:
+            if not self._task.done():
+                self._task.cancel()
+                await asyncio.gather(self._task, return_exceptions=True)
+            raise
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1924,6 +1946,81 @@ class AgentRuntime:
         )
         return new_state
 
+    async def fail_unexpected(
+        self,
+        run_id: str,
+        *,
+        error_code: str = "internal_error",
+    ) -> RunState | None:
+        """Settle a Run left in RUNNING/RECOVERING after an unexpected exception."""
+
+        async with self.ownership.hold(run_id):
+            state = await self._journal.load_run(run_id)
+            if state is None or state.status not in {RunStatus.RUNNING, RunStatus.RECOVERING}:
+                return state
+            if self._checkpoints is None:
+                return state
+            checkpoint = await self._checkpoints.load_checkpoint(run_id)
+            if checkpoint is None:
+                return state
+            now = format_utc(self._now())
+            steps = [
+                (
+                    replace(step, status=StepStatus.FAILED, ended_at=now)
+                    if step.status is StepStatus.STARTED
+                    else step
+                )
+                for step in await self._journal.list_steps(run_id)
+            ]
+            budget = state.budget_snapshot
+            if budget.reserved_model_calls:
+                budget = settle_unknown_model_call(budget)
+            if budget.reserved_tool_calls:
+                budget = settle_unknown_tool_call(budget)
+            terminal = self._projector.run_finished(
+                event_id=self._ids("evt"),
+                run_id=state.run_id,
+                sequence=state.last_durable_sequence + 1,
+                occurred_at=now,
+                status=RunStatus.FAILED,
+                error_code=error_code,
+            )
+            run_result = RunResult(
+                run_id=state.run_id,
+                status=RunStatus.FAILED,
+                finished_at=now,
+                safe_error_code=error_code,
+                usage_summary=await self._usage_summary(
+                    run_id=state.run_id,
+                    budget=budget,
+                    steps=steps,
+                    created_at=state.created_at,
+                    finished_at=now,
+                ),
+            )
+            new_state = replace(
+                state,
+                state_version=state.state_version + 1,
+                status=RunStatus.FAILED,
+                budget_snapshot=budget,
+                last_durable_sequence=state.last_durable_sequence + 1,
+                updated_at=now,
+                current_step_id=None,
+                pending_invocation_ref=None,
+                pending_approval_ref=None,
+                pending_question_ref=None,
+                pending_child_intent_ref=None,
+                terminal_error=error_code,
+            )
+            return await self._commit_offline(
+                state,
+                checkpoint,
+                new_state=new_state,
+                event=terminal,
+                steps=steps,
+                run_result=run_result,
+            )
+
     async def _cancel_waiting_input(self, run_id: str) -> RunState | None:
         async with self.ownership.hold(run_id):
             state = await self._journal.load_run(run_id)
@@ -2523,7 +2620,12 @@ class AgentRuntime:
                 )
                 if outcome is not None:
                     return outcome
-                await self._resume_streamed_ready_tools(session)
+                if await self._resume_streamed_ready_tools(session):
+                    return await self._finish(
+                        session,
+                        status=RunStatus.FAILED,
+                        error_code="budget_exhausted",
+                    )
                 if session.state.status is not RunStatus.RUNNING:
                     return self._waiting_outcome(session)
                 return await self._drive(session, None)
@@ -3595,49 +3697,60 @@ class AgentRuntime:
             stream_opened=True,
         )
 
-    async def _resume_streamed_ready_tools(self, session: _RunSession) -> None:
-        """Dispatch proposals that were still READY when recovery began.
+    async def _resume_streamed_ready_tools(self, session: _RunSession) -> bool:
+        """Dispatch proposals that are still READY on a completed streamed call.
 
-        A Run that crashed after the streamed call committed ``ModelCompleted``
-        replays that fact, so its proposals stay READY in Loop state. The normal
-        streaming coordinator is gone, so finish their dispatch before the main
-        drive loop plans the next intent.
+        Returns True when the Run budget prevented further dispatch and no
+        closing model call can be started; returns False otherwise.
         """
 
         if session.loop.model_stream_status is not ModelStreamStatus.COMPLETED:
-            return
+            return False
         if not any(
             proposal.status is StreamedProposalStatus.READY
             for proposal in session.loop.streamed_proposals
         ):
-            return
+            return False
         active: dict[int, _ActiveStreamTool] = {}
-        await self._start_ready_streamed_tools(session, active=active)
-        while active:
-            done, _ = await asyncio.wait(
-                {item.task for item in active.values()},
-                return_when=asyncio.FIRST_COMPLETED,
-            )
-            for item in list(active.values()):
-                if item.task not in done:
-                    continue
-                active.pop(item.proposal_index)
-                result = item.task.result()
-                pending_step_id, pending_invocation_ref = self._pending_streamed_tool_pointer(
-                    session,
-                    session.loop,
-                    exclude_invocation_id=item.prepared.invocation.invocation_id,
+        try:
+            while session.state.status is RunStatus.RUNNING:
+                budget_stopped = await self._start_ready_streamed_tools(session, active=active)
+                if budget_stopped:
+                    return True
+                if not active:
+                    if session.state.status is not RunStatus.RUNNING or not any(
+                        proposal.status is StreamedProposalStatus.READY
+                        for proposal in session.loop.streamed_proposals
+                    ):
+                        break
+                    # Avoid spinning if a READY proposal cannot start right now.
+                    break
+                done, _ = await asyncio.wait(
+                    {item.task for item in active.values()},
+                    return_when=asyncio.FIRST_COMPLETED,
                 )
-                await self._complete_streamed_tool(
-                    session,
-                    item,
-                    result,
-                    pending_invocation_ref=pending_invocation_ref,
-                    pending_step_id=pending_step_id,
-                )
-                if result.status is ToolStatus.UNKNOWN_OUTCOME:
-                    raise RecoveryError("tool outcome is unknown and requires reconciliation")
-            await self._start_ready_streamed_tools(session, active=active)
+                for item in list(active.values()):
+                    if item.task not in done:
+                        continue
+                    active.pop(item.proposal_index)
+                    result = item.task.result()
+                    pending_step_id, pending_invocation_ref = self._pending_streamed_tool_pointer(
+                        session,
+                        session.loop,
+                        exclude_invocation_id=item.prepared.invocation.invocation_id,
+                    )
+                    await self._complete_streamed_tool(
+                        session,
+                        item,
+                        result,
+                        pending_invocation_ref=pending_invocation_ref,
+                        pending_step_id=pending_step_id,
+                    )
+                    if result.status is ToolStatus.UNKNOWN_OUTCOME:
+                        raise RecoveryError("tool outcome is unknown and requires reconciliation")
+        except _StreamToolBudgetExhausted:
+            return True
+        return False
 
     async def _settle_orphaned_review_reservation(self, session: _RunSession) -> None:
         """Settle a review model call that started but never resolved.
@@ -4573,7 +4686,19 @@ class AgentRuntime:
             if isinstance(intent, (CallModel, RecoverContext)):
                 outcome = await self._call_model(session)
             elif isinstance(intent, InvokeTool):
-                outcome = await self._invoke_tool(session, intent.proposal)
+                if intent.proposal_index is not None:
+                    if await self._resume_streamed_ready_tools(session):
+                        outcome = await self._finish(
+                            session,
+                            status=RunStatus.FAILED,
+                            error_code="budget_exhausted",
+                        )
+                    elif session.state.status is not RunStatus.RUNNING:
+                        outcome = self._waiting_outcome(session)
+                    else:
+                        outcome = None
+                else:
+                    outcome = await self._invoke_tool(session, intent.proposal)
             elif isinstance(intent, StartChildRun):
                 outcome = await self._start_child_run(session, intent)
             elif isinstance(intent, SummarizeContext):
@@ -8870,13 +8995,15 @@ class AgentRuntime:
                 # a crash before that commit replays the proposal from its
                 # still-READY state and a crash after it recovers the pending
                 # approval, taking the same path as the non-streaming flow.
-                await self._request_approval(
+                approval_outcome = await self._request_approval(
                     session,
                     prepared,
                     force_human=policy_forced_human,
                     loop_fact=intent_fact,
                 )
-                return False
+                if approval_outcome is not None or session.state.status is not RunStatus.RUNNING:
+                    return False
+                continue
 
             try:
                 session.budget.start_tool()

@@ -138,9 +138,15 @@ from harness_core.runtime.commands import (
     can_cancel_run,
     can_pause_run,
 )
-from harness_core.runtime.engine import AgentRuntime, ModelProgressSink, RunOutcome
+from harness_core.runtime.engine import (
+    AgentRuntime,
+    ModelProgressSink,
+    RunAlreadyExists,
+    RunOutcome,
+)
 from harness_core.runtime.recovery import RecoveryPolicy
 from harness_core.runtime.store_executor import StoreExecutorClosed
+from harness_core.state.recovery import RecoveryError
 
 logger = logging.getLogger(__name__)
 
@@ -3215,6 +3221,24 @@ class SessionService:
                 outcome,
             )
             return outcome
+        except Exception as error:
+            if not isinstance(
+                error,
+                (
+                    RecoveryError,
+                    JournalError,
+                    RunAlreadyExists,
+                    SessionAccessDenied,
+                    TranscriptConflict,
+                    StoreExecutorClosed,
+                    sqlite3.Error,
+                ),
+            ):
+                try:
+                    await self._runtime.fail_unexpected(run_id, error_code="internal_error")
+                except Exception:
+                    logger.warning("unexpected run failure settlement skipped: run_id=%s", run_id)
+            raise
         finally:
             await self._settle_run_durably(command, run_id)
 
@@ -3290,6 +3314,27 @@ class SessionService:
                 outcome,
             )
             return outcome
+        except Exception as error:
+            if not isinstance(
+                error,
+                (
+                    RecoveryError,
+                    JournalError,
+                    RunAlreadyExists,
+                    SessionAccessDenied,
+                    TranscriptConflict,
+                    StoreExecutorClosed,
+                    sqlite3.Error,
+                ),
+            ):
+                try:
+                    await self._runtime.fail_unexpected(run_id, error_code="internal_error")
+                except Exception:
+                    logger.warning(
+                        "unexpected resume failure settlement skipped: run_id=%s",
+                        run_id,
+                    )
+            raise
         finally:
             await self._settle_run_durably(command, run_id)
 

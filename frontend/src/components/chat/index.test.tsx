@@ -114,6 +114,7 @@ vi.mock("./ChatInput", () => ({
     placeholder,
     restoreDraft,
     webRetrieval,
+    runUsageRunning,
   }: {
     onSend: (text: string, references?: unknown[]) => void;
     onStop: () => void;
@@ -125,6 +126,7 @@ vi.mock("./ChatInput", () => ({
     topSlot?: React.ReactNode;
     placeholder?: string;
     restoreDraft?: { token: number; text: string; references: unknown[] } | null;
+    runUsageRunning?: boolean;
     webRetrieval?: {
       available: boolean;
       unavailableReason?: string | null;
@@ -139,6 +141,9 @@ vi.mock("./ChatInput", () => ({
     <>
       {topSlot}
       <span data-testid="composer-placeholder">{placeholder ?? ""}</span>
+      <span data-testid="composer-usage-running">
+        {String(Boolean(runUsageRunning))}
+      </span>
       {webRetrieval && (
         <>
           <span data-testid="composer-web-retrieval">
@@ -3963,5 +3968,87 @@ describe("ChatPage multi-session concurrency", () => {
     expect(
       await screen.findByRole("button", { name: "Stop test run" }),
     ).toBeTruthy();
+  });
+
+  it("syncs waiting_approval from the shared execution store so ApprovalPanel still renders", async () => {
+    vi.mocked(agentClient.listSessions).mockResolvedValueOnce([
+      { session_id: "sync-session", created_at: null },
+    ]);
+    vi.mocked(agentClient.getTranscript).mockResolvedValue(
+      userTranscript("sync-session", "sync-run"),
+    );
+    vi.mocked(agentClient.getRunStatus)
+      .mockResolvedValueOnce(
+        status("sync-run", {
+          status: "running",
+          state_version: 2,
+          pending_approval_ref: null,
+        }),
+      )
+      .mockResolvedValue(
+        status("sync-run", {
+          status: "waiting_approval",
+          state_version: 4,
+          pending_approval_ref: "approval-synced",
+        }),
+      );
+    vi.mocked(agentClient.approvalDetail).mockResolvedValue({
+      schema_version: "1.0",
+      approval: {
+        approval_id: "approval-synced",
+        run_id: "sync-run",
+        invocation_id: "inv-synced",
+        capability_id: "otakuneko.library_update",
+        capability_version: "1.0.0",
+        action_id: "write",
+        status: "pending",
+        requested_at: "2026-10-28T00:00:00Z",
+        expires_at: "2026-10-28T00:15:00Z",
+        display_arguments: { media_id: "m-1" },
+      },
+    });
+    vi.mocked(agentClient.watchRun).mockReturnValue(new Promise(() => {}));
+
+    render(<ChatPage />);
+    await waitFor(() => expect(agentClient.watchRun).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("region", { name: "待审批操作" })).toBeNull();
+
+    act(() => {
+      useRunExecutionStore.getState().saveRunSnapshot({
+        runId: "sync-run",
+        sessionId: "sync-session",
+        status: "waiting_approval",
+        stateVersion: 4,
+        durableSequence: 5,
+      });
+    });
+
+    expect(
+      await screen.findByRole("region", { name: "待审批操作" }),
+    ).toBeTruthy();
+  });
+
+  it("clears runUsageRunning when watchRun exits with an error on a running Run", async () => {
+    vi.mocked(agentClient.listSessions).mockResolvedValueOnce([
+      { session_id: "err-session", created_at: null },
+    ]);
+    vi.mocked(agentClient.getTranscript).mockResolvedValue(
+      userTranscript("err-session", "err-run"),
+    );
+    vi.mocked(agentClient.getRunStatus).mockResolvedValue(
+      status("err-run", { status: "running", state_version: 2 }),
+    );
+    vi.mocked(agentClient.watchRun).mockRejectedValueOnce(
+      new ApiError(400, "invalid_request", "GET Agent events"),
+    );
+
+    render(<ChatPage />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("请求参数无效"),
+    );
+    expect(screen.getByTestId("composer-usage-running").textContent).toBe(
+      "false",
+    );
   });
 });

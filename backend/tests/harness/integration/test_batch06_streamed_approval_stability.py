@@ -1,0 +1,324 @@
+"""Regression tests for streamed multi-tool approvals, progress draining, and failure settlement."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from pathlib import Path
+
+from tests.harness.batch02_support import make_run_request, make_runtime
+from tests.harness.support import make_budget, make_context
+
+from harness_adapters.fakes.approval_reviewer import ScriptedApprovalReviewer
+from harness_adapters.fakes.models import ScriptedModel, ScriptedTurn
+from harness_adapters.state.sqlite import SQLiteRunJournal
+from harness_application.identity import AuthenticatedIdentity
+from harness_application.sessions.service import SessionService
+from harness_core.contracts.approval import (
+    ApprovalDecision,
+    SubmitApprovalCommand,
+)
+from harness_core.contracts.approval_reviewer import (
+    ApprovalReviewDecision,
+    ApprovalReviewResult,
+)
+from harness_core.contracts.execution import PermissionMode, RunStatus
+from harness_core.contracts.models import (
+    DecisionKind,
+    Disposition,
+    FinalAnswer,
+    FinishReason,
+    ModelDecision,
+    ModelStreamEvent,
+    ModelTextDelta,
+    ProviderCapabilities,
+    ToolProposal,
+    UsageAvailability,
+)
+from harness_core.contracts.session import CommandActor
+from harness_core.contracts.tools import (
+    CapabilityDefinition,
+    ConcurrencyClass,
+    EffectClass,
+    IdempotencyRequirement,
+    RetryClass,
+    RiskClass,
+    ToolInvocation,
+    ToolResult,
+    ToolStatus,
+)
+from harness_core.runtime.engine import _SafeProgressPublisher
+from harness_host.composition import build_approval_lifecycle
+
+WRITE_CAPABILITY = CapabilityDefinition(
+    capability_id="anime",
+    capability_version="1.0.0",
+    action_id="save",
+    description="Save a synthetic resource after approval.",
+    input_schema={
+        "type": "object",
+        "properties": {"resource_id": {"type": "string"}},
+        "required": ["resource_id"],
+        "additionalProperties": False,
+    },
+    output_schema={"type": "object", "properties": {"saved": {"type": "boolean"}}},
+    effect_class=EffectClass.WRITE,
+    risk_class=RiskClass.MEDIUM,
+    permission_requirements=("anime:write",),
+    approval_policy_ref="synthetic-write-v1",
+    timeout_seconds=5.0,
+    retry_class=RetryClass.NO_RETRY,
+    idempotency_requirement=IdempotencyRequirement.REQUIRED,
+    concurrency_class=ConcurrencyClass.SERIAL,
+)
+
+READ_CAPABILITY = CapabilityDefinition(
+    capability_id="anime",
+    capability_version="1.0.0",
+    action_id="read",
+    description="Read a synthetic resource.",
+    input_schema={
+        "type": "object",
+        "properties": {"resource_id": {"type": "string"}},
+        "required": ["resource_id"],
+        "additionalProperties": False,
+    },
+    output_schema={"type": "object", "properties": {"found": {"type": "boolean"}}},
+    effect_class=EffectClass.READ,
+    risk_class=RiskClass.LOW,
+    permission_requirements=("anime:read",),
+    approval_policy_ref=None,
+    timeout_seconds=5.0,
+    retry_class=RetryClass.READ_ONLY_RETRY,
+    idempotency_requirement=IdempotencyRequirement.NONE,
+    concurrency_class=ConcurrencyClass.PARALLEL_SAFE,
+)
+
+
+class _DualToolPort:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+
+    async def invoke(self, invocation: ToolInvocation, context) -> ToolResult:
+        del context
+        self.calls.append((invocation.action_id, str(invocation.arguments["resource_id"])))
+        if invocation.action_id == "save":
+            return ToolResult(
+                invocation_id=invocation.invocation_id,
+                status=ToolStatus.SUCCEEDED,
+                output={"saved": True},
+            )
+        return ToolResult(
+            invocation_id=invocation.invocation_id,
+            status=ToolStatus.SUCCEEDED,
+            output={"found": True},
+        )
+
+
+def _multi_proposal_streaming_model() -> ScriptedModel:
+    proposals = (
+        ToolProposal(
+            proposal_id="call-write-1",
+            capability_id="anime",
+            capability_version="1.0.0",
+            action_id="save",
+            arguments={"resource_id": "res-1"},
+        ),
+        ToolProposal(
+            proposal_id="call-read-2",
+            capability_id="anime",
+            capability_version="1.0.0",
+            action_id="read",
+            arguments={"resource_id": "res-2"},
+        ),
+    )
+    return ScriptedModel(
+        provider_id="stream-multi-fake",
+        model_id="stream-multi-model",
+        turns=(
+            ScriptedTurn(
+                decision=ModelDecision(kind=DecisionKind.INVOKE, proposals=proposals),
+                finish_reason=FinishReason.TOOL_PROPOSALS,
+            ),
+            ScriptedTurn(
+                decision=ModelDecision(
+                    kind=DecisionKind.FINAL,
+                    final=FinalAnswer(disposition=Disposition.ANSWERED, content="全部完成。"),
+                ),
+                finish_reason=FinishReason.STOP,
+            ),
+        ),
+        capabilities=ProviderCapabilities(
+            supports_tools=True,
+            supports_stream=True,
+            supports_structured_output=True,
+            supports_parallel_tool_calls=True,
+            usage_availability=UsageAvailability.AVAILABLE,
+        ),
+    )
+
+
+def _actor() -> CommandActor:
+    return CommandActor(
+        principal_id="user-1",
+        tenant_id="tenant-1",
+        session_id="session-1",
+    )
+
+
+def test_streamed_multi_tool_manual_approval_resumes_remaining_proposals(tmp_path: Path) -> None:
+    async def run() -> None:
+        journal = SQLiteRunJournal(tmp_path / "journal.sqlite3")
+        try:
+            port = _DualToolPort()
+            harness = make_runtime(
+                model=_multi_proposal_streaming_model(),
+                journal=journal,
+                definitions=(WRITE_CAPABILITY, READ_CAPABILITY),
+                tool=port,
+            )
+            runtime = harness.runtime
+            request = replace(make_run_request(), permission_mode=PermissionMode.MANUAL)
+            context = make_context(
+                run_id="run-stream-manual-multi",
+                scopes=frozenset({"anime:write", "anime:read"}),
+                capability_allowlist=frozenset({"anime"}),
+            )
+
+            waiting = await runtime.run(request, context)
+            assert waiting.state.status is RunStatus.WAITING_APPROVAL
+            assert waiting.state.pending_approval_ref is not None
+            assert port.calls == []
+
+            await runtime.submit_approval(
+                SubmitApprovalCommand(
+                    command_id="cmd-approve-1",
+                    expected_state_version=waiting.state.state_version,
+                    actor=_actor(),
+                    run_id=context.run_id,
+                    approval_id=waiting.state.pending_approval_ref,
+                    decision=ApprovalDecision.APPROVE,
+                )
+            )
+            completed = await runtime.resume(request, context)
+            assert completed.state.status is RunStatus.SUCCEEDED
+            assert completed.final_answer is not None
+            assert completed.final_answer.content == "全部完成。"
+            assert set(port.calls) == {("save", "res-1"), ("read", "res-2")}
+            assert len(port.calls) == 2
+        finally:
+            journal.close()
+
+    asyncio.run(run())
+
+
+def test_streamed_multi_tool_auto_approval_completes_all_proposals(tmp_path: Path) -> None:
+    async def run() -> None:
+        journal = SQLiteRunJournal(tmp_path / "journal.sqlite3")
+        try:
+            port = _DualToolPort()
+            reviewer = ScriptedApprovalReviewer(
+                results=(ApprovalReviewResult(decision=ApprovalReviewDecision.APPROVE),)
+            )
+            lifecycle = build_approval_lifecycle(reviewer)
+            harness = make_runtime(
+                model=_multi_proposal_streaming_model(),
+                journal=journal,
+                definitions=(WRITE_CAPABILITY, READ_CAPABILITY),
+                tool=port,
+                lifecycle=lifecycle,
+                budget=make_budget(max_input_tokens=16384, max_output_tokens=4096),
+                context_limit=16384,
+            )
+            runtime = harness.runtime
+            request = replace(make_run_request(), permission_mode=PermissionMode.AUTO)
+            context = make_context(
+                run_id="run-stream-auto-multi",
+                scopes=frozenset({"anime:write", "anime:read"}),
+                capability_allowlist=frozenset({"anime"}),
+            )
+
+            completed = await runtime.run(request, context)
+            assert completed.state.status is RunStatus.SUCCEEDED
+            assert completed.final_answer is not None
+            assert completed.final_answer.content == "全部完成。"
+            assert set(port.calls) == {("save", "res-1"), ("read", "res-2")}
+            assert len(port.calls) == 2
+        finally:
+            journal.close()
+
+    asyncio.run(run())
+
+
+def test_safe_progress_publisher_flushes_tail_deltas_on_close() -> None:
+    async def run() -> None:
+        delivered: list[str] = []
+
+        async def sink(event: ModelStreamEvent) -> None:
+            await asyncio.sleep(0.01)
+            delivered.append(str(event.safe_payload.get("text", "")))
+
+        publisher = _SafeProgressPublisher(sink)
+        for index, token in enumerate(("状态", "「已看完」", "、评分 10", "、上述标签。")):
+            projected = ModelStreamEvent.project(
+                ModelTextDelta(model_call_id="mc-1", text=token, ordered_offset=index),
+                ordered_offset=index,
+            )
+            assert projected is not None
+            publisher.publish(projected)
+        await publisher.close()
+        assert "".join(delivered) == "状态「已看完」、评分 10、上述标签。"
+
+    asyncio.run(run())
+
+
+def test_unexpected_runtime_error_settles_run_as_failed_instead_of_running(tmp_path: Path) -> None:
+    async def run() -> None:
+        journal = SQLiteRunJournal(tmp_path / "journal.sqlite3")
+        try:
+            harness = make_runtime(
+                model=_multi_proposal_streaming_model(),
+                journal=journal,
+                definitions=(WRITE_CAPABILITY, READ_CAPABILITY),
+                tool=_DualToolPort(),
+            )
+            runtime = harness.runtime
+
+            async def _boom(*args, **kwargs):
+                del args, kwargs
+                raise RuntimeError("simulated unexpected runtime bug")
+
+            runtime._drive = _boom  # type: ignore[method-assign]
+            service = SessionService(runtime=runtime, journal=journal)
+            identity = AuthenticatedIdentity(
+                principal_id="user-1",
+                principal_kind="user",
+                tenant_id="tenant-1",
+                roles=frozenset({"member"}),
+                scopes=frozenset({"anime:write", "anime:read"}),
+                capability_allowlist=frozenset({"anime"}),
+                policy_version="v1",
+            )
+            session = service.create_session(identity, idempotency_key="sess-1")
+            request = replace(
+                make_run_request(),
+                session_id=session.session_id,
+                client_request_id="req-1",
+            )
+
+            raised = False
+            try:
+                await service.run(identity, request)
+            except RuntimeError:
+                raised = True
+            assert raised
+
+            runs = await service.list_runs(identity, session.session_id)
+            assert len(runs) == 1
+            assert runs[0].state is not None
+            assert runs[0].state.status is RunStatus.FAILED
+            assert runs[0].state.terminal_error == "internal_error"
+        finally:
+            journal.close()
+
+    asyncio.run(run())
