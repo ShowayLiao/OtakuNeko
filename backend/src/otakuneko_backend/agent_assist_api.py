@@ -261,7 +261,7 @@ def create_assist_routes(
             if _model_mode(payload) == "managed_trial":
                 trial_context, target = await _managed_context(request, actor)
                 with use_trial_context(trial_context), use_model_target(target):
-                    selection = _reasoning(payload, _services().model, target)
+                    selection = ReasoningSelection(trial_context.profile.reasoning_policy)
                     outcome = await _services().inference.infer(
                         identity=actor,
                         purpose=purpose,
@@ -325,7 +325,7 @@ def create_assist_routes(
             if _model_mode(payload) == "managed_trial":
                 trial_context, target = await _managed_context(request, actor)
                 with use_trial_context(trial_context), use_model_target(target):
-                    selection = _reasoning(payload, _services().model, target)
+                    selection = ReasoningSelection(trial_context.profile.reasoning_policy)
                     submission = await _services().tasks.submit(
                         identity=actor,
                         purpose=purpose,

@@ -366,6 +366,18 @@ function Action-ConfigureProfile($Ctx) {
     $displayName = Read-DefaultInput '前端展示名称 display_name' $curDisplay
     $modelName = Read-DefaultInput '上游模型名 model_name' $curModel
     $endpoint = Read-DefaultInput '上游接口地址 endpoint' $curEndpoint
+    $currentPolicy = 'off'
+    if ($existing -and $existing.PSObject.Properties['reasoning_policy']) {
+        $currentPolicy = [string]$existing.reasoning_policy
+    }
+    $levels = @('off', 'low', 'high', 'max')
+    do {
+        $policy = Read-DefaultInput '思考强度（0 关闭 / 1 低 / 2 高 / 3 最高，DeepSeek Flash 模型名填 deepseek-flash）' $currentPolicy
+        if ($policy -match '^[0-3]$') { $policy = $levels[[int]$policy] }
+        $policy = $policy.ToLowerInvariant()
+        if ($policy -notin $levels) { Write-Warn '请输入 0–3 或 off / low / high / max。' }
+    } until ($policy -in $levels)
+    if ($policy -ne 'off') { Write-Info '请确认上游支持 DeepSeek 思考协议。思考会消耗输出额度，请留足最大输出和预算。' }
     $cacheHit = [int64](Read-DefaultInput '缓存命中单价（微元/百万 tokens，1元=1000000）' $curHit)
     $cacheMiss = [int64](Read-DefaultInput '缓存未命中单价（微元/百万 tokens）' $curMiss)
     $outputPrice = [int64](Read-DefaultInput '输出单价（微元/百万 tokens）' $curOut)
@@ -374,6 +386,7 @@ function Action-ConfigureProfile($Ctx) {
     $profilesMap[$profileId] = [ordered]@{
         display_name            = $displayName
         model_name              = $modelName
+        reasoning_policy        = $policy
         endpoint                = $endpoint
         cache_hit_micro_per_1m  = $cacheHit
         cache_miss_micro_per_1m = $cacheMiss
@@ -488,7 +501,7 @@ function Main {
         Write-Host ''
         Write-Host '  1. 签发体验短码（NEKO-XXXX-XXXX，自动生成批次与 CSV 清单）'
         Write-Host '  2. 配置 / 更换体验模型 API Key（隐藏输入，自动重载后端）'
-        Write-Host '  3. 配置体验模型档位（模型名 / 接口地址 / 单价 / 最大输出）'
+        Write-Host '  3. 配置体验模型档位（模型名 / 接口地址 / 思考强度 / 单价 / 最大输出）'
         Write-Host '  4. 设置全站总预算与每日预算（元）'
         Write-Host '  5. 查看批次明细（已发 / 已兑 / 作废 / 过期 / 剩余）'
         Write-Host '  6. 作废邀请码（单码或整批一键止损）'

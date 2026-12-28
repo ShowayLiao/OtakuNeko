@@ -140,8 +140,8 @@ class TrialProfile:
             or self.max_output_tokens > _MAX_BIGINT
         ):
             raise ValueError("max_output_tokens must be a positive integer")
-        if self.reasoning_policy != "off":
-            raise ValueError("reasoning_policy must be 'off'")
+        if self.reasoning_policy not in ("off", "low", "high", "max"):
+            raise ValueError("reasoning_policy must be off, low, high or max")
 
     def estimate_micro(self, input_tokens: int) -> int:
         return estimate_reservation_micro(self, input_tokens)
@@ -1288,8 +1288,6 @@ class TrialService:
         profile = self._profiles.get(profile_id)
         if profile is None:
             raise ServiceError("trial_profile_unavailable")
-        if profile.reasoning_policy != "off":
-            raise ServiceError("trial_reasoning_not_allowed")
         estimate = estimate_reservation_micro(profile, estimate_input_tokens)
         moment = self._now(now)
         now_iso = moment.isoformat()

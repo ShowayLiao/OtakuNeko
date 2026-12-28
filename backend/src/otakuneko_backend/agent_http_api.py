@@ -11,6 +11,7 @@ import re
 import time
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from starlette.exceptions import HTTPException
@@ -58,6 +59,7 @@ from harness_core.contracts.message_input import (
     reference_items_to_dict,
 )
 from harness_core.contracts.reasoning import (
+    ReasoningSelection,
     ReasoningSelectionInvalid,
     ReasoningSelectionUnsupported,
     available_selections,
@@ -1452,6 +1454,10 @@ def create_agent_routes(
                 if mode == "managed_trial":
                     context = await resolve_trial(request, actor)
                     with use_trial_context(context), use_model_target(trial_target(context)):
+                        run_request = replace(
+                            run_request,
+                            reasoning=ReasoningSelection(context.profile.reasoning_policy),
+                        )
                         view = await service.accept_run(actor, run_request)
                 else:
                     credential = request_model_credential(request, actor)
