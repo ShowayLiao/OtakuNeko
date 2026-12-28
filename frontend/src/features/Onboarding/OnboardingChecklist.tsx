@@ -4,8 +4,6 @@ import { useEffect } from "react";
 
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
-import { OnboardingDock } from "./OnboardingDock";
-import { OnboardingWelcomeModal } from "./OnboardingWelcomeModal";
 import { GUIDE_EVENTS, useOnboardingStore } from "./useOnboardingStore";
 
 export const OPEN_ONBOARDING_EVENT = GUIDE_EVENTS.OPEN;
@@ -20,7 +18,8 @@ export function openOnboardingChecklist(): void {
  * 全局新手引导编排器（挂载于 APPLayout）：
  * - 按 identityEpoch 隔离账号状态，登出或切号自动清零；
  * - 监听业务完成事件实时更新进度与反馈；
- * - 渲染 S2 欢迎起点卡与右下角 Onboarding Dock（C 类页内引导条由各页面声明式挂载）。
+ * - 渲染策略：对话式新手引导（RFC-67 / #58）已接入聊天空态，默认隐藏旧版欢迎弹窗
+ *   与右下角「新手任务 0/3」悬浮胶囊，避免同时出现两套竞争引导 UI。
  */
 export function OnboardingChecklist() {
   const epoch = useAuthStore((s) => s.identityEpoch);
@@ -75,10 +74,5 @@ export function OnboardingChecklist() {
 
   if (authStatus !== "authenticated") return null;
 
-  return (
-    <>
-      <OnboardingWelcomeModal />
-      <OnboardingDock />
-    </>
-  );
+  return null;
 }
