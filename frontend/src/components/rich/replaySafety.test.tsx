@@ -195,4 +195,34 @@ describe("rich replay & unknown-version safety boundaries", () => {
     expect(queueComposerReference).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain(half);
   });
+
+  it("v3 历史只读回放禁用 Navigate 且未核实 committed 降级为计划预览", () => {
+    const onNavigate = vi.fn();
+    const v3Content = [
+      ':::otaku-ui-v3 {"specVersion":3,"root":{"type":"Navigate","target":"timeline","params":{"date":"2026-12-26"}}}',
+      ':::otaku-ui-v3 {"specVersion":3,"root":{"type":"ScheduleTimeline","provenance":"committed","days":[{"date":"2026-12-26","items":[{"title":"测试日程","status":"confirmed"}]}]}}',
+    ].join("\n");
+
+    render(
+      <RichParts
+        specVersion={3}
+        messageId="replay-v3"
+        revisionId="rev-v3"
+        content={v3Content}
+        enabled
+        streaming={false}
+        interactive={false}
+        readOnly
+        onNavigate={onNavigate}
+      />,
+    );
+
+    const navButton = screen.getByTestId("restricted-nav-button") as HTMLButtonElement;
+    expect(navButton.disabled).toBe(true);
+    expect(navButton.dataset.navDisabledReason).toBe("read_only");
+    fireEvent.click(navButton);
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByTestId("rich-schedule-provenance").textContent).toBe("计划预览");
+    expect(queueComposerReference).not.toHaveBeenCalled();
+  });
 });
