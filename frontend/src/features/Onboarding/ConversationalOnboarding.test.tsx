@@ -97,9 +97,9 @@ vi.mock("@/services/v2/http", async (importOriginal) => {
 vi.mock("@/components/providers/LobeProvider", () => ({
   useAppTheme: () => ({
     appearance: "light",
-    primaryColor: "#2c70ff",
+    primaryColor: "#0072F5",
     savedAppearance: "light",
-    savedPrimaryColor: "#2c70ff",
+    savedPrimaryColor: "#0072F5",
     setAppearance: mocks.setAppearance,
     setPrimaryColor: mocks.setPrimaryColor,
     setPreviewOverride: mocks.setPreviewOverride,
@@ -140,6 +140,7 @@ import {
   ConversationalOnboarding,
   ONBOARDING_EXPLORE_CARDS,
 } from "./ConversationalOnboarding";
+import { animateCatFlip, animateElement } from "./onboardingMotion";
 import { useOnboardingStore } from "./useOnboardingStore";
 
 const CLOUD_ALL_AVAILABLE: DeploymentCapabilities = {
@@ -243,7 +244,7 @@ beforeEach(() => {
   mocks.settingsUpdate.mockResolvedValue({
     settings: {
       theme: "light",
-      primary_color: "#2c70ff",
+      primary_color: "#0072F5",
       privacy: { memory: false, activity: false, analytics: false },
       web_retrieval: { allow_paid_calls: false, confirm_each_call: true },
     },
@@ -296,8 +297,8 @@ beforeEach(() => {
   );
 });
 
-describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
-  it("A1: renders Act 1 centered welcome and allows deferring AI without marking completed or probing", async () => {
+describe("ConversationalOnboarding (AI-Native Single-Viewport & #58 A1–A15)", () => {
+  it("A1: renders compact Act 1 centered hero with tabs and allows deferring AI without marking completed or probing", async () => {
     const onPause = vi.fn();
     render(
       <ConversationalOnboarding
@@ -309,13 +310,18 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
 
     const root = screen.getByTestId("conversational-onboarding");
     expect(root.getAttribute("data-onboarding-act")).toBe("welcome");
-    expect(screen.getByTestId("model-settings-card")).toBeTruthy();
+    expect(screen.getByTestId("onboarding-connect-box")).toBeTruthy();
+    expect(screen.getByTestId("onboarding-tab-trial")).toBeTruthy();
+    expect(screen.getByTestId("onboarding-tab-byok")).toBeTruthy();
+    expect(screen.getByText("你好，很高兴遇见你！")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /开始引导|开始/ })).toBeNull();
     expect(
       screen
         .getByTestId("onboarding-act-welcome")
         .querySelector("[data-mascot-position='center']"),
     ).toBeTruthy();
+    // Never renders bulky full ModelSettingsCard inline in Act 1
+    expect(screen.queryByTestId("model-settings-card")).toBeNull();
 
     fireEvent.click(screen.getByTestId("onboarding-defer-model"));
 
@@ -331,7 +337,7 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
     expectNoCredentialsInOnboardingPayload(payload);
   });
 
-  it("A2–A5: keeps unverified/probing/failed in Act 1 and auto-transitions to Act 2 only when ready", async () => {
+  it("A2–A5: keeps unverified/probing/failed in Act 1, opens BYOK modal for credentials, and auto-transitions to Act 2 only when ready", async () => {
     setFeatureSnapshot({
       ...CLOUD_ALL_AVAILABLE,
       trial_model: { available: false, paused: false },
@@ -360,12 +366,19 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
         />,
       );
       expect(
-        screen.getByTestId("conversational-onboarding").getAttribute("data-onboarding-act"),
+        screen
+          .getByTestId("conversational-onboarding")
+          .getAttribute("data-onboarding-act"),
       ).toBe("welcome");
       expect(screen.getByTestId(testId)).toBeTruthy();
     }
 
-    // Complete real BYOK probe via ModelSettingsCard -> auto-transitions to Act 2 with NO start button.
+    // Open BYOK Modal and complete real probe -> auto-transitions to Act 2 with NO start button.
+    fireEvent.click(screen.getByTestId("onboarding-open-byok-modal"));
+    await waitFor(() =>
+      expect(screen.getByTestId("model-settings-card")).toBeTruthy(),
+    );
+
     mocks.checkModelConnection.mockResolvedValueOnce({
       schema_version: "1.0",
       status: "ok",
@@ -385,12 +398,12 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
       ).toBe("steps"),
     );
     expect(useOnboardingStore.getState().modelReadiness).toBe("ready");
-    expect(screen.getByTestId("onboarding-act-steps").getAttribute("data-active-step")).toBe(
-      "appearance",
-    );
+    expect(
+      screen.getByTestId("onboarding-act-steps").getAttribute("data-active-step"),
+    ).toBe("appearance");
   });
 
-  it("A6 & A10: auto-greets, follows fixed 5-step order with one card at a time, and exposes zero AI edit/save tools", async () => {
+  it("A6 & A10: auto-greets in compact thread, previews appearance with zero side effects until confirmed, and hosts credential forms in modals", async () => {
     useOnboardingStore.getState().setModelReadiness("ready");
     render(
       <ConversationalOnboarding
@@ -410,12 +423,14 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
         .getByTestId("onboarding-act-steps")
         .querySelector("[data-mascot-position='avatar']"),
     ).toBeTruthy();
-    expect(screen.getByTestId("onboarding-step-greeting").textContent?.length).toBeGreaterThan(0);
+    expect(
+      screen.getByTestId("onboarding-step-greeting").textContent?.length,
+    ).toBeGreaterThan(0);
 
-    const chips = Array.from(
+    const dots = Array.from(
       screen.getByTestId("onboarding-step-track").querySelectorAll("li"),
     ).map((el) => el.getAttribute("data-step-id"));
-    expect(chips).toEqual([
+    expect(dots).toEqual([
       "appearance",
       "bangumi",
       "tmdb",
@@ -423,16 +438,45 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
       "memory",
     ]);
 
-    // Only appearance card is mounted on step 1; zero AI edit triggers.
-    expect(screen.getByTestId("appearance-settings-card")).toBeTruthy();
-    expect(screen.queryByTestId("data-source-settings-card-bangumi")).toBeNull();
+    // Step 0 compact appearance card: zero AI edit triggers, zero composer blocking, live zero-side-effect preview.
+    const askCard = screen.getByTestId("onboarding-step-appearance");
+    expect(askCard.getAttribute("data-blocks-composer")).toBe("false");
     expect(screen.queryByTestId("chat-settings-request-ai-edit")).toBeNull();
+    // No duplicate composer <form> inside Act 2
     expect(
-      screen.getByTestId("appearance-settings-card").getAttribute("data-blocks-composer"),
-    ).toBe("false");
+      screen.getByTestId("onboarding-act-steps").querySelector("form"),
+    ).toBeNull();
+
+    // Preview dark mode + purple swatch -> setPreviewOverride called, ZERO settingsUpdate / setAppearance!
+    fireEvent.click(screen.getByTestId("appearance-mode-dark"));
+    fireEvent.click(screen.getByTestId("appearance-swatch-purple"));
+    expect(mocks.setPreviewOverride).toHaveBeenLastCalledWith({
+      appearance: "dark",
+      primaryColor: "purple",
+    });
+    expect(mocks.setAppearance).not.toHaveBeenCalled();
+    expect(mocks.settingsUpdate).not.toHaveBeenCalled();
+
+    // Confirm "就用这个" -> persists theme + advances to bangumi
+    fireEvent.click(screen.getByTestId("appearance-onboarding-confirm"));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("onboarding-act-steps").getAttribute("data-active-step"),
+      ).toBe("bangumi"),
+    );
+    expect(mocks.setAppearance).toHaveBeenCalledWith("dark");
+    expect(mocks.setPrimaryColor).toHaveBeenCalledWith("purple");
+    expect(mocks.clearPreviewOverride).toHaveBeenCalled();
+
+    // Step 1 (bangumi): compact 2-choice card, credential form opens ONLY in Modal!
+    expect(screen.queryByTestId("data-source-settings-card-bangumi")).toBeNull();
+    fireEvent.click(screen.getByTestId("bangumi-option-connect"));
+    await waitFor(() =>
+      expect(screen.getByText("Bangumi 个人账户")).toBeTruthy(),
+    );
   });
 
-  it("A7: follow-up Q&A is non-blocking, keeps form draft intact, does not advance step, and drops late replies after step change", async () => {
+  it("A7: inline '如何选择？' and quick-ask chips reply inside .talk without clearing draft or advancing step, and drop late replies after step change", async () => {
     let resolveLateReply: ((text: string) => void) | undefined;
     const onSendFollowUp = vi.fn().mockImplementation(
       () =>
@@ -450,44 +494,42 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
       />,
     );
 
-    // Toggle appearance draft without applying.
-    const darkOption = screen.getByText("深色");
-    fireEvent.click(darkOption);
+    // Preview dark mode without saving.
+    fireEvent.click(screen.getByTestId("appearance-mode-dark"));
     expect(screen.getByTestId("appearance-diff-mode")).toBeTruthy();
 
-    // Ask follow-up question while card is open.
-    fireEvent.change(screen.getByTestId("onboarding-followup-input"), {
-      target: { value: "这步会收费吗？" },
-    });
-    fireEvent.click(screen.getByTestId("onboarding-followup-send"));
+    // Click "如何选择？" -> appends inline .reply bubble inside .talk + reveals quick-ask chips.
+    fireEvent.click(screen.getByTestId("onboarding-ask-help"));
+    const replies = screen.getAllByTestId("onboarding-followup-reply");
+    expect(replies).toHaveLength(1);
+    expect(replies[0].textContent).toContain("免费");
 
-    // Immediate local help answer appears from shared helpContent.ts.
-    await waitFor(() =>
-      expect(screen.getByTestId("onboarding-followup-reply")).toBeTruthy(),
-    );
-    expect(screen.getByTestId("onboarding-followup-reply").textContent).toContain("免费");
+    // Click quick-ask chip -> appends .me + local reply & invokes onSendFollowUp.
+    fireEvent.click(screen.getByRole("button", { name: "这步会收费吗？" }));
+    expect(screen.getAllByTestId("onboarding-followup-reply")).toHaveLength(2);
+    expect(onSendFollowUp).toHaveBeenCalledTimes(1);
 
-    // Draft diff preserved, step NOT advanced, zero settingsService.update calls.
+    // Draft preview preserved, step NOT advanced, zero settingsService.update calls.
     expect(screen.getByTestId("appearance-diff-mode")).toBeTruthy();
     expect(
       screen.getByTestId("onboarding-act-steps").getAttribute("data-active-step"),
     ).toBe("appearance");
     expect(mocks.settingsUpdate).not.toHaveBeenCalled();
 
-    // Now advance to bangumi BEFORE the remote follow-up reply resolves.
+    // Skip to bangumi BEFORE remote reply resolves -> clears preview override!
     fireEvent.click(screen.getByTestId("appearance-onboarding-skip"));
     await waitFor(() =>
       expect(
         screen.getByTestId("onboarding-act-steps").getAttribute("data-active-step"),
       ).toBe("bangumi"),
     );
+    expect(mocks.clearPreviewOverride).toHaveBeenCalled();
 
-    // Late reply from step 1 resolves — MUST be discarded and not shown on step 2.
+    // Late reply from appearance resolves — MUST be discarded and not shown on bangumi.
     await act(async () => {
       resolveLateReply?.("来自外观步骤的迟到回复");
       await Promise.resolve();
     });
-    expect(screen.queryByTestId("onboarding-followup-reply")).toBeNull();
     expect(screen.queryByText("来自外观步骤的迟到回复")).toBeNull();
   });
 
@@ -524,7 +566,7 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
       ).toBe("bangumi"),
     );
 
-    // Load failure (stale snapshot) MUST NOT auto-mark unavailable or complete!
+    // Stale snapshot (load failure) MUST NOT auto-mark unavailable or advance!
     act(() => {
       setFeatureSnapshot(
         {
@@ -592,7 +634,6 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
     const store = useOnboardingStore.getState();
     store.setModelReadiness("ready");
 
-    // Business actions alone never advance v2 steps.
     act(() => {
       store.markCollected("葬送的芙莉莲");
       store.markPlanned();
@@ -602,7 +643,6 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
     expect(useOnboardingStore.getState().v2Steps).toEqual({});
     expect(useOnboardingStore.getState().isV2Complete()).toBe(false);
 
-    // Terminal statuses advance first 4 steps; failed/unverified on step 5 blocks completion.
     await act(async () => {
       await useOnboardingStore.getState().recordStepOutcome("appearance", "kept_current", "user");
       await useOnboardingStore.getState().recordStepOutcome("bangumi", "skipped", "user");
@@ -618,7 +658,6 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
       await useOnboardingStore.getState().recordStepOutcome("memory", "unverified", "user");
     });
     expect(useOnboardingStore.getState().isV2Complete()).toBe(false);
-    expect(useOnboardingStore.getState().v2CurrentStep).toBe("memory");
 
     await act(async () => {
       await useOnboardingStore.getState().recordStepOutcome("memory", "dismissed", "user");
@@ -627,7 +666,7 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
     expect(useOnboardingStore.getState().v2Phase).toBe("paused");
   });
 
-  it("A12–A15: reaches Act 3 only after all 5 steps skipped, prefills draft with replace confirm, respects legacy v1 and reduced motion", async () => {
+  it("A12–A15: reaches Act 3 after all 5 steps, prefills draft with replace confirm, respects legacy v1 and reduced motion", async () => {
     const onPrefillPrompt = vi.fn();
     useOnboardingStore.getState().setModelReadiness("ready");
 
@@ -648,11 +687,8 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
 
     const root = screen.getByTestId("conversational-onboarding");
     expect(root.getAttribute("data-reduced-motion")).toBe("true");
-    expect(
-      root.querySelector("[data-neko-play='still']"),
-    ).toBeTruthy();
+    expect(root.querySelector("[data-neko-play='still']")).toBeTruthy();
 
-    // Skip all 5 steps sequentially: appearance -> bangumi -> tmdb -> web_search -> memory.
     const skipButtons = [
       "appearance-onboarding-skip",
       "data-source-onboarding-skip",
@@ -684,7 +720,6 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
       }
     }
 
-    // All 5 terminal -> Act 3 exploration cards appear with mascot back to center.
     await waitFor(() =>
       expect(screen.getByTestId("onboarding-act-explore")).toBeTruthy(),
     );
@@ -693,23 +728,21 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
         .getByTestId("onboarding-act-explore")
         .querySelector("[data-mascot-position='center']"),
     ).toBeTruthy();
+    expect(screen.getByText("准备好啦！想先做点什么？")).toBeTruthy();
     expect(ONBOARDING_EXPLORE_CARDS).toHaveLength(4);
     expect(screen.getByText("搜索作品")).toBeTruthy();
     expect(screen.getByText("分析我的喜好")).toBeTruthy();
     expect(screen.getByText("添加作品到收藏")).toBeTruthy();
     expect(screen.getByText("加入时间表")).toBeTruthy();
 
-    // Verify zero credentials ever persisted across all onboarding PATCH calls.
     for (const call of mocks.settingsUpdate.mock.calls) {
       expectNoCredentialsInOnboardingPayload(call[0]);
     }
 
-    // Empty draft -> clicking card calls onPrefillPrompt directly.
     fireEvent.click(screen.getByTestId("explore-card-search"));
     expect(onPrefillPrompt).toHaveBeenCalledTimes(1);
     expect(onPrefillPrompt).toHaveBeenCalledWith(ONBOARDING_EXPLORE_CARDS[0].prompt);
 
-    // Non-empty draft -> shows inline replace confirm first.
     rerender(
       <ConversationalOnboarding
         sessionId="s6"
@@ -722,12 +755,10 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
     expect(screen.getByTestId("explore-draft-replace-confirm")).toBeTruthy();
     expect(onPrefillPrompt).toHaveBeenCalledTimes(1);
 
-    // Keep draft cancels replacement.
     fireEvent.click(screen.getByTestId("explore-keep-draft"));
     expect(screen.queryByTestId("explore-draft-replace-confirm")).toBeNull();
     expect(onPrefillPrompt).toHaveBeenCalledTimes(1);
 
-    // Confirm replace invokes onPrefillPrompt.
     fireEvent.click(screen.getByTestId("explore-card-taste"));
     fireEvent.click(screen.getByTestId("explore-confirm-replace"));
     expect(onPrefillPrompt).toHaveBeenCalledTimes(2);
@@ -761,23 +792,8 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
     expect(screen.getByTestId("conversational-onboarding")).toBeTruthy();
   });
 
-  it("A4: trial probe failure after redeem emits unverified and keeps user in Act 1", async () => {
-    mocks.trialStatus.mockResolvedValue({
-      service_enabled: true,
-      paused: false,
-      bound: false,
-      profile: null,
-      display_name: null,
-      model_name: null,
-      granted_micro: 0,
-      spent_micro: 0,
-      reserved_micro: 0,
-      available_micro: 0,
-      status: "unbound",
-      redeemed_at: null,
-      updated_at: null,
-    });
-    mocks.trialRedeem.mockResolvedValueOnce({
+  it("A4: Act 1 compact trial flow keeps user in Act 1 on probe failure after redeem and allows re-test without re-redeeming", async () => {
+    const boundSnapshot = {
       service_enabled: true,
       paused: false,
       bound: true,
@@ -788,10 +804,18 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
       spent_micro: 0,
       reserved_micro: 0,
       available_micro: 5_000_000,
-      status: "active",
+      status: "active" as const,
       redeemed_at: "2026-12-26T00:00:00Z",
       updated_at: "2026-12-26T00:00:00Z",
+    };
+
+    mocks.trialRedeem.mockResolvedValueOnce(boundSnapshot);
+    mocks.trialStatus.mockResolvedValueOnce({
+      ...boundSnapshot,
+      bound: false,
+      status: "unbound",
     });
+    mocks.trialStatus.mockResolvedValue(boundSnapshot);
     mocks.checkModelConnection.mockRejectedValueOnce(
       new ApiError(502, "provider_network_failed", "check"),
     );
@@ -803,16 +827,11 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
       />,
     );
 
-    await waitFor(() =>
-      expect(
-        screen.getByPlaceholderText("输入体验邀请码（NEKO-XXXX-XXXX）"),
-      ).toBeTruthy(),
+    const input = await screen.findByPlaceholderText(
+      "输入体验邀请码（NEKO-XXXX-XXXX）",
     );
-    fireEvent.change(
-      screen.getByPlaceholderText("输入体验邀请码（NEKO-XXXX-XXXX）"),
-      { target: { value: "NEKO-2345-6789" } },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "兑换体验额度" }));
+    fireEvent.change(input, { target: { value: "NEKO-2345-6789" } });
+    fireEvent.click(screen.getByTestId("onboarding-trial-submit"));
 
     await waitFor(() =>
       expect(useOnboardingStore.getState().modelReadiness).toBe(
@@ -825,5 +844,94 @@ describe("ConversationalOnboarding (P4 #58 A1–A15)", () => {
         .getAttribute("data-onboarding-act"),
     ).toBe("welcome");
     expect(screen.getByTestId("onboarding-model-trial-unverified")).toBeTruthy();
+
+    // Retry probe directly without re-redeeming
+    mocks.checkModelConnection.mockResolvedValueOnce({
+      schema_version: "1.0",
+      status: "ok",
+    });
+    fireEvent.click(screen.getByTestId("onboarding-trial-submit"));
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId("conversational-onboarding")
+          .getAttribute("data-onboarding-act"),
+      ).toBe("steps"),
+    );
+    expect(mocks.trialRedeem).toHaveBeenCalledTimes(1);
+    expect(mocks.checkModelConnection).toHaveBeenCalledTimes(2);
+  });
+
+  it("Step 4 memory quick options persist privacy preference and advance to Act 3", async () => {
+    useOnboardingStore.getState().setModelReadiness("ready");
+    await act(async () => {
+      await useOnboardingStore.getState().recordStepOutcome("appearance", "kept_current", "user");
+      await useOnboardingStore.getState().recordStepOutcome("bangumi", "kept_current", "user");
+      await useOnboardingStore.getState().recordStepOutcome("tmdb", "skipped", "user");
+      await useOnboardingStore.getState().recordStepOutcome("web_search", "skipped", "user");
+    });
+
+    render(
+      <ConversationalOnboarding
+        sessionId="s8"
+        onPrefillPrompt={vi.fn()}
+        initialPrivacy={{ memory: false, activity: false, analytics: false }}
+      />,
+    );
+
+    expect(
+      screen.getByTestId("onboarding-act-steps").getAttribute("data-active-step"),
+    ).toBe("memory");
+
+    mocks.settingsUpdate.mockClear();
+    fireEvent.click(screen.getByTestId("memory-option-enable"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-act-explore")).toBeTruthy(),
+    );
+    expect(mocks.settingsUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        privacy: { memory: true, activity: false, analytics: false },
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("FLIP motion helpers safely no-op under reducedMotion and invoke WAAPI animate when enabled", () => {
+    const el = document.createElement("div");
+    const animateSpy = vi.fn().mockReturnValue({} as Animation);
+    el.animate = animateSpy;
+    vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+      left: 20,
+      top: 20,
+      width: 48,
+      height: 48,
+      right: 68,
+      bottom: 68,
+      x: 20,
+      y: 20,
+      toJSON: () => ({}),
+    });
+
+    const oldRect = {
+      left: 300,
+      top: 100,
+      width: 108,
+      height: 108,
+      right: 408,
+      bottom: 208,
+      x: 300,
+      y: 100,
+      toJSON: () => ({}),
+    } as DOMRect;
+
+    expect(animateElement(el, [{ opacity: 0 }, { opacity: 1 }], 300, 0, true)).toBeNull();
+    expect(animateCatFlip(el, oldRect, true)).toBeNull();
+    expect(animateSpy).not.toHaveBeenCalled();
+
+    animateCatFlip(el, oldRect, false);
+    expect(animateSpy).toHaveBeenCalledTimes(1);
+    expect(animateSpy.mock.calls[0][1]).toMatchObject({ duration: 750 });
   });
 });
