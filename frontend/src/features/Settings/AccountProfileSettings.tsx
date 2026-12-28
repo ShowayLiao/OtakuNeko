@@ -13,7 +13,6 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
 import { AccountLifecycleModal } from "./AccountLifecycleModal";
 import {
-  SettingsKeyValue,
   SettingsPageTitle,
   SettingsPanel,
   SettingsRow,
@@ -22,18 +21,6 @@ import {
 import { SettingsTopicHelpButton } from "./components/SettingsTopicHelp";
 import { HELP_TOPIC_IDS } from "./helpContent";
 import { SETTINGS_LEGAL_PATH } from "./nav";
-
-function deploymentModeLabel(mode: "local_single_user" | "server_multi_user" | null): string {
-  if (mode === "server_multi_user") return "云端多用户模式";
-  if (mode === "local_single_user") return "本地单用户模式";
-  return "正在确认";
-}
-
-function accountStatusLabel(status: string): string {
-  if (status === "active") return "正常";
-  if (status === "disabled") return "已停用";
-  return status || "未知";
-}
 
 function authStatusSummary(status: ReturnType<typeof useAuthStore.getState>["status"]): {
   label: string;
@@ -55,9 +42,9 @@ function authStatusSummary(status: ReturnType<typeof useAuthStore.getState>["sta
 }
 
 /**
- * 账号与安全（只读身份摘要 + 复用既有认证入口 + 云端数据清除与注销弹窗）。
+ * 账号与安全（顶部紧凑身份状态 + 复用既有认证入口 + 云端数据清除与注销弹窗）。
  *
- * 本页不复制密码修改或恢复码校验表单；清除个人数据与注销账号仅在云端多用户且已登录时展示，
+ * 本页不暴露内部 UUID 或技术部署标识；清除个人数据与注销账号仅在云端多用户且已登录时展示，
  * 并通过独立的双步骤服务端确认弹窗完成。
  */
 export function AccountProfileSettings() {
@@ -101,29 +88,17 @@ export function AccountProfileSettings() {
   return (
     <div className="flex flex-col gap-6" data-testid="account-profile-settings">
       <header className="mb-1">
-        <div className="flex items-center gap-2">
-          <SettingsPageTitle lead="账号与" accent="安全" />
-          <SettingsTopicHelpButton
-            topicId={HELP_TOPIC_IDS.ACCOUNT}
-            ariaLabel="查看账号与安全帮助说明"
-          />
-        </div>
-        <p
-          className="mt-1.5 max-w-[64ch] text-[13px] leading-5"
-          style={{ color: "var(--ds-text-secondary)" }}
-        >
-          查看当前登录身份摘要与部署模式，并从既有入口管理登录、恢复码重置与会话退出。
-        </p>
-      </header>
-
-      <SettingsSection
-        title="身份摘要"
-        description="以下信息实时读取自服务端当前会话，仅作只读展示。"
-      >
-        <SettingsPanel className="p-5">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <SettingsPageTitle lead="账号与" accent="安全" />
+            <SettingsTopicHelpButton
+              topicId={HELP_TOPIC_IDS.ACCOUNT}
+              ariaLabel="查看账号与安全帮助说明"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <span
-              className="text-[15px] font-semibold"
+              className="text-[14px] font-medium"
               style={{ color: "var(--ds-text-primary)" }}
               data-testid="account-display-name"
             >
@@ -133,45 +108,14 @@ export function AccountProfileSettings() {
               {statusBadge.label}
             </StatusTag>
           </div>
-
-          <SettingsKeyValue
-            items={[
-              {
-                label: "部署模式",
-                value: (
-                  <span data-testid="account-deployment-mode">
-                    {deploymentModeLabel(deploymentMode)}
-                  </span>
-                ),
-              },
-              ...(user
-                ? [
-                    {
-                      label: "账号标识",
-                      value: (
-                        <span className="break-all font-mono text-[12px]">
-                          {user.user_id}
-                        </span>
-                      ),
-                    },
-                    {
-                      label: "所属空间",
-                      value: (
-                        <span className="break-all font-mono text-[12px]">
-                          {user.tenant_id}
-                        </span>
-                      ),
-                    },
-                    {
-                      label: "账号状态",
-                      value: accountStatusLabel(user.status),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        </SettingsPanel>
-      </SettingsSection>
+        </div>
+        <p
+          className="mt-1.5 max-w-[64ch] text-[13px] leading-5"
+          style={{ color: "var(--ds-text-secondary)" }}
+        >
+          管理当前账号的登录会话、密码重置与个人数据。
+        </p>
+      </header>
 
       <SettingsSection
         title="登录与会话"

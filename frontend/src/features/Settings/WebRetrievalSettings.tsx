@@ -41,12 +41,55 @@ import styles from "./WebRetrievalSettings.module.css";
 type ParamsDraft = { [K in WebRetrievalParamKey]: number | null };
 type FieldErrors = Partial<Record<WebRetrievalParamKey, string>>;
 
-const DEFAULT_PRIVACY_CAPTION =
-  "保存不会发起检索；实际使用时，搜索词与网址会发送给 DeepSeek，可能产生费用。";
-const CONFIRM_EACH_CALL_CAPTION =
-  "手动模式逐次确认，自动模式由模型审批，完全允许模式直接执行已授权的检索。";
+const CONCISE_COST_NOTICE =
+  "实际使用时，搜索词与网址会发送给 DeepSeek，可能产生费用。";
+const HELP_POPOVER_CONTENT =
+  "保存不会发起检索；实际使用时，搜索词与网址会发送给 DeepSeek，可能产生费用。Search 与 Fetch 共享单次模型调用的额度。手动模式逐次确认，自动模式由模型审批，完全允许模式直接执行已授权的检索。";
 const KEY_MIN_LENGTH = 8;
 const KEY_MAX_LENGTH = 512;
+
+const BILLED_PRINCIPAL_LABELS: Readonly<Record<string, string>> = {
+  deployment_owner: "部署方承担",
+  "deployment-owner": "部署方承担",
+  deployment: "部署方承担",
+  owner: "部署方承担",
+  user: "本人自付",
+  self: "本人自付",
+  byok: "本人自付",
+  personal: "本人自付",
+  user_self_billed: "本人自付",
+  "user-self-billed": "本人自付",
+};
+
+const CREDENTIAL_STORAGE_LABELS: Readonly<Record<string, string>> = {
+  encrypted_local: "本机加密存储",
+  encrypted_server: "服务端加密存储",
+  encrypted_db: "服务端加密存储",
+  encrypted: "加密存储",
+};
+
+/** 将后端账单主体枚举映射为自然中文，避免直接暴露内部 snake_case 标识。 */
+export function formatBilledPrincipal(value: string | null | undefined): string {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return "以部署配置为准";
+  const mapped = BILLED_PRINCIPAL_LABELS[trimmed.toLowerCase()];
+  if (mapped) return mapped;
+  if (/[\u4e00-\u9fff]/.test(trimmed) && !/[a-z]+_[a-z]+/i.test(trimmed)) {
+    return trimmed;
+  }
+  return "以部署配置为准";
+}
+
+function formatCredentialStorage(value: string | null | undefined): string {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return "加密存储";
+  const mapped = CREDENTIAL_STORAGE_LABELS[trimmed.toLowerCase()];
+  if (mapped) return mapped;
+  if (/[\u4e00-\u9fff]/.test(trimmed) && !/[a-z]+_[a-z]+/i.test(trimmed)) {
+    return trimmed;
+  }
+  return "加密存储";
+}
 
 /** Local fallback bounds used only before the deployment projection arrives. */
 const DEFAULT_PARAMETER_LIMITS: Record<WebRetrievalParamKey, WebRetrievalParamLimit> = {
@@ -63,21 +106,21 @@ const PARAM_META: Record<
   { label: string; unit: string; hint: string; advanced: boolean }
 > = {
   max_calls_per_run: {
-    label: "单次模型调用的检索上限",
+    label: "单次检索上限",
     unit: "次",
-    hint: "同一次模型回复中的搜索和网页读取共享额度。后续模型调用重新计数，一次发送可能产生多次费用。",
+    hint: "单次回复中搜索与网页读取共享的调用次数上限。",
     advanced: false,
   },
   default_search_results: {
-    label: "每次搜索结果数",
+    label: "每次结果数",
     unit: "条",
-    hint: "单次搜索最多返回的结果数；Search 与 Fetch 共享单次模型调用的额度。",
+    hint: "单次搜索最多返回的结果条数。",
     advanced: false,
   },
   max_fetch_urls_per_run: {
-    label: "单次模型调用的不同网页数",
+    label: "单次不同网页数",
     unit: "个",
-    hint: "一次模型调用中最多读取正文的不同网页数量。",
+    hint: "单次回复中最多读取正文的不同网页数量。",
     advanced: true,
   },
   search_timeout_seconds: {
@@ -482,18 +525,17 @@ export function WebRetrievalSettings() {
       case "paused":
         return {
           type: "warning" as const,
-          description:
-            "已保存的密钥和参数保持不变。重新启用后可调整参数或更换密钥；恢复后检索遵循对话权限模式。",
+          description: "已暂停使用；密钥与参数保留，重新启用后即可恢复。",
         };
       case "enabled":
         return {
           type: (verification.tone === "warning" ? "warning" : "success") as "warning" | "success",
-          description: DEFAULT_PRIVACY_CAPTION,
+          description: CONCISE_COST_NOTICE,
         };
       default:
         return {
           type: "info" as const,
-          description: `通过专用弹窗配置 DeepSeek API Key 后启用；${DEFAULT_PRIVACY_CAPTION}`,
+          description: `配置 DeepSeek API Key 后启用；${CONCISE_COST_NOTICE}`,
         };
     }
   })();
@@ -615,7 +657,7 @@ export function WebRetrievalSettings() {
                   <SettingsHelpButton
                     topicId="help.web_retrieval"
                     title="费用、共享额度与审批说明"
-                    content={`${DEFAULT_PRIVACY_CAPTION} Search 与 Fetch 共享单次模型调用的额度。${CONFIRM_EACH_CALL_CAPTION}`}
+                    content={HELP_POPOVER_CONTENT}
                     ariaLabel="查看网页检索说明"
                   />
                 </div>
@@ -685,9 +727,7 @@ export function WebRetrievalSettings() {
                   )}
                 </div>
                 <p className={styles.credentialHint}>
-                  {configured
-                    ? "服务端加密存储，明文永不回显；新增、更换与移除均在专用弹窗完成。"
-                    : "仅用于部署代付的网页检索调用，保存后服务端仅保留加密密文且绝不回显。"}
+                  {configured ? "加密存储，不回显明文。" : "配置后启用，密钥仅加密保存。"}
                 </p>
                 {configured && deployment.updated_at ? (
                   <p className={styles.credentialTime}>
@@ -713,7 +753,9 @@ export function WebRetrievalSettings() {
           <dl className={styles.metaGrid}>
             <div className={styles.metaItem}>
               <dt className={styles.metaLabel}>费用承担方</dt>
-              <dd className={styles.metaValue}>{deployment.billed_principal || "部署默认"}</dd>
+              <dd className={styles.metaValue} data-testid="web-retrieval-billed-principal">
+                {formatBilledPrincipal(deployment.billed_principal)}
+              </dd>
             </div>
             <div className={styles.metaItem}>
               <dt className={styles.metaLabel}>估算单价</dt>
@@ -724,9 +766,7 @@ export function WebRetrievalSettings() {
             <div className={styles.metaItem}>
               <dt className={styles.metaLabel}>密钥存储</dt>
               <dd className={styles.metaValue}>
-                {deployment.credential_storage === "encrypted_local"
-                  ? "本机加密存储"
-                  : deployment.credential_storage}
+                {formatCredentialStorage(deployment.credential_storage)}
               </dd>
             </div>
           </dl>
@@ -745,10 +785,7 @@ export function WebRetrievalSettings() {
         </div>
       ) : null}
 
-      <SettingsSection
-        title="调用参数"
-        description="Search 与 Fetch 共享单次模型调用的额度；保存后立即用于新的检索。"
-      >
+      <SettingsSection title="调用参数">
         <SettingsPanel>
           {PARAM_KEYS.filter((key) => !PARAM_META[key].advanced).map(paramRow)}
           <div className={styles.advancedBlock}>
@@ -774,9 +811,6 @@ export function WebRetrievalSettings() {
             ) : null}
           </div>
           <div className={styles.paramsFooter}>
-            <span className={styles.paramsFooterHint}>
-              只重置本页草稿，不会清除密钥，也不会自动启用。
-            </span>
             <Button
               type="text"
               size="small"
@@ -784,7 +818,7 @@ export function WebRetrievalSettings() {
               disabled={!canWrite || submitting || state === "paused"}
               onClick={restoreDefaults}
             >
-              恢复默认参数
+              恢复默认
             </Button>
           </div>
         </SettingsPanel>
@@ -801,7 +835,6 @@ export function WebRetrievalSettings() {
                 参数已修改，但尚未保存。
               </p>
             ) : null}
-            <p className={styles.confirmCaption}>{CONFIRM_EACH_CALL_CAPTION}</p>
           </div>
           {primaryPlan && state !== "paused" ? (
             <Button
@@ -872,7 +905,7 @@ export function WebRetrievalSettings() {
                   }}
                   onPressEnter={() => void submitKeyDialog()}
                 />
-                <p className={styles.fieldHint}>{DEFAULT_PRIVACY_CAPTION}</p>
+                <p className={styles.fieldHint}>保存不会发起检索，密钥仅加密存储且不回显。</p>
                 {keyLengthError || keyRequiredError ? (
                   <p role="alert" className={styles.fieldError}>
                     {keyLengthError ?? keyRequiredError}

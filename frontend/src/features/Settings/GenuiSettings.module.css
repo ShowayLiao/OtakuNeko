@@ -168,86 +168,20 @@
   padding-inline: 20px;
 }
 
-.summaryGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 20px;
-  margin: 0;
-  padding: 18px 20px;
-}
-
-.summaryItem {
-  min-width: 0;
-}
-
-.summaryLabel {
-  margin: 0;
-  color: var(--ds-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.summaryValue {
-  margin: 2px 0 0;
-  color: var(--ds-text-primary);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-}
-
-.resetRow {
+.resetBar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
-  padding: 16px 20px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.resetCopy {
-  flex: 1 1 320px;
-  min-width: 0;
-}
-
-.resetTitle {
-  margin: 0;
-  color: var(--ds-text-primary);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-}
-
-.resetDescription {
-  margin: 2px 0 0;
-  color: var(--ds-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+  gap: 8px 16px;
+  margin-top: -12px;
 }
 
 .notice {
-  margin: 6px 0 0;
-  color: var(--ds-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.footnote {
   margin: 0;
   color: var(--ds-text-secondary);
   font-size: 13px;
   line-height: 20px;
-}
-
-.footnoteLink {
-  color: var(--ds-accent-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.footnoteLink:hover {
-  color: var(--ds-accent-hover);
 }
 
 @media (min-width: 640px) {
@@ -260,10 +194,6 @@
 
   .choiceControl {
     flex: 0 0 auto;
-  }
-
-  .summaryGrid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
