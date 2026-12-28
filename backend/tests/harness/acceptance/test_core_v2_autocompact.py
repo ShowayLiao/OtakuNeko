@@ -624,3 +624,32 @@ def test_large_session_index_is_deterministically_compacted_to_fit_budget() -> N
         assert assessment["estimated_input_tokens"] <= assessment["allowed_input_tokens"]
 
     asyncio.run(scenario())
+
+
+def test_summary_index_excludes_artifact_source_terms() -> None:
+    from harness_core.contracts.html_artifact import COMBINED_PROFILE
+
+    fence = chr(96) * 4
+    for suffix in ("", "\n" + fence):
+        transcript = InMemoryTranscript()
+        transcript.create_session("session-1", owner_ref="user-1", tenant_id="tenant-1")
+        user, assistant = _entries(2)
+        entries = (
+            user,
+            replace(
+                assistant,
+                content=f"{fence}otaku-artifact-v1 kit Demo\n<p>peachsample</p>{suffix}",
+                interactive_ui_version=COMBINED_PROFILE,
+            ),
+        )
+        for entry in entries:
+            transcript.append("session-1", entry)
+        projection = SessionContextProjection(transcript)
+        request = replace(
+            _summary_request(entries), source_version=projection._summary_coverage_version(entries)
+        )
+        projection.save_summary("session-1", request, text="Demo", model_call_id="model-1")
+        result = projection.project("session-1", transcript.snapshot("session-1"))
+        assert result.messages[1].source.kind == SourceKind.SESSION_INDEX
+        assert "peachsample" not in str(result.messages[1].content)
+        assert "peachsample" in str(transcript.load_index("session-1"))

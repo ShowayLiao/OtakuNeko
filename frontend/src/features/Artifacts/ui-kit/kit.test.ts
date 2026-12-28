@@ -88,3 +88,20 @@ describe("Neko Kit API & model catalog", () => {
     expect(root.querySelector("[role=status]")).toBeNull();
   });
 });
+
+it("bounds pagination and disables old buttons after destroy", () => {
+  const app = fixture(
+    '<div data-list data-size="1"><div data-items>' +
+      "<b>x</b>".repeat(12) +
+      "</div>" +
+      "<nav data-pages></nav>".repeat(4) +
+      "</div>",
+  );
+  expect(root.querySelectorAll("button")).toHaveLength(14);
+  const button = root.querySelectorAll("button")[6];
+  button.click();
+  expect(root.querySelector("[aria-current]")?.textContent).toBe("7");
+  app.destroy();
+  root.querySelector("button")!.click();
+  expect(root.querySelector("[aria-current]")?.textContent).toBe("7");
+});

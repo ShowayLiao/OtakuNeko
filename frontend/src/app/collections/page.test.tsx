@@ -234,14 +234,51 @@ describe('collections page', () => {
     await waitFor(() => expect(openMediaDetail).toHaveBeenCalledWith('media-deep'));
   });
 
-  it('shows the empty state with an add-work action', async () => {
+  it('shows the welcome empty state with dual CTAs when the library is truly empty', async () => {
     listItems.mockResolvedValue({ items: [], next_cursor: null });
     const Page = await importPage();
     render(<Page />);
 
-    expect(await screen.findByText('收藏库还是空的')).toBeTruthy();
-    fireEvent.click(screen.getAllByText('添加作品')[0]);
+    expect(await screen.findByTestId('collections-empty-welcome')).toBeTruthy();
+    expect(screen.getByText('收藏库还是空的')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '搜索作品' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '搜索作品' }));
     expect(screen.getByTestId('find-works')).toBeTruthy();
+  });
+
+  it('opens the add-work modal from the welcome CTA and switches to list view once an item is added', async () => {
+    listItems.mockResolvedValueOnce({ items: [], next_cursor: null });
+    const Page = await importPage();
+    const { rerender } = render(<Page />);
+
+    expect(await screen.findByTestId('collections-empty-welcome')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: '添加作品' })[1]);
+    expect(screen.getByTestId('find-works')).toBeTruthy();
+
+    listItems.mockResolvedValue({ items: [libraryItem()], next_cursor: null });
+    fireEvent.click(screen.getByText('动画筛选'));
+    rerender(<Page />);
+    expect(await screen.findByText('poster:天气之子')).toBeTruthy();
+    expect(screen.queryByTestId('collections-empty-welcome')).toBeNull();
+  });
+
+  it('shows a simpler empty-filter hint instead of the welcome illustration when filters match nothing', async () => {
+    listItems.mockResolvedValueOnce({ items: [libraryItem()], next_cursor: null });
+    const Page = await importPage();
+    render(<Page />);
+
+    await screen.findByText('poster:天气之子');
+    listItems.mockResolvedValue({ items: [], next_cursor: null });
+    fireEvent.click(screen.getByText('动画筛选'));
+
+    expect(await screen.findByTestId('collections-empty-filter')).toBeTruthy();
+    expect(screen.getByText('没有找到匹配的作品')).toBeTruthy();
+    expect(screen.queryByTestId('collections-empty-welcome')).toBeNull();
+
+    listItems.mockResolvedValue({ items: [libraryItem()], next_cursor: null });
+    fireEvent.click(screen.getByRole('button', { name: '重置筛选' }));
+    expect(await screen.findByText('poster:天气之子')).toBeTruthy();
   });
 
   it('only exposes checkboxes after entering the explicit selection mode', async () => {

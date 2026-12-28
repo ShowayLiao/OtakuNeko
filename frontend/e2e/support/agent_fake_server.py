@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import atexit
 import asyncio
+import atexit
 import json
 import os
 import sys
@@ -22,6 +22,14 @@ if Path(sys.prefix).resolve() != (BACKEND_ROOT / ".venv").resolve():
     raise RuntimeError("Playwright Fake API runner must use backend/.venv")
 
 import uvicorn  # noqa: E402
+from starlette.requests import Request  # noqa: E402
+from starlette.responses import JSONResponse  # noqa: E402
+from starlette.routing import Route  # noqa: E402
+from tests.harness.batch02_support import make_runtime  # noqa: E402
+from tests.harness.integration.preview_html_artifact import CASES as ARTIFACT_CASES  # noqa: E402
+from tests.harness.integration.test_core_v2_early_dispatch import _WriteTool  # noqa: E402
+from tests.harness.support import make_budget  # noqa: E402
+
 from harness_adapters.fakes.models import (  # noqa: E402
     FakeModelWrite,
     ScriptedTurn,
@@ -38,6 +46,8 @@ from harness_application.sessions.transcript import (  # noqa: E402
     TranscriptEntry,
     TranscriptReferenceDisplay,
 )
+from harness_core.context.builder import ContextBuilder  # noqa: E402
+from harness_core.context.tokens import TokenEstimator  # noqa: E402
 from harness_core.contracts.context import MessageRole, SourceKind  # noqa: E402
 from harness_core.contracts.message_input import (  # noqa: E402
     ExternalMediaTarget,
@@ -62,8 +72,6 @@ from harness_core.contracts.models import (  # noqa: E402
 )
 from harness_core.contracts.tools import ToolResult, ToolStatus  # noqa: E402
 from harness_core.observability.projection import project_run_trace  # noqa: E402
-from harness_core.context.builder import ContextBuilder  # noqa: E402
-from harness_core.context.tokens import TokenEstimator  # noqa: E402
 from harness_core.runtime.engine import RunOutcome  # noqa: E402
 from harness_core.tools.ask_user import (  # noqa: E402
     ASK_USER_ACTION_ID,
@@ -73,12 +81,7 @@ from harness_core.tools.ask_user import (  # noqa: E402
 )
 from otakuneko_backend.config import BackendConfig  # noqa: E402
 from otakuneko_backend.http_api import SESSION_COOKIE_NAME, create_app  # noqa: E402
-from starlette.responses import JSONResponse  # noqa: E402
-from starlette.requests import Request  # noqa: E402
-from starlette.routing import Route  # noqa: E402
-from tests.harness.batch02_support import make_runtime  # noqa: E402
-from tests.harness.support import make_budget  # noqa: E402
-from tests.harness.integration.test_core_v2_early_dispatch import _WriteTool  # noqa: E402
+
 
 def _has_tool_result(request: ModelRequest) -> bool:
     return any(
@@ -219,6 +222,7 @@ class PlaywrightFakeModel(FakeModelWrite):
         super().__init__()
         self.cancel_release = threading.Event()
         self.stream_releases = (asyncio.Event(), asyncio.Event())
+        self.artifact_release = asyncio.Event()
         # Browser usage scenarios release their completion only when the spec asks,
         # so the page can be observed while the first model call is still unsettled.
         self.usage_releases = {
@@ -306,12 +310,25 @@ class PlaywrightFakeModel(FakeModelWrite):
 
     async def stream_control(self, request: ModelRequest) -> AsyncIterator[ModelStreamFact]:
         prompt = self._last_user_content(request)
+        if any(
+            "otaku-artifact-v1" in message.content and message.role is MessageRole.SYSTEM
+            for message in request.messages
+        ):
+            for label, question, answer in ARTIFACT_CASES:
+                if prompt in (question, label):
+                    chunks = ("这是离线示例。\n" + answer, "\n你可以继续提问。")
+                    releases = (self.artifact_release,) if label == "观影周报" else ()
+                    async for fact in self._stream_rich_turn(request, chunks, releases):
+                        yield fact
+                    return
         if prompt == _GENUI_TURN_PROMPT:
             async for fact in self._stream_genui_turn(request):
                 yield fact
             return
         if prompt == _RICH_TURN_PROMPT:
-            async for fact in self._stream_rich_turn(request):
+            async for fact in self._stream_rich_turn(
+                request, _rich_turn_deltas(), self.rich_releases
+            ):
                 yield fact
             return
         if prompt != "stream in controlled parts":
@@ -392,13 +409,12 @@ class PlaywrightFakeModel(FakeModelWrite):
         )
 
     async def _stream_rich_turn(
-        self, request: ModelRequest
+        self, request: ModelRequest, chunks: tuple[str, ...], releases: tuple[asyncio.Event, ...]
     ) -> AsyncIterator[ModelStreamFact]:
         """Stream the rich-content first round part by part, gated between parts."""
 
         self.capture_model_request(request)
         model_call_id = request.model_call_id
-        chunks = _rich_turn_deltas()
         yield ModelStreamOpened(
             model_call_id=model_call_id,
             provider_id="playwright-fake",
@@ -412,8 +428,8 @@ class PlaywrightFakeModel(FakeModelWrite):
                 text=chunk,
                 ordered_offset=index + 1,
             )
-            if index < len(chunks) - 1:
-                await self.rich_releases[index].wait()
+            if index < len(releases):
+                await releases[index].wait()
         yield ModelCompleted(
             model_call_id=model_call_id,
             ordered_offset=len(chunks) + 1,
@@ -829,6 +845,10 @@ def main() -> None:
                 )(scope, receive, send)
                 return
             if scope.get("method") == "POST":
+                if path == "/__e2e_artifact_release":
+                    model.artifact_release.set()
+                    await JSONResponse({"status": "released"})(scope, receive, send)
+                    return
                 if path is not None and path.startswith("/__e2e_genui_release/"):
                     index = path.removeprefix("/__e2e_genui_release/")
                     if index.isdigit() and model.release_genui(int(index)):

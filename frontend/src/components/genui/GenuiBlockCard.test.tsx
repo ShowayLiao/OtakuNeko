@@ -6,7 +6,7 @@ import {
   queueComposerReference,
 } from "../chat/composerReferenceQueue";
 import GenuiBlockCard from "./GenuiBlockCard";
-import { clearGenuiAnswerSelections } from "./cardState";
+import { getGenuiSelections, clearGenuiAnswerSelections, genuiBlockKey } from "./cardState";
 import { GENUI_LINE_PREFIX } from "./schema";
 import { validateGenuiLine } from "./validate";
 
@@ -113,6 +113,23 @@ describe("GenuiBlockCard", () => {
     for (const option of options) {
       expect((option as HTMLButtonElement).disabled).toBe(true);
     }
+  });
+
+  it("never mutates selections from the zoom preview dialog when non-interactive", () => {
+    renderCard({ interactive: false });
+    const blockKey = genuiBlockKey("msg-1", 0);
+    fireEvent.click(screen.getByTestId("genui-zoom-open"));
+
+    const dialog = screen.getByTestId("genui-zoom-dialog");
+    const scifiBtn = within(dialog).getByRole("button", { name: "科幻" });
+    expect((scifiBtn as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(scifiBtn);
+
+    const dateInput = within(dialog).getByLabelText("日期") as HTMLInputElement;
+    expect(dateInput.disabled).toBe(true);
+    fireEvent.change(dateInput, { target: { value: "2027-01-12" } });
+
+    expect(getGenuiSelections(blockKey)).toEqual({});
   });
 
   it("opens the zoom preview and closes it with Escape", () => {

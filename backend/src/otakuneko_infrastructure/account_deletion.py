@@ -1,16 +1,25 @@
-"""Owner-scoped business-data erasure for Cloud account deletion."""
+"""Owner-scoped business-data erasure for Cloud account deletion and data clearing."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from otakuneko_services.account_lifecycle import RETAINED_CLEAR_DATA_SETTING_KEYS
 
-def purge_account_rows(executor: Any, *, tenant_id: str, user_id: str) -> None:
+
+def _erase_account_rows(
+    executor: Any,
+    *,
+    tenant_id: str,
+    user_id: str,
+    retain_setting_keys: frozenset[str],
+) -> None:
     """Delete one user's business facts inside the caller's transaction.
 
     The statement order follows FK dependencies. Trial redemption/ledger rows
     and aggregate controls survive: deleting users nulls ledger user references
     via ON DELETE SET NULL while redeemed cids remain permanently consumed.
+    Shared public catalog works and other users' rows are never touched.
     """
 
     uid = executor.id_value(user_id)
@@ -92,7 +101,16 @@ def purge_account_rows(executor: Any, *, tenant_id: str, user_id: str) -> None:
         owned(table, owner="subject_ref", param=uid)
     owned("source_connection_tests")
     owned("provider_profile_snapshots")
-    owned("user_settings")
+    if retain_setting_keys:
+        keys = tuple(sorted(retain_setting_keys))
+        placeholders = ", ".join("?" for _ in keys)
+        run(
+            f"DELETE FROM user_settings WHERE tenant_id=? AND owner_id=? "
+            f"AND setting_key NOT IN ({placeholders})",
+            (tenant_id, uid, *keys),
+        )
+    else:
+        owned("user_settings")
     owned("user_profiles")
     # Private media owned by the user: remove dependents before media_items.
     private_media = (
@@ -117,5 +135,32 @@ def purge_account_rows(executor: Any, *, tenant_id: str, user_id: str) -> None:
     ):
         run(sql, params)
     owned("media_items")
+    owned("settings_edit_grants", owner="owner_ref")
     owned("delegation_grants")
     # Attachment metadata/file cleanup is performed separately by AttachmentService.
+
+
+def purge_account_rows(executor: Any, *, tenant_id: str, user_id: str) -> None:
+    """Delete all of one user's business facts and settings for account deletion."""
+
+    _erase_account_rows(
+        executor,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        retain_setting_keys=frozenset(),
+    )
+
+
+def clear_account_data_rows(executor: Any, *, tenant_id: str, user_id: str) -> None:
+    """Clear one user's business facts while keeping language/appearance preferences.
+
+    Preserves `users`, credentials, sessions, `legal_consents`, trial ledger rows,
+    and `RETAINED_CLEAR_DATA_SETTING_KEYS` in `user_settings`.
+    """
+
+    _erase_account_rows(
+        executor,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        retain_setting_keys=RETAINED_CLEAR_DATA_SETTING_KEYS,
+    )

@@ -242,6 +242,7 @@ async function bootUi(
 
   await page.addInitScript(
     ({ sessionId, prefsKey, disabled }) => {
+      if (window !== window.top) return;
       window.sessionStorage.setItem("otakuneko:chat:active-session", sessionId);
       if (disabled) {
         window.localStorage.setItem(
@@ -554,6 +555,49 @@ test("refresh restores rich content and fallbacks from history", async ({ page }
   await expect(richArticle.getByTestId("rich-media-card")).toHaveCount(3);
   await expect(assistantArticle(page, "entry-assistant-bad").getByTestId("rich-fallback")).toHaveCount(1);
   await screenshot(page, "rich-history-light");
+});
+
+test("older HTML works verify the original Run on demand after restore", async ({ page }) => {
+  const fence = "\x60".repeat(4);
+  const entries: MockTranscriptEntry[] = [];
+  for (let i = 0; i < 23; i++) {
+    const row = { turn_id: "t" + i, run_id: "r" + i, source_version: "v1", attempt_no: 1 };
+    entries.push({ ...row, entry_id: "u" + i, role: "user", content: "问题" + i });
+    const title = "历史作品" + i;
+    const artifact = {
+      genui: { spec_version: 2 },
+      html_artifact: {
+        spec_version: 1, kit_version: "1.0", mode: "kit", status: "ready", title,
+        first_line: 3, last_line: 3,
+      },
+    };
+    entries.push({
+      ...row, entry_id: "a" + i, role: "assistant",
+      ...(i < 2 ? artifact : {}),
+      content: i < 2
+        ? "作品前文\n" + fence + "otaku-artifact-v1 kit " + title + "\n<p>合成示例</p>\n" + fence + "\n作品后文"
+        : "回答" + i,
+    });
+  }
+  const checks: string[] = [];
+  page.on("request", (request) => {
+    const match = new URL(request.url()).pathname.match(/\/runs\/(r[01])$/);
+    if (match) checks.push(match[1]);
+  });
+  const state = await bootUi(page, { entries });
+  state.runs.set("r0", { status: "failed", state_version: 3 });
+  const first = assistantArticle(page, "a0");
+  const second = assistantArticle(page, "a1");
+  await expect(first.getByText("确认并打开")).toBeVisible();
+  await expect(first.getByText("作品前文")).toBeVisible();
+  await expect(first.getByText("作品后文")).toBeVisible();
+  expect(checks).toEqual([]);
+  await first.getByText("确认并打开").click();
+  await expect(first).toContainText("未运行作品");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await second.getByText("确认并打开").click();
+  await expect(page.frameLocator('iframe[title^="隔离预览"]').locator("p")).toHaveText("合成示例");
+  expect(checks).toEqual(["r0", "r1"]);
 });
 
 test("disabling rich display degrades to readable text without raw protocol", async ({

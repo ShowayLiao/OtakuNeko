@@ -47,6 +47,7 @@ import { SettingsShell } from "./SettingsShell";
 import {
   activeSettingsSection,
   isSettingsSectionVisible,
+  requiredDeploymentScopesForPath,
   requiredFeatureForPath,
   settingsGroups,
   settingsSections,
@@ -83,7 +84,10 @@ function expectProtectedProbeBlocked(
   expect(screen.queryByRole("button", { name: "受限写操作" })).toBeNull();
 }
 
-function seedFeatureSnapshot(features: SeedFeature[]) {
+function seedFeatureSnapshot(
+  features: SeedFeature[],
+  identityMode: "local_single_user" | "server_multi_user" | null = "local_single_user",
+) {
   const entries = features.map((feature) => {
     const { id, access = "available" } =
       typeof feature === "string" ? { id: feature } : feature;
@@ -98,6 +102,7 @@ function seedFeatureSnapshot(features: SeedFeature[]) {
       display_name: "Owner",
       status: "active",
     },
+    identityMode,
     identityEpoch: 0,
     error: null,
   });
@@ -155,10 +160,16 @@ describe("settings navigation config", () => {
       .filter((section) => section.availability === "unavailable")
       .map((section) => section.id);
 
-    expect(unavailable).toEqual(["skills", "storage", "account-profile", "account-legal"]);
+    expect(unavailable).toEqual(["skills", "storage"]);
     for (const id of unavailable) {
       expect(settingsSections.find((section) => section.id === id)?.href).toBeUndefined();
     }
+    expect(settingsSections.find((section) => section.id === "account-profile")?.href).toBe(
+      "/console/settings/account",
+    );
+    const legal = settingsSections.find((section) => section.id === "account-legal");
+    expect(legal?.href).toBe("/console/settings/legal");
+    expect(legal?.deploymentScopes).toEqual(["server_multi_user"]);
   });
 
   it("keeps data sources as a first-level entry and moves integrations under extensions", () => {
@@ -187,6 +198,8 @@ describe("settings navigation config", () => {
       "web-retrieval",
     );
     expect(activeSettingsSection("/console/settings/genui")).toBe("genui");
+    expect(activeSettingsSection("/console/settings/account")).toBe("account-profile");
+    expect(activeSettingsSection("/console/settings/legal")).toBe("account-legal");
     expect(activeSettingsSection("/console/integrations")).toBe("integrations");
     expect(activeSettingsSection(DATA_SOURCES_PATH)).toBe("data-sources");
     expect(activeSettingsSection(`${DATA_SOURCES_PATH}/bangumi.archive`)).toBe(
@@ -229,6 +242,21 @@ describe("settings navigation config", () => {
       "account",
     ]);
     expect(hidden[3].sections.map((section) => section.id)).toEqual(["storage"]);
+    expect(hidden[4].sections.map((section) => section.id)).toEqual(["account-profile"]);
+
+    const cloudGroups = visibleSettingsGroups(
+      settingsGroups,
+      () => null,
+      "server_multi_user",
+    );
+    expect(cloudGroups[4].sections.map((section) => section.id)).toEqual([
+      "account-profile",
+      "account-legal",
+    ]);
+    expect(requiredDeploymentScopesForPath("/console/settings/legal")).toEqual([
+      "server_multi_user",
+    ]);
+    expect(requiredDeploymentScopesForPath("/console/settings/account")).toBeNull();
   });
 });
 
@@ -311,7 +339,7 @@ describe("SettingsShell capability gating", () => {
     seedFeatureSnapshot(["data_sources"]);
     render(<SettingsShell>content</SettingsShell>);
 
-    for (const id of ["skills", "storage", "account-profile", "account-legal"]) {
+    for (const id of ["skills", "storage"]) {
       const section = screen.getByTestId(`settings-nav-${id}`);
       expect(section.tagName).toBe("SPAN");
       expect(section.getAttribute("aria-disabled")).toBe("true");
@@ -319,14 +347,48 @@ describe("SettingsShell capability gating", () => {
       expect(section.getAttribute("title")).toBe("暂未开放");
       expect(screen.queryByTestId(`settings-nav-mobile-${id}`)).toBeNull();
     }
+    expect(screen.queryByTestId("settings-nav-account-legal")).toBeNull();
+    expect(screen.queryByTestId("settings-nav-mobile-account-legal")).toBeNull();
+    expect(screen.getByTestId("settings-nav-account-profile").tagName).toBe("A");
     const mobile = screen.getByTestId("settings-mobile-nav");
     expect(mobile.className).toContain("overflow-x-auto");
     expect(mobile.className).toContain("items-center");
     expect(mobile.className).not.toContain("flex-col");
     expect(mobile.className).not.toContain("flex-wrap");
-    for (const id of ["appearance", "genui", "models", "integrations", "data-sources"]) {
+    for (const id of [
+      "appearance",
+      "genui",
+      "models",
+      "integrations",
+      "data-sources",
+      "account-profile",
+    ]) {
       expect(screen.getByTestId(`settings-nav-mobile-${id}`).tagName).toBe("A");
     }
+  });
+
+  it("shows legal settings only in cloud mode and blocks local direct access", () => {
+    seedFeatureSnapshot([], "local_single_user");
+    pathname = "/console/settings/legal";
+    const { unmount } = render(<SettingsShell>协议正文</SettingsShell>);
+
+    expect(screen.queryByTestId("settings-nav-account-legal")).toBeNull();
+    expect(screen.queryByText("协议正文")).toBeNull();
+    expect(replace).toHaveBeenCalledWith("/console");
+    unmount();
+
+    replace.mockReset();
+    seedFeatureSnapshot([], null);
+    const { unmount: unmountUnknown } = render(<SettingsShell>协议正文</SettingsShell>);
+    expect(screen.queryByText("协议正文")).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    unmountUnknown();
+
+    seedFeatureSnapshot([], "server_multi_user");
+    render(<SettingsShell>协议正文</SettingsShell>);
+    expect(screen.getByTestId("settings-nav-account-legal").tagName).toBe("A");
+    expect(screen.getByTestId("settings-nav-mobile-account-legal").tagName).toBe("A");
+    expect(screen.getByText("协议正文")).toBeTruthy();
   });
 
   it("highlights the current section and resets it on the back-to-chat action", () => {

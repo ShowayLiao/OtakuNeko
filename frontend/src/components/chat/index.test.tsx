@@ -3365,6 +3365,11 @@ describe("ChatPage identity lifecycle", () => {
     render(<ChatPage />);
     await screen.findByTestId("ask-user-card");
     expect(screen.getByText("要使用哪个模型回答？")).toBeTruthy();
+    // A restored card can paint before initialization releases the working
+    // token. Wait for readiness, even though a pending question disables Send.
+    await waitFor(() =>
+      expect(screen.getByTestId("composer-send").dataset.ready).toBe("true"),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "精确模型" }));
 

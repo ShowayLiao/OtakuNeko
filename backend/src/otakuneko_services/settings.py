@@ -53,10 +53,29 @@ SETTING_VERSIONS = {
     "onboarding": "1",
 }
 
-_ONBOARDING_ALLOWED_KEYS = frozenset(
+_ONBOARDING_V1_KEYS = frozenset(
     {"dismissed", "completed_at", "skipped_steps", "chat_disclosure_ack_version"}
 )
+_ONBOARDING_V2_KEYS = frozenset({"schema_version", "phase", "current_step", "steps"})
+_ONBOARDING_ALLOWED_KEYS = _ONBOARDING_V1_KEYS | _ONBOARDING_V2_KEYS
 _ONBOARDING_ALLOWED_STEPS = frozenset({"bangumi", "library", "plan", "model"})
+_ONBOARDING_V2_PHASES = frozenset({"not_started", "in_progress", "paused", "completed"})
+_ONBOARDING_V2_STEPS = frozenset({"appearance", "bangumi", "tmdb", "web_search", "memory"})
+_ONBOARDING_V2_STATUSES = frozenset(
+    {
+        "pending",
+        "saved",
+        "kept_current",
+        "skipped",
+        "unavailable",
+        "failed",
+        "unverified",
+        "dismissed",
+    }
+)
+_ONBOARDING_V2_TERMINAL_STATUSES = frozenset({"saved", "kept_current", "skipped", "unavailable"})
+_ONBOARDING_V2_STEP_ENTRY_KEYS = frozenset({"status", "updated_at", "source"})
+_ONBOARDING_V2_SOURCES = frozenset({"user", "server", "legacy"})
 
 SETTING_DEFAULTS = {
     "language": "zh-CN",
@@ -223,32 +242,85 @@ def _validate(key: str, value: Any) -> None:
     ):
         raise ServiceError("invalid_setting")
     if key == "onboarding":
-        if not isinstance(value, dict) or set(value) - _ONBOARDING_ALLOWED_KEYS:
+        _validate_onboarding(value)
+
+
+def _validate_onboarding(value: Any) -> None:
+    if not isinstance(value, dict) or set(value) - _ONBOARDING_ALLOWED_KEYS:
+        raise ServiceError("invalid_setting")
+    if "dismissed" in value and not isinstance(value["dismissed"], bool):
+        raise ServiceError("invalid_setting")
+    if "completed_at" in value and value["completed_at"] is not None:
+        completed_at = value["completed_at"]
+        if not isinstance(completed_at, str) or not 1 <= len(completed_at) <= 64:
             raise ServiceError("invalid_setting")
-        if "dismissed" in value and not isinstance(value["dismissed"], bool):
+    if "skipped_steps" in value:
+        steps = value["skipped_steps"]
+        if (
+            not isinstance(steps, list)
+            or len(steps) > len(_ONBOARDING_ALLOWED_STEPS)
+            or any(
+                not isinstance(step, str) or step not in _ONBOARDING_ALLOWED_STEPS for step in steps
+            )
+            or len(steps) != len(set(steps))
+        ):
             raise ServiceError("invalid_setting")
-        if "completed_at" in value and value["completed_at"] is not None:
-            completed_at = value["completed_at"]
-            if not isinstance(completed_at, str) or not 1 <= len(completed_at) <= 64:
-                raise ServiceError("invalid_setting")
-        if "skipped_steps" in value:
-            steps = value["skipped_steps"]
+    if "chat_disclosure_ack_version" in value:
+        version = value["chat_disclosure_ack_version"]
+        if version is not None and (not isinstance(version, str) or not 1 <= len(version) <= 32):
+            raise ServiceError("invalid_setting")
+    if "schema_version" in value:
+        schema_version = value["schema_version"]
+        if (
+            not isinstance(schema_version, int)
+            or isinstance(schema_version, bool)
+            or schema_version not in {1, 2}
+        ):
+            raise ServiceError("invalid_setting")
+    if "phase" in value:
+        phase = value["phase"]
+        if not isinstance(phase, str) or phase not in _ONBOARDING_V2_PHASES:
+            raise ServiceError("invalid_setting")
+    if "current_step" in value:
+        current_step = value["current_step"]
+        if current_step is not None and (
+            not isinstance(current_step, str) or current_step not in _ONBOARDING_V2_STEPS
+        ):
+            raise ServiceError("invalid_setting")
+    if "steps" in value:
+        v2_steps = value["steps"]
+        if not isinstance(v2_steps, dict) or set(v2_steps) - _ONBOARDING_V2_STEPS:
+            raise ServiceError("invalid_setting")
+        for entry in v2_steps.values():
             if (
-                not isinstance(steps, list)
-                or len(steps) > len(_ONBOARDING_ALLOWED_STEPS)
-                or any(
-                    not isinstance(step, str) or step not in _ONBOARDING_ALLOWED_STEPS
-                    for step in steps
-                )
-                or len(steps) != len(set(steps))
+                not isinstance(entry, dict)
+                or set(entry) - _ONBOARDING_V2_STEP_ENTRY_KEYS
+                or "status" not in entry
             ):
                 raise ServiceError("invalid_setting")
-        if "chat_disclosure_ack_version" in value:
-            version = value["chat_disclosure_ack_version"]
-            if version is not None and (
-                not isinstance(version, str) or not 1 <= len(version) <= 32
-            ):
+            status = entry["status"]
+            if not isinstance(status, str) or status not in _ONBOARDING_V2_STATUSES:
                 raise ServiceError("invalid_setting")
+            if "updated_at" in entry and entry["updated_at"] is not None:
+                updated_at = entry["updated_at"]
+                if not isinstance(updated_at, str) or not 1 <= len(updated_at) <= 64:
+                    raise ServiceError("invalid_setting")
+            if "source" in entry and entry["source"] is not None:
+                source = entry["source"]
+                if not isinstance(source, str) or source not in _ONBOARDING_V2_SOURCES:
+                    raise ServiceError("invalid_setting")
+    is_v2_completed = value.get("phase") == "completed" or (
+        value.get("schema_version") == 2 and value.get("completed_at") is not None
+    )
+    if is_v2_completed:
+        v2_steps = value.get("steps")
+        if not isinstance(v2_steps, dict) or set(v2_steps) != _ONBOARDING_V2_STEPS:
+            raise ServiceError("invalid_setting")
+        if any(
+            v2_steps[step]["status"] not in _ONBOARDING_V2_TERMINAL_STATUSES
+            for step in _ONBOARDING_V2_STEPS
+        ):
+            raise ServiceError("invalid_setting")
 
 
 class SettingsService:

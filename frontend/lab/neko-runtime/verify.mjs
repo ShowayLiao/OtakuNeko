@@ -111,6 +111,17 @@ try {
     "error",
   );
   await expect(host("#diagnostic")).toContainText("计时器数量超限");
+  await run('<input type="radio" name="choice" checked><input type="radio" name="choice">');
+  await preview("input").last().click();
+  await expect(preview("input").first()).not.toBeChecked();
+  await expect(preview("input").last()).toBeChecked();
+  await run(
+    '<div data-list data-size="1"><div data-items>' +
+      "<b>x</b>".repeat(2496) +
+      "</div><nav data-pages></nav></div>",
+    "error",
+  );
+  await expect(host("#diagnostic")).toContainText("节点总量超过");
   await run("<canvas></canvas>".repeat(9), "error");
   await expect(host("#diagnostic")).toContainText("画布数量超限");
   await run("<script>let = ;</script>", "error");

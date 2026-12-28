@@ -1,11 +1,14 @@
 import {
+  SETTINGS_ACCOUNT_PATH,
   SETTINGS_APPEARANCE_PATH,
   SETTINGS_DATA_SOURCES_PATH,
   SETTINGS_EXTERNAL_LINKS_PATH,
   SETTINGS_GENUI_PATH,
+  SETTINGS_LEGAL_PATH,
   SETTINGS_MEMORY_PATH,
   SETTINGS_WEB_RETRIEVAL_PATH,
   type SettingsAvailability,
+  type SettingsDeploymentScope,
   type SettingsGroupId,
 } from "./nav";
 
@@ -77,7 +80,7 @@ export type SettingsTargetKind = "section" | "detail" | "dialog" | "card";
  */
 export type SettingsAiEditMode = "none" | "open_only" | "draft_fields";
 
-export type SettingsDeploymentScope = "local_single_user" | "server_multi_user";
+export type { SettingsDeploymentScope };
 
 export type SettingsOnboardingStepId =
   | "appearance"
@@ -486,7 +489,8 @@ export const SETTINGS_REGISTRY: readonly SettingsRegistryEntry[] = [
     sectionId: "account-profile",
     label: "账号与安全",
     kind: "section",
-    availability: "unavailable",
+    route: SETTINGS_ACCOUNT_PATH,
+    availability: "available",
     helpTopicId: "help.account",
     aiEditMode: "open_only",
     userOnlyActions: ["修改密码", "恢复码", "退出"],
@@ -498,7 +502,8 @@ export const SETTINGS_REGISTRY: readonly SettingsRegistryEntry[] = [
     sectionId: "account-legal",
     label: "协议与隐私说明",
     kind: "section",
-    availability: "unavailable",
+    route: SETTINGS_LEGAL_PATH,
+    availability: "available",
     deploymentScopes: ["server_multi_user"],
     helpTopicId: "help.legal",
     aiEditMode: "open_only",
@@ -512,7 +517,8 @@ export const SETTINGS_REGISTRY: readonly SettingsRegistryEntry[] = [
     label: "清除个人数据",
     kind: "dialog",
     parentTargetId: SETTINGS_TARGET_IDS.ACCOUNT_PROFILE,
-    availability: "unavailable",
+    availability: "available",
+    deploymentScopes: ["server_multi_user"],
     helpTopicId: "help.account_delete",
     aiEditMode: "open_only",
     userOnlyActions: ["身份复核", "二次确认", "单次凭证"],
@@ -525,7 +531,8 @@ export const SETTINGS_REGISTRY: readonly SettingsRegistryEntry[] = [
     label: "注销账号",
     kind: "dialog",
     parentTargetId: SETTINGS_TARGET_IDS.ACCOUNT_PROFILE,
-    availability: "unavailable",
+    availability: "available",
+    deploymentScopes: ["server_multi_user"],
     helpTopicId: "help.account_delete",
     aiEditMode: "open_only",
     userOnlyActions: ["身份复核", "二次确认", "撤销全会话"],

@@ -20,7 +20,8 @@ import {
  */
 
 const LOCAL_SETUP_SECRET = "playwright-fake-setup-secret";
-const FAKE_SERVER_ORIGIN = "http://127.0.0.1:8100";
+const FAKE_SERVER_ORIGIN =
+  "http://127.0.0.1:" + (process.env.E2E_FAKE_AGENT_PORT ?? "8100");
 const RICH_PROMPT = "推荐几部适合周末看的科幻电影，用卡片展示。";
 const RICH_FOLLOWUP = "就按这三部来安排周末。";
 const GENUI_PREFS_KEY = "nkn:genui:prefs:v1";
@@ -125,23 +126,27 @@ async function openChat(page: Page, options: { disabledGenui?: boolean } = {}) {
   await setupLocalOwner(page);
   await clearFakeAgentSessions(page);
   await seedChatModel(page);
+  // Start from a persisted empty session so that the initial restore cannot
+  // race the first streamed answer on a cold dev server.
+  const created = await page.evaluate(async () => {
+    const response = await fetch("/api/v2/agent/sessions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: "{}",
+    });
+    return response.status;
+  });
+  expect(created).toBe(201);
+  const restored = page.waitForResponse(
+    (r) => r.url().includes("/transcript") && r.ok(),
+  );
   await page.reload();
+  await restored;
   await expect(composer(page)).toBeVisible();
-  // The chat page restores the most recent session on boot; start every test
-  // from a fresh session so rich history from an earlier test cannot leak into
-  // this turn's model input (the fake model keys its scenario off user text).
-  const newSession = page.getByRole("button", { name: "新建会话" });
-  await expect(newSession).toBeVisible({ timeout: 30_000 });
-  // Click until the transcript is empty: boot-time session restore can win the
-  // race against the first click while the session list is still loading.
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await newSession.click();
-    const empty = await expect(page.locator("article[data-message-role]"))
-      .toHaveCount(0, { timeout: 5_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (empty) break;
-  }
+  await expect(page.getByRole("button", { name: "新建会话" })).toBeVisible();
   await expect(page.locator("article[data-message-role]")).toHaveCount(0, {
     timeout: 15_000,
   });
@@ -321,7 +326,9 @@ test("disabling rich display keeps the same message as readable text", async ({
   page,
 }) => {
   await openChat(page, { disabledGenui: true });
+  const posts = observeRunPosts(page);
   await sendAndWaitForReply(page, RICH_PROMPT);
+  expect(posts[0].postDataJSON()).not.toHaveProperty("html_artifact");
   await releaseRichSlice(page, 1);
   await releaseRichSlice(page, 2);
 
@@ -331,4 +338,94 @@ test("disabling rich display keeps the same message as readable text", async ({
   await expect(assistant.getByTestId("rich-block")).toHaveCount(0);
   await expect(assistant).not.toContainText(":::otaku-ui-v2");
   await screenshot(page, "rich-disabled");
+});
+
+test("HTML Artifact waits for commit, runs in isolation and reopens from history", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.name));
+  await openChat(page);
+  const posts = observeRunPosts(page);
+  await waitForTranscriptSettled(page);
+  await sendPrompt(page, "观影周报");
+  const frame = page.locator('iframe[title^="隔离预览"]');
+  const panel = page.getByRole("dialog", { name: "作品 · 观影周报" });
+  const inside = page.frameLocator('iframe[title^="隔离预览"]');
+  const card = page.getByRole("button", { name: "打开作品 观影周报" });
+  await expect(liveAssistant(page)).toContainText("正在生成作品", {
+    timeout: 30000,
+  });
+  await expect(liveAssistant(page)).not.toContainText("otaku-artifact");
+  expect(posts[0].postDataJSON().html_artifact).toEqual({
+    spec_version: 1,
+    kit_version: "1.0",
+  });
+  await expect(frame).toHaveCount(0);
+  const ready = page.waitForResponse((response) =>
+    response.url().endsWith("/artifact-frame.html"),
+  );
+  expect(
+    (await page.request.post(FAKE_SERVER_ORIGIN + "/__e2e_artifact_release")).ok(),
+  ).toBe(true);
+  await expect(panel).toBeVisible({ timeout: 20000 });
+  const policy = (await ready).headers()["content-security-policy"];
+  expect(policy).toContain("sandbox allow-scripts");
+  expect(policy).toContain("connect-src 'none'");
+  expect(policy).toContain("script-src 'sha256-");
+  await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+  await expect(inside.locator("#total")).toHaveText("30 集");
+  await expect(liveAssistant(page)).toContainText("你可以继续提问");
+  await expect(liveAssistant(page)).not.toContainText("otaku-artifact");
+  await expect(card).toBeVisible();
+  await screenshot(page, "artifact-desktop");
+  await inside.locator("#next").click();
+  await expect(inside.locator("#total")).toHaveText("20 集");
+  await panel.getByRole("button", { name: "展开作品" }).click();
+  await expect(inside.locator("#total")).toHaveText("20 集");
+  await panel.getByRole("button", { name: "收起作品" }).click();
+  await panel.getByRole("button", { name: "源码", exact: true }).click();
+  await expect(panel.locator("pre")).toContainText("<script>");
+  await panel.getByRole("button", { name: "预览", exact: true }).click();
+  await expect(inside.locator("#total")).toHaveText("20 集");
+  await panel.getByRole("button", { name: "停止运行" }).click();
+  await expect(frame).toHaveCount(0);
+  await panel.getByRole("button", { name: "重新运行" }).click();
+  await expect(inside.locator("#total")).toHaveText("30 集");
+  await panel.getByRole("button", { name: "关闭作品" }).click();
+  await expect(frame).toHaveCount(0);
+  await page.reload();
+  await expect(card).toBeVisible({ timeout: 30000 });
+  await expect(frame).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await card.click();
+  await expect(inside.locator("#total")).toHaveText("30 集");
+  await expect(panel).toHaveCSS("width", "390px");
+  await screenshot(page, "artifact-mobile");
+  await expect(inside.locator("body")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await panel.getByRole("button", { name: "关闭作品" }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sendPrompt(page, "光影色卡");
+  await inside.locator("#switch").click({ timeout: 20000 });
+  await expect(inside.locator("#skyTitle")).toHaveText("日出");
+  await page.getByRole("button", { name: "新建会话" }).click();
+  await expect(frame).toHaveCount(0);
+  await waitForTranscriptSettled(page);
+  await sendPrompt(page, "输出截断");
+  await expect(liveAssistant(page)).toContainText("未运行作品", {
+    timeout: 20000,
+  });
+  await expect(frame).toHaveCount(0);
+  await sendPrompt(page, "代码讲解");
+  await expect(liveAssistant(page)).toContainText("<button>收藏</button>", {
+    timeout: 20000,
+  });
+  await expect(
+    liveAssistant(page).getByRole("button", { name: "收藏", exact: true }),
+  ).toHaveCount(0);
+  await expect(frame).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

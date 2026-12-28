@@ -7,6 +7,7 @@ import type {
   AgentReferenceDisplayItem,
   AgentReferenceItem,
   AgentSourceCitation,
+  TranscriptEntry,
 } from '@/services/agent/client';
 
 // 定义工具调用类型
@@ -56,6 +57,9 @@ export interface Message {
    * historical answer before the capability).
    */
   interactiveUi?: 1 | 2;
+  /** Only the committed server row carries an artifact source range. */
+  artifactPending?: boolean;
+  artifactEntry?: TranscriptEntry;
   extra?: MessageExtra;
   toolCalls?: ToolCall[];
   /** Activity timeline projected from public run events. */

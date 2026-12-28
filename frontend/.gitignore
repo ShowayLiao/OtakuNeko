@@ -20,6 +20,7 @@
 
 # production
 /build
+/public/artifact-frame.html
 
 # misc
 .DS_Store
