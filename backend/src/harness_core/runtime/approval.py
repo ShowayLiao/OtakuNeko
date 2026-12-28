@@ -92,6 +92,11 @@ def create_approval_request(
         raise ApprovalValidationError("run deadline has passed")
     arguments = dict(invocation.arguments)
     safe_display = approval_display_arguments(arguments)
+    normalized_description: str | None = None
+    if capability_description is not None:
+        stripped = capability_description.strip()
+        if stripped:
+            normalized_description = stripped if len(stripped) <= 1_000 else f"{stripped[:999]}…"
     return ApprovalRequest(
         approval_id=approval_id,
         run_id=context.run_id,
@@ -115,7 +120,7 @@ def create_approval_request(
         requested_at=format_utc(now),
         expires_at=format_utc(expiry),
         display_arguments=safe_display,
-        capability_description=capability_description,
+        capability_description=normalized_description,
         review=review,
     )
 

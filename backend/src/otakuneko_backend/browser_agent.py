@@ -155,6 +155,7 @@ from harness_host.tool_composition import (
     ToolBundle,
     compose_tools,
 )
+from otakuneko_backend.approval_policies import high_risk_approval_policies
 from otakuneko_backend.assist_purposes import (
     ASSIST_TASK_INPUT_KIND,
     ASSIST_TASK_PRODUCER_ID,
@@ -1405,7 +1406,7 @@ def build_browser_agent(
     )
     lifecycle = build_approval_lifecycle(
         ModelGatewayApprovalReviewer(selected_model),
-        policies=web_retrieval_approval_policies(),
+        policies=(*web_retrieval_approval_policies(), *high_risk_approval_policies()),
         contributors=optional_contributors,
         required_contributors=(
             (personal_memory_client,) if personal_memory_client is not None else ()

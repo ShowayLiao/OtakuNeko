@@ -475,4 +475,51 @@ describe("reconnect and replay convergence", () => {
       expected,
     );
   });
+
+  it("projects auto-approval review lifecycle events without leaking raw text", () => {
+    const approved = activitiesFromEvents([
+      agentEvent("approval.review.started", {
+        review_id: "rev-1",
+        invocation_id: "inv-1",
+      }),
+      agentEvent("approval.review.resolved", {
+        review_id: "rev-1",
+        invocation_id: "inv-1",
+        elapsed_ms: 420,
+      }),
+      agentEvent("approval.review.applied", {
+        review_id: "rev-1",
+        invocation_id: "inv-1",
+        decision: "approved",
+      }),
+    ]);
+    expect(approved).toHaveLength(1);
+    expect(approved[0]).toMatchObject({
+      id: "rev-1",
+      kind: "approval",
+      status: "success",
+      summary: "自动审批已通过",
+      durationMs: 420,
+    });
+    expect(hasRunningActivity(approved)).toBe(false);
+
+    const escalated = activitiesFromEvents([
+      agentEvent("approval.review.started", {
+        review_id: "rev-2",
+        invocation_id: "inv-2",
+      }),
+      agentEvent("approval.review.applied", {
+        review_id: "rev-2",
+        invocation_id: "inv-2",
+        decision: "escalated",
+      }),
+    ]);
+    expect(escalated).toHaveLength(1);
+    expect(escalated[0]).toMatchObject({
+      id: "rev-2",
+      kind: "approval",
+      status: "success",
+      summary: "自动审批已转为人工确认",
+    });
+  });
 });

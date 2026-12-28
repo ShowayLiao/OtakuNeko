@@ -1386,11 +1386,16 @@ async def _case_w07(work: Path) -> CaseOutcome:
                 decisions=[ApprovalDecision.REJECT],
             )
             rejections_total += rejections
+            reject_events = await composition.journal.list_events(rejected_result.state.run_id)
             outcome.check(
                 "rejection_terminal",
-                rejected_result.state.status is RunStatus.FAILED
-                and rejected_result.result is not None
-                and rejected_result.result.safe_error_code == "approval_rejected",
+                rejected_result.state.status is RunStatus.SUCCEEDED
+                and any(
+                    event.event_type == "tool.failed"
+                    and event.payload.get("status") == "rejected"
+                    and event.payload.get("error_code") == "approval_rejected"
+                    for event in reject_events
+                ),
             )
             outcome.check("rejection_no_dispatch", provider.count() == before_reject)
 
@@ -1417,9 +1422,16 @@ async def _case_w07(work: Path) -> CaseOutcome:
                 decisions=[ApprovalDecision.REJECT],
             )
             rejections_total += forced_rejections
+            forced_events = await composition.journal.list_events(forced_result.state.run_id)
             outcome.check(
                 "forced_rejection_terminal",
-                forced_result.state.status is RunStatus.FAILED,
+                forced_result.state.status is RunStatus.SUCCEEDED
+                and any(
+                    event.event_type == "tool.failed"
+                    and event.payload.get("status") == "rejected"
+                    and event.payload.get("error_code") == "approval_rejected"
+                    for event in forced_events
+                ),
             )
             outcome.check("forced_rejection_no_dispatch", provider.count() == before_forced)
 
