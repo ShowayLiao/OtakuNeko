@@ -14,7 +14,7 @@ import {
   Gamepad2,
   Users,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import LoginModal from '../Modal/LoginModal';
 import ImportModal from '../Modal/ImportModal';
@@ -81,6 +81,7 @@ const styles = createStaticStyles(({ css }) => ({
 }));
 
 const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
+  const pathname = usePathname();
   const router = useRouter();
   const status = useAuthStore((state) => state.status);
   const userInfo = useAuthStore((state) => state.user);
@@ -280,6 +281,9 @@ const User: React.FC<{ dense?: boolean }> = ({ dense = false }) => {
               <MenuItem icon={Compass} onClick={() => {
                 openOnboardingChecklist();
                 setPopoverOpen(false);
+                if (pathname !== '/' && !pathname?.includes('/chat')) {
+                  router.push('/');
+                }
               }}>新手引导</MenuItem>
               <MenuItem icon={Info} onClick={() => {
                 setIsAboutModalOpen(true);

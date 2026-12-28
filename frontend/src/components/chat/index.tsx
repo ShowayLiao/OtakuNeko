@@ -25,8 +25,13 @@ import {
   resolveAgentModelTarget,
 } from "@/services/agent/modelTarget";
 import { useFeatureStore } from "@/stores/useFeatureStore";
+import { ConversationalOnboarding } from "@/features/Onboarding/ConversationalOnboarding";
 import { GuestWelcomeScreen } from "@/features/Onboarding/GuestWelcomeScreen";
-import { GUIDE_EVENTS } from "@/features/Onboarding/useOnboardingStore";
+import {
+  GUIDE_EVENTS,
+  isLegacyV1Suppressed,
+  useOnboardingStore,
+} from "@/features/Onboarding/useOnboardingStore";
 import {
   canForwardSettingsAiPatch,
   isSupportedSettingsCardTarget,
@@ -945,6 +950,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   // 发送确定失败后回填到 Composer 的输入快照；token 保证只恢复一次，
   // 且 Composer 只填充仍为空的部分，不覆盖用户较新的编辑。
   const [draftRestore, setDraftRestore] = useState<ChatDraftRestore | null>(null);
+  const [currentComposerDraft, setCurrentComposerDraft] = useState("");
   // 草稿按「身份代次 + Session」隔离；activeSessionId 为空时用临时作用域。
   const draftScope = chatDraftScope(
     principalEpochRef.current,
@@ -953,11 +959,16 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   useEffect(() => {
     if (activeSessionId) setFirstComposer(false);
     setDraftRestore(null);
+    setCurrentComposerDraft("");
   }, [activeSessionId, composerIdentityEpoch]);
   const { isDarkMode } = useAppTheme();
   const router = useRouter();
   const authStatus = useAuthStore((s) => s.status);
   const authIdentityEpoch = useAuthStore((s) => s.identityEpoch);
+  const onboardingLoaded = useOnboardingStore((s) => s.loaded);
+  const onboardingSettings = useOnboardingStore((s) => s.onboarding);
+  const onboardingForcedOpen = useOnboardingStore((s) => s.forcedOpen);
+  const onboardingV2Phase = useOnboardingStore((s) => s.v2Phase);
   const lastAuthIdentityEpochRef = useRef(authIdentityEpoch);
   const chatDisclosure = useChatDisclosure();
   const pendingDisclosureSendRef = useRef<{
@@ -2776,6 +2787,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     prefillComposerDraft(GENUI_COMPOSE_PROMPT);
   }, [prefillComposerDraft]);
 
+  const handleCloseOnboarding = useCallback(() => {
+    useOnboardingStore.setState({ forcedOpen: false });
+  }, []);
+
   /**
    * Retry the logical turn whose latest attempt failed. The retry is a new Run
    * bound to the same turn through `retry_of_run_id`, so the backend appends an
@@ -3841,6 +3856,26 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       ? activeSettingsCard
       : null;
 
+  const onboardingLegacySuppressed = isLegacyV1Suppressed(onboardingSettings);
+  const showConversationalOnboarding =
+    authStatus === "authenticated" &&
+    onboardingLoaded &&
+    (onboardingForcedOpen ||
+      (messages.length === 0 &&
+        !currentRunView &&
+        !onboardingLegacySuppressed));
+  const showConversationalPausedWithWelcome =
+    showConversationalOnboarding &&
+    !onboardingForcedOpen &&
+    onboardingV2Phase === "paused" &&
+    messages.length === 0 &&
+    !currentRunView;
+  const hideEmptyWelcomeStage =
+    showConversationalOnboarding &&
+    !showConversationalPausedWithWelcome &&
+    messages.length === 0 &&
+    !currentRunView;
+
   const composerTopSlot =
     blockingTopPanel || visibleSettingsCard ? (
       <>
@@ -3906,7 +3941,11 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         >
           <div
             className={`chat-reading-column flex flex-col gap-4 ${
-              messages.length === 0 ? "min-h-full justify-center" : ""
+              messages.length === 0 && !hideEmptyWelcomeStage
+                ? "min-h-full justify-center"
+                : messages.length === 0
+                  ? "min-h-full"
+                  : ""
             }`}
           >
             {errorMessage && (
@@ -3926,28 +3965,62 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                 继续执行
               </button>
             )}
-            {messages.length === 0 && !currentRunView && authStatus === "authenticated" && chatDisclosure.needsAck && (
-              <ChatDisclosureInlineCard
-                capabilities={chatDisclosure.capabilities}
-                selectedProvider={selection?.provider ?? ""}
-                onAcknowledge={() => void chatDisclosure.acknowledge()}
+            {showConversationalOnboarding && (
+              <div className="flex flex-col gap-2">
+                {onboardingForcedOpen && messages.length > 0 && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      data-testid="onboarding-close-reopened"
+                      className="cursor-pointer rounded-md border border-[var(--ds-border-subtle)] bg-[var(--ds-surface-raised)] px-2.5 py-1 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
+                      onClick={handleCloseOnboarding}
+                    >
+                      收起引导
+                    </button>
+                  </div>
+                )}
+                <ConversationalOnboarding
+                  sessionId={activeSessionId ?? "onboarding-new"}
+                  currentDraft={currentComposerDraft}
+                  onPrefillPrompt={prefillComposerDraft}
+                  onPause={handleCloseOnboarding}
+                  onOpenKeyDialog={() =>
+                    router.push("/console/settings/web-retrieval")
+                  }
+                  onOpenMemorySettings={() => router.push("/settings/personal")}
+                  initialWebRetrievalConfig={webRetrievalConfig ?? undefined}
+                  forceOpen={onboardingForcedOpen}
+                />
+              </div>
+            )}
+            {messages.length === 0 &&
+              !currentRunView &&
+              !hideEmptyWelcomeStage &&
+              authStatus === "authenticated" &&
+              chatDisclosure.needsAck && (
+                <ChatDisclosureInlineCard
+                  capabilities={chatDisclosure.capabilities}
+                  selectedProvider={selection?.provider ?? ""}
+                  onAcknowledge={() => void chatDisclosure.acknowledge()}
+                />
+              )}
+            {!hideEmptyWelcomeStage && (
+              <MessageList
+                messages={messages}
+                loading={Boolean(loadingRun)}
+                activeRun={currentRunView}
+                onRetry={() => void handleRetry()}
+                retryPending={retrying}
+                onReconcile={() => void handleReconcile()}
+                reconcilePending={reconciling || working}
+                reconcileBlockedReason={reconcileBlockedReason}
+                onQuoteReference={queueComposerReference}
+                onComposeGenuiDraft={composeGenuiDraft}
+                onPrefillDraft={prefillComposerDraft}
+                genuiAvailable={genuiAvailable}
+                sessionId={activeSessionId}
               />
             )}
-            <MessageList
-              messages={messages}
-              loading={Boolean(loadingRun)}
-              activeRun={currentRunView}
-              onRetry={() => void handleRetry()}
-              retryPending={retrying}
-              onReconcile={() => void handleReconcile()}
-              reconcilePending={reconciling || working}
-              reconcileBlockedReason={reconcileBlockedReason}
-              onQuoteReference={queueComposerReference}
-              onComposeGenuiDraft={composeGenuiDraft}
-              onPrefillDraft={prefillComposerDraft}
-              genuiAvailable={genuiAvailable}
-              sessionId={activeSessionId}
-            />
           </div>
         </div>
 
@@ -3956,6 +4029,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           draftScope={draftScope}
           initialText={firstComposer && !activeSessionId && composerIdentityEpoch === 0 ? openingText : undefined}
           restoreDraft={draftRestore}
+          onDraftChange={setCurrentComposerDraft}
           agentMode
           ready={selectionUsable && !working}
           onSend={handleSend}
