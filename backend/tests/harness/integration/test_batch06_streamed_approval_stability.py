@@ -52,6 +52,7 @@ from harness_core.contracts.tools import (
     ToolResult,
     ToolStatus,
 )
+from harness_core.loop.state import LoopStateError
 from harness_core.policy.authorization import ToolPolicy
 from harness_core.runtime.approval import create_approval_request
 from harness_core.runtime.engine import _SafeProgressPublisher
@@ -295,7 +296,7 @@ def test_unexpected_runtime_error_settles_run_as_failed_instead_of_running(tmp_p
 
             async def _boom(*args, **kwargs):
                 del args, kwargs
-                raise RuntimeError("simulated unexpected runtime bug")
+                raise LoopStateError("simulated unexpected loop invariant bug")
 
             runtime._drive = _boom  # type: ignore[method-assign]
             service = SessionService(runtime=runtime, journal=journal)
@@ -318,7 +319,7 @@ def test_unexpected_runtime_error_settles_run_as_failed_instead_of_running(tmp_p
             raised = False
             try:
                 await service.run(identity, request)
-            except RuntimeError:
+            except LoopStateError:
                 raised = True
             assert raised
 

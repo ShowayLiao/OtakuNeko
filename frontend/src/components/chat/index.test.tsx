@@ -4005,6 +4005,7 @@ describe("ChatPage multi-session concurrency", () => {
         requested_at: "2026-10-28T00:00:00Z",
         expires_at: "2026-10-28T00:15:00Z",
         display_arguments: { media_id: "m-1" },
+        available_authorization_scopes: ["single_invocation"],
       },
     });
     vi.mocked(agentClient.watchRun).mockReturnValue(new Promise(() => {}));
@@ -4079,6 +4080,7 @@ describe("ChatPage multi-session concurrency", () => {
         requested_at: "2026-10-28T00:00:00Z",
         expires_at: "2026-10-28T00:15:00Z",
         display_arguments: { media_id: "m-1" },
+        available_authorization_scopes: ["single_invocation"],
       },
     });
     vi.mocked(agentClient.resumeRun).mockResolvedValueOnce(
