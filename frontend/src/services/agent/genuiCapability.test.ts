@@ -68,12 +68,32 @@ describe("resolveGenuiSupport", () => {
     });
   });
 
+  it("negotiates specVersion 3 when the server advertises v3", async () => {
+    requestMock.mockResolvedValueOnce({ genui: { spec_versions: [1, 2, 3] } });
+
+    await expect(resolveGenuiSupport(model)).resolves.toEqual({
+      supported: true,
+      specVersions: [1, 2, 3],
+      specVersion: 3,
+    });
+  });
+
+  it("still accepts v3 when the server only offers v3", async () => {
+    requestMock.mockResolvedValueOnce({ genui: { spec_versions: [3] } });
+
+    await expect(resolveGenuiSupport(model)).resolves.toEqual({
+      supported: true,
+      specVersions: [3],
+      specVersion: 3,
+    });
+  });
+
   it("stays unsupported when the endpoint reports no shared spec version", async () => {
-    requestMock.mockResolvedValueOnce({ genui: { spec_versions: [3, 4] } });
+    requestMock.mockResolvedValueOnce({ genui: { spec_versions: [4, 5] } });
 
     await expect(resolveGenuiSupport(model)).resolves.toEqual({
       supported: false,
-      specVersions: [3, 4],
+      specVersions: [4, 5],
       specVersion: null,
     });
   });
