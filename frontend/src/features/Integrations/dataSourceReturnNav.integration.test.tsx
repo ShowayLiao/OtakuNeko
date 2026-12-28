@@ -30,6 +30,8 @@ vi.mock("@/services/v2/providers", () => ({
 }));
 
 import { DataSourceDetailPage } from "./DataSourceDetailPage";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useFeatureStore } from "@/stores/useFeatureStore";
 
 function makeAccountProvider(): ProviderView {
   return {
@@ -110,6 +112,31 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  const entries = [{ id: "data_sources", version: 1, access: "available" as const }];
+  useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
+  useFeatureStore.setState({
+    status: "ready",
+    error: null,
+    snapshot: {
+      entries,
+      byId: new Map(entries.map((entry) => [entry.id, entry])),
+      capabilities: {
+        deployment_mode: "local_single_user",
+        personal_bangumi: false,
+        personal_tmdb: false,
+        trial_model: { available: false, paused: false },
+        bangumi_sync: { available: false },
+        personal_background_learning: { available: false },
+        mcp_dynamic_registration: { available: false },
+        web_retrieval: { available: false, billing_mode: "user_self_billed" },
+        conversation_retention_days: 14,
+      },
+      backendKey: "http://localhost:3000",
+      instanceId: null,
+      identityEpoch: 1,
+      stale: false,
+    },
+  });
   vi.stubGlobal(
     "ResizeObserver",
     class ResizeObserverMock {
@@ -123,6 +150,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  useFeatureStore.setState({ status: "idle", snapshot: null, error: null });
   window.history.replaceState(null, "", "/");
 });
 

@@ -3,10 +3,14 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProviderAuthView, ProviderView } from "@/services/v2/providers";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useFeatureStore } from "@/stores/useFeatureStore";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   push: vi.fn(),
+  bangumiGet: vi.fn(),
+  httpRequest: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -28,7 +32,52 @@ vi.mock("@/services/v2/providers", () => ({
   },
 }));
 
+vi.mock("@/services/v2/bangumiAccount", () => ({
+  bangumiAccountService: {
+    get: mocks.bangumiGet,
+  },
+}));
+
+vi.mock("@/services/v2/http", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/v2/http")>();
+  return { ...actual, request: mocks.httpRequest };
+});
+
 import { DataSourceListPage } from "./DataSourceListPage";
+
+function seedSnapshot(options: {
+  mode: "local_single_user" | "server_multi_user";
+  dataSourcesAccess?: "available" | "forbidden";
+  personalBangumi?: boolean;
+  personalTmdb?: boolean;
+}) {
+  const access = options.dataSourcesAccess ?? "available";
+  const entries = [{ id: "data_sources", version: 1, access }];
+  useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
+  useFeatureStore.setState({
+    status: "ready",
+    error: null,
+    snapshot: {
+      entries,
+      byId: new Map(entries.map((entry) => [entry.id, entry])),
+      capabilities: {
+        deployment_mode: options.mode,
+        personal_bangumi: options.personalBangumi ?? false,
+        personal_tmdb: options.personalTmdb ?? false,
+        trial_model: { available: false, paused: false },
+        bangumi_sync: { available: false },
+        personal_background_learning: { available: false },
+        mcp_dynamic_registration: { available: false },
+        web_retrieval: { available: false, billing_mode: "user_self_billed" },
+        conversation_retention_days: 14,
+      },
+      backendKey: "http://localhost:3000",
+      instanceId: null,
+      identityEpoch: 1,
+      stale: false,
+    },
+  });
+}
 
 function authView(overrides: Partial<ProviderAuthView> = {}): ProviderAuthView {
   return {
@@ -130,10 +179,14 @@ const SOURCES: ProviderView[] = [
 beforeEach(() => {
   mocks.list.mockReset();
   mocks.push.mockReset();
+  mocks.bangumiGet.mockReset();
+  mocks.httpRequest.mockReset();
+  seedSnapshot({ mode: "local_single_user", dataSourcesAccess: "available" });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  useFeatureStore.setState({ status: "idle", snapshot: null, error: null });
 });
 
 describe("DataSourceListPage", () => {
@@ -223,5 +276,56 @@ describe("DataSourceListPage", () => {
 
     await waitFor(() => expect(screen.getByText("公开 API")).toBeTruthy());
     expect(mocks.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("云端多账号模式仅渲染个人数据源卡片且不请求管理级列表接口", async () => {
+    seedSnapshot({
+      mode: "server_multi_user",
+      dataSourcesAccess: "forbidden",
+      personalBangumi: true,
+      personalTmdb: true,
+    });
+    mocks.bangumiGet.mockResolvedValueOnce({
+      provider: "bangumi",
+      source_id: "bangumi.account",
+      source_enabled: true,
+      oauth_available: false,
+      oauth_hint: null,
+      auth: authView({
+        status: "connected",
+        identity: {
+          display_name: "Alice",
+          username: "alice",
+          avatar_url: null,
+          external_account_id: "1",
+        },
+        method: "access_token",
+        credential_status: "valid",
+        binding_id: "b-1",
+      }),
+      last_test: { state: "untested", ok: null, error_code: null, message: null, checked_at: null },
+    });
+    mocks.httpRequest.mockResolvedValueOnce({ configured: false });
+
+    render(<DataSourceListPage />);
+
+    expect(await screen.findByTestId("data-source-group-personal")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId("data-source-status-bangumi.account").textContent).toBe("已配置"),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("data-source-status-tmdb.personal").textContent).toBe("未配置"),
+    );
+    expect(screen.getByTestId("data-source-name-bangumi.account").getAttribute("href")).toBe(
+      "/console/settings/data-sources/bangumi.account",
+    );
+    expect(screen.getByTestId("data-source-name-tmdb.personal").getAttribute("href")).toBe(
+      "/console/settings/data-sources/tmdb.personal",
+    );
+    expect(screen.getByTestId("data-source-cloud-admin-note").textContent).toContain("部署管理员");
+    expect(screen.queryByTestId("data-source-name-bangumi.public")).toBeNull();
+    expect(screen.queryByTestId("data-source-name-tmdb.api")).toBeNull();
+    expect(screen.queryByTestId("data-source-name-bangumi.archive")).toBeNull();
+    expect(mocks.list).not.toHaveBeenCalled();
   });
 });

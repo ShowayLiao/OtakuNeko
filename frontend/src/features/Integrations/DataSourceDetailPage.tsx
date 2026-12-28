@@ -20,9 +20,12 @@ import {
   type ProviderJobView,
   type ProviderView,
 } from "@/services/v2/providers";
+import { useFeatureStore } from "@/stores/useFeatureStore";
 import { BangumiAccountSourceDetail } from "./BangumiAccountSourceDetail";
 import { BangumiPublicSourceDetail } from "./BangumiPublicSourceDetail";
 import { IntegrationsBackLink } from "./IntegrationsBackLink";
+import { PersonalBangumiAccount } from "./PersonalBangumiAccount";
+import { PersonalTmdb } from "./PersonalTmdb";
 import { useDataSourceReturnTarget } from "./dataSourceReturnNav";
 import {
   ProviderConfigurationForm,
@@ -116,6 +119,95 @@ export function DataSourceDetailPage() {
   const params = useParams<{ id: string }>();
   const providerId = params?.id ?? "";
   const backTarget = useDataSourceReturnTarget();
+  const snapshot = useFeatureStore((state) => state.snapshot);
+  const snapshotFresh = snapshot !== null && !snapshot.stale;
+  const capabilities = snapshotFresh ? snapshot.capabilities : null;
+  const deploymentMode = capabilities?.deployment_mode ?? null;
+  const dataSourcesAccess = snapshotFresh
+    ? (snapshot.byId.get("data_sources")?.access ?? null)
+    : null;
+
+  if (deploymentMode === "server_multi_user") {
+    if (providerId === "bangumi.account" && capabilities?.personal_bangumi === true) {
+      return (
+        <ConsoleScrollPage width="standard">
+          <IntegrationsBackLink
+            href={backTarget.href}
+            label={backTarget.label}
+            testId="data-source-back-link"
+          />
+          <ConsolePageHeader
+            title="Bangumi 个人账户"
+            subtitle="仅当前账号使用；凭据加密保存，不回显。"
+          />
+          <PersonalBangumiAccount />
+        </ConsoleScrollPage>
+      );
+    }
+    if (
+      (providerId === "tmdb.personal" || providerId === "tmdb") &&
+      capabilities?.personal_tmdb === true
+    ) {
+      return (
+        <ConsoleScrollPage width="standard">
+          <IntegrationsBackLink
+            href={backTarget.href}
+            label={backTarget.label}
+            testId="data-source-back-link"
+          />
+          <ConsolePageHeader
+            title="TMDB 个人检索凭据"
+            subtitle="仅当前账号使用；凭据加密保存，不回显。"
+          />
+          <PersonalTmdb />
+        </ConsoleScrollPage>
+      );
+    }
+    return (
+      <ConsoleScrollPage width="standard">
+        <IntegrationsBackLink
+          href={backTarget.href}
+          label={backTarget.label}
+          testId="data-source-back-link"
+        />
+        <ConsolePageHeader title="数据源" />
+        <Alert
+          type="warning"
+          showIcon
+          message="无权访问该数据源"
+          description="云端多账号模式下，公共与部署级数据源由部署管理员统一管理，当前账号仅可配置已开放的个人数据源。"
+          data-testid="data-source-detail-forbidden"
+        />
+      </ConsoleScrollPage>
+    );
+  }
+
+  if (deploymentMode !== "local_single_user" || dataSourcesAccess !== "available") {
+    return (
+      <ConsoleScrollPage width="standard">
+        <IntegrationsBackLink
+          href={backTarget.href}
+          label={backTarget.label}
+          testId="data-source-back-link"
+        />
+        <ConsolePageHeader title="数据源" />
+        <ConsoleEmptyHint testId="data-source-detail-loading">
+          正在确认数据源访问权限…
+        </ConsoleEmptyHint>
+      </ConsoleScrollPage>
+    );
+  }
+
+  return <LocalDataSourceDetailPage providerId={providerId} backTarget={backTarget} />;
+}
+
+function LocalDataSourceDetailPage({
+  providerId,
+  backTarget,
+}: {
+  providerId: string;
+  backTarget: ReturnType<typeof useDataSourceReturnTarget>;
+}) {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
 

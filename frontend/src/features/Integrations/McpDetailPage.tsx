@@ -23,8 +23,6 @@ import { McpConnectionSettingsSection } from "./McpConnectionSettingsSection";
 import { FirstPartySourceDependencies } from "./McpDependencySection";
 import { McpResourceSection } from "./McpResourceSection";
 import { McpToolsSection } from "./McpToolsSection";
-import { PersonalBangumiAccount } from "./PersonalBangumiAccount";
-import { PersonalTmdb } from "./PersonalTmdb";
 import { MCP_SERVER_ORIGIN_LABELS, MCP_SERVER_STATUS_LABELS } from "./data";
 import { useMcpDirectory } from "./useMcpDirectory";
 
@@ -214,9 +212,6 @@ export function McpDetailPage({ serverId }: McpDetailPageProps) {
           页面扩展无效，已回退通用页面。
         </p>
       ) : null}
-
-      {server.server_id === "otakuneko-tmdb" ? <PersonalTmdb /> : null}
-      {server.server_id === "otakuneko-bangumi" ? <PersonalBangumiAccount /> : null}
 
       {isFirstPartyMcpServerId(server.server_id) &&
       server.server_id !== "otakuneko-media" ? (

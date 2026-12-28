@@ -26,6 +26,10 @@ export const DATA_SOURCES_PATH = SETTINGS_DATA_SOURCES_PATH;
 export const BANGUMI_PUBLIC_PATH = `${SETTINGS_DATA_SOURCES_PATH}/bangumi.public`;
 /** Bangumi 账户 API 数据源详情页；旧「账户与同步」入口跳转到这里。 */
 export const BANGUMI_ACCOUNT_PATH = `${SETTINGS_DATA_SOURCES_PATH}/bangumi.account`;
+/** 云端多账号模式下的个人 TMDB 检索凭据详情页。 */
+export const TMDB_PERSONAL_PATH = `${SETTINGS_DATA_SOURCES_PATH}/tmdb.personal`;
+/** 个人 TMDB 凭据接口路径（仅读取/写入当前账号自己的凭据）。 */
+export const TMDB_CREDENTIAL_PATH = "/tmdb/credential";
 
 /** 账户认证状态文案（契约 §8.1/§8.3）；已连接时由调用方补 `@username`。 */
 export const PROVIDER_AUTH_STATUS_LABELS: Record<ProviderAuthStatus, string> = {

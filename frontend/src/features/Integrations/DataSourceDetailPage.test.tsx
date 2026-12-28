@@ -66,6 +66,42 @@ vi.mock("@/services/v2/merge", () => ({
 }));
 
 import { DataSourceDetailPage } from "./DataSourceDetailPage";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useFeatureStore } from "@/stores/useFeatureStore";
+
+function seedSnapshot(options: {
+  mode: "local_single_user" | "server_multi_user";
+  dataSourcesAccess?: "available" | "forbidden";
+  personalBangumi?: boolean;
+  personalTmdb?: boolean;
+}) {
+  const access = options.dataSourcesAccess ?? "available";
+  const entries = [{ id: "data_sources", version: 1, access }];
+  useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
+  useFeatureStore.setState({
+    status: "ready",
+    error: null,
+    snapshot: {
+      entries,
+      byId: new Map(entries.map((entry) => [entry.id, entry])),
+      capabilities: {
+        deployment_mode: options.mode,
+        personal_bangumi: options.personalBangumi ?? false,
+        personal_tmdb: options.personalTmdb ?? false,
+        trial_model: { available: false, paused: false },
+        bangumi_sync: { available: false },
+        personal_background_learning: { available: false },
+        mcp_dynamic_registration: { available: false },
+        web_retrieval: { available: false, billing_mode: "user_self_billed" },
+        conversation_retention_days: 14,
+      },
+      backendKey: "http://localhost:3000",
+      instanceId: null,
+      identityEpoch: 1,
+      stale: false,
+    },
+  });
+}
 
 function providerView(overrides: Partial<ProviderView> = {}): ProviderView {
   return {
@@ -257,6 +293,7 @@ beforeEach(() => {
   for (const fn of Object.values(mocks)) {
     if (typeof fn === "function") fn.mockReset();
   }
+  seedSnapshot({ mode: "local_single_user", dataSourcesAccess: "available" });
   class ResizeObserverStub {
     observe() {}
     unobserve() {}
@@ -267,6 +304,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  useFeatureStore.setState({ status: "idle", snapshot: null, error: null });
 });
 
 describe("DataSourceDetailPage · Archive 生命周期", () => {
@@ -793,4 +831,79 @@ describe("DataSourceDetailPage · TMDB 公开 API", () => {
     expect(screen.getByTestId("data-source-public-status").textContent).toBe("未启用");
     await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
   });
+});
+
+describe("DataSourceDetailPage · 云端多账号个人数据源", () => {
+  it("bangumi.account 在云端渲染 PersonalBangumiAccount，且不请求管理级详情接口", async () => {
+    seedSnapshot({
+      mode: "server_multi_user",
+      dataSourcesAccess: "forbidden",
+      personalBangumi: true,
+    });
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          provider: "bangumi",
+          source_id: "bangumi.account",
+          source_enabled: true,
+          oauth_available: false,
+          oauth_hint: null,
+          auth: authView(),
+          last_test: { state: "untested", ok: null, error_code: null, message: null, checked_at: null },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    mocks.routeId.value = "bangumi.account";
+
+    renderPage();
+
+    expect(await screen.findByTestId("personal-bangumi-account")).toBeTruthy();
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it("tmdb.personal 与 tmdb 别名在云端渲染 PersonalTmdb，且不请求管理级详情接口", async () => {
+    seedSnapshot({
+      mode: "server_multi_user",
+      dataSourcesAccess: "forbidden",
+      personalTmdb: true,
+    });
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ configured: false }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    mocks.routeId.value = "tmdb.personal";
+
+    const view1 = renderPage();
+    expect(await screen.findByTestId("tmdb-personal-credential")).toBeTruthy();
+    expect(mocks.get).not.toHaveBeenCalled();
+    view1.unmount();
+
+    mocks.routeId.value = "tmdb";
+    renderPage();
+    expect(await screen.findByTestId("tmdb-personal-credential")).toBeTruthy();
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it.each(["bangumi.public", "tmdb.api", "bangumi.archive"])(
+    "云端拒绝访问管理级/公共数据源 %s 且不发起请求",
+    (id) => {
+      seedSnapshot({
+        mode: "server_multi_user",
+        dataSourcesAccess: "forbidden",
+        personalBangumi: true,
+        personalTmdb: true,
+      });
+      mocks.routeId.value = id;
+
+      renderPage();
+
+      expect(screen.getByTestId("data-source-detail-forbidden")).toBeTruthy();
+      expect(mocks.get).not.toHaveBeenCalled();
+    },
+  );
 });

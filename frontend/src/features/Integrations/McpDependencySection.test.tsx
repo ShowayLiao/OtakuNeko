@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { McpCatalogServerView } from "@/services/v2/mcp";
 import type { DeploymentCapabilities, FeatureAccess } from "@/services/v2/features";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
 
 import { FirstPartySourceDependencies } from "./McpDependencySection";
@@ -94,21 +95,44 @@ const bangumi = {
   },
 } as unknown as McpCatalogServerView;
 
+beforeEach(() => {
+  useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   useFeatureStore.setState({ status: "idle", snapshot: null, error: null });
 });
 
 describe("FirstPartySourceDependencies permission combinations", () => {
-  it("uses personal TMDB configuration in Cloud even without data_sources permission", () => {
+  it("shows read-only TMDB status and link to personal data source page in Cloud without admin links", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ configured: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
     features({ mode: "cloud", personalTmdb: true, dataSources: "forbidden" });
-    render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured />);
+    render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured activeSectionId="tools" />);
+
+    expect(await screen.findByText("已配置")).toBeTruthy();
     expect(screen.getByTestId("mcp-tmdb-personal-credential-note").textContent).toContain("按账号加密隔离");
     expect(screen.getByTestId("mcp-tmdb-attribution").textContent).toBe(TMDB_FALLBACK_ATTRIBUTION);
     expect(screen.getByTestId("mcp-tmdb-attribution").textContent).toContain("not endorsed or certified by TMDB");
+    const gotoLink = screen.getByTestId("mcp-goto-data-source-config");
+    expect(gotoLink.textContent).toContain("前往数据源处管理");
+    expect(gotoLink.getAttribute("href")).toBe(
+      `/console/settings/data-sources/tmdb.personal?from=${encodeURIComponent(
+        "/console/integrations/mcp/server/otakuneko-tmdb?section=tools#mcp-source-dependencies",
+      )}`,
+    );
+    expect(screen.queryByTestId("mcp-source-dependency-tmdb.api")).toBeNull();
     expect(screen.queryByTestId("mcp-source-manage-tmdb.api")).toBeNull();
     expect(screen.queryByTestId("mcp-tmdb-token-hint")).toBeNull();
     expect(screen.queryByTestId("mcp-personal-credential-unavailable")).toBeNull();
+    expect(screen.queryByLabelText("TMDB Token")).toBeNull();
   });
 
   it.each([
@@ -121,6 +145,7 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     expect(screen.getByTestId("mcp-tmdb-attribution").textContent).toBe(TMDB_FALLBACK_ATTRIBUTION);
     expect(screen.queryByTestId("mcp-source-dependency-tmdb.api")).toBeNull();
     expect(screen.queryByTestId("mcp-source-manage-tmdb.api")).toBeNull();
+    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
     expect(screen.queryByTestId("mcp-tmdb-token-hint")).toBeNull();
     expect(screen.queryByTestId("mcp-tmdb-personal-credential-note")).toBeNull();
     expect(screen.getByRole("region", { name: "数据源依赖" }).textContent).toContain("不可用");
@@ -131,6 +156,7 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured />);
     expect(screen.getByTestId("mcp-personal-credential-unavailable")).toBeTruthy();
     expect(screen.queryByTestId("mcp-source-manage-tmdb.api")).toBeNull();
+    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
     expect(screen.queryByTestId("mcp-tmdb-token-hint")).toBeNull();
   });
 
@@ -138,6 +164,7 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     features({ mode: null, dataSources: null }, "loading");
     render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured />);
     expect(screen.queryByTestId("mcp-source-manage-tmdb.api")).toBeNull();
+    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
     expect(screen.queryByTestId("mcp-tmdb-token-hint")).toBeNull();
     expect(screen.queryByTestId("mcp-tmdb-personal-credential-note")).toBeNull();
     expect(screen.queryByTestId("mcp-personal-credential-unavailable")).toBeNull();
@@ -148,6 +175,7 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     features({ mode: "local", personalTmdb: false, dataSources: "available", stale: true });
     render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured={false} />);
     expect(screen.queryByTestId("mcp-source-manage-tmdb.api")).toBeNull();
+    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
     expect(screen.queryByTestId("mcp-tmdb-token-hint")).toBeNull();
     expect(screen.getByRole("region", { name: "数据源依赖" }).textContent).toContain("正在确认数据源管理权限");
   });
@@ -167,15 +195,53 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     expect(screen.queryByTestId("mcp-personal-credential-unavailable")).toBeNull();
   });
 
-  it("uses personal Bangumi account mode in Cloud and never exposes data-source links", () => {
+  it("shows read-only personal Bangumi status and link to data source page in Cloud without admin/public sources", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          provider: "bangumi",
+          source_id: "bangumi.account",
+          source_enabled: true,
+          oauth_available: false,
+          oauth_hint: null,
+          auth: {
+            required: true,
+            status: "disconnected",
+            methods: ["oauth", "access_token"],
+            oauth_available: false,
+            oauth_hint: null,
+            binding_id: null,
+            identity: null,
+            method: null,
+            credential_status: "missing",
+            credential_expires_at: null,
+            last_checked_at: null,
+            capabilities: [],
+          },
+          last_test: { state: "untested", ok: null, error_code: null, message: null, checked_at: null },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
     features({ mode: "cloud", personalBangumi: true, dataSources: "forbidden" });
-    render(<FirstPartySourceDependencies server={bangumi} />);
-    expect(screen.getByRole("region", { name: "数据源依赖" }).textContent).toContain("个人账户在上方工具配置中管理");
-    expect(screen.getByTestId("mcp-source-dependency-bangumi.public")).toBeTruthy();
-    expect(screen.getByTestId("mcp-source-dependency-bangumi.archive")).toBeTruthy();
+    render(<FirstPartySourceDependencies server={bangumi} activeSectionId="settings" />);
+
+    expect(screen.getByRole("region", { name: "数据源依赖" }).textContent).toContain("个人账户在「数据源」页面管理");
+    await waitFor(() => expect(screen.getByTestId("mcp-personal-source-state").textContent).toBe("未配置"));
+    const gotoLink = screen.getByTestId("mcp-goto-data-source-config");
+    expect(gotoLink.textContent).toContain("前往数据源处管理");
+    expect(gotoLink.getAttribute("href")).toBe(
+      `/console/settings/data-sources/bangumi.account?from=${encodeURIComponent(
+        "/console/integrations/mcp/server/otakuneko-bangumi?section=settings#mcp-source-dependencies",
+      )}`,
+    );
+    expect(screen.queryByTestId("mcp-source-dependency-bangumi.public")).toBeNull();
+    expect(screen.queryByTestId("mcp-source-dependency-bangumi.archive")).toBeNull();
     expect(screen.queryByTestId("mcp-source-manage-bangumi.public")).toBeNull();
     expect(screen.queryByTestId("mcp-source-manage-bangumi.archive")).toBeNull();
     expect(screen.queryByTestId("mcp-personal-credential-unavailable")).toBeNull();
+    expect(screen.queryByLabelText("Bangumi Access Token")).toBeNull();
   });
 
   it.each([
@@ -188,6 +254,7 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     expect(screen.queryByTestId("mcp-source-dependency-bangumi.public")).toBeNull();
     expect(screen.queryByTestId("mcp-source-manage-bangumi.public")).toBeNull();
     expect(screen.queryByTestId("mcp-source-manage-bangumi.archive")).toBeNull();
+    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
   });
 
   it("does not show Bangumi management links while loading or without data_sources permission locally", () => {
@@ -205,7 +272,7 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     expect(screen.getByRole("region", { name: "数据源依赖" }).textContent).toContain("当前账号无权管理数据源");
   });
 
-  it("provides unified 前往数据源配置 link with safe return location in local mode only and explains permission boundaries", () => {
+  it("provides unified goto data source link with safe return location in local and enabled cloud personal modes", async () => {
     features({ mode: "local", personalTmdb: false, personalBangumi: false, dataSources: "available" });
     const bangumiView = render(
       <FirstPartySourceDependencies server={bangumi} activeSectionId="settings" />,
@@ -234,14 +301,32 @@ describe("FirstPartySourceDependencies permission combinations", () => {
     );
     tmdbView.unmount();
 
-    // Cloud mode (available or unavailable) and stale snapshots never expose dead data-source links.
+    // Cloud personal enabled links to personal source detail page only.
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ configured: false }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
     features({ mode: "cloud", personalTmdb: true, dataSources: "forbidden" });
     const cloudView = render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured />);
-    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
+    expect(screen.getByTestId("mcp-goto-data-source-config").getAttribute("href")).toBe(
+      `/console/settings/data-sources/tmdb.personal?from=${encodeURIComponent(
+        "/console/integrations/mcp/server/otakuneko-tmdb#mcp-source-dependencies",
+      )}`,
+    );
     expect(screen.getByTestId("mcp-source-permission-boundary").textContent).toContain(
       "云端多账号模式下",
     );
+    await waitFor(() => expect(screen.getByTestId("mcp-personal-source-state").textContent).toBe("未配置"));
     cloudView.unmount();
+
+    // Cloud personal disabled and stale snapshots never expose data-source links.
+    features({ mode: "cloud", personalTmdb: false, dataSources: "forbidden" });
+    const cloudDisabledView = render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured />);
+    expect(screen.queryByTestId("mcp-goto-data-source-config")).toBeNull();
+    cloudDisabledView.unmount();
 
     features({ mode: "local", personalTmdb: false, dataSources: "available", stale: true });
     render(<FirstPartySourceDependencies server={tmdb} tmdbConfigured />);

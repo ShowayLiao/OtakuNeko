@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import type { FeatureAccess } from "@/services/v2/features";
+import type { DeploymentCapabilities, FeatureAccess } from "@/services/v2/features";
 
 /** 自定义设置页面路由前缀：沿用现有 /console 命名空间，避免破坏既有链接与契约。 */
 export const SETTINGS_ROOT = "/console";
@@ -261,10 +261,28 @@ export function activeSettingsSection(
 export type FeatureAccessPredicate = (featureId: string) => FeatureAccess | null;
 
 /**
+ * 云端多账号模式下，只要新鲜（非 stale）能力快照明确开放了至少一项个人数据源
+ * （personal_tmdb 或 personal_bangumi），即允许展示并访问「数据源」入口。
+ */
+export function hasCloudPersonalDataSources(
+  snapshot: { stale: boolean; capabilities: DeploymentCapabilities | null } | null,
+): boolean {
+  if (!snapshot || snapshot.stale || !snapshot.capabilities) return false;
+  return (
+    snapshot.capabilities.deployment_mode === "server_multi_user" &&
+    (snapshot.capabilities.personal_tmdb === true ||
+      snapshot.capabilities.personal_bangumi === true)
+  );
+}
+
+/**
  * 基础设置项默认可见；未开放占位项（availability === "unavailable"）隐藏；
  * 可选业务功能项必须同时满足：
  * - 后端注册了该 Feature（能力快照中存在）；
  * - 当前身份可发现它（access 为 available 或 authentication_required）。
+ *
+ * 例外：云端多账号模式下若新鲜快照开放了个人数据源（personal_tmdb / personal_bangumi），
+ * 「数据源」入口也对当前登录用户可见（仅展示个人数据源，不暴露管理级源）。
  *
  * forbidden 与「未确认/不存在」一样不渲染入口，避免泄漏功能存在性。
  */
@@ -272,6 +290,7 @@ export function isSettingsSectionVisible(
   section: SettingsSection,
   getAccess: FeatureAccessPredicate,
   deploymentMode?: SettingsDeploymentScope | null,
+  cloudPersonalDataSources = false,
 ): boolean {
   if (section.availability === "unavailable") {
     return false;
@@ -282,6 +301,13 @@ export function isSettingsSectionVisible(
     }
   }
   if (!section.feature) return true;
+  if (
+    section.id === "data-sources" &&
+    deploymentMode === "server_multi_user" &&
+    cloudPersonalDataSources
+  ) {
+    return true;
+  }
   const access = getAccess(section.feature);
   return access === "available" || access === "authentication_required";
 }
@@ -291,12 +317,18 @@ export function visibleSettingsGroups(
   groups: SettingsGroup[],
   getAccess: FeatureAccessPredicate,
   deploymentMode?: SettingsDeploymentScope | null,
+  cloudPersonalDataSources = false,
 ): SettingsGroup[] {
   return groups
     .map((group) => ({
       ...group,
       sections: group.sections.filter((section) =>
-        isSettingsSectionVisible(section, getAccess, deploymentMode),
+        isSettingsSectionVisible(
+          section,
+          getAccess,
+          deploymentMode,
+          cloudPersonalDataSources,
+        ),
       ),
     }))
     .filter((group) => group.sections.length > 0);
