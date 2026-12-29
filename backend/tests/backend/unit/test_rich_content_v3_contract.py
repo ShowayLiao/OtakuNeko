@@ -722,6 +722,15 @@ def test_v3_instruction_component_and_examples_are_valid() -> None:
     assert component.kind is InstructionComponentKind.EXTENSION_PROTOCOL
     text = build_rich_v3_instruction()
     assert component.content == text
+    assert ":::otaku-ui-v2" not in text
+    for rule in ("自动决策", "MediaItem 必填", "tmdb_search", "输出前自检", "source_name"):
+        assert rule in text
+    lines = [line for line in text.splitlines() if line.startswith(RICH_V3_OUTPUT_PREFIX)]
+    assert len(lines) == 5
+    for line in lines:
+        assert validate_rich_v3_line(line).ok
+    for node in ("MediaCollection", "MediaDetail"):
+        assert any(f'"type":"{node}"' in line for line in lines)
     assert RICH_V3_OUTPUT_PREFIX in text
     assert "Navigate" in text
     assert "ScheduleTimeline" in text
