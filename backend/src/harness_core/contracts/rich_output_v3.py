@@ -44,6 +44,10 @@ from .genui_output import (
 )
 from .markdown_fences import iter_markdown_lines as _iter_markdown_lines
 from .rich_output import (
+    RICH_DECISION_RULES,
+    RICH_INSTRUCTION_EXAMPLE_ROOT,
+    RICH_INSTRUCTION_MEDIA_DETAIL_EXAMPLE_ROOT,
+    RICH_SHARED_NODE_RULES,
     RichBlock,
     RichButton,
     RichChoiceGroup,
@@ -121,7 +125,7 @@ from .rich_schema_generated import (
 RICH_V3_SPEC_VERSION = 3
 RICH_V3_OUTPUT_PREFIX = ":::otaku-ui-v3 "
 RICH_V3_INSTRUCTION_COMPONENT_ID = "rich-ui-v3"
-RICH_V3_INSTRUCTION_COMPONENT_VERSION = "1"
+RICH_V3_INSTRUCTION_COMPONENT_VERSION = "2"
 GENUI_V3_SUPPORTED_SPEC_VERSIONS: tuple[int, ...] = (1, 2, 3)
 
 RICH_V3_REDACTED_PLACEHOLDER = "[相关记录已清除，快照不可用]"
@@ -2217,12 +2221,14 @@ _RICH_V3_INSTRUCTION_LINES: tuple[str, ...] = (
         "根对象 `}` 结束后立即换行，尾部禁止多余字符；单行 <=48 KiB、深度 <=6、节点 <=80。"
     ),
     "",
-    "继承 v2 全部节点（并新增可选扩展）：",
-    (
-        "- 容器：Stack/Row/Grid/Carousel/SplitView；内容：Heading/Text/Divider/Image/"
-        "MediaCollection/MediaDetail/DataTable/Timeline/ProcessSteps/PersonProfile/KnowledgeCard；"
-        "交互：ChoiceGroup/DatePicker+Button(action=addSelectionToComposer)。"
-    ),
+    RICH_DECISION_RULES,
+    "介绍单部作品优先使用 MediaDetail；多部推荐优先使用 MediaCollection。"
+    "用户明确要求展示卡片且有可靠数据时直接输出协议行，不要把 GenUI 当作工具调用。",
+    "继承节点的字段规范（禁止未知类型和未知字段）：",
+    *RICH_SHARED_NODE_RULES,
+    encode_rich_v3_document(RICH_INSTRUCTION_EXAMPLE_ROOT),
+    encode_rich_v3_document(RICH_INSTRUCTION_MEDIA_DETAIL_EXAMPLE_ROOT),
+    "",
     (
         "- v3 兼容扩展：Chart 可选 orientation(horizontal|vertical)/dateRange/expandable，"
         "且 kind=line 点值允许 null 缺测断口；Stats 可选 title/source/dateRange 及 "
@@ -2268,6 +2274,10 @@ _RICH_V3_INSTRUCTION_LINES: tuple[str, ...] = (
     RICH_V3_NAVIGATE_EXAMPLE_LINE,
     RICH_V3_SCHEDULE_EXAMPLE_LINE,
     RICH_V3_ANALYTICS_EXAMPLE_LINE,
+    "",
+    "输出前自检：specVersion 必须为 3；root 为单个节点对象；每行仅一个完整 JSON，"
+    "不加围栏或尾注。媒体项显式带 source_name，movie 不得含 episodes，"
+    "超过 6 项改用纯文本列表。",
 )
 
 RICH_V3_OUTPUT_INSTRUCTION = "\n".join(_RICH_V3_INSTRUCTION_LINES)

@@ -268,18 +268,20 @@ RICH_INSTRUCTION_MEDIA_DETAIL_EXAMPLE_ROOT: dict[str, Any] = {
 }
 RICH_MEDIA_DETAIL_EXAMPLE_LINE = encode_rich_document(RICH_INSTRUCTION_MEDIA_DETAIL_EXAMPLE_ROOT)
 
-_RICH_INSTRUCTION_LINES: tuple[str, ...] = (
+RICH_DECISION_RULES = (
+    "自动决策：需要用户选择或确认→交互卡片（ChoiceGroup/DatePicker+Button）；"
+    "推荐具体作品→MediaCollection 或 MediaDetail；推荐人物→PersonProfile；"
+    "方案/参数对比→ComparisonTable；量化数据→Chart 或 DataTable；"
+    "步骤/历程→ProcessSteps 或 Timeline；复杂信息→容器组合。"
+)
+
+_RICH_V2_INTRO = (
     (
         "只有在确实能提升可读性时才使用富内容卡片；简单事实、解释、计划与闲聊保持普通 "
         "Markdown，不要生成卡片。"
     ),
     "",
-    (
-        "自动决策：需要用户选择或确认→交互卡片（ChoiceGroup/DatePicker+Button）；"
-        "推荐具体作品→MediaCollection 或 MediaDetail；推荐人物→PersonProfile；"
-        "方案/参数对比→ComparisonTable；量化数据→Chart 或 DataTable；"
-        "步骤/历程→ProcessSteps 或 Timeline；复杂信息→容器组合。"
-    ),
+    RICH_DECISION_RULES,
     "",
     (
         "线协议：在回答正文中用一个独占行（行首无缩进、不得放在代码围栏内）输出紧凑 JSON，"
@@ -290,6 +292,9 @@ _RICH_INSTRUCTION_LINES: tuple[str, ...] = (
     ),
     "",
     "可用节点（仅以下，禁止未知类型/未知字段）：",
+)
+
+RICH_SHARED_NODE_RULES = (
     (
         "- 容器：Stack{children 1-12,gap? 0|4|8|12|16}、Row{children 1-8,gap?}、"
         "Grid{children 1-12,columns? 1-4}、Carousel{children 1-12,label?}、"
@@ -362,6 +367,11 @@ _RICH_INSTRUCTION_LINES: tuple[str, ...] = (
     ),
     "",
     "示例仅展示格式，不得直接复制其中的作品数据；实际回答必须使用工具返回的数据。",
+)
+
+_RICH_INSTRUCTION_LINES: tuple[str, ...] = (
+    *_RICH_V2_INTRO,
+    *RICH_SHARED_NODE_RULES,
     "示例 1（MediaCollection，含 source_name）：",
     RICH_OUTPUT_EXAMPLE_LINE,
     "",
