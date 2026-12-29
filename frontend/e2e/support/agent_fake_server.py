@@ -231,7 +231,7 @@ _RICH_V3_REPORT_BLOCK: dict[str, object] = {
     "specVersion": 3,
     "root": {
         "type": "PeriodicReport",
-        "period": "weekly",
+        "period": "month",
         "title": "本周追番周报",
         "dateRange": "2026-12-22 至 2026-12-28",
         "source": "local_library",

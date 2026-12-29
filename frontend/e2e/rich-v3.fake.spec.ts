@@ -108,39 +108,49 @@ test("rich content v3 negotiates spec_version 3, fail-closes ScheduleTimeline, g
 
   await sendPrompt(page, V3_PROMPT);
 
-  // Real default capability negotiation MUST send genui: { spec_version: 3 }.
-  await expect.poll(() => runPosts.length).toBe(1);
-  expect(runPosts[0].body).toMatchObject({
-    genui: { spec_version: 3 },
-  });
+  try {
+    // Real default capability negotiation MUST send genui: { spec_version: 3 }.
+    await expect.poll(() => runPosts.length).toBe(1);
+    expect(runPosts[0].body).toMatchObject({
+      genui: { spec_version: 3 },
+    });
 
-  const assistant = liveAssistant(page);
-  await expect(assistant).toBeVisible();
-  await expect(assistant).toContainText("这是你的 v3 综合看板。");
-  await expect(assistant.getByTestId("rich-block")).toHaveCount(0);
+    const assistant = liveAssistant(page);
+    await expect(assistant).toBeVisible();
+    await expect(assistant).toContainText("这是你的 v3 综合看板。");
+    await expect(assistant.getByTestId("rich-block")).toHaveCount(0);
 
-  // Release slice 1: Navigate + spoofed-committed ScheduleTimeline + PeriodicReport.
-  await releaseV3Slice(page, 1);
-  await expect(assistant.getByTestId("rich-block")).toHaveCount(3);
+    // Release slice 1: Navigate + spoofed-committed ScheduleTimeline + PeriodicReport.
+    await releaseV3Slice(page, 1);
+    await expect(assistant.getByTestId("rich-block")).toHaveCount(3);
 
-  // Navigate MUST remain disabled/inert while streaming.
-  const navButton = assistant.getByTestId("restricted-nav-button");
-  await expect(navButton).toBeDisabled();
+    // Navigate MUST remain disabled/inert while streaming.
+    const navButton = assistant.getByTestId("restricted-nav-button");
+    await expect(navButton).toBeDisabled();
 
-  // Fail-closed ScheduleTimeline: model spoofed `committed`, UI must show 「计划预览」!
-  const provenance = assistant.getByTestId("rich-schedule-provenance");
-  await expect(provenance).toContainText("计划预览");
-  await expect(provenance).not.toContainText("已添加");
+    // Fail-closed ScheduleTimeline: model spoofed `committed`, UI must show 「计划预览」!
+    const provenance = assistant.getByTestId("rich-schedule-provenance");
+    await expect(provenance).toContainText("计划预览");
+    await expect(provenance).not.toContainText("已添加");
 
-  // PeriodicReport + WatchProgressBar rendered cleanly without raw protocol text.
-  await expect(assistant).toContainText("本周追番周报");
-  await expect(assistant).toContainText("葬送的芙莉莲");
-  await expect(assistant).not.toContainText(":::otaku-ui-v3");
+    // PeriodicReport + WatchProgressBar rendered cleanly without raw protocol text.
+    await expect(assistant).toContainText("本周追番周报");
+    await expect(assistant).toContainText("葬送的芙莉莲");
+    await expect(assistant).not.toContainText(":::otaku-ui-v3");
 
-  // Release final slice: once settled, Navigate becomes enabled.
-  await releaseV3Slice(page, 2);
-  await expect(assistant).toContainText("以上内容全部按 v3 协议渲染。");
-  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+    // Release final slice: once settled, Navigate becomes enabled.
+    await releaseV3Slice(page, 2);
+    await expect(assistant).toContainText("以上内容全部按 v3 协议渲染。");
+    await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+  } finally {
+    // Best-effort release both gates so an assertion failure mid-stream never
+    // leaves an active Run open on the shared fake backend for later specs.
+    for (const index of [1, 2]) {
+      await page.request
+        .post(`${FAKE_SERVER_ORIGIN}/__e2e_rich_v3_release/${index}`)
+        .catch(() => {});
+    }
+  }
 
   // History restore: reload keeps v3 blocks and zero write requests.
   const writeRequests: string[] = [];
@@ -189,6 +199,7 @@ test("rich content v3 negotiates spec_version 3, fail-closes ScheduleTimeline, g
   expect(assistantHistory).not.toContain(":::otaku-ui-v3");
   expect(assistantHistory).toContain("Navigate(settings:section=ai.models)");
   expect(assistantHistory).toContain("ScheduleTimeline《本周观影安排》");
+  expect(assistantHistory).toContain("PeriodicReport(month，《本周追番周报》");
 
   // Settled Navigate click routes to /console/models with zero write requests!
   writeRequests.length = 0;
