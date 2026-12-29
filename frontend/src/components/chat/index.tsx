@@ -90,6 +90,7 @@ import {
   rememberChatSessionId,
 } from "./sessionResume";
 import type { Message, Session } from "@/stores/useChatStore";
+import type { ResolvedRestrictedNavTarget } from "@/lib/navigation/restrictedTargets";
 import useRunExecutionStore, {
   TERMINAL_RUN_STATUSES as RUN_EXECUTION_TERMINAL_STATUSES,
   type RunExecutionStatus,
@@ -277,13 +278,14 @@ function transcriptTurns(entries: TranscriptEntry[]): ProjectedTurn[] {
 
 /**
  * Map a transcript's negotiated interactive-output version to the renderer tag:
- * v2 rich content gets the v2 renderer, v1 history keeps the v1 renderer.
- * Unknown/absent versions stay plain Markdown.
+ * v3 gets the v3 renderer, v2 rich content gets the v2 renderer, v1 history
+ * keeps the v1 renderer. Unknown/absent versions stay plain Markdown.
  */
 function interactiveUiFromSpecVersion(
   specVersion: number | null | undefined,
-): 1 | 2 | undefined {
+): 1 | 2 | 3 | undefined {
   if (specVersion === null || specVersion === undefined) return undefined;
+  if (specVersion === 3) return 3;
   if (specVersion === 2) return 2;
   if (specVersion === 1) return 1;
   return undefined;
@@ -295,6 +297,15 @@ function transcriptAssistantMessage(
   attemptNo: number,
 ): Message {
   const interactiveUi = interactiveUiFromSpecVersion(entry.genui?.spec_version);
+  // Fail-closed receipt provenance for v3 ScheduleTimeline: only true when the
+  // server projection explicitly verified every timeline block with zero downgrades.
+  const richServerVerified =
+    interactiveUi === 3 &&
+    Array.isArray(entry.schedule_provenance) &&
+    entry.schedule_provenance.length > 0 &&
+    entry.schedule_provenance.every(
+      (item) => item.server_verified === true && item.downgraded === false,
+    );
   return {
     id: entry.entry_id,
     entryId: entry.entry_id,
@@ -311,6 +322,7 @@ function transcriptAssistantMessage(
     // GENUI: only answers whose Run negotiated the format are parsed/rendered;
     // historical/pre-capability answers keep the Markdown fast path.
     ...(interactiveUi === undefined ? {} : { interactiveUi }),
+    ...(richServerVerified ? { richServerVerified: true } : {}),
   };
 }
 
@@ -2862,6 +2874,25 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     prefillComposerDraft(GENUI_COMPOSE_PROMPT);
   }, [prefillComposerDraft]);
 
+  /**
+   * Read-only restricted navigation handler for settled v3 `Navigate` intents.
+   * Never writes drafts, creates Runs, saves settings, or mutates business data.
+   */
+  const handleRestrictedNavigate = useCallback(
+    (resolved: ResolvedRestrictedNavTarget) => {
+      if (resolved.kind === "route") {
+        router.push(resolved.href);
+        return;
+      }
+      if (resolved.action === "addSchedule") {
+        router.push("/Timetable");
+        return;
+      }
+      router.push("/collections");
+    },
+    [router],
+  );
+
   const handleCloseOnboarding = useCallback(() => {
     setShowingFreshAct3(false);
     setAct2InlineChat(null);
@@ -4303,6 +4334,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
                 onComposeGenuiDraft={composeGenuiDraft}
                 onPrefillDraft={prefillComposerDraft}
                 genuiAvailable={genuiAvailable}
+                onNavigate={handleRestrictedNavigate}
                 sessionId={activeSessionId}
               />
             )}

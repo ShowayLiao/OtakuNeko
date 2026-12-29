@@ -54,6 +54,22 @@ export interface TranscriptEntry {
    * fast path — never parse card blocks without this marker.
    */
   genui?: { spec_version: number } | null;
+  /**
+   * Rich Content v3 out-of-band server receipt provenance projections for
+   * `ScheduleTimeline` blocks. Never trust model JSON for `committed` status.
+   */
+  schedule_provenance?: AgentScheduleProvenanceItem[];
+}
+
+export interface AgentScheduleProvenanceItem {
+  block_index: number;
+  node_path: string;
+  declared_provenance: string;
+  effective_provenance: "plan_preview" | "queried" | "committed";
+  server_verified: boolean;
+  downgraded: boolean;
+  verified_operation_ids: string[];
+  queried_at?: string;
 }
 
 /**

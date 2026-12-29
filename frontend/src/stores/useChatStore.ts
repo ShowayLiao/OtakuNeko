@@ -51,11 +51,16 @@ export interface Message {
   unresolvedCitationCount?: number | null;
   /**
    * GENUI: the Run that produced this answer negotiated the interactive output
-   * format (1 = v1 cards, 2 = rich content v2). Only then may card/rich blocks
-   * be parsed/rendered; absent means plain Markdown (including every
-   * historical answer before the capability).
+   * format (1 = v1 cards, 2 = rich content v2, 3 = rich content v3). Only then
+   * may card/rich blocks be parsed/rendered; absent means plain Markdown
+   * (including every historical answer before the capability).
    */
-  interactiveUi?: 1 | 2;
+  interactiveUi?: 1 | 2 | 3;
+  /**
+   * Out-of-band server receipt verification flag for v3 `ScheduleTimeline`
+   * blocks. Fail-closed default `false`; NEVER read from model wire JSON.
+   */
+  richServerVerified?: boolean;
   extra?: MessageExtra;
   toolCalls?: ToolCall[];
   /** Activity timeline projected from public run events. */

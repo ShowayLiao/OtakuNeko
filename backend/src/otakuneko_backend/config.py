@@ -94,12 +94,11 @@ class BackendConfig:
     agent_environment: str = "production"
     agent_budget_mode: str = "unbounded"
     # Interactive GenUI serving switch (ADR-0048/ADR-0049) and independent v3
-    # kill-switch (ADR-0052 / OQ-2). Default off during Phase A until Phase C
-    # frontend live v3 wiring flips negotiation on atomically. Turning off v3
-    # removes spec_version 3 from discovery and returns 400 genui_unavailable
-    # for explicit v3 requests while keeping v1/v2 untouched.
+    # kill-switch (ADR-0052 / OQ-2). Defaults on once Phase C live v3 wiring is
+    # complete; turning off v3 removes spec_version 3 from discovery and returns
+    # 400 genui_unavailable for explicit v3 requests while keeping v1/v2 untouched.
     genui_enabled: bool = True
-    genui_v3_enabled: bool = False
+    genui_v3_enabled: bool = True
     mcp_issuer_url: str | None = None
     mcp_introspection_url: str | None = None
     mcp_introspection_client_id: str | None = None
@@ -659,7 +658,7 @@ class BackendConfig:
             "on",
         }
         genui_v3_enabled = genui_enabled and (
-            os.environ.get("OTAKUNEKO_GENUI_V3_ENABLED", "0").strip().lower()
+            os.environ.get("OTAKUNEKO_GENUI_V3_ENABLED", "1").strip().lower()
             in {"1", "true", "yes", "on"}
         )
         http_tls_certfile = Path(raw_cert) if raw_cert else None

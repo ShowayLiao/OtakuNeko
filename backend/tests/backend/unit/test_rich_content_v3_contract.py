@@ -795,16 +795,10 @@ def test_backend_config_genui_v3_kill_switch_env(
     monkeypatch.delenv("OTAKUNEKO_GENUI_ENABLED", raising=False)
     monkeypatch.delenv("OTAKUNEKO_GENUI_V3_ENABLED", raising=False)
 
-    # Default in Phase A: v1/v2 on, v3 off until Phase C frontend wiring lands
+    # Default: both v1/v2 and v3 enabled
     cfg_default = BackendConfig.from_env()
     assert cfg_default.genui_enabled is True
-    assert cfg_default.genui_v3_enabled is False
-
-    # Explicit opt-in enables v3
-    monkeypatch.setenv("OTAKUNEKO_GENUI_V3_ENABLED", "true")
-    cfg_v3_on = BackendConfig.from_env()
-    assert cfg_v3_on.genui_enabled is True
-    assert cfg_v3_on.genui_v3_enabled is True
+    assert cfg_default.genui_v3_enabled is True
 
     # Independent v3 kill-switch: v1/v2 stay on, v3 off
     monkeypatch.setenv("OTAKUNEKO_GENUI_V3_ENABLED", "false")
