@@ -212,9 +212,10 @@ BROWSER_AGENT_PROFILE_ID = "harness-browser-v1"
 BROWSER_AGENT_PROFILE_VERSION = "1"
 
 #: Conservative explicit input window used when a BYOK provider declares none. It is a
-#: documented fallback (not a claimed provider capability); deployment can raise it with
-#: ``HARNESS_MODEL_MAX_CONTEXT_TOKENS``.
-_FALLBACK_MODEL_CONTEXT_TOKENS = 65_536
+#: documented fallback (not a claimed provider capability); deployment can override it
+#: with ``HARNESS_MODEL_MAX_CONTEXT_TOKENS``. Default output reserve cap is 64K.
+_FALLBACK_MODEL_CONTEXT_TOKENS = 1_048_576
+_DEFAULT_MAX_OUTPUT_TOKENS = 65_536
 
 
 class _DeferredTaskInputReader:
@@ -1137,8 +1138,7 @@ def build_browser_agent(
     # A browser Run is BYOK. Its per-Run model target may declare the provider's real
     # window (the settings page sends it); that declaration wins for the Run. When it
     # is absent, trust only explicit deployment configuration, then the documented
-    # conservative fallback instead of the old implicit 1M-token assumption.
-    # Over-limit responses still enter W8 context recovery.
+    # fallback (1M = 1_048_576). Over-limit responses still enter W8 context recovery.
     configured_window = _configured_model_context_tokens()
     window_capabilities = (
         selected_model.capabilities
@@ -1154,11 +1154,11 @@ def build_browser_agent(
     def _reserved_output_tokens(
         model_context_limit: int, declared_output_tokens: int | None = None
     ) -> int:
-        # 声明了最大输出时按声明预留并夹进窗口；否则保持历史比例（输出预留最多
-        # 占窗口的 1/4 且不超过 16_384），BYOK/测试可能声明远小于 64K 的窗口。
+        # 声明了最大输出时按声明预留并夹进窗口；否则输出预留最多占窗口的 1/4 且不超过
+        # _DEFAULT_MAX_OUTPUT_TOKENS (65_536)，BYOK/测试可能声明小于 256K 的窗口。
         if declared_output_tokens is not None:
             return min(declared_output_tokens, max(0, model_context_limit - 1))
-        return max(0, min(16_384, model_context_limit // 4))
+        return max(0, min(_DEFAULT_MAX_OUTPUT_TOKENS, model_context_limit // 4))
 
     reserved_output_tokens = _reserved_output_tokens(context_window.max_context_tokens)
     context_builder = ContextBuilder(

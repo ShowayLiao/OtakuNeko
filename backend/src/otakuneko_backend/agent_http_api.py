@@ -109,6 +109,7 @@ if TYPE_CHECKING:
     )
 from otakuneko_backend.cloud_guard import CloudConcurrencyExceeded, RunConcurrencyGuard
 from otakuneko_backend.trial_model import (
+    TRIAL_MODEL_MAX_CONTEXT_TOKENS,
     TrialCallContext,
     TrialDisconnectWatcher,
     probe_managed_trial,
@@ -889,7 +890,7 @@ def create_agent_routes(
         return ModelTarget(
             endpoint_url=context.profile.endpoint,
             model=context.profile.model_name,
-            max_context_tokens=128_000,
+            max_context_tokens=TRIAL_MODEL_MAX_CONTEXT_TOKENS,
             max_output_tokens=context.profile.max_output_tokens,
         )
 

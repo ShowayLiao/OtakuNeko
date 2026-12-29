@@ -56,11 +56,11 @@ DEFAULT_TASK_RUN_BUDGET = RunBudget(
     max_steps=16,
     max_input_tokens=16_384,
     # Browser ContextBuilder reserves up to one quarter of the configured model
-    # window (16,384 tokens at the conservative 65,536-token fallback). Reserve
+    # window, capped at 65,536 tokens (at the 1,048,576-token fallback). Reserve
     # two such calls so a tool proposal can be followed by a completion call even
     # when the provider reports usage as unknown and the Runtime charges the full
     # output reservation conservatively.
-    max_output_tokens=32_768,
+    max_output_tokens=131_072,
 )
 
 PERSONAL_LANE_SCOPES = frozenset({"personal.learning.incremental", "personal.learning.dreaming"})
