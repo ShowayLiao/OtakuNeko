@@ -56,6 +56,28 @@ _TOOL_DESCRIPTIONS = {
     ),
 }
 
+PERSONAL_DIRECTORY_ONLY_SCHEMAS = {
+    "personal_memory_search": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["query"],
+        "properties": {
+            "query": {"type": "string", "minLength": 1, "maxLength": 500},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 10},
+        },
+    },
+    "personal_memory_expand": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["ref"],
+        "properties": {
+            "ref": {"type": "string", "minLength": 1, "maxLength": 512},
+            "depth": {"type": "integer", "minimum": 0, "maximum": 2, "default": 1},
+            "token_budget": {"type": "integer", "minimum": 1, "maximum": 20000, "default": 4000},
+        },
+    },
+}
+
 _WIRE_INPUT_SCHEMAS: dict[str, dict[str, Any]] = {
     "personal_goal_list": {
         "properties": {

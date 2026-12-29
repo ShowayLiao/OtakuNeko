@@ -10,6 +10,7 @@ from typing import Any
 from httpx2 import Timeout
 from mcp.types import CallToolResult, TextContent, Tool
 
+from harness_adapters.personal_definitions import PERSONAL_DIRECTORY_ONLY_SCHEMAS
 from harness_core.contracts.tools import CapabilityDefinition
 
 from .definitions import WIRE_INPUT_SCHEMAS_BY_CAPABILITY
@@ -95,21 +96,26 @@ def _check_tool_directory(server: BusinessMCPServer, tools: tuple[Tool, ...]) ->
     advertised = {tool.name: tool for tool in tools}
     if len(advertised) != len(tools):
         raise MCPClientError("server_directory_invalid")
-    expected_names = {_tool_name(server, item.capability_id) for item in server.capabilities}
-    if set(advertised) != expected_names:
-        raise MCPClientError("server_directory_changed")
+    # Personal advertises two native memory reads. Pin their schemas without
+    # adding them to the capabilities callable through this adapter.
+    expected: dict[str, Mapping[str, Any]] = {}
+    if server.server_id == "otakuneko-personal":
+        expected.update(PERSONAL_DIRECTORY_ONLY_SCHEMAS)
     for definition in server.capabilities:
         name = _tool_name(server, definition.capability_id)
-        tool = advertised.get(name)
-        if tool is None:
-            raise MCPClientError("server_directory_changed")
-        schema = getattr(tool, "input_schema", getattr(tool, "inputSchema", None))
+        if name in expected:
+            raise MCPClientError("server_directory_invalid")
         expected_schema = server.wire_input_schemas.get(
             definition.capability_id
         ) or WIRE_INPUT_SCHEMAS_BY_CAPABILITY.get(definition.capability_id)
-        if expected_schema is None or _schema_projection(schema) != _schema_projection(
-            expected_schema
-        ):
+        if expected_schema is None:
+            raise MCPClientError("server_schema_changed")
+        expected[name] = expected_schema
+    if advertised.keys() != expected.keys():
+        raise MCPClientError("server_directory_changed")
+    for name, tool in advertised.items():
+        schema = getattr(tool, "input_schema", getattr(tool, "inputSchema", None))
+        if _schema_projection(schema) != _schema_projection(expected[name]):
             raise MCPClientError("server_schema_changed")
 
 
