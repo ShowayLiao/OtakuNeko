@@ -2,18 +2,18 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | **Proposed（待 Owner 评审，尚未批准或生效）** |
+| 状态 | **Accepted / Implemented（2026-12-29；Phase A #97 / Phase B #95 / Phase C #105 已全部合入 `main`，配套 ADR-0052 已晋升为 Accepted）** |
 | 日期 | 2026-12-28 |
 | 基线 | `origin/main` `9e22bc53565a70b47719ad178073196e01b51219` |
 | 关联议题 | `#59`（对话内导航、日程、可视化与历史回放，第 09/10/11/12 项）· `#67`（共享设置与交互设计）· `#58`（新手引导共享目标解析） |
-| 配套 ADR 草案 | [ADR-0052：富内容输出协议 v3（Proposed）](../adr/ADR-0052-rich-content-output-v3.md) |
+| 配套 ADR | [ADR-0052：富内容输出协议 v3（Accepted）](../adr/ADR-0052-rich-content-output-v3.md) |
 | 上游契约（只读，未修改） | [genui-interactive-output-v1.md](../contracts/genui-interactive-output-v1.md) · [rich-content-v2.md](../contracts/rich-content-v2.md) · [rich-content-compatibility-matrix.md](../contracts/rich-content-compatibility-matrix.md) · [ADR-0049](../adr/ADR-0049-rich-content-output-v2.md) |
 | 相关前端基础实现 | [`restrictedTargets.ts`](../../frontend/src/lib/navigation/restrictedTargets.ts) · [`RestrictedNavButton.tsx`](../../frontend/src/components/chat/RestrictedNavButton.tsx) · [`ScheduleTimelineStrip.tsx`](../../frontend/src/components/rich/components/ScheduleTimelineStrip.tsx) · [`analytics/index.ts`](../../frontend/src/components/rich/analytics/index.ts) · [`analytics/types.ts`](../../frontend/src/components/rich/analytics/types.ts) |
 | 前置设计稿 | [RFC-59-conversation-ui.md](RFC-59-conversation-ui.md) · [RFC-67-settings-conversation-onboarding.md](RFC-67-settings-conversation-onboarding.md) |
 | 风险分级 | **高风险**（公共协议/Contract/ADR、信任边界、服务端状态凭据绑定与历史数据清除语义；本稿仅为设计提案，不修改 `CONTRACTS.md` 或任何源码，合并与实施均须 Owner 明确确认） |
 
-> [!IMPORTANT]
-> 本文档状态为 **`Proposed`**，仅用于 Owner 设计评审。**不得**将本文内容视为已批准契约或直接启动协议/源码改动；修订 [`CONTRACTS.md`](../../CONTRACTS.md)、新增 `docs/contracts/rich-content-v3.*` 及代码接入须在本文 §9 开放问题定案并获实施授权后按阶段推进。
+> [!NOTE]
+> 本文档状态已更新为 **`Accepted / Implemented`**（2026-12-29）。OQ-1–OQ-8 已由 Owner 拍板（见 §9），Phase B（PR #95 `cc745936e0c97a91c1ab682c7c8d1468531809bb`）、Phase A（PR #97 `72f7cde252fa09934198cf5dd18b1f5798643ecc`）与 Phase C（PR #105 `62c899566f9158848a47bc15a65b7ca4dc6e217c`）已全部合入 `main` 并通过离线 CI/Playwright/PG16 验收；真实收费模型与外部 Provider 调用仍记 `NOT RUN`。
 
 ---
 

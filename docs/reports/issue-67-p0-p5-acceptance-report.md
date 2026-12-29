@@ -1,8 +1,8 @@
 # Issue #67（P0–P5）实施与验收总结报告
 
 - **关联总单**：[#67](https://github.com/ShowayLiao/OtakuNeko/issues/67)（引用 `#58`、`#59`、`#60`、`#62`）
-- **基线 `origin/main`**：`ca5bc687aff42005cdbb288cef2a9a0977c67c82`
-- **记录时间**：2026-12-27
+- **基线 `origin/main`**：`62c899566f9158848a47bc15a65b7ca4dc6e217c`
+- **记录时间**：2026-12-29
 - **目标版本**：`v2.0.0-beta.1`（本次仅记录合并与验证证据，不触发对外发布、tag 或部署）
 
 ## 1. 已合并 PR 清单（16 个 PR，均为完整 40 位合并提交 SHA）
@@ -26,33 +26,48 @@
 | P5-D（后端） | [#86](https://github.com/ShowayLiao/OtakuNeko/pull/86) | `5a28850100060541f3ad710ac2f2570d5f27fa87` | `2026-12-27T01:35:10Z` | `#59` 13 后端：保留账号清除个人数据、统一范围预览、5 分钟单进程一次性哈希确认令牌（**已获 Owner 确认合并**） |
 | P5-D（前端弹窗） | [#87](https://github.com/ShowayLiao/OtakuNeko/pull/87) | `ca5bc687aff42005cdbb288cef2a9a0977c67c82` | `2026-12-27T03:32:55Z` | `#59` 13 前端：双步骤清除个人数据 / 注销账号弹窗，对接 PR #86 接口（**已获 Owner 确认合并**） |
 
+### 1.1 收尾打磨与 Rich Content v3 落地（12 个 PR，均为完整 40 位合并提交 SHA）
+
+| 阶段 | PR | 合并提交（`main`） | 合并时间（UTC） | 摘要 |
+| --- | --- | --- | --- | --- |
+| P5 收尾 | [#91](https://github.com/ShowayLiao/OtakuNeko/pull/91) | `37d20317d790718022a589341f3bbbb9202eb1bd` | `2026-12-28T03:52:25Z` | `#60` 加粗趴趴猫描边、隐藏未开放侧栏项并补齐注销帮助文案 `help.account_delete` |
+| P4 接线 | [#92](https://github.com/ShowayLiao/OtakuNeko/pull/92) | `bd79165c96bdc09ef9e75dc2c78af9e42a96875c` | `2026-12-28T04:11:06Z` | `#58` 将 `ConversationalOnboarding` 接入聊天空态并隐藏旧版重复胶囊 |
+| P5 收尾 | [#93](https://github.com/ShowayLiao/OtakuNeko/pull/93) | `3c314fbad0f1160f58ca69fe8a78d54e94a9804e` | `2026-12-28T07:46:50Z` | `#60` 拆分云端个人数据源入口并收敛 MCP 详情页内联表单 |
+| v3 设计 | [#90](https://github.com/ShowayLiao/OtakuNeko/pull/90) | `ebe9585dfc9a50ab03a729334db379290ff22c96` | `2026-12-28T08:06:56Z` | `#59` 富内容 v3 RFC 与 `ADR-0052` 提案（Owner 已拍板 OQ-1–OQ-8） |
+| P4 打磨 | [#94](https://github.com/ShowayLiao/OtakuNeko/pull/94) | `39659eb4b51130edbea3a3ea5c07d1dc77f382d9` | `2026-12-28T08:26:42Z` | `#58` AI 原生单屏新手引导与动效重构，修复老用户重复弹窗 |
+| P5 收尾 | [#96](https://github.com/ShowayLiao/OtakuNeko/pull/96) | `5f8d20c88c2c53583e5dbbcdeef9fcf1f8293986` | `2026-12-28T08:43:19Z` | `#60` 精简设置页冗余文案并支持模型管理弹窗内两步新增 |
+| v3 Phase B | [#95](https://github.com/ShowayLiao/OtakuNeko/pull/95) | `cc745936e0c97a91c1ab682c7c8d1468531809bb` | `2026-12-28T13:19:50Z` | `#59` 富内容 v3 前端解析渲染、受限导航/时间条/分析组件与能力协商 |
+| P4 打磨 | [#100](https://github.com/ShowayLiao/OtakuNeko/pull/100) | `2f3427392de01004d657f9aabbb24b269cdd5601` | `2026-12-28T13:49:07Z` | `#58` 支持引导内实时对话、发送自动收起与消除切回双闪 |
+| 联调修复 | [#101](https://github.com/ShowayLiao/OtakuNeko/pull/101) | `8766a934484d7dc013bf85bae13c407aff49702d` | `2026-12-28T15:35:10Z` | `#67` 提升 Bangumi 在线搜索超时至 10s 并调高 `.env.cloud.example` 体验输出上限 |
+| P5 收尾 | [#102](https://github.com/ShowayLiao/OtakuNeko/pull/102) | `98655e7aff113e925487d8e5ffb7304240e6e648` | `2026-12-28T15:56:42Z` | `#60` 优化引导弹窗、网页检索原位密钥配置与双色 `SettingsPageTitle` |
+| v3 Phase A | [#97](https://github.com/ShowayLiao/OtakuNeko/pull/97) | `72f7cde252fa09934198cf5dd18b1f5798643ecc` | `2026-12-28T16:15:51Z` | `#59` 富内容 v3 后端协议校验、能力协商、fail-closed 回执与指令接入（**已获 Owner 确认合并**） |
+| v3 Phase C | [#105](https://github.com/ShowayLiao/OtakuNeko/pull/105) | `62c899566f9158848a47bc15a65b7ca4dc6e217c` | `2026-12-29T04:17:32Z` | `#59` 富内容 v3 聊天主链路接线、默认协商开关开启与离线 E2E 验收（**已获 Owner 确认合并**） |
+
 ## 2. 架构与安全硬约束核对
 
-- **`backend/src/harness_core/`**：P0–P5 零修改、零向外依赖。
+- **`backend/src/harness_core/`**：P0–P5 零向外依赖；Rich Content v3 Phase A（PR #97）仅在 `harness_core/contracts/rich_output_v3.py` 内新增纯契约与校验逻辑，保持零外部框架/ORM/SDK 依赖。
 - **工具授权边界**：`open_settings` / `edit_settings` 经 `SettingsToolPolicy` 与 `settings_edit_grants` 校验；无 AI 保存工具；`clear_data` 与 `delete_account` 均禁止作为 AI 工具或对话导航按钮暴露。
-- **契约稳定性**：P5-B 严格保持富内容 **v2 契约**（未修改 `spec_version` 或 `schema.generated.ts`），A–N 分析组件与 `ScheduleTimelineStrip` 的服务端 v3 协议扩展留待后续独立 Contract/ADR 评审。
-- **凭据与隐私**：云端协议版本、运营者与保留天数来自服务端配置（`OTAKUNEKO_LEGAL_*`）；确认令牌仅存 SHA-256 哈希、5 分钟 TTL、单进程内存态（不声称跨进程恢复）；前端密码与令牌仅存组件内存并在关闭/重开时清空。
+- **契约稳定性**：v1 只读、v2.0 冻结保持不变；Rich Content v3 以独立主版本 `specVersion: 3` 与前缀 `:::otaku-ui-v3 ` 并行上线（PR #95 / #97 / #105），`OTAKUNEKO_GENUI_V3_ENABLED` 默认开启并支持零改码一键回退至 `[1, 2]`；`ADR-0052` 随收尾 PR 晋升为 `Accepted`。
+- **凭据与隐私**：云端协议版本、运营者与保留天数来自服务端配置（`OTAKUNEKO_LEGAL_*`）；确认令牌仅存 SHA-256 哈希、5 分钟 TTL、单进程内存态（不声称跨进程恢复）；前端密码与令牌仅存组件内存并在关闭/重开时清空；`ScheduleTimeline` 的 `committed`/`confirmed` 仅凭同身份同会话同 Run 服务端回执放行，无回执一律 fail-closed 降级为 `plan_preview`。
 
 ## 3. 证据汇总（区分静态/单元检查与端到端）
 
 | 类别 | 范围 | 结果 | 证据与备注 |
 | --- | --- | --- | --- |
-| 远端全量 CI（含离线 E2E） | `#69–#87` 全部 16 个已合并 PR | **PASS** | 各 PR 均在 `origin/main` 同步后通过 `CI required summary`（含 `Batch11-B` PostgreSQL 16、前端 lint/typecheck/unit/build、离线 Playwright、Inspector、Harness 门禁） |
-| 后端单元与集成测试 | PR #86（`test_account_lifecycle.py` 及受影响 auth/settings 测试） | **PASS** | `backend/.venv` 执行：`ruff check` / `ruff format --check` / `mypy src`（382 files）/ 7 新用例 + 58 回归用例通过 |
-| 前端单测与构建 | PR #83 / #84 / #85 / #87 | **PASS** | 各 PR 均通过 `pnpm lint`（0 errors；9 既有警告）、`pnpm typecheck`、`pnpm build` 与对应单测集 |
+| 远端全量 CI（含离线 E2E） | `#69–#87`、`#90–#97`、`#100–#102`、`#105` 全部 28 个已合并 PR | **PASS** | 各 PR 均在 `origin/main` 同步后通过 `CI required summary`（含 `Batch11-B` PostgreSQL 16、前端 lint/typecheck/unit/build、离线 Playwright 含 `rich-v3.fake.spec.ts`、Inspector、Harness 门禁） |
+| 后端单元与集成测试 | PR #86 / #97 / #105（账号生命周期、v3 契约与 HTTP 协商） | **PASS** | `backend/.venv` 执行：`ruff check` / `ruff format --check` / `mypy src`（385 files）/ 单测与集成测试全部通过 |
+| 前端单测与构建 | PR #83–#87、#91–#96、#100、#102、#105 | **PASS** | 各 PR 均通过 `pnpm lint`（0 errors；9 既有警告）、`pnpm typecheck`、`pnpm build`（28/28 页）与对应单测集 |
 | 静态治理检查 | `tests/harness/governance`（CI 随各 PR 运行） | **PASS** | 仅证明模板/结构一致性，不等同端到端业务证明 |
-| `scripts/check_commit.py` | 各次提交 | 部分 **PASS** / 部分既有误报 | PR #81 / #83 / #85（前 3 提交）/ #87 通过；PR #84（2 提交）、#85（`console.mock.spec.ts`）、#86 在未改动行触发既有 `assignment-secret` 启发式误报，均已人工复核暂存 diff 无真实秘密，未修改门禁脚本 |
+| `scripts/check_commit.py` | 各次提交 | 部分 **PASS** / 部分既有误报 | 部分未改动旧行与测试假常量触发既有 `assignment-secret` 启发式误报，均已人工复核 `git diff --cached -U0` 无真实秘密，未修改门禁脚本 |
 | 真实模型 / 外部 Provider / Web 调用 | 全程 | **NOT RUN** | 离线与合成数据边界；未经单次授权不调用 |
-| 浏览器人工视觉巡检（320/768/1280px、200% 缩放、深浅色与动画偏好） | P4–P5 新界面 | **NOT RUN** | 仅覆盖自动化单测与离线 Playwright，建议发布前做一次人工视觉走查 |
-| 真实前后端联调：`ConversationalOnboarding` 默认入口切换与 `#58` A11、`#59` 第 13 项端到端 | P4 / P5-D | **NOT RUN** | `ConversationalOnboarding` 暂为独立导出组件，未覆盖旧 `ChatEmptyOnboarding` 默认渲染路径 |
+| 浏览器人工视觉巡检（320/768/1280px、200% 缩放、深浅色与动画偏好） | P4–P5 及 v3 新界面 | **NOT RUN** | 仅覆盖自动化单测与离线 Playwright，建议发布前由 Owner 做一次人工视觉与真实模型走查 |
 | 对外发布 / Tag / GitHub Release / 部署 | `v2.0.0-beta.1` | **NOT RUN** | 须 Owner 另行单次授权 |
 
 ## 4. 已知风险与后续建议
 
-1. **云端清除/注销端到端联调**：PR #86 与 PR #87 已全部合入 `main`，建议发布前用合成双账号跑一次真实前后端联调走查。
+1. **云端清除/注销与真实模型体感走查**：PR #86/#87 与 Rich Content v3 Phase A–C（PR #95/#97/#105）已全部合入 `main`，发布前建议用合成双账号与本地预览（`.env.cloud-local` 中 `max_output_tokens` 调至 `4096`）做一次人工实测。
 2. **部署前配置检查**：云端公开部署前须设置真实 `OTAKUNEKO_LEGAL_OPERATOR_NAME` 与 `OTAKUNEKO_LEGAL_CONTACT_EMAIL`（PR #72 备注）。
-3. **ADR-0051 状态晋升**：`ADR-0051` 目前仍为 `Proposed`；待 P2/P4 完整真实浏览器 E2E 证据补齐后可修订为 `Accepted`。
-4. **帮助文案补齐**：`registry.ts` 中 `ACCOUNT_CLEAR_DATA` / `ACCOUNT_DELETE` 引用的 `help.account_delete` 主题尚未写入 `helpContent.ts`（当前页面复用 `help.account`），可独立小 PR 补齐。
-5. **偶发 Playwright 稳定性**：`e2e/rich.fake.spec.ts`（第 198 / 320 行）在 CI 偶发 5 秒等待超时（已在 PR #85 重跑通过，与功能改动无关），可另开测试稳定性 PR 排查。
-6. **未合并参考分支**：`docs/58-conversational-onboarding-rfc`（`8100eac2b5746bcd5d44b4063c071ebf579253bf`）按 Owner 决议 U4 保持未动；若后续需同步 `RFC-05-A` 文档，另开纯文档 PR 处理。
-7. **确认令牌边界**：PR #86 的确认令牌为单进程内存临时态，仅适合单实例/本地验证；若未来多副本横向扩展，须按 ADR 评审持久化或共享存储方案。
+3. **ADR 状态跟踪**：`ADR-0052` 已随本次收尾 PR 晋升为 `Accepted`；`ADR-0051` 目前仍为 `Proposed`，待完整真实浏览器 E2E 证据补齐后可独立小 PR 晋升。
+4. **偶发 Playwright 稳定性**：`e2e/agent.fake.spec.ts`（`AskUser card aligns with the composer at 1440 and 390 and can be cancelled`）及 `e2e/rich.fake.spec.ts` 在 CI 偶发 5 秒等待超时（重跑已通过），可另开测试稳定性 PR 排查。
+5. **未合并参考分支**：`docs/58-conversational-onboarding-rfc`（`8100eac2b5746bcd5d44b4063c071ebf579253bf`）按 Owner 决议 U4 保持未动；若后续需同步 `RFC-05-A` 文档，另开纯文档 PR 处理。
+6. **确认令牌边界**：PR #86 的确认令牌为单进程内存临时态，仅适合单实例/本地验证；若未来多副本横向扩展，须按 ADR 评审持久化或共享存储方案。

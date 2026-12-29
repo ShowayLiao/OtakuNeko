@@ -1,11 +1,11 @@
 # ADR-0052：富内容输出协议 v3（Rich Content Output v3）
 
-- **Status:** Proposed（Owner 已于 2026-12-28 确认 OQ-1–OQ-8 推荐方案并批准按 Phase A–C 实施；待端到端验收证据补齐后晋升为 `Accepted`）
+- **Status:** Accepted（2026-12-29；Owner 已于 2026-12-28 确认 OQ-1–OQ-8 与 Phase A PR #97，并于 2026-12-29 确认 Phase C PR #105 合并）
 - **Date:** 2026-12-28
 - **Related Issues:** `#59`（第 09/10/11/12 项）、`#67`、`#58`
 - **Design RFC:** [`docs/design/RFC-rich-content-v3.md`](../design/RFC-rich-content-v3.md)
 - **Extends / Related ADRs:** [`ADR-0049`](ADR-0049-rich-content-output-v2.md)（扩展，不删除或不修改 v2）、[`ADR-0048`](ADR-0048-genui-interactive-output-v1.md)（保留 v1 只读）、[`ADR-0031`](ADR-0031-structured-message-references.md)、[`ADR-0033`](ADR-0033-unified-context-contribution.md)、[`ADR-0038`](ADR-0038-context-management-contract-v1.md)、[`ADR-0039`](ADR-0039-context-append-and-projection.md)、[`ADR-0047`](ADR-0047-context-timeline-revisions-and-projection-trust.md)、[`ADR-0051`](ADR-0051-settings-tool-delegation-and-confirmation.md)
-- **Risk:** 高风险（公共协议/Contract、信任边界、服务端操作回执绑定、隐私删除清理与版本回退策略）。本 ADR 处于 `Proposed` 状态，须经 Owner 明确确认后方可转为 `Accepted` 并修订 `CONTRACTS.md` 与源码。
+- **Risk:** 高风险（公共协议/Contract、信任边界、服务端操作回执绑定、隐私删除清理与版本回退策略）。本 ADR 已按 Owner 确认晋升为 `Accepted`，对应实施已分阶段合入 `main`：Phase B（PR #95，`cc745936e0c97a91c1ab682c7c8d1468531809bb`）、Phase A（PR #97，`72f7cde252fa09934198cf5dd18b1f5798643ecc`）、Phase C（PR #105，`62c899566f9158848a47bc15a65b7ca4dc6e217c`）。
 
 > [!NOTE]
 > 经核查 `docs/adr/` 现有最高编号为 `ADR-0051-settings-tool-delegation-and-confirmation.md`，本提案顺延采用 **`ADR-0052`**。
@@ -22,7 +22,7 @@
 
 直接原地修改已冻结的 v2 会改变旧消息含义并破坏旧 v2 客户端安全降级；仅靠纯文本 Markdown 则无法表达结构化导航守卫、可信来源徽章、可访问图形与确定性快照清理。
 
-## Decision (Proposed)
+## Decision (Accepted)
 
 ### D1. 并行引入 `specVersion: 3` 与独立前缀 `:::otaku-ui-v3 `
 
@@ -105,11 +105,11 @@
 
 ## Acceptance Criteria (before marking Accepted)
 
-1. [ ] Owner 审阅并拍板 [`RFC-rich-content-v3.md` §9](../design/RFC-rich-content-v3.md) 全部开放问题（OQ-1 至 OQ-8）。
-2. [ ] 同步修订 `CONTRACTS.md`、`docs/contracts/rich-content-v3.{md,schema.json,corpus.json}` 与兼容矩阵，生成器 `--check` 通过。
-3. [ ] Phase A/B 自动化测试证明：
-   - 伪造 `committed` / `serverVerified` / `status: "confirmed"`、非法日期、额外键、原型污染键、任意 URL、超限载荷、流式半块均 fail-closed；
-   - v1/v2 全部既有测试与语料无回归；
-   - 离线 E2E 证明导航点击、返回、刷新与历史回放写请求数为 0；
-   - 已清除/撤权源数据不经由历史快照或摘要恢复。
-4. [ ] 独立复核记录绑定完整 40 位 `base_sha`/`head_sha` 并获 Owner 最终确认。
+1. [x] Owner 审阅并拍板 [`RFC-rich-content-v3.md` §9](../design/RFC-rich-content-v3.md) 全部开放问题（OQ-1 至 OQ-8；2026-12-28 随 PR #90 `ebe9585dfc9a50ab03a729334db379290ff22c96` 落地）。
+2. [x] 同步修订 `CONTRACTS.md`、`docs/contracts/rich-content-v3.{md,schema.json,corpus.json}` 与兼容矩阵，生成器 `--check` 通过（Phase A PR #97 `72f7cde252fa09934198cf5dd18b1f5798643ecc`；Phase C 默认开关同步 PR #105 `62c899566f9158848a47bc15a65b7ca4dc6e217c`）。
+3. [x] Phase A/B/C 自动化测试证明（均为离线合成数据与 fake backend CI 实证；真实收费模型/真实外部 Provider 调用仍为 `NOT RUN`）：
+   - 伪造 `committed` / `serverVerified` / `status: "confirmed"`、非法日期、额外键、原型污染键、任意 URL、超限载荷、流式半块均 fail-closed（PR #95 `cc745936e0c97a91c1ab682c7c8d1468531809bb`、PR #97 `72f7cde252fa09934198cf5dd18b1f5798643ecc`、PR #105 `62c899566f9158848a47bc15a65b7ca4dc6e217c`）；
+   - v1/v2 全部既有测试与语料无回归（`Batch11-B` PG16、`CCO-R1.2`、`C5`、`rich.fake.spec.ts` 固定 `[1, 2]`、`agent.fake.spec.ts` 全绿）；
+   - 离线 E2E 证明导航点击、返回、刷新与历史回放写请求数为 0（PR #105 `frontend/e2e/rich-v3.fake.spec.ts`，仅排除正常会话已读回执 `POST /api/v2/agent/sessions/<id>/read`）；
+   - 已清除/撤权源数据不经由历史快照或摘要恢复（PR #86 `5a28850100060541f3ad710ac2f2570d5f27fa87` / PR #97 `72f7cde252fa09934198cf5dd18b1f5798643ecc` 离线单测与集成测试）。
+4. [x] 独立复核记录绑定完整 40 位 `base_sha`/`head_sha` 并获 Owner 最终确认（PR #97 `head_sha = 1d0ecba25bb53077e7fbb83fb2e295283d32d1f3` → merged `72f7cde252fa09934198cf5dd18b1f5798643ecc`；PR #105 `base_sha = 72f7cde252fa09934198cf5dd18b1f5798643ecc`、`head_sha = bcfa255d8329da54221f5bff63af8d1c77e64577` → merged `62c899566f9158848a47bc15a65b7ca4dc6e217c`，`CI required summary` 全绿）。
