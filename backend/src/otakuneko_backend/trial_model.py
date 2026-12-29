@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import AsyncIterator, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -35,7 +36,11 @@ from harness_core.contracts.models import (
 from harness_core.contracts.reasoning import ReasoningConfig, ReasoningMode
 from harness_core.ports.models import ModelCapabilityError, ModelGateway, ModelRejectedError
 from harness_host.model_injection import DEEPSEEK_THINKING_PROTOCOL
-from harness_host.model_probe import PROBE_TIMEOUT_SECONDS, ModelProbeError
+from harness_host.model_probe import (
+    PROBE_CONNECT_TIMEOUT_SECONDS,
+    PROBE_TIMEOUT_SECONDS,
+    ModelProbeError,
+)
 from otakuneko_services.contracts import ServiceError
 from otakuneko_services.trial import TrialProfile, TrialService
 
@@ -266,9 +271,10 @@ async def probe_managed_trial(
         payload["thinking"] = {"type": "disabled"}
     headers = {"Authorization": f"Bearer {context.profile.upstream_api_key}"}
 
+    started = time.perf_counter()
     try:
         client_kwargs: dict[str, Any] = {
-            "timeout": timeout,
+            "timeout": httpx.Timeout(timeout, connect=min(timeout, PROBE_CONNECT_TIMEOUT_SECONDS)),
             "follow_redirects": False,
             "trust_env": False,
         }
@@ -282,9 +288,25 @@ async def probe_managed_trial(
                 follow_redirects=False,
             )
     except httpx.ConnectError as error:
+        elapsed_ms = max(0, round((time.perf_counter() - started) * 1000))
+        logger.warning(
+            "trial probe failed: profile_id=%s model=%s exc=%s elapsed_ms=%d",
+            context.profile.profile_id,
+            target.model,
+            type(error).__name__,
+            elapsed_ms,
+        )
         await _safe_trial_lifecycle(service, "release", ledger_id)
         raise ModelProbeError("provider_network_failed", 502) from error
     except (httpx.TimeoutException, httpx.TransportError) as error:
+        elapsed_ms = max(0, round((time.perf_counter() - started) * 1000))
+        logger.warning(
+            "trial probe failed: profile_id=%s model=%s exc=%s elapsed_ms=%d",
+            context.profile.profile_id,
+            target.model,
+            type(error).__name__,
+            elapsed_ms,
+        )
         await _safe_trial_lifecycle(service, "mark_pending", ledger_id)
         raise ModelProbeError("provider_network_failed", 502) from error
     except asyncio.CancelledError:
@@ -294,13 +316,35 @@ async def probe_managed_trial(
         await _safe_trial_lifecycle(service, "mark_pending", ledger_id)
         raise
 
+    elapsed_ms = max(0, round((time.perf_counter() - started) * 1000))
     if response.status_code in _TRIAL_AUTH_FAILURE_STATUSES:
+        logger.warning(
+            "trial probe rejected: profile_id=%s model=%s http_status=%d elapsed_ms=%d",
+            context.profile.profile_id,
+            target.model,
+            response.status_code,
+            elapsed_ms,
+        )
         await _safe_trial_lifecycle(service, "release", ledger_id)
         raise ModelProbeError("provider_authentication_failed", 401)
     if response.status_code in _TRIAL_MODEL_UNAVAILABLE_STATUSES:
+        logger.warning(
+            "trial probe rejected: profile_id=%s model=%s http_status=%d elapsed_ms=%d",
+            context.profile.profile_id,
+            target.model,
+            response.status_code,
+            elapsed_ms,
+        )
         await _safe_trial_lifecycle(service, "release", ledger_id)
         raise ModelProbeError("model_not_available", 400)
     if not (200 <= response.status_code < 300):
+        logger.warning(
+            "trial probe unavailable: profile_id=%s model=%s http_status=%d elapsed_ms=%d",
+            context.profile.profile_id,
+            target.model,
+            response.status_code,
+            elapsed_ms,
+        )
         await _safe_trial_lifecycle(service, "release", ledger_id)
         raise ModelProbeError("provider_unavailable", 503)
 

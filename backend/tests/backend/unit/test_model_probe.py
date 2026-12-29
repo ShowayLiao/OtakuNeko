@@ -9,6 +9,7 @@ import pytest
 
 from harness_adapters.model.targets import ModelTarget
 from harness_host.model_probe import (
+    PROBE_CONNECT_TIMEOUT_SECONDS,
     PROBE_TIMEOUT_SECONDS,
     ModelProbeError,
     probe_model_target,
@@ -142,5 +143,18 @@ def test_probe_does_not_follow_redirects() -> None:
     assert requests_seen == ["https://api.example.com/v1/chat/completions"]
 
 
-def test_probe_timeout_default_is_ten_seconds() -> None:
-    assert PROBE_TIMEOUT_SECONDS == 10.0
+def test_probe_timeout_defaults_split_connect_and_read() -> None:
+    assert PROBE_CONNECT_TIMEOUT_SECONDS == 10.0
+    assert PROBE_TIMEOUT_SECONDS == 30.0
+
+
+def test_probe_warning_log_omits_credential(caplog: pytest.LogCaptureFixture) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout(f"timeout with {_CREDENTIAL}", request=request)
+
+    with caplog.at_level("WARNING", logger="harness_host.model_probe"):
+        error = _probe_error(handler)
+
+    assert (error.code, error.status) == ("provider_network_failed", 502)
+    assert any("ReadTimeout" in record.getMessage() for record in caplog.records)
+    assert all(_CREDENTIAL not in record.getMessage() for record in caplog.records)
