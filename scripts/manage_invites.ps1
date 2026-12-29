@@ -356,17 +356,17 @@ function Action-ConfigureProfile($Ctx) {
     $existing = if ($profilesMap.Contains($profileId)) { $profilesMap[$profileId] } else { $null }
 
     $curDisplay = if ($existing -and $existing.display_name) { [string]$existing.display_name } else { 'Managed Trial' }
-    $curModel = if ($existing -and $existing.model_name) { [string]$existing.model_name } else { 'deepseek-chat' }
+    $curModel = if ($existing -and $existing.model_name) { [string]$existing.model_name } else { 'deepseek-flash' }
     $curEndpoint = if ($existing -and $existing.endpoint) { [string]$existing.endpoint } else { 'https://api.deepseek.com/chat/completions' }
     $curHit = if ($existing -and $null -ne $existing.cache_hit_micro_per_1m) { [string]$existing.cache_hit_micro_per_1m } else { '100000' }
     $curMiss = if ($existing -and $null -ne $existing.cache_miss_micro_per_1m) { [string]$existing.cache_miss_micro_per_1m } else { '1000000' }
     $curOut = if ($existing -and $null -ne $existing.output_micro_per_1m) { [string]$existing.output_micro_per_1m } else { '2000000' }
-    $curMaxOut = if ($existing -and $null -ne $existing.max_output_tokens) { [string]$existing.max_output_tokens } else { '1024' }
+    $curMaxOut = if ($existing -and $null -ne $existing.max_output_tokens) { [string]$existing.max_output_tokens } else { '8192' }
 
     $displayName = Read-DefaultInput '前端展示名称 display_name' $curDisplay
     $modelName = Read-DefaultInput '上游模型名 model_name' $curModel
     $endpoint = Read-DefaultInput '上游接口地址 endpoint' $curEndpoint
-    $currentPolicy = 'off'
+    $currentPolicy = if ($existing) { 'off' } else { 'high' }
     if ($existing -and $existing.PSObject.Properties['reasoning_policy']) {
         $currentPolicy = [string]$existing.reasoning_policy
     }
