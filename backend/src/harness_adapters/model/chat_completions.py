@@ -499,6 +499,8 @@ class ChatCompletionsModelGateway(ModelGateway):
         offset = 0
         started = time.perf_counter()
         stream_frames = 0
+        content_bytes = 0
+        incomplete_reason: str | None = None
         try:
             async with self._client.stream(
                 "POST",
@@ -552,7 +554,6 @@ class ChatCompletionsModelGateway(ModelGateway):
                 reasoning_parts: list[str] = []
                 saw_reasoning = False
                 saw_done = False
-                content_bytes = 0
                 async for data in iter_sse_frames(http_response.aiter_lines()):
                     stream_frames += 1
                     if stream_frames > self._config.max_stream_frames:
@@ -574,6 +575,7 @@ class ChatCompletionsModelGateway(ModelGateway):
                             and not calls
                         ):
                             raise ProviderContextLengthExceededError()
+                        incomplete_reason = "stream_error_chunk"
                         raise ProviderResponseIncompleteError()
                     raw_usage = chunk.get("usage")
                     if raw_usage is not None:
@@ -650,9 +652,14 @@ class ChatCompletionsModelGateway(ModelGateway):
                             raise ProviderProtocolError()
                         finish_reason = reason
 
-                if not saw_done or finish_reason is None:
+                if not saw_done:
+                    incomplete_reason = "missing_done"
+                    raise ProviderResponseIncompleteError()
+                if finish_reason is None:
+                    incomplete_reason = "missing_finish_reason"
                     raise ProviderResponseIncompleteError()
                 if finish_reason in _ABORTED_FINISH_REASONS:
+                    incomplete_reason = f"aborted_finish_reason={finish_reason}"
                     raise ProviderResponseIncompleteError()
                 if finish_reason == "tool_calls":
                     proposals = self._proposals_from_buffers(calls, request.tool_definitions)
@@ -739,6 +746,8 @@ class ChatCompletionsModelGateway(ModelGateway):
                 limit = error.limit
                 frames = error.frames
                 limit_content_bytes = error.content_bytes
+            safe_code = self._safe_error_code(error)
+            elapsed_ms = max(0, round((time.perf_counter() - started) * 1000))
             if isinstance(error, ProviderToolCallError):
                 # 只记录安全错误码与本地校验原因，不记录 Provider 响应正文。
                 LOGGER.warning(
@@ -746,9 +755,25 @@ class ChatCompletionsModelGateway(ModelGateway):
                     error.safe_code,
                     error.reason.value,
                 )
+            else:
+                LOGGER.warning(
+                    "model stream failed: provider_id=%s model_id=%s run_id=%s "
+                    "model_call_id=%s error_code=%s exc=%s incomplete_reason=%s "
+                    "stream_frames=%d content_bytes=%d elapsed_ms=%d",
+                    self._config.provider_id,
+                    self._config.model,
+                    request.run_id,
+                    request.model_call_id,
+                    safe_code,
+                    type(error).__name__,
+                    incomplete_reason or "-",
+                    stream_frames,
+                    content_bytes,
+                    elapsed_ms,
+                )
             yield ModelStreamFailed(
                 model_call_id=request.model_call_id,
-                error_code=self._safe_error_code(error),
+                error_code=safe_code,
                 ordered_offset=offset,
                 limit=limit,
                 frames=frames,

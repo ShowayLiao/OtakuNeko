@@ -132,6 +132,13 @@ _SAFE_PROVIDER_ERRORS = frozenset(
         "provider_network_failed",
         "provider_unavailable",
         "provider_stream_limit_exceeded",
+        "provider_response_incomplete",
+        "provider_timeout",
+        "provider_transport_error",
+        "provider_rate_limited",
+        "provider_protocol_error",
+        "provider_stream_protocol_error",
+        "context_length_exceeded",
     }
 )
 _SAFE_TRIAL_ERRORS = frozenset(
