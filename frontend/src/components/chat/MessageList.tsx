@@ -33,12 +33,8 @@ import {
   type RestrictedNavReturnContext,
 } from "@/lib/navigation/restrictedTargets";
 
-/** Message shape accepted by MessageList (compatible with v1/v2 store Message + v3). */
-export type MessageListMessage = Omit<Message, "interactiveUi"> & {
-  interactiveUi?: 1 | 2 | 3;
-  /** Out-of-band server verification receipt for v3 ScheduleTimeline blocks. */
-  richServerVerified?: boolean;
-};
+/** Message shape accepted by MessageList (compatible with v1/v2/v3 store Message). */
+export type MessageListMessage = Message;
 
 /** Terminal run states where already-shown interactive blocks become read-only. */
 const GENUI_READ_ONLY_TERMINAL_STATUSES = new Set([

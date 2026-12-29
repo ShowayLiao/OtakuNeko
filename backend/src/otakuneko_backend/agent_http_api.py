@@ -808,7 +808,7 @@ def create_agent_routes(
     attachment_references_enabled: bool = False,
     debug_capture_enabled: bool = False,
     genui_enabled: bool = False,
-    genui_v3_enabled: bool = False,
+    genui_v3_enabled: bool = True,
     unavailable_code: str = "agent_unavailable",
     web_retrieval_authorizer: WebRetrievalAuthorizer | None = None,
     web_citation_projector: WebCitationProjector | None = None,

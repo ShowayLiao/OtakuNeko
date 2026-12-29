@@ -29,6 +29,16 @@ const SCREENS_DIR = resolve(__dirname, "../.artifacts/review-rich-r3/screens");
 test.setTimeout(120_000);
 
 test.beforeEach(async ({ page }) => {
+  // Pin capability negotiation to v2 so frozen v2 end-to-end coverage remains
+  // intact while default backends advertise [1, 2, 3] (covered by rich-v3.fake.spec.ts).
+  await page.route("**/api/v2/agent/models/capabilities", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ genui: { spec_versions: [1, 2] } }),
+    });
+  });
   await page.route("**/api/v2/agent/sessions/*/title", (route) =>
     route.fulfill({
       status: 200,

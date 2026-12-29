@@ -290,7 +290,7 @@ test("same-origin Fake Agent streams and reconciles a Run without a second POST"
     "schema_version",
   ]);
   if ("genui" in runBody) {
-    expect(runBody.genui).toEqual({ spec_version: 2 });
+    expect(runBody.genui).toEqual({ spec_version: 3 });
     expect(
       requests.some(
         (request) =>

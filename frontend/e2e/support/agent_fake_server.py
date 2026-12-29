@@ -199,6 +199,55 @@ _RICH_BLOCK: dict[str, object] = {
 }
 _RICH_FOLLOWUP_MARKER = "就按这三部来安排周末"
 
+_RICH_V3_TURN_PROMPT = "帮我总结本周追番进度、排期并给出模型设置入口（v3 验收）。"
+_RICH_V3_FOLLOWUP_MARKER = "按这份 v3 摘要继续"
+_RICH_V3_INTRO = "这是你的 v3 综合看板。\n"
+_RICH_V3_TRAILER = "以上内容全部按 v3 协议渲染。"
+_RICH_V3_NAV_BLOCK: dict[str, object] = {
+    "specVersion": 3,
+    "root": {
+        "type": "Navigate",
+        "target": "settings",
+        "params": {"section": "ai.models"},
+    },
+}
+_RICH_V3_SCHEDULE_BLOCK: dict[str, object] = {
+    "specVersion": 3,
+    "root": {
+        "type": "ScheduleTimeline",
+        "title": "本周观影安排",
+        # Deliberately spoofed `committed` / `confirmed` with ZERO server receipt:
+        # backend & UI must fail-closed downgrade to `plan_preview` / `unconfirmed`.
+        "provenance": "committed",
+        "days": [
+            {
+                "date": "2026-12-28",
+                "items": [{"title": "葬送的芙莉莲", "status": "confirmed"}],
+            }
+        ],
+    },
+}
+_RICH_V3_REPORT_BLOCK: dict[str, object] = {
+    "specVersion": 3,
+    "root": {
+        "type": "PeriodicReport",
+        "period": "month",
+        "title": "本周追番周报",
+        "dateRange": "2026-12-22 至 2026-12-28",
+        "source": "local_library",
+        "summary": "本周完成 3 集追番进度。",
+        "children": [
+            {
+                "type": "WatchProgressBar",
+                "label": "葬送的芙莉莲",
+                "completed": 12,
+                "total": 28,
+                "unit": "集",
+            }
+        ],
+    },
+}
+
 
 def _rich_block_line(block: dict[str, object]) -> str:
     """Render one canonical rich-content v2 line: prefix + compact JSON + newline."""
@@ -206,10 +255,26 @@ def _rich_block_line(block: dict[str, object]) -> str:
     return f":::otaku-ui-v2 {json.dumps(block, separators=(',', ':'), ensure_ascii=False)}\n"
 
 
+def _rich_v3_block_line(block: dict[str, object]) -> str:
+    """Render one canonical rich-content v3 line: prefix + compact JSON + newline."""
+
+    return f":::otaku-ui-v3 {json.dumps(block, separators=(',', ':'), ensure_ascii=False)}\n"
+
+
 def _rich_turn_deltas() -> tuple[str, ...]:
     """First-round chunks: intro text, one v2 block line, trailing text."""
 
     return (_RICH_INTRO, _rich_block_line(_RICH_BLOCK), _RICH_TRAILER)
+
+
+def _rich_v3_turn_deltas() -> tuple[str, ...]:
+    """v3 acceptance chunks: intro text, Nav + Schedule + Report blocks, trailing text."""
+
+    blocks = "".join(
+        _rich_v3_block_line(block)
+        for block in (_RICH_V3_NAV_BLOCK, _RICH_V3_SCHEDULE_BLOCK, _RICH_V3_REPORT_BLOCK)
+    )
+    return (_RICH_V3_INTRO, blocks, _RICH_V3_TRAILER)
 
 
 class PlaywrightFakeModel(FakeModelWrite):
@@ -244,6 +309,10 @@ class PlaywrightFakeModel(FakeModelWrite):
         self.rich_releases = tuple(
             asyncio.Event() for _ in range(len(_rich_turn_deltas()) - 1)
         )
+        # v3 acceptance first round: gated chunk boundaries for streaming checks.
+        self.rich_v3_releases = tuple(
+            asyncio.Event() for _ in range(len(_rich_v3_turn_deltas()) - 1)
+        )
 
     def release_genui(self, index: int) -> bool:
         if not 1 <= index <= len(self.genui_releases):
@@ -255,6 +324,12 @@ class PlaywrightFakeModel(FakeModelWrite):
         if not 1 <= index <= len(self.rich_releases):
             return False
         self.rich_releases[index - 1].set()
+        return True
+
+    def release_rich_v3(self, index: int) -> bool:
+        if not 1 <= index <= len(self.rich_v3_releases):
+            return False
+        self.rich_v3_releases[index - 1].set()
         return True
 
     def capture_model_request(self, request: ModelRequest) -> None:
@@ -297,6 +372,10 @@ class PlaywrightFakeModel(FakeModelWrite):
     def _is_rich_followup(cls, request: ModelRequest) -> bool:
         return _RICH_FOLLOWUP_MARKER in cls._last_user_content(request)
 
+    @classmethod
+    def _is_rich_v3_followup(cls, request: ModelRequest) -> bool:
+        return _RICH_V3_FOLLOWUP_MARKER in cls._last_user_content(request)
+
     def release_usage(self, name: str) -> bool:
         release = self.usage_releases.get(name)
         if release is None:
@@ -312,6 +391,10 @@ class PlaywrightFakeModel(FakeModelWrite):
             return
         if prompt == _RICH_TURN_PROMPT:
             async for fact in self._stream_rich_turn(request):
+                yield fact
+            return
+        if prompt == _RICH_V3_TURN_PROMPT:
+            async for fact in self._stream_rich_v3_turn(request):
                 yield fact
             return
         if prompt != "stream in controlled parts":
@@ -432,6 +515,47 @@ class PlaywrightFakeModel(FakeModelWrite):
             ),
         )
 
+    async def _stream_rich_v3_turn(
+        self, request: ModelRequest
+    ) -> AsyncIterator[ModelStreamFact]:
+        """Stream the rich-content v3 acceptance turn part by part, gated between parts."""
+
+        self.capture_model_request(request)
+        model_call_id = request.model_call_id
+        chunks = _rich_v3_turn_deltas()
+        yield ModelStreamOpened(
+            model_call_id=model_call_id,
+            provider_id="playwright-fake",
+            ordered_offset=0,
+        )
+        content: list[str] = []
+        for index, chunk in enumerate(chunks):
+            content.append(chunk)
+            yield ModelTextDelta(
+                model_call_id=model_call_id,
+                text=chunk,
+                ordered_offset=index + 1,
+            )
+            if index < len(chunks) - 1:
+                await self.rich_v3_releases[index].wait()
+        yield ModelCompleted(
+            model_call_id=model_call_id,
+            ordered_offset=len(chunks) + 1,
+            response=ModelResponse(
+                model_call_id=model_call_id,
+                provider_id="playwright-fake",
+                model_id="scripted-browser-fake",
+                decision=ModelDecision(
+                    kind=DecisionKind.FINAL,
+                    final=FinalAnswer(
+                        disposition=Disposition.ANSWERED,
+                        content="".join(content),
+                    ),
+                ),
+                finish_reason=FinishReason.STOP,
+            ),
+        )
+
     async def infer(self, request: ModelRequest) -> ModelResponse:
         if self._is_genui_followup(request):
             self.capture_model_request(request)
@@ -459,6 +583,21 @@ class PlaywrightFakeModel(FakeModelWrite):
                     final=FinalAnswer(
                         disposition=Disposition.ANSWERED,
                         content="已按你选的科幻片单排好周末观影顺序。",
+                    ),
+                ),
+                finish_reason=FinishReason.STOP,
+            )
+        if self._is_rich_v3_followup(request):
+            self.capture_model_request(request)
+            return ModelResponse(
+                model_call_id=request.model_call_id,
+                provider_id="playwright-fake",
+                model_id="scripted-browser-fake",
+                decision=ModelDecision(
+                    kind=DecisionKind.FINAL,
+                    final=FinalAnswer(
+                        disposition=Disposition.ANSWERED,
+                        content="已收到你的 v3 摘要追问。",
                     ),
                 ),
                 finish_reason=FinishReason.STOP,
@@ -845,6 +984,15 @@ def main() -> None:
                     else:
                         await JSONResponse(
                             {"status": "unknown-rich-release"}, status_code=404
+                        )(scope, receive, send)
+                    return
+                if path is not None and path.startswith("/__e2e_rich_v3_release/"):
+                    index = path.removeprefix("/__e2e_rich_v3_release/")
+                    if index.isdigit() and model.release_rich_v3(int(index)):
+                        await JSONResponse({"status": "released"})(scope, receive, send)
+                    else:
+                        await JSONResponse(
+                            {"status": "unknown-rich-v3-release"}, status_code=404
                         )(scope, receive, send)
                     return
                 for index, release in enumerate(model.stream_releases, start=1):
