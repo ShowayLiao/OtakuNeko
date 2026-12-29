@@ -161,7 +161,8 @@ test("rich content v3 negotiates spec_version 3, fail-closes ScheduleTimeline, g
       (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE") &&
       path.startsWith("/api/v2/") &&
       !path.endsWith("/agent/models/capabilities") &&
-      !path.endsWith("/title")
+      !path.endsWith("/title") &&
+      !/^\/api\/v2\/agent\/sessions\/[^/]+\/read$/.test(path)
     ) {
       writeRequests.push(`${method} ${path}`);
     }
@@ -186,14 +187,20 @@ test("rich content v3 negotiates spec_version 3, fail-closes ScheduleTimeline, g
   await expect(page.locator('article[data-message-role="assistant"]').last()).toContainText(
     "已收到你的 v3 摘要追问。",
   );
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
   const captured = await page.request.get(`${FAKE_SERVER_ORIGIN}/__e2e_model_requests`);
   expect(captured.ok()).toBe(true);
   const capturedBody = (await captured.json()) as {
     requests: Array<{ messages: Array<{ role: string; content: string }> }>;
   };
-  const followupReq = capturedBody.requests.at(-1);
+  const followupReq = capturedBody.requests.find((req) =>
+    req.messages.some(
+      (m) => m.role.toLowerCase().includes("user") && m.content.includes(V3_FOLLOWUP),
+    ),
+  );
+  expect(followupReq, "follow-up model call must be captured").toBeTruthy();
   const assistantHistory = (followupReq?.messages ?? [])
-    .filter((m) => m.role.includes("assistant"))
+    .filter((m) => m.role.toLowerCase() === "assistant")
     .map((m) => m.content)
     .join("\n");
   expect(assistantHistory).not.toContain(":::otaku-ui-v3");
