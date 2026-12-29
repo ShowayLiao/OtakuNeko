@@ -426,8 +426,8 @@ def test_browser_agent_profile_and_context_cover_bangumi_tools(tmp_path: Path) -
 
         runtime = composition.sessions._runtime  # type: ignore[attr-defined]
         builder = runtime._context_builder  # type: ignore[attr-defined]
-        assert builder.model_context_limit == 65_536
-        assert builder.reserved_output_tokens == 16_384
+        assert builder.model_context_limit == 1_048_576
+        assert builder.reserved_output_tokens == 65_536
         with use_model_target(
             ModelTarget(
                 "https://provider.example/v1",
@@ -437,7 +437,17 @@ def test_browser_agent_profile_and_context_cover_bangumi_tools(tmp_path: Path) -
         ):
             declared = runtime._active_context_builder()  # type: ignore[attr-defined]
         assert declared.model_context_limit == 131_072
-        assert declared.reserved_output_tokens == 16_384
+        assert declared.reserved_output_tokens == 32_768
+        with use_model_target(
+            ModelTarget(
+                "https://provider.example/v1",
+                "fixture-model",
+                max_context_tokens=524_288,
+            )
+        ):
+            large_declared = runtime._active_context_builder()  # type: ignore[attr-defined]
+        assert large_declared.model_context_limit == 524_288
+        assert large_declared.reserved_output_tokens == 65_536
         with use_model_target(
             ModelTarget(
                 "https://provider.example/v1",
@@ -457,7 +467,7 @@ def test_browser_agent_profile_and_context_cover_bangumi_tools(tmp_path: Path) -
             )
         ):
             output_only = runtime._active_context_builder()  # type: ignore[attr-defined]
-        assert output_only.model_context_limit == 65_536
+        assert output_only.model_context_limit == 1_048_576
         assert output_only.reserved_output_tokens == 8_192
         with use_model_target(ModelTarget("https://provider.example/v1", "fixture-model")):
             assert runtime._active_context_builder() is builder  # type: ignore[attr-defined]

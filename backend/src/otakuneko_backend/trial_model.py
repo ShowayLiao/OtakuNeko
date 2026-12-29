@@ -46,6 +46,8 @@ from otakuneko_services.trial import TrialProfile, TrialService
 
 logger = logging.getLogger(__name__)
 
+TRIAL_MODEL_MAX_CONTEXT_TOKENS = 262_144
+
 _TRIAL_PROBE_PROMPT = "ping"
 _TRIAL_PROBE_MAX_TOKENS = 8
 _TRIAL_PROBE_ESTIMATE_INPUT_TOKENS = 16
@@ -90,7 +92,7 @@ def trial_profile_feature_profile(profile: TrialProfile) -> ChatCompletionsFeatu
         supports_structured_output=True,
         supports_parallel_tool_calls=True,
         usage_availability=UsageAvailability.AVAILABLE,
-        max_context_tokens=128_000,
+        max_context_tokens=TRIAL_MODEL_MAX_CONTEXT_TOKENS,
         max_output_tokens_parameter="max_tokens",
         structured_output_mode="json_object",
         reasoning_protocol=None,
@@ -239,7 +241,7 @@ async def probe_managed_trial(
     target = ModelTarget(
         endpoint_url=context.profile.endpoint,
         model=context.profile.model_name,
-        max_context_tokens=128_000,
+        max_context_tokens=TRIAL_MODEL_MAX_CONTEXT_TOKENS,
         max_output_tokens=context.profile.max_output_tokens,
     )
     try:

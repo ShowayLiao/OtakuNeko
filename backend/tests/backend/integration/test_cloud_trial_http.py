@@ -10,9 +10,13 @@ from starlette.testclient import TestClient
 from tests.backend.integration.test_http_media import _config
 
 from otakuneko_backend.http_api import create_app
-from otakuneko_backend.trial_model import probe_managed_trial
+from otakuneko_backend.trial_model import (
+    TRIAL_MODEL_MAX_CONTEXT_TOKENS,
+    probe_managed_trial,
+    trial_profile_feature_profile,
+)
 from otakuneko_services.library import LibraryService
-from otakuneko_services.trial import mint_invite_token
+from otakuneko_services.trial import TrialProfile, mint_invite_token
 
 ORIGIN = "https://app.example.com"
 PROXY_SECRET = "synthetic-cloud-proxy-secret-with-at-least-32-bytes"
@@ -484,3 +488,21 @@ def test_managed_trial_http_short_code_redeem_and_user_limit_error_code(tmp_path
         reused = client.post("/api/v2/trial/redeem", json={"code": first_code})
         assert reused.status_code == 409
         assert reused.json()["error"]["code"] == "invite_code_already_used"
+
+
+def test_trial_profile_feature_profile_uses_default_256k_context_window() -> None:
+    assert TRIAL_MODEL_MAX_CONTEXT_TOKENS == 262_144
+    profile = TrialProfile(
+        profile_id=str(PROFILE["profile_id"]),
+        display_name=str(PROFILE["display_name"]),
+        model_name=str(PROFILE["model_name"]),
+        endpoint=str(PROFILE["endpoint"]),
+        upstream_api_key=str(PROFILE["upstream_api_key"]),
+        cache_hit_micro_per_1m=int(PROFILE["cache_hit_micro_per_1m"]),
+        cache_miss_micro_per_1m=int(PROFILE["cache_miss_micro_per_1m"]),
+        output_micro_per_1m=int(PROFILE["output_micro_per_1m"]),
+        max_output_tokens=int(PROFILE["max_output_tokens"]),
+    )
+    features = trial_profile_feature_profile(profile)
+    assert features.max_context_tokens == 262_144
+    assert features.capabilities.max_context_tokens == 262_144

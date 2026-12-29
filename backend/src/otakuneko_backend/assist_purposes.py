@@ -47,7 +47,9 @@ ASSIST_TASK_RUN_BUDGET = RunBudget(
     max_tool_calls=1,
     max_steps=8,
     max_input_tokens=32768,
-    max_output_tokens=32768,
+    # Reserve two full conservative output reserves (2 * 65_536) so a tool
+    # proposal can be followed by a completion call even when usage is unknown.
+    max_output_tokens=131_072,
 )
 
 # Bounded source sizes.  One inference must stay inside the model context the
