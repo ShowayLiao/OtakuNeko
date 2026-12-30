@@ -377,6 +377,9 @@ def register_write_tools(server: MCPServer, writes: LibraryWrites) -> None:
         description=(
             "Change the watch status, score, notes, tags, custom title or pin state of a "
             "media already in the owner's Library. At least one field must be supplied. "
+            "media_id must be the local media_id returned by library_list, library_query "
+            "or media_search; do not pass library_item_id or an external provider/Bangumi "
+            "id (those fail with not_found). "
             "The backend reads the current revision and rejects a stale write instead of "
             "overwriting newer changes; retry with the same request_key only."
         ),
@@ -386,7 +389,14 @@ def register_write_tools(server: MCPServer, writes: LibraryWrites) -> None:
     async def library_update(
         media_id: Annotated[
             str,
-            Field(min_length=1, max_length=128, description="OtakuNeko catalog media id."),
+            Field(
+                min_length=1,
+                max_length=128,
+                description=(
+                    "Local OtakuNeko catalog media_id from library_list, library_query or "
+                    "media_search (not library_item_id or an external provider/Bangumi id)."
+                ),
+            ),
         ],
         request_key: Annotated[
             str,
