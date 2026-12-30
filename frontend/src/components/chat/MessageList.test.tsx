@@ -380,7 +380,11 @@ describe("MessageList", () => {
     const header = screen.getByRole("button", {
       name: /2 项活动 · 思考 1 \/ 工具 0 \/ 未执行 1 · 执行未完成/,
     });
-    expect(screen.queryByText(/budget_exhausted/)).toBeNull();
+    expect(header.textContent).not.toMatch(/budget_exhausted/);
+    expect(screen.getByTestId("chat-error-code").textContent).toContain(
+      "budget_exhausted · steps",
+    );
+    expect(screen.getAllByText(/budget_exhausted/)).toHaveLength(1);
     expect(screen.queryByText(/^失败$/)).toBeNull();
     fireEvent.click(header);
     expect(screen.getAllByText("未执行").length).toBeGreaterThan(0);
@@ -499,6 +503,7 @@ describe("MessageList", () => {
       const notices = screen.getAllByText(message);
       expect(notices).toHaveLength(1);
       expect(notices[0]?.closest('[role="status"]')).not.toBeNull();
+      expect(screen.getByTestId("chat-error-code").textContent).toContain(code);
       expect(screen.queryByRole("alert")).toBeNull();
     },
   );

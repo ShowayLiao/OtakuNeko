@@ -61,6 +61,8 @@ import {
 import { ApiError } from "@/services/v2/http";
 import { AskUserPanel } from "./AskUserPanel";
 import { ApprovalPanel } from "./ApprovalPanel";
+import { ChatErrorNotice, type ChatErrorFeedback } from "./ChatErrorNotice";
+import type { TrialQuotaSummary } from "./RunUsageStatus";
 import {
   ChatInput,
   type ChatDraftRestore,
@@ -495,6 +497,35 @@ function safeErrorMessage(error: unknown): string {
   return "Agent 服务暂时不可用，请稍后查看会话状态。";
 }
 
+function safeErrorFeedback(error: unknown): ChatErrorFeedback {
+  const message = safeErrorMessage(error);
+  if (error instanceof ApiError) {
+    const code =
+      error.code && error.code !== "http_error" ? error.code : null;
+    const detailParts = [`HTTP ${error.status}`];
+    const reason =
+      error.details && typeof error.details.reason === "string"
+        ? error.details.reason
+        : null;
+    if (reason) detailParts.push(reason);
+    if (error.status === 429 && error.retryAfterSeconds) {
+      detailParts.push(`${error.retryAfterSeconds}s`);
+    }
+    return {
+      message,
+      code,
+      detail: detailParts.join(" · "),
+    };
+  }
+  if (error && typeof error === "object" && "status" in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number") {
+      return { message, code: null, detail: `HTTP ${status}` };
+    }
+  }
+  return { message, code: null, detail: null };
+}
+
 function isTerminal(status: string): boolean {
   return TERMINAL_STATUSES.has(status);
 }
@@ -866,7 +897,24 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
   const [cancelling, setCancelling] = useState(false);
   const [working, setWorking] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorFeedback, setErrorFeedback] = useState<ChatErrorFeedback | null>(null);
+  const setErrorMessage = useCallback(
+    (
+      message: string | null,
+      meta?: { code?: string | null; detail?: string | null },
+    ) => {
+      setErrorFeedback(
+        message
+          ? {
+              message,
+              code: meta?.code ?? null,
+              detail: meta?.detail ?? null,
+            }
+          : null,
+      );
+    },
+    [],
+  );
   const [answeringQuestion, setAnsweringQuestion] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [decidingApproval, setDecidingApproval] = useState(false);
@@ -1044,7 +1092,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       }
       return null;
     }
-  }, []);
+  }, [setErrorMessage]);
   const selection = useChatModelStore((state) => state.selection);
   const setChatSelection = useChatModelStore((state) => state.setSelection);
   const apiConfig = useApiStore((state) => state.config);
@@ -1070,6 +1118,16 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       !trialData.paused &&
       trialData.status === "active",
   );
+  const trialQuota = useMemo<TrialQuotaSummary | null>(() => {
+    if (selection?.provider !== MANAGED_TRIAL_PROVIDER || !trialData?.bound) {
+      return null;
+    }
+    return {
+      availableMicro: trialData.available_micro,
+      grantedMicro: trialData.granted_micro,
+      status: trialData.status,
+    };
+  }, [selection?.provider, trialData]);
   const selectionUsable =
     trialSelectionUsable ||
     Boolean(
@@ -1142,7 +1200,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         durableSequence: status.last_durable_sequence ?? 0,
       });
       if (
-        (status.status === "completed" ||
+        (status.status === "succeeded" ||
           status.status === "failed" ||
           status.status === "cancelled" ||
           status.status === "timed_out") &&
@@ -1679,7 +1737,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
             void useConnectionStore.getState().check();
           }
         }
-        setErrorMessage(safeErrorMessage(error));
+        setErrorFeedback(safeErrorFeedback(error));
       } finally {
         controller.abort();
         useRunExecutionStore
@@ -1700,6 +1758,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       isCurrentOperation,
       loadTranscript,
       requestResolvedInteractionDismiss,
+      setErrorMessage,
       syncRunSettingsActions,
       updateActiveRun,
     ],
@@ -2016,6 +2075,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       isCurrentIdentity,
       loadTranscript,
       replayRunActivities,
+      setErrorMessage,
       updateActiveRun,
       watchRun,
     ],
@@ -2061,7 +2121,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       });
     });
     return unsubscribe;
-  }, [isCurrentIdentity, restoreSession]);
+  }, [isCurrentIdentity, restoreSession, setErrorMessage]);
 
   const refreshSessions = useCallback(
     async (requestedIdentity?: IdentityRequest) => {
@@ -2226,7 +2286,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       }
     } catch (error) {
       if (!isCurrentIdentity(identity)) return;
-      setErrorMessage(safeErrorMessage(error));
+      setErrorFeedback(safeErrorFeedback(error));
     } finally {
       releaseWorkingToken(hydrationToken);
     }
@@ -2239,6 +2299,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     refreshSessions,
     releaseWorkingToken,
     restoreSession,
+    setErrorMessage,
   ]);
 
   // 重新聚焦或回到页面时重读网页检索配置；运行中不会改写已冻结的 Run 意愿。
@@ -2355,7 +2416,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       await createSession(identity);
     } catch (error) {
       if (!identity || isCurrentIdentity(identity))
-        setErrorMessage(safeErrorMessage(error));
+        setErrorFeedback(safeErrorFeedback(error));
     } finally {
       releaseWorkingToken(workingToken);
     }
@@ -2364,6 +2425,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
     createSession,
     isCurrentIdentity,
     releaseWorkingToken,
+    setErrorMessage,
     working,
   ]);
 
@@ -2385,7 +2447,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         await restoreSession(sessionId, identity);
       } catch (error) {
         if (!identity || isCurrentIdentity(identity))
-          setErrorMessage(safeErrorMessage(error));
+          setErrorFeedback(safeErrorFeedback(error));
       } finally {
         releaseWorkingToken(workingToken);
       }
@@ -2454,7 +2516,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
         }
       } catch (error) {
         if (!identity || isCurrentIdentity(identity))
-          setErrorMessage(safeErrorMessage(error));
+          setErrorFeedback(safeErrorFeedback(error));
       } finally {
         releaseWorkingToken(workingToken);
       }
@@ -2466,6 +2528,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       refreshSessions,
       releaseWorkingToken,
       restoreSession,
+      setErrorMessage,
       working,
     ],
   );
@@ -2491,7 +2554,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       return true;
     });
   return () => registerOpenSession(null);
-  }, [handleSwitchSession, refreshSessions, registerOpenSession, sessions]);
+  }, [handleSwitchSession, refreshSessions, registerOpenSession, sessions, setErrorMessage]);
 
   // The Session being viewed became readable: reload it and acknowledge the
   // read position only after the Transcript load succeeds.
@@ -2810,7 +2873,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           current.filter((message) => message.runId !== clientRequestId),
         );
         restoreBoundDraft();
-        setErrorMessage(safeErrorMessage(error));
+        setErrorFeedback(safeErrorFeedback(error));
         return;
       }
       if (!isCurrentOperation(operation)) return;
@@ -2824,7 +2887,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           current.filter((message) => message.runId !== clientRequestId),
         );
         restoreComposerDraft();
-        setErrorMessage(safeErrorMessage(error));
+        setErrorFeedback(safeErrorFeedback(error));
         return;
       }
       setErrorMessage(
@@ -3078,7 +3141,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           setErrorMessage("该回复的状态已变化，已刷新为服务端最新状态。");
         }
       } else {
-        setErrorMessage(safeErrorMessage(error));
+        setErrorFeedback(safeErrorFeedback(error));
       }
     } finally {
       releaseWorkingToken(workingToken);
@@ -3117,7 +3180,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       return status;
     } catch (error) {
       if (isCurrentOperation(operation))
-        setErrorMessage(safeErrorMessage(error));
+        setErrorFeedback(safeErrorFeedback(error));
       return null;
     }
   }
@@ -3381,7 +3444,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       const modelMessage =
         error instanceof ApiError ? knownFailureMessage(error.code) : null;
       if (modelMessage) {
-        setErrorMessage(modelMessage);
+        setErrorMessage(modelMessage, {
+          code: error instanceof ApiError ? error.code : null,
+          detail: error instanceof ApiError ? `HTTP ${error.status}` : null,
+        });
         return;
       }
       if (
@@ -3468,7 +3534,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       const modelMessage =
         error instanceof ApiError ? knownFailureMessage(error.code) : null;
       if (modelMessage) {
-        setErrorMessage(modelMessage);
+        setErrorMessage(modelMessage, {
+          code: error instanceof ApiError ? error.code : null,
+          detail: error instanceof ApiError ? `HTTP ${error.status}` : null,
+        });
         return;
       }
       await refreshRunAfterConflict(operation);
@@ -3555,7 +3624,10 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
       const modelMessage =
         error instanceof ApiError ? knownFailureMessage(error.code) : null;
       if (modelMessage) {
-        setErrorMessage(modelMessage);
+        setErrorMessage(modelMessage, {
+          code: error instanceof ApiError ? error.code : null,
+          detail: error instanceof ApiError ? `HTTP ${error.status}` : null,
+        });
         return;
       }
       await refreshRunAfterConflict(operation);
@@ -4344,14 +4416,16 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           </div>
         </div>
 
-        {errorMessage && (
+        {errorFeedback && (
           <div className="shrink-0 px-3 pb-2 sm:px-4">
-            <div
+            <ChatErrorNotice
+              className="chat-reading-column"
+              message={errorFeedback.message}
+              code={errorFeedback.code}
+              detail={errorFeedback.detail}
               role="alert"
-              className="chat-reading-column rounded-lg border border-red-500/30 bg-[var(--ds-surface-raised)] p-3 text-sm"
-            >
-              {errorMessage}
-            </div>
+              onDismiss={() => setErrorFeedback(null)}
+            />
           </div>
         )}
 
@@ -4395,6 +4469,7 @@ export default function ChatPage({ guestDraft = "", initialEpoch = 0 }: {
           runUsage={currentRunUsage}
           runUsageRunning={runUsageRunning}
           runUsageTerminal={currentRunTerminal}
+          trialQuota={trialQuota}
           sendPaused={Boolean(pendingQuestion)}
         />
 

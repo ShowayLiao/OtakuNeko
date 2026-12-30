@@ -32,7 +32,7 @@ import ConnectionStatus from "./ConnectionStatus";
 import ReferenceChipList, { referenceDetailDomId } from "./ReferenceChipList";
 import ReferenceDetail from "./ReferenceDetail";
 import { UsageIndicator, type ChatUsage } from "./UsageIndicator";
-import { RunUsageStatus } from "./RunUsageStatus";
+import { RunUsageStatus, type TrialQuotaSummary } from "./RunUsageStatus";
 import {
   EMPTY_CHAT_DRAFT,
   readChatDraft,
@@ -158,6 +158,8 @@ interface ChatInputProps {
   runUsage?: RunUsageSummaryData | null;
   runUsageRunning?: boolean;
   runUsageTerminal?: boolean;
+  /** 使用体验模型时的剩余额度摘要。 */
+  trialQuota?: TrialQuotaSummary | null;
   /** Status-aware placeholder; falls back to the loading/idle defaults. */
   placeholder?: string;
   sendPaused?: boolean;
@@ -255,6 +257,7 @@ export const ChatInput = ({
   runUsage,
   runUsageRunning = false,
   runUsageTerminal = false,
+  trialQuota = null,
   placeholder,
   sendPaused = false,
   draftScope,
@@ -843,6 +846,7 @@ export const ChatInput = ({
           summary={runUsage ?? null}
           running={runUsageRunning}
           terminal={runUsageTerminal}
+          trialQuota={trialQuota}
         />
       ) : null}
     </div>

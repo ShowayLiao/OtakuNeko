@@ -2,6 +2,7 @@
 
 import { LoaderCircle, RotateCcw } from "lucide-react";
 import { runFailureMessage } from "@/lib/runFailure";
+import { ChatErrorNotice } from "./ChatErrorNotice";
 
 interface FinalAnswerBlockProps {
   isStreaming: boolean;
@@ -70,7 +71,15 @@ export default function FinalAnswerBlock({
 
   return (
     <div className="w-full">
-      {(notice || recoveryLabel) && (
+      {notice && terminalStatus === "failed" ? (
+        <ChatErrorNotice
+          role="status"
+          message={notice}
+          code={safeErrorCode || "run_failed"}
+          detail={budgetDimension ?? null}
+          bottomMargin={hasContent}
+        />
+      ) : notice || recoveryLabel ? (
         <div
           role="status"
           className={`flex items-center gap-3 px-3.5 py-2.5 text-sm leading-6 font-normal text-[var(--ds-text-secondary)]${hasContent ? " mb-2" : ""}`}
@@ -81,7 +90,7 @@ export default function FinalAnswerBlock({
         >
           <span>{notice || recoveryLabel}</span>
         </div>
-      )}
+      ) : null}
       {children}
       {onRetry && terminalStatus === "failed" && !isStreaming && (
         <button
