@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from starlette.testclient import TestClient
 from tests.backend.integration.test_http_media import _config
@@ -41,6 +42,8 @@ from otakuneko_backend.trial_model import (
     ManagedTrialModelGateway,
     TrialCallContext,
     TrialDisconnectWatcher,
+    probe_managed_trial,
+    trial_preflight,
     use_trial_context,
 )
 from otakuneko_infrastructure.database import SqliteDatabase
@@ -71,7 +74,9 @@ PROFILE_DICT = {
 }
 
 
-def _make_trial_service(tmp_path: Path) -> tuple[TrialService, SqliteDatabase, str]:
+def _make_trial_service(
+    tmp_path: Path, *, endpoint: str = "https://api.deepseek.com/chat/completions"
+) -> tuple[TrialService, SqliteDatabase, str]:
     db_path = tmp_path / "trial.sqlite3"
     db = SqliteDatabase(db_path)
     repos = SqliteRepositorySet(db)
@@ -88,7 +93,7 @@ def _make_trial_service(tmp_path: Path) -> tuple[TrialService, SqliteDatabase, s
         profile_id="deepseek_chat",
         display_name="Trial DeepSeek",
         model_name="deepseek-chat",
-        endpoint="https://api.deepseek.com/chat/completions",
+        endpoint=endpoint,
         upstream_api_key="sk-unit-trial-key-canary",
         cache_hit_micro_per_1m=100_000,
         cache_miss_micro_per_1m=200_000,
@@ -199,6 +204,80 @@ def test_model_rejected_error_sanitizes_code() -> None:
     assert err.safe_code == "trial_quota_exhausted"
     bad = ModelRejectedError("secret sk-12345!")
     assert bad.safe_error_code == "model_error"
+
+
+@pytest.mark.parametrize(
+    ("configured", "expected"),
+    [
+        ("https://api.deepseek.com", "https://api.deepseek.com/chat/completions"),
+        ("https://api.deepseek.com/", "https://api.deepseek.com/chat/completions"),
+        ("https://api.deepseek.com/chat/completions", "https://api.deepseek.com/chat/completions"),
+        ("https://example.org/v1", "https://example.org/v1/chat/completions"),
+        (
+            "https://example.org/prefix/chat/completions/",
+            "https://example.org/prefix/chat/completions",
+        ),
+    ],
+)
+def test_trial_probe_and_stream_use_same_chat_endpoint(
+    tmp_path: Path, configured: str, expected: str
+) -> None:
+    service, _db, user_id = _make_trial_service(tmp_path, endpoint=configured)
+    urls = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        urls.append(str(request.url))
+        if str(request.url) != expected:
+            return httpx.Response(404)
+        if json.loads(request.content).get("stream"):
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                text='data: {"id":"test","choices":[{"index":0,"delta":{"content":"OK"},'
+                '"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":1,'
+                '"total_tokens":6}}\n\ndata: [DONE]\n\n',
+            )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": "OK"}}],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 1},
+            },
+        )
+
+    async def scenario() -> None:
+        context = await trial_preflight(service, user_id)
+        await probe_managed_trial(service, context, transport=httpx.MockTransport(respond))
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            gateway = ManagedTrialModelGateway(_StubGateway([]), trial=service, client=client)
+            with use_trial_context(context):
+                facts = [f async for f in gateway.stream_control(_sample_request("mc-route"))]
+        assert urls == [expected, expected]
+        assert isinstance(facts[-1], ModelCompleted)
+
+    asyncio.run(scenario())
+
+
+def test_trial_stream_reports_upstream_404_without_retry_or_body(tmp_path: Path) -> None:
+    service, _db, user_id = _make_trial_service(tmp_path)
+    profile = service.profiles["deepseek_chat"]
+    requests = []
+
+    def reject(request: httpx.Request) -> httpx.Response:
+        requests.append((str(request.url), json.loads(request.content)["model"]))
+        return httpx.Response(404, text="private upstream detail")
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reject)) as client:
+            gateway = ManagedTrialModelGateway(_StubGateway([]), trial=service, client=client)
+            with use_trial_context(TrialCallContext(user_id=user_id, profile=profile)):
+                facts = [fact async for fact in gateway.stream_control(_sample_request("mc-404"))]
+        assert requests == [(profile.endpoint, profile.model_name)]
+        assert len(facts) == 1 and isinstance(facts[0], ModelStreamFailed)
+        assert facts[0].error_code == "provider_http_404"
+        assert "private upstream detail" not in repr(facts)
+
+    asyncio.run(scenario())
 
 
 def test_managed_trial_streaming_settlement_pending_and_release(tmp_path: Path) -> None:

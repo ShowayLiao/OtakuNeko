@@ -705,6 +705,20 @@ describe("Agent browser client", () => {
     });
   });
 
+  it("preserves the retry delay on a throttled managed trial send", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      Response.json({ error: { code: "rate_limited" } }, {
+        status: 429, headers: { "Retry-After": "17" },
+      }),
+    ));
+    await expect(
+      agentClient.acceptRun("session-1", "hello", "client-request-1", {
+        modelCredential: null,
+        model: { mode: "managed_trial" },
+      }),
+    ).rejects.toMatchObject({ status: 429, code: "rate_limited", retryAfterSeconds: 17 });
+  });
+
   it("preserves safe model availability and network error codes", async () => {
     vi.stubGlobal("location", { protocol: "https:" });
     for (const [status, code] of [

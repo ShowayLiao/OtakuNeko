@@ -205,6 +205,46 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
         assert PROFILE["upstream_api_key"] not in report_payload
 
 
+def test_trial_capabilities_have_a_separate_bounded_rate_limit(tmp_path: Path) -> None:
+    probes = []
+
+    async def offline_trial_probe(service, context) -> None:
+        probes.append(context.profile.profile_id)
+
+    app = create_app(
+        config=replace(_trial_config(tmp_path), rate_limits_enabled=True),
+        agent_trial_model_probe=offline_trial_probe,
+    )
+    app.state.backend_services.trial.set_budget(total_micro=50_000_000, daily_micro=10_000_000)
+    with _client(app) as client:
+        legal = client.get("/api/v2/auth/legal").json()
+        registration = client.post(
+            "/api/v2/auth/register",
+            json={
+                "username": "rateuser",
+                "password": "CorrectHorse1",
+                "legal_accepted": True,
+                "terms_version": legal["terms_version"],
+                "privacy_version": legal["privacy_version"],
+            },
+        )
+        assert registration.status_code == 201
+        code = mint_invite_token(
+            INVITE_SECRET, cid="inv_http_rate_0001", profile="deepseek_chat", budget_micro=5_000_000
+        )
+        assert client.post("/api/v2/trial/redeem", json={"code": code}).status_code == 200
+        payload = {"schema_version": "1.0", "model": {"mode": "managed_trial"}}
+        for action in ("capabilities", "check"):
+            url = f"/api/v2/agent/models/{action}"
+            for _ in range(6):
+                assert client.post(url, json=payload).status_code == 200
+            blocked = client.post(url, json=payload)
+            assert blocked.status_code == 429
+            assert blocked.json()["error"]["code"] == "rate_limited"
+            assert 0 < int(blocked.headers["Retry-After"]) <= 60
+        assert probes == ["deepseek_chat"] * 6
+
+
 def test_managed_trial_probe_failure_preserves_binding_and_supports_retest(tmp_path: Path) -> None:
     outcomes: list[httpx.Response | Exception] = [
         httpx.Response(503, json={"error": {"message": "upstream-canary-503"}}),

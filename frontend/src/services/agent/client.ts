@@ -723,7 +723,14 @@ async function postModelCommand<T>(
       const code = SAFE_MODEL_COMMAND_ERROR_CODES.has(error.code)
         ? error.code
         : "http_error";
-      throw new ApiError(error.status, code, "Agent model command");
+      throw new ApiError(
+        error.status,
+        code,
+        "Agent model command",
+        null,
+        null,
+        error.status === 429 ? error.retryAfterSeconds : null,
+      );
     }
     throw new Error("Agent model command could not be confirmed");
   }
