@@ -61,6 +61,7 @@ export interface ChatActivity {
   errorCode?: string;
   sequence?: number;
   /** Context compaction: token estimates only when the backend fact carries them. */
+  compactionStrategy?: string;
   tokensBefore?: number;
   tokensAfter?: number;
   entryCount?: number;
@@ -474,6 +475,7 @@ function activityFromEvent(
         status: "running",
         label: COMPACTION_LABEL,
         summary: compactionSummary(strategy),
+        compactionStrategy: strategy,
         family: "compaction",
         tokensBefore: numberField(payload, "estimated_tokens_before"),
         entryCount: numberField(payload, "entry_count"),
@@ -485,9 +487,12 @@ function activityFromEvent(
       if (!operationId) return null;
       const tokensBefore = numberField(payload, "estimated_tokens_before");
       const tokensAfter = numberField(payload, "estimated_tokens_after");
-      // Only backend-supplied estimates are shown; never a fabricated range.
+      const strategy = stringField(payload, "strategy");
+      // L4 measures a separate summary request and its output, not main-prompt savings.
       const range =
-        tokensBefore !== undefined && tokensAfter !== undefined
+        strategy === "extractive-v1" &&
+        tokensBefore !== undefined &&
+        tokensAfter !== undefined
           ? ` · ${formatTokenCount(tokensBefore)} → ${formatTokenCount(tokensAfter)}`
           : "";
       return {
@@ -495,7 +500,10 @@ function activityFromEvent(
         kind: "compaction",
         status: "success",
         label: COMPACTION_LABEL,
-        summary: COMPACTION_DONE_SUMMARY + range,
+        compactionStrategy: strategy,
+        summary: strategy === "llm-summary-v1"
+          ? "上下文摘要已生成"
+          : COMPACTION_DONE_SUMMARY + range,
         family: "compaction",
         durationMs: numberField(payload, "duration_ms"),
         tokensBefore,
@@ -512,7 +520,9 @@ function activityFromEvent(
         kind: "compaction",
         status: "error",
         label: COMPACTION_LABEL,
-        summary: COMPACTION_FAILED_SUMMARY,
+        summary: stringField(payload, "strategy") === "llm-summary-v1"
+          ? "上下文摘要生成失败"
+          : COMPACTION_FAILED_SUMMARY,
         family: "compaction",
         durationMs: numberField(payload, "duration_ms"),
         errorCode: stringField(payload, "error_code"),
@@ -528,6 +538,11 @@ function mergeActivity(
   existing: ChatActivity,
   incoming: ChatActivity,
 ): ChatActivity {
+  if (
+    existing.kind === "compaction" &&
+    isSettledActivityStatus(existing.status) &&
+    !isSettledActivityStatus(incoming.status)
+  ) return existing;
   const status =
     isSettledActivityStatus(existing.status) &&
     !isSettledActivityStatus(incoming.status)
@@ -801,15 +816,16 @@ export function activityDetailLines(
     return lines;
   }
   if (activity.kind === "compaction") {
+    const isSummary = activity.compactionStrategy === "llm-summary-v1";
     if (activity.tokensBefore !== undefined) {
       lines.push({
-        label: "压缩前",
+        label: isSummary ? "摘要请求输入（估算）" : "压缩前",
         value: `${formatTokenCount(activity.tokensBefore)} tokens`,
       });
     }
     if (activity.tokensAfter !== undefined) {
       lines.push({
-        label: "压缩后",
+        label: isSummary ? "摘要正文（估算）" : "压缩后",
         value: `${formatTokenCount(activity.tokensAfter)} tokens`,
       });
     }

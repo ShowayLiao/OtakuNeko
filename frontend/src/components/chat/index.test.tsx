@@ -753,14 +753,18 @@ describe("ChatPage identity lifecycle", () => {
     expect(agentClient.getTranscript).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps an ordinary failed Run out of the top-level error banner", async () => {
+  it.each([
+    "provider_authentication_failed",
+    "context_capacity_exceeded",
+    "context_recovery_exhausted",
+  ])("restores %s on refresh without a duplicate error banner", async (code) => {
     vi.mocked(agentClient.listSessions).mockResolvedValueOnce([
       { session_id: "session-a", created_at: null },
     ]);
     vi.mocked(agentClient.getRunStatus).mockResolvedValueOnce(
       status("session-a-run", {
         status: "failed",
-        safe_error_code: "provider_authentication_failed",
+        safe_error_code: code,
       }),
     );
     render(<ChatPage />);
@@ -768,7 +772,7 @@ describe("ChatPage identity lifecycle", () => {
     // The reason belongs to the assistant message; the page no longer adds a
     // duplicate full-width banner with the same failure text.
     expect((await screen.findByTestId("active-run-view")).textContent).toBe(
-      "session-a-run|failed|provider_authentication_failed",
+      `session-a-run|failed|${code}`,
     );
     expect(screen.getByText("session-a transcript")).toBeTruthy();
     expect(screen.queryByText(/API Key 无效或已被服务商拒绝/)).toBeNull();
@@ -3102,13 +3106,17 @@ describe("ChatPage identity lifecycle", () => {
     );
   });
 
-  it("uses the run.failed event code when the status endpoint masks it", async () => {
+  it.each([
+    "budget_exhausted",
+    "context_capacity_exceeded",
+    "context_recovery_exhausted",
+  ])("uses the live run.failed code %s when the status endpoint masks it", async (code) => {
     const { watch, holder } = await startToolRun();
     await act(async () =>
       holder.options?.onEvent({
         ...toolEvent("run.failed", "new-request-run", 3, {
           status: "failed",
-          error_code: "budget_exhausted",
+          error_code: code,
         }),
         payload_type: "RunEvent",
       }),
@@ -3125,7 +3133,7 @@ describe("ChatPage identity lifecycle", () => {
 
     await waitFor(() =>
       expect(screen.getByTestId("active-run-view").textContent).toBe(
-        "new-request-run|failed|budget_exhausted",
+        `new-request-run|failed|${code}`,
       ),
     );
   });

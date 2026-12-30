@@ -1166,6 +1166,10 @@ def build_browser_agent(
         model_context_limit=context_window.max_context_tokens,
         reserved_output_tokens=reserved_output_tokens,
         token_estimator=TokenEstimator.calibrated(),
+        cache_epoch_turns=4
+        if os.environ.get("OTAKUNEKO_CACHE_EPOCH_ENABLED", "1") == "1"
+        else None,
+        preserve_epoch_context=True,
         context_window_source=context_window.source.value,
     )
 

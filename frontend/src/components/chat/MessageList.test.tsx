@@ -466,6 +466,8 @@ describe("MessageList", () => {
     ],
     ["model_not_available", "所选模型不可用，请在 API 设置中检查模型或 Endpoint。"],
     ["provider_network_failed", "无法连接模型服务，请检查网络或 Endpoint。"],
+    ["context_capacity_exceeded", "本次输入超出可用上下文容量，请缩短消息或减少引用后重试。"],
+    ["context_recovery_exhausted", "尝试压缩后仍超出模型上下文限制，请新建会话或改用上下文窗口更大的模型。"],
     ["run_failed", "运行失败，未能生成最终答复。"],
   ])(
     "explains a failed Run once inside the assistant message (%s)",
