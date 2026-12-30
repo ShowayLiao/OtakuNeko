@@ -997,12 +997,13 @@ def register_calendar_write_tools(server: MCPServer, writes: CalendarWrites) -> 
         name=CALENDAR_CREATE_TOOL,
         title="Create a Calendar event",
         description=(
-            "Create one confirmed Calendar event for the owner, optionally linked to a "
-            "media entry or Media Plan. starts_at is an ISO-8601 date or date-time and "
-            "timezone is an IANA zone. Use this for actual date/time commitments or "
-            'reminders; for ordinary "watch it that day" viewing arrangements prefer '
-            "plan_create so the title appears in the viewing plan. This is a local schedule "
-            "write, not a provider action; retry only with the same request_key."
+            "Create one confirmed Calendar event for the owner (stored in Calendar entries, "
+            "viewable under the calendar event source in the WeeklyPlan timetable), "
+            "optionally linked to a media entry or Media Plan. starts_at is an ISO-8601 "
+            "date or date-time and timezone is an IANA zone. Use this for actual date/time "
+            'commitments or reminders; for ordinary "watch it that day" viewing arrangements '
+            "prefer plan_create so the title appears in the viewing plan. This is a local "
+            "schedule write, not a provider action; retry only with the same request_key."
         ),
         annotations=additive_annotations,
         structured_output=False,
@@ -1067,7 +1068,8 @@ def register_calendar_write_tools(server: MCPServer, writes: CalendarWrites) -> 
         title="Update a Calendar event",
         description=(
             "Change the title, schedule, timezone, media link or recurrence of one Calendar "
-            "event. At least one field must be supplied; the backend re-reads the current "
+            "event (viewable under the calendar event source in the WeeklyPlan timetable). "
+            "At least one field must be supplied; the backend re-reads the current "
             "revision and rejects a stale write. Retry only with the same request_key."
         ),
         annotations=additive_annotations,

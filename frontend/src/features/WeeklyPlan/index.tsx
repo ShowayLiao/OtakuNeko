@@ -17,8 +17,9 @@ import { App } from 'antd';
 
 import { ApiError } from '@/services/v2/http';
 import { libraryService } from '@/services/v2/library';
-import { planService, WATCH_PLAN_KIND } from '@/services/v2/plans';
-import type { LibraryItem, MediaPlan } from '@/services/v2/types';
+import { listPersonalSchedules, type PersonalSchedule } from '@/services/v2/personal';
+import { calendarService, planService, WATCH_PLAN_KIND } from '@/services/v2/plans';
+import type { CalendarEntry, LibraryItem, MediaPlan } from '@/services/v2/types';
 import { OnboardingContextBanner } from '@/features/Onboarding/OnboardingContextBanner';
 import { GUIDE_EVENTS } from '@/features/Onboarding/useOnboardingStore';
 
@@ -27,12 +28,14 @@ import { LibraryPanel } from './LibraryPanel';
 import { MediaCover } from './MediaCover';
 import {
   buildWeekPlanCards,
+  buildWeekScheduleItems,
   DEFAULT_WATCH_PLAN_PERIOD,
   defaultWatchPlanPayload,
   displayTitle,
   hasWatchPlanOnDate,
   type LibraryFilter,
   type WatchPlanPeriod,
+  type WeekSourceFilter,
 } from './model';
 import { PinnedSection } from './PinnedSection';
 import { PlanPickerDialog } from './PlanPickerDialog';
@@ -128,6 +131,10 @@ export default function WeeklyPlanPage() {
   const [libraryState, setLibraryState] = useState<LoadState>('loading');
   const [plans, setPlans] = useState<MediaPlan[]>([]);
   const [plansState, setPlansState] = useState<LoadState>('loading');
+  const [personalSchedules, setPersonalSchedules] = useState<PersonalSchedule[]>([]);
+  const [calendarEntries, setCalendarEntries] = useState<CalendarEntry[]>([]);
+  const [secondaryWarning, setSecondaryWarning] = useState<string | null>(null);
+  const [sourceFilter, setSourceFilter] = useState<WeekSourceFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<LibraryFilter>('all');
   const [searchText, setSearchText] = useState('');
@@ -194,7 +201,10 @@ export default function WeeklyPlanPage() {
     }
   }, []);
 
-  /** 只拉当前周范围（含首尾 YYYY-MM-DD）。dayCount/weekOffset 变化会触发下一次拉取。 */
+  /**
+   * 拉取当前周的观看计划（主数据源），并尽力并行拉取个人日程与日历事件（次数据源）。
+   * 次数据源失败时只降级为提示，不影响观看计划展示与编辑。
+   */
   const loadPlans = useCallback(async () => {
     const requestId = ++plansRequestId.current;
     setPlansState('loading');
@@ -204,17 +214,49 @@ export default function WeeklyPlanPage() {
       setPlansState('ready');
       return;
     }
+    const calendarStart = new Date(`${firstDay}T00:00:00Z`);
+    calendarStart.setUTCDate(calendarStart.getUTCDate() - 1);
+    const calendarEnd = new Date(`${lastDay}T23:59:59Z`);
+    calendarEnd.setUTCDate(calendarEnd.getUTCDate() + 1);
+
+    const watchPromise = planService.list({
+      plan_kind: WATCH_PLAN_KIND,
+      scheduled_from: firstDay,
+      scheduled_to: lastDay,
+      limit: PLAN_PAGE_LIMIT,
+    });
+    const personalPromise = listPersonalSchedules({
+      limit: PLAN_PAGE_LIMIT,
+      status: 'active',
+    })
+      .then((page) => ({ ok: true as const, items: page.items }))
+      .catch(() => ({ ok: false as const, items: [] as PersonalSchedule[] }));
+    const calendarPromise = calendarService
+      .listEntries({
+        starts_at: calendarStart.toISOString(),
+        ends_at: calendarEnd.toISOString(),
+        include_proposals: false,
+      })
+      .then((list) => ({ ok: true as const, items: list }))
+      .catch(() => ({ ok: false as const, items: [] as CalendarEntry[] }));
+
     try {
-      const list = await planService.list({
-        plan_kind: WATCH_PLAN_KIND,
-        scheduled_from: firstDay,
-        scheduled_to: lastDay,
-        limit: PLAN_PAGE_LIMIT,
-      });
+      const [list, personalResult, calendarResult] = await Promise.all([
+        watchPromise,
+        personalPromise,
+        calendarPromise,
+      ]);
       if (requestId !== plansRequestId.current) {
         return;
       }
       setPlans(list);
+      setPersonalSchedules(personalResult.items);
+      setCalendarEntries(calendarResult.items);
+      if (!personalResult.ok || !calendarResult.ok) {
+        setSecondaryWarning('部分个人日程或日历事件暂不可用，当前仅展示已读取来源。');
+      } else {
+        setSecondaryWarning(null);
+      }
       setPlansState('ready');
     } catch {
       if (requestId === plansRequestId.current) {
@@ -268,6 +310,38 @@ export default function WeeklyPlanPage() {
     const dateKeys = new Set(days.map((day) => day.dateKey));
     return buildWeekPlanCards(plans, dateKeys);
   }, [days, plans]);
+
+  const visibleSchedules = useMemo(() => {
+    const dateKeys = new Set(days.map((day) => day.dateKey));
+    const watchPlanIds = new Set(visiblePlans.map((plan) => plan.planId));
+    return buildWeekScheduleItems(personalSchedules, calendarEntries, dateKeys, watchPlanIds);
+  }, [calendarEntries, days, personalSchedules, visiblePlans]);
+
+  const sourceCounts = useMemo(() => {
+    const personal = visibleSchedules.filter((item) => item.source === 'personal_schedule').length;
+    const calendar = visibleSchedules.filter((item) => item.source === 'calendar_entry').length;
+    return {
+      all: visiblePlans.length + visibleSchedules.length,
+      watch: visiblePlans.length,
+      personal_schedule: personal,
+      calendar_entry: calendar,
+    };
+  }, [visiblePlans.length, visibleSchedules]);
+
+  const filteredPlans = useMemo(
+    () => (sourceFilter === 'all' || sourceFilter === 'watch' ? visiblePlans : []),
+    [sourceFilter, visiblePlans],
+  );
+
+  const filteredSchedules = useMemo(
+    () =>
+      sourceFilter === 'all'
+        ? visibleSchedules
+        : sourceFilter === 'watch'
+          ? []
+          : visibleSchedules.filter((item) => item.source === sourceFilter),
+    [sourceFilter, visibleSchedules],
+  );
 
   const activeMedia = useMemo(() => {
     if (!activeDrag) {
@@ -614,6 +688,12 @@ export default function WeeklyPlanPage() {
               </div>
             )}
 
+            {plansState !== 'error' && secondaryWarning && (
+              <div className="mx-4 flex flex-none items-center justify-between gap-3 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface-sunken)] px-3 py-2 text-[12px] text-[var(--wp-text-muted)] sm:mx-5">
+                <span>{secondaryWarning}</span>
+              </div>
+            )}
+
             <PinnedSection
               items={pinnedItems}
               pinningIds={pinningIds}
@@ -625,7 +705,11 @@ export default function WeeklyPlanPage() {
 
             <WeekBoard
               days={days}
-              plans={visiblePlans}
+              plans={filteredPlans}
+              schedules={filteredSchedules}
+              sourceFilter={sourceFilter}
+              sourceCounts={sourceCounts}
+              onSourceFilterChange={setSourceFilter}
               mediaById={mediaById}
               dayCount={dayCount}
               deletingPlanIds={deletingPlanIds}
