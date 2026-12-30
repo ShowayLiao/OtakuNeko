@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Neko UI Kit · Playground</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/design.css" />
+    <link rel="stylesheet" href="/kit.css" />
+    <link rel="stylesheet" href="/playground.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <!--icons-->
+    </svg>
+    <aside id="sidebar">
+      <div class="brand">
+        <img alt="" src="/logo.svg" width="32" height="32" />Neko UI Kit
+        <small>v1.0</small>
+      </div>
+      <nav aria-label="示例和组件"></nav>
+      <div class="foot"><span></span>本地预览 · 示例数据</div>
+    </aside>
+    <button id="veil" aria-label="关闭导航"></button>
+    <main id="workspace">
+      <header>
+        <button id="menu" data-symbol="menu" aria-label="导航"></button>
+        <strong>Playground</strong><span class="crumb">/</span
+        ><span id="section"></span>
+        <div class="spacer"></div>
+        <label class="tint" title="主题色"
+          ><input type="color" aria-label="自定义主题色" value="#326cf4"
+        /></label>
+        <button id="theme" data-symbol="moon" aria-label="切换深浅色"></button>
+        <a href="#ai" id="ai" data-symbol="book-open">AI 速查表</a>
+      </header>
+      <div class="bench">
+        <div class="heading">
+          <h1></h1>
+          <span id="tag"></span>
+        </div>
+        <section class="frame">
+          <div class="tools">
+            <div class="switch">
+              <button id="preview" aria-pressed="true" data-symbol="eye">
+                预览</button
+              ><button id="code" aria-pressed="false" data-symbol="code-xml">
+                源码
+              </button>
+            </div>
+            <div class="devices">
+              <button
+                data-width=""
+                data-symbol="monitor"
+                aria-label="自适应"
+                aria-pressed="true"
+              ></button>
+              <button
+                data-width="768px"
+                data-symbol="tablet"
+                aria-label="平板 768 像素"
+                aria-pressed="false"
+              ></button>
+              <button
+                data-width="375px"
+                data-symbol="smartphone"
+                aria-label="手机 375 像素"
+                aria-pressed="false"
+              ></button>
+            </div>
+            <div class="options">
+              <button
+                id="copy"
+                aria-label="复制源码"
+                data-symbol="copy"
+              ></button>
+              <button
+                id="reset"
+                aria-label="重新加载示例"
+                data-symbol="refresh-cw"
+              ></button>
+              <button
+                id="expand"
+                aria-label="展开预览"
+                data-symbol="maximize"
+              ></button>
+            </div>
+          </div>
+          <div class="stage">
+            <div id="work" class="neko"></div>
+            <pre id="source" hidden></pre>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div id="feedback" role="status"></div>
+    <script type="module" src="/app.mjs"></script>
+  </body>
+</html>
