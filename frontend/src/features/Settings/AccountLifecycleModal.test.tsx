@@ -352,11 +352,12 @@ describe("AccountLifecycleModal", () => {
         "操作范围已更新",
       );
     });
+    // The notice appears before the refreshed scope and password form render.
+    expect(await screen.findByText("2026-12-27.v2")).toBeTruthy();
     expect(mocks.summary).toHaveBeenCalledTimes(2);
     expect(
       (screen.getByTestId("account-lifecycle-password-input") as HTMLInputElement).value,
     ).toBe("");
-    expect(screen.getByText("2026-12-27.v2")).toBeTruthy();
   });
 
   it("resets to step 1 with clear message on confirmation_expired", async () => {
