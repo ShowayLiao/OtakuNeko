@@ -278,7 +278,8 @@ describe("ActivityTimeline context compaction rows", () => {
 
     expect(screen.getByText(/1 项活动 · 已完成/)).toBeTruthy();
     expandTimeline();
-    expect(screen.getAllByText("上下文压缩完成 · 128K → 47K")).toHaveLength(1);
+    expect(screen.getAllByText("上下文摘要已生成")).toHaveLength(1);
+    expect(screen.queryByText(/128K → 47K/)).toBeNull();
   });
 
   it("shows the failed row instead of a spinner after started then failed replay", () => {
@@ -308,7 +309,7 @@ describe("ActivityTimeline context compaction rows", () => {
     );
 
     expandTimeline();
-    expect(screen.getByText("上下文压缩失败")).toBeTruthy();
+    expect(screen.getByText("上下文摘要生成失败")).toBeTruthy();
     expect(screen.queryByText("正在生成上下文摘要")).toBeNull();
   });
 });

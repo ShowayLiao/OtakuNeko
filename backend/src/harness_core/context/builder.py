@@ -81,7 +81,9 @@ def _epoch_ref(originals: Sequence[ContextBlock], text: str) -> str:
     )
 
 
-def _epoch_summary_content(originals: Sequence[ContextBlock]) -> str | None:
+def _epoch_summary_content(
+    originals: Sequence[ContextBlock], *, preserve_context: bool
+) -> str | None:
     """Compact deterministic epoch digest optimized for stable prefix caching.
 
     Only role and a bounded excerpt per covered block enter model-visible text;
@@ -93,18 +95,21 @@ def _epoch_summary_content(originals: Sequence[ContextBlock]) -> str | None:
     if not originals:
         return None
     total_bytes = sum(len(block.content.encode("utf-8")) for block in originals)
-    for limit in (8, 0):
+    for limit in (40, 20) if preserve_context else (8, 0):
         lines = [
             f"[context epoch summary by {CACHE_EPOCH_POLICY_VERSION}; entries={len(originals)}]"
         ]
         for block in originals:
             collapsed = " ".join(block.content.split())
-            if limit <= 0:
+            if not limit:
                 excerpt = ""
             elif len(collapsed) <= limit:
                 excerpt = collapsed
-            else:
+            elif not preserve_context:
                 excerpt = collapsed[: limit - 1].rstrip() + "…"
+            else:
+                tail = limit // 3
+                excerpt = collapsed[: limit - tail - 1].rstrip() + "…" + collapsed[-tail:]
             lines.append(f"- {block.role.value}: {excerpt}")
         text = "\n".join(lines)
         if len(text.encode("utf-8")) < total_bytes:
@@ -560,6 +565,7 @@ class ContextBuilder:
     instruction_components: tuple[InstructionComponent, ...] = ()
     cache_epoch_turns: int | None = None
     tool_microcompact_threshold_chars: int | None = None
+    preserve_epoch_context: bool = False
 
     def __post_init__(self) -> None:
         components = tuple(self.instruction_components)
@@ -1723,6 +1729,7 @@ class ContextBuilder:
             and previous_snapshot is None
             and not carry_attempted
             and not self.required_history_refs
+            and not any(item.source.kind is SourceKind.SESSION_SUMMARY for item in history)
             and not memory_candidates
             and not fragments
             and untrimmed_estimated + self.reserved_output_tokens > self.model_context_limit
@@ -1736,14 +1743,18 @@ class ContextBuilder:
             epoch_summaries: list[
                 tuple[ContextBlock, ContextOriginalIndexEntry, dict[str, Any]]
             ] = []
-            for epoch_index in range(len(full_turns) // epoch_size):
+            # Interactive sessions reserve the latest complete turn verbatim.
+            foldable = max(0, len(full_turns) - int(self.preserve_epoch_context))
+            for epoch_index in range(foldable // epoch_size):
                 start = epoch_index * epoch_size
                 originals = [
                     block
                     for turn_index in range(start, start + epoch_size)
                     for block in full_turns[turn_index]
                 ]
-                collapsed_text = _epoch_summary_content(originals)
+                collapsed_text = _epoch_summary_content(
+                    originals, preserve_context=self.preserve_epoch_context
+                )
                 if collapsed_text is None:
                     break
                 compressed_ref = _epoch_ref(originals, collapsed_text)
@@ -1793,12 +1804,17 @@ class ContextBuilder:
             # the frozen prefix, summarize that remainder into a provisional tail
             # block. Earlier full-epoch summaries stay byte-identical; only this
             # tail block is regenerated until the epoch closes.
+            # Only an incomplete tail may be provisional in interactive mode.
             for kept in range(len(epoch_summaries), 0, -1):
                 start = kept * epoch_size
-                if start >= len(full_turns):
+                if self.preserve_epoch_context and foldable - start >= epoch_size:
+                    break
+                if start >= foldable:
                     continue
-                originals = [block for turn in full_turns[start:] for block in turn]
-                collapsed_text = _epoch_summary_content(originals)
+                originals = [block for turn in full_turns[start:foldable] for block in turn]
+                collapsed_text = _epoch_summary_content(
+                    originals, preserve_context=self.preserve_epoch_context
+                )
                 if collapsed_text is None:
                     continue
                 compressed_ref = _epoch_ref(originals, collapsed_text)
@@ -1828,7 +1844,7 @@ class ContextBuilder:
                                 collapse_entry(
                                     compressed_ref=compressed_ref,
                                     originals=originals,
-                                    coverage=f"history:{start}-{len(full_turns) - 1}",
+                                    coverage=f"history:{start}-{foldable - 1}",
                                     session_id=session_id,
                                     run_id=run_id,
                                 ),
@@ -1856,7 +1872,9 @@ class ContextBuilder:
                     for turn_index in range(summarized_turns, len(full_turns)):
                         selected[turn_index] = full_turns[turn_index]
                 else:
-                    summarized_turns = len(full_turns)
+                    summarized_turns = foldable
+                    if self.preserve_epoch_context:
+                        selected[foldable] = full_turns[foldable]
                 if not fits():
                     continue
                 epoch_actions = list(actions)
@@ -2644,6 +2662,10 @@ class ContextBuilder:
             )
             for b in snapshot.blocks
         )
+
+    def history_token_cost(self, messages: Sequence[ContextMessage]) -> int:
+        """Compare replacement spans with the main request's message accounting."""
+        return sum(self._block(message).token_estimate for message in messages)
 
     def _block(self, message: ContextMessage) -> ContextBlock:
         image_tokens = _IMAGE_PART_TOKEN_ESTIMATE * sum(

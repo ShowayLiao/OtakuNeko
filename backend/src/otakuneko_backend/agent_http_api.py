@@ -156,6 +156,7 @@ _SAFE_TRIAL_ERRORS = frozenset(
 _SAFE_TERMINAL_ERRORS = (
     _SAFE_PROVIDER_ERRORS
     | _SAFE_TRIAL_ERRORS
+    | {"context_capacity_exceeded", "context_recovery_exhausted"}
     | {"budget_exhausted", "approval_rejected", "approval_revoked", "approval_expired"}
 )
 _BUDGET_DIMENSION_ORDER = ("model_calls", "steps", "tool_calls")
