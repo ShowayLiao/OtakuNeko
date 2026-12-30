@@ -71,6 +71,14 @@ def test_exhausted_model_calls_take_precedence_when_shared_steps_remain():
     assert _status(_state(budget=budget))["budget_dimension"] == "model_calls"
 
 
+def test_provider_404_maps_to_model_unavailable_without_exposing_arbitrary_errors():
+    budget = RunBudget(max_model_calls=2, max_tool_calls=2, max_steps=4)
+    body = _status(_state(budget=budget, terminal_error="provider_http_404"))
+    assert body["safe_error_code"] == "model_not_available"
+    unknown = _status(_state(budget=budget, terminal_error="provider_http_404: private"))
+    assert unknown["safe_error_code"] == "run_failed"
+
+
 def test_non_budget_terminal_error_stays_generic_and_has_no_dimension():
     budget = RunBudget(max_model_calls=2, max_tool_calls=2, max_steps=4)
 

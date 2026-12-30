@@ -22,12 +22,15 @@ const BUDGET_EXHAUSTED_MESSAGES: Record<BudgetDimension, string> = {
 };
 
 export const RUN_FAILED_MESSAGE = "运行失败，未能生成最终答复。";
+const MODEL_UNAVAILABLE_MESSAGE =
+  "模型或接口不可用。使用体验模型请联系管理员，使用个人模型请检查模型名称和接口地址。";
 
 /** Explanations for error codes the backend deems safe to show to the user. */
 const KNOWN_FAILURE_MESSAGES: Record<string, string> = {
   authentication_required: "请先在 API 设置中填写所选服务商的 API Key。",
   provider_authentication_failed: "API Key 无效或已被服务商拒绝，请检查 API 设置。",
-  model_not_available: "所选模型不可用，请在 API 设置中检查模型或 Endpoint。",
+  model_not_available: MODEL_UNAVAILABLE_MESSAGE,
+  provider_http_404: MODEL_UNAVAILABLE_MESSAGE,
   provider_network_failed: "无法连接模型服务，请检查网络或 Endpoint。",
   secure_transport_required: "请通过 HTTPS 打开应用后再使用聊天模型。",
   agent_unavailable: "Agent 服务尚未启用，请检查服务端配置。",

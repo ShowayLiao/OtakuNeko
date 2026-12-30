@@ -415,9 +415,11 @@ def _view_status(view: Any, *, pending_question: Mapping[str, Any] | None = None
     if pending_question is not None:
         body["pending_question"] = pending_question
     if state.status.value == "failed":
-        body["safe_error_code"] = (
-            state.terminal_error if state.terminal_error in _SAFE_TERMINAL_ERRORS else "run_failed"
-        )
+        # Match the model probe's public error for an upstream route/model miss.
+        error = state.terminal_error
+        if error == "provider_http_404":
+            error = "model_not_available"
+        body["safe_error_code"] = error if error in _SAFE_TERMINAL_ERRORS else "run_failed"
         if state.terminal_error == "budget_exhausted":
             dimension = _budget_exhausted_dimension(state)
             if dimension is not None:
@@ -954,7 +956,8 @@ def create_agent_routes(
                 return _error("invalid_request", 400)
             mode = request_model_mode(data)
             if mode == "managed_trial":
-                context = await resolve_trial(request, actor)
+                # Session switches query metadata without invoking the provider.
+                context = await resolve_trial(request, actor, bucket="agent_trial_capabilities")
                 target = trial_target(context)
                 context_manager = use_trial_context(context)
             else:

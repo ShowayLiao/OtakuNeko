@@ -474,6 +474,9 @@ function isRecoverableStreamFailure(error: unknown): boolean {
 
 function safeErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.status === 429 && error.code === "rate_limited" && error.retryAfterSeconds) {
+      return `请求过于频繁或已有任务正在运行，请等待 ${error.retryAfterSeconds} 秒后再试。`;
+    }
     const modelMessage = knownFailureMessage(error.code);
     if (modelMessage) return modelMessage;
   }

@@ -158,6 +158,29 @@ async function startAskUserRun(page: Page, prompt: string) {
   });
 }
 
+test("throttled chat shows Retry-After and retains the unsent draft", async ({ page }) => {
+  await page.goto("/");
+  await setupLocalOwner(page);
+  await clearFakeAgentSessions(page);
+  await seedChatModel(page);
+  await page.reload();
+  let attempts = 0;
+  await page.route("**/api/v2/agent/sessions/*/runs", async (route) => {
+    attempts++;
+    await route.fulfill({
+      status: 429,
+      headers: { "Retry-After": "17" },
+      json: { error: { code: "rate_limited" } },
+    });
+  });
+  const input = page.getByTestId("chat-composer").locator("textarea");
+  await input.fill("保留这条消息");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "17 秒" })).toBeVisible();
+  await expect(input).toHaveValue("保留这条消息");
+  expect(attempts).toBe(1);
+});
+
 test("same-origin Fake Agent streams and reconciles a Run without a second POST", async ({
   page,
 }) => {

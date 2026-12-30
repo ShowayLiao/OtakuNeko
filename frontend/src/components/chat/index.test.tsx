@@ -985,6 +985,15 @@ describe("ChatPage identity lifecycle", () => {
     ]);
   });
 
+  it("shows the server retry delay on a throttled send", async () => {
+    vi.mocked(agentClient.acceptRun).mockRejectedValueOnce(
+      new ApiError(429, "rate_limited", "Agent model command", null, null, 17),
+    );
+    render(<ChatPage />);
+    fireEvent.click(await waitForEnabledButton("Send test message"));
+    expect((await screen.findByRole("alert")).textContent).toContain("17 秒");
+  });
+
   it("restores the composer snapshot only after a definite send failure", async () => {
     vi.mocked(agentClient.listSessions).mockResolvedValueOnce([
       { session_id: "session-a", created_at: null },

@@ -20,7 +20,7 @@ from harness_adapters.model.chat_completions import (
     ChatCompletionsModelGateway,
 )
 from harness_adapters.model.features import ChatCompletionsFeatureProfile
-from harness_adapters.model.targets import ModelTarget
+from harness_adapters.model.targets import ModelTarget, normalize_model_endpoint
 from harness_core.context.tokens import TokenEstimator
 from harness_core.contracts.models import (
     ModelCompleted,
@@ -424,7 +424,8 @@ class ManagedTrialModelGateway(ModelGateway):
                 )
             gateway = ChatCompletionsModelGateway(
                 config=ChatCompletionsConfig(
-                    endpoint_url=profile.endpoint,
+                    # Match ModelTarget used by the trial probe, including base URLs.
+                    endpoint_url=normalize_model_endpoint(profile.endpoint),
                     model=profile.model_name,
                     provider_id=f"managed-trial:{profile.profile_id}",
                     api_key=profile.upstream_api_key,
