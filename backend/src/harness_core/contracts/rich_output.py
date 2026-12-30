@@ -269,7 +269,8 @@ RICH_INSTRUCTION_MEDIA_DETAIL_EXAMPLE_ROOT: dict[str, Any] = {
 RICH_MEDIA_DETAIL_EXAMPLE_LINE = encode_rich_document(RICH_INSTRUCTION_MEDIA_DETAIL_EXAMPLE_ROOT)
 
 RICH_DECISION_RULES = (
-    "自动决策：需要用户选择或确认→交互卡片（ChoiceGroup/DatePicker+Button）；"
+    "自动决策：需阻塞确认或拍板→优先调用 ask_user 工具；"
+    "可选草稿方案→交互卡片（ChoiceGroup/DatePicker+Button）；"
     "推荐具体作品→MediaCollection 或 MediaDetail；推荐人物→PersonProfile；"
     "方案/参数对比→ComparisonTable；量化数据→Chart 或 DataTable；"
     "步骤/历程→ProcessSteps 或 Timeline；复杂信息→容器组合。"
