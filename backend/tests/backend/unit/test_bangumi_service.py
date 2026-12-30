@@ -311,3 +311,146 @@ def test_archive_requires_an_active_dataset_and_reports_its_version(owner_and_co
     assert result.dataset_version == "2026.11"
     assert result.items[0].source_id == "bangumi.archive"
     assert len(archive.calls) == 1
+
+
+def test_get_subject_characters_trims_images_and_pages_locally_above_256kib(owner_and_context):
+    import json
+
+    _, _, _, context = owner_and_context
+    context = replace(context, scopes=context.scopes | {"catalog.read"})
+    long_bio = "a" * 300
+    raw_items = [
+        {
+            "id": i,
+            "name": f"Character {i}",
+            "relation": "主角" if i < 3 else "配角",
+            "type": 1,
+            "images": {
+                "large": f"https://lain.bgm.tv/pic/crt/l/{i}.jpg?" + ("x" * 1000),
+                "medium": f"https://lain.bgm.tv/pic/crt/m/{i}.jpg?" + ("y" * 1000),
+                "small": f"https://lain.bgm.tv/pic/crt/s/{i}.jpg?" + ("z" * 1000),
+            },
+            "actors": [
+                {
+                    "id": 1000 + i,
+                    "name": f"CV {i}",
+                    "type": 1,
+                    "career": ["seiyu"],
+                    "short_summary": long_bio,
+                    "images": {"large": "https://lain.bgm.tv/pic/crt/l/cv.jpg?" + ("w" * 1000)},
+                }
+            ],
+        }
+        for i in range(90)
+    ]
+    raw_body = json.dumps(raw_items).encode("utf-8")
+    assert len(raw_body) > 262_144
+    public = _PlatformLookup(body=raw_body)
+    service = _service(
+        enabled=frozenset({"bangumi.public"}),
+        public=public,
+        archive=_PlatformLookup(),
+    )
+
+    result = asyncio.run(
+        service.api_call(
+            context,
+            endpoint="get_subject_characters",
+            params={"subject_id": 400602, "limit": 10, "offset": 5},
+        )
+    )
+
+    assert result["endpoint"] == "get_subject_characters"
+    page = result["data"]
+    assert page["total"] == 90
+    assert page["offset"] == 5
+    assert page["limit"] == 10
+    assert page["has_more"] is True
+    assert len(page["data"]) == 10
+    first = page["data"][0]
+    assert first["id"] == 5
+    assert first["name"] == "Character 5"
+    assert "images" not in first
+    assert len(first["actors"]) == 1
+    assert "images" not in first["actors"][0]
+    assert first["actors"][0]["short_summary"].endswith("...")
+    assert len(first["actors"][0]["short_summary"]) == 123
+
+
+def test_get_subject_persons_trims_images_and_pages_locally_above_256kib(owner_and_context):
+    import json
+
+    _, _, _, context = owner_and_context
+    context = replace(context, scopes=context.scopes | {"catalog.read"})
+    raw_items = [
+        {
+            "id": i,
+            "name": f"Person {i}",
+            "relation": "导演",
+            "type": 1,
+            "career": ["director"],
+            "images": {"large": "https://lain.bgm.tv/pic/crt/l/p.jpg?" + ("x" * 3500)},
+        }
+        for i in range(85)
+    ]
+    raw_body = json.dumps(raw_items).encode("utf-8")
+    assert len(raw_body) > 262_144
+    public = _PlatformLookup(body=raw_body)
+    service = _service(
+        enabled=frozenset({"bangumi.public"}),
+        public=public,
+        archive=_PlatformLookup(),
+    )
+
+    result = asyncio.run(
+        service.api_call(
+            context,
+            endpoint="get_subject_persons",
+            params={"subject_id": 400602, "limit": 20, "offset": 70},
+        )
+    )
+
+    page = result["data"]
+    assert page["total"] == 85
+    assert page["offset"] == 70
+    assert page["limit"] == 20
+    assert page["has_more"] is False
+    assert len(page["data"]) == 15
+    assert "images" not in page["data"][0]
+    assert page["data"][0]["career"] == ["director"]
+
+
+def test_oversized_character_list_and_other_endpoints_still_fail_closed(owner_and_context):
+    _, _, _, context = owner_and_context
+    context = replace(context, scopes=context.scopes | {"catalog.read"})
+    too_big_chars = b"[" + (b" " * (2 * 1024 * 1024 + 10)) + b"]"
+    service_chars = _service(
+        enabled=frozenset({"bangumi.public"}),
+        public=_PlatformLookup(body=too_big_chars),
+        archive=_PlatformLookup(),
+    )
+    try:
+        asyncio.run(
+            service_chars.api_call(
+                context, endpoint="get_subject_characters", params={"subject_id": 1}
+            )
+        )
+    except Exception as error:
+        assert getattr(error, "code", None) == "result_too_large"
+    else:
+        raise AssertionError("character list above 2 MiB must still fail closed")
+
+    too_big_subject = b'{"id":1,"pad":"' + (b"a" * 270_000) + b'"}'
+    service_subject = _service(
+        enabled=frozenset({"bangumi.public"}),
+        public=_PlatformLookup(body=too_big_subject),
+        archive=_PlatformLookup(),
+    )
+    try:
+        asyncio.run(
+            service_subject.api_call(context, endpoint="get_subject", params={"subject_id": 1})
+        )
+    except Exception as error:
+        assert getattr(error, "code", None) == "result_too_large"
+    else:
+        raise AssertionError("non-unpaginated endpoints must still enforce 256 KiB cap")
