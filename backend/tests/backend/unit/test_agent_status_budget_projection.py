@@ -155,3 +155,73 @@ def test_resume_run_maps_post_parse_value_error_to_500_internal_error():
     assert asyncio.iscoroutinefunction(_ExplodingSessionService.resume_agent_run)
     assert response.status_code == 500
     assert response.json() == {"error": {"code": "internal_error"}}
+
+
+def test_resume_run_returns_waiting_reconciliation_status_on_recovery_error():
+    from starlette.applications import Starlette
+    from starlette.testclient import TestClient
+
+    from harness_application.identity import AuthenticatedIdentity
+    from harness_core.state.recovery import RecoveryError
+    from otakuneko_backend.agent_http_api import _exception_response, create_agent_routes
+
+    assert _exception_response(RecoveryError("needs reconciliation")).status_code == 409
+
+    budget = RunBudget(max_model_calls=2, max_tool_calls=2, max_steps=4)
+    parked = _state(
+        budget=budget,
+        status=RunStatus.WAITING_RECONCILIATION,
+        terminal_error=None,
+    )
+
+    class _ParkingSessionService:
+        async def resume_agent_run(self, *args, **kwargs):
+            del args, kwargs
+            raise RecoveryError("unknown outcome")
+
+        async def get_run_view(self, actor, session_id, run_id):
+            del actor, session_id, run_id
+            return SimpleNamespace(run_id=parked.run_id, state=parked)
+
+    actor = AuthenticatedIdentity(
+        principal_id="user-1",
+        principal_kind="user",
+        tenant_id="tenant-1",
+        roles=frozenset({"member"}),
+        scopes=frozenset(),
+        capability_allowlist=frozenset(),
+        policy_version="v1",
+    )
+
+    async def _read_json(request):
+        return await request.json()
+
+    routes = create_agent_routes(
+        sessions=lambda: _ParkingSessionService(),  # type: ignore[arg-type,return-value]
+        identity=lambda _req: actor,
+        payload_reader=_read_json,
+        cursor_key=b"c" * 32,
+        writes_enabled=True,
+        credential_channel=lambda _req: True,
+        model_endpoints=("https://api.example.com/v1/chat/completions",),
+    )
+    app = Starlette(routes=routes)
+    client = TestClient(app)
+    response = client.post(
+        "/api/v2/agent/sessions/s1/runs/r1/resume",
+        headers={
+            "idempotency-key": "cmd-2",
+            "x-model-credential": "sk-test",
+        },
+        json={
+            "schema_version": "1.0",
+            "command_id": "cmd-2",
+            "expected_state_version": 2,
+            "model": {
+                "name": "gpt-test",
+                "endpoint": "https://api.example.com/v1/chat/completions",
+            },
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "waiting_reconciliation"

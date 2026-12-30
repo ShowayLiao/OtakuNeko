@@ -87,6 +87,7 @@ from harness_core.runtime.interaction import (
     UserInputCommandError,
     UserInputQuestionNotFound,
 )
+from harness_core.state.recovery import RecoveryError
 from harness_host.model_probe import (
     ModelProbeError,
     probe_model_target,
@@ -558,6 +559,8 @@ def _exception_response(error: Exception) -> JSONResponse:
         return _error("conflict", 409)
     if isinstance(error, AdmissionUnavailable):
         return _error("conflict", 409)
+    if isinstance(error, RecoveryError):
+        return _error("reconciliation_required", 409)
     if isinstance(error, CloudConcurrencyExceeded):
         return JSONResponse(
             {"error": {"code": "rate_limited"}},
@@ -1746,48 +1749,75 @@ def create_agent_routes(
             if not key or key != data["command_id"]:
                 return _error("invalid_request", 400)
             mode = request_model_mode(data)
-            if mode == "managed_trial":
-                context = await resolve_trial(request, actor, bucket="agent_trial_resume", limit=30)
-                with use_trial_context(context), use_model_target(trial_target(context)):
-                    try:
-                        outcome = await service.resume_agent_run(
+            try:
+                if mode == "managed_trial":
+                    context = await resolve_trial(
+                        request, actor, bucket="agent_trial_resume", limit=30
+                    )
+                    with use_trial_context(context), use_model_target(trial_target(context)):
+                        try:
+                            outcome = await service.resume_agent_run(
+                                actor,
+                                run_id,
+                                command_id=key,
+                                session_id=session_id,
+                                agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
+                                expected_state_version=expected_state_version,
+                            )
+                        except ValueError as error:
+                            # Request fields are already validated above; a ValueError
+                            # (including ContractValidationError) escaping resume is an
+                            # internal runtime failure, never a client 400.
+                            _log_unexpected_error(error)
+                            return _error("internal_error", 500)
+                    if trial_disconnect_watcher is not None:
+                        if (
+                            outcome.state.status in TERMINAL_RUN_STATUSES
+                            or outcome.state.status
+                            in {
+                                RunStatus.WAITING_APPROVAL,
+                                RunStatus.WAITING_INPUT,
+                            }
+                        ):
+                            trial_disconnect_watcher.unregister(outcome.state.run_id)
+                        else:
+                            trial_disconnect_watcher.register(
+                                actor, session_id, outcome.state.run_id
+                            )
+                else:
+                    credential = request_model_credential(request, actor)
+                    target = request_model_target(data["model"])
+                    with use_model_credential(credential), use_model_target(target):
+                        try:
+                            outcome = await service.resume_agent_run(
+                                actor,
+                                run_id,
+                                command_id=key,
+                                session_id=session_id,
+                                agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
+                                expected_state_version=expected_state_version,
+                            )
+                        except ValueError as error:
+                            _log_unexpected_error(error)
+                            return _error("internal_error", 500)
+            except RecoveryError:
+                selected = await service.get_run_view(actor, session_id, run_id)
+                if (
+                    selected.state is not None
+                    and selected.state.status is RunStatus.WAITING_RECONCILIATION
+                ):
+                    if trial_disconnect_watcher is not None and mode == "managed_trial":
+                        trial_disconnect_watcher.unregister(selected.run_id)
+                    return JSONResponse(
+                        await _status_body(
+                            service,
                             actor,
-                            run_id,
-                            command_id=key,
                             session_id=session_id,
-                            agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
-                            expected_state_version=expected_state_version,
+                            run_id=selected.run_id,
+                            view=selected,
                         )
-                    except ValueError as error:
-                        # Request fields are already validated above; a ValueError
-                        # (including ContractValidationError) escaping resume is an
-                        # internal runtime failure, never a client 400.
-                        _log_unexpected_error(error)
-                        return _error("internal_error", 500)
-                if trial_disconnect_watcher is not None:
-                    if outcome.state.status in TERMINAL_RUN_STATUSES or outcome.state.status in {
-                        RunStatus.WAITING_APPROVAL,
-                        RunStatus.WAITING_INPUT,
-                    }:
-                        trial_disconnect_watcher.unregister(outcome.state.run_id)
-                    else:
-                        trial_disconnect_watcher.register(actor, session_id, outcome.state.run_id)
-            else:
-                credential = request_model_credential(request, actor)
-                target = request_model_target(data["model"])
-                with use_model_credential(credential), use_model_target(target):
-                    try:
-                        outcome = await service.resume_agent_run(
-                            actor,
-                            run_id,
-                            command_id=key,
-                            session_id=session_id,
-                            agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
-                            expected_state_version=expected_state_version,
-                        )
-                    except ValueError as error:
-                        _log_unexpected_error(error)
-                        return _error("internal_error", 500)
+                    )
+                raise
             if run_guard is not None and outcome.state.status in TERMINAL_RUN_STATUSES:
                 run_guard.release_run(outcome.state.run_id)
             return JSONResponse(

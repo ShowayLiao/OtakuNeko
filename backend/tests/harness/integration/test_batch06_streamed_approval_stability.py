@@ -461,8 +461,13 @@ def test_create_approval_request_truncates_long_mcp_description() -> None:
     assert approval.capability_description.endswith("…")
 
 
-def test_session_resume_returns_waiting_reconciliation_instead_of_raising(tmp_path: Path) -> None:
+def test_session_resume_raises_recovery_error_when_parked_for_reconciliation(
+    tmp_path: Path,
+) -> None:
+    import pytest
+
     from harness_core.contracts.tools import ToolErrorCategory
+    from harness_core.state.recovery import RecoveryError
 
     class _UnknownOutcomeWritePort:
         async def invoke(self, invocation: ToolInvocation, context) -> ToolResult:
@@ -547,15 +552,18 @@ def test_session_resume_returns_waiting_reconciliation_instead_of_raising(tmp_pa
             latest = await journal.load_run(outcome1.state.run_id)
             assert latest is not None
 
-            outcome2 = await service.resume_agent_run(
-                identity,
-                outcome1.state.run_id,
-                command_id="resume-1",
-                session_id=session.session_id,
-                agent_profile_ref=request.agent_profile_ref,
-                expected_state_version=latest.state_version,
-            )
-            assert outcome2.state.status is RunStatus.WAITING_RECONCILIATION
+            with pytest.raises(RecoveryError):
+                await service.resume_agent_run(
+                    identity,
+                    outcome1.state.run_id,
+                    command_id="resume-1",
+                    session_id=session.session_id,
+                    agent_profile_ref=request.agent_profile_ref,
+                    expected_state_version=latest.state_version,
+                )
+            parked = await journal.load_run(outcome1.state.run_id)
+            assert parked is not None
+            assert parked.status is RunStatus.WAITING_RECONCILIATION
         finally:
             journal.close()
 
