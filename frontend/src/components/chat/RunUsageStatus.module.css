@@ -3,10 +3,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
   margin-top: 6px;
   padding: 0 4px;
+  overflow: hidden;
   color: var(--ant-color-text-tertiary, #8c8c8c);
   font-size: 12px;
   line-height: 20px;
@@ -53,22 +54,45 @@
   flex: none;
 }
 
-.secondary {
+.cacheRate {
   flex: none;
 }
 
-/* 窄屏只保留总用量与入口：命中率、部分统计与耗时都属于次要信息，避免挤压
-   发送按钮或触发换行。 */
-@container chat-composer (max-width: 480px) {
+.partial {
+  flex: none;
+}
+
+.trialQuota {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--ant-color-text-secondary, #595959);
+  font-variant-numeric: tabular-nums;
+}
+
+.trialQuotaLow {
+  color: var(--ant-color-warning-text, #d48806);
+}
+
+/* 独立一行空间充足时优先保留总用量、缓存命中率与体验余额，先收起耗时与
+   「部分统计」提示；仅在极窄宽度下才隐藏缓存命中率（点击仍可在浮层查看）。 */
+@container chat-composer (max-width: 440px) {
   .status {
-    gap: 6px;
+    gap: 8px;
   }
 
   .time {
     display: none;
   }
 
-  .secondary {
+  .partial {
+    display: none;
+  }
+}
+
+@container chat-composer (max-width: 300px) {
+  .cacheRate {
     display: none;
   }
 }

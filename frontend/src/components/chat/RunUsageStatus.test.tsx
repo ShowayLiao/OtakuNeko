@@ -299,4 +299,53 @@ describe("RunUsageStatus", () => {
     fireEvent.mouseDown(document.body);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("shows cache hit rate separately from partial marker and renders managed trial quota", async () => {
+    const summary = aggregateRunUsage([
+      started("call-1"),
+      completed("call-2", usage(100, 20, 120, 64, null, 36)),
+    ]);
+    render(
+      <RunUsageStatus
+        summary={summary}
+        terminal
+        trialQuota={{
+          availableMicro: 1_234_567,
+          grantedMicro: 5_000_000,
+          status: "active",
+        }}
+      />,
+    );
+
+    const cacheRate = screen.getByTestId("run-usage-cache-rate");
+    const partial = screen.getByTestId("run-usage-partial");
+    expect(cacheRate.textContent).toContain("缓存命中 64%");
+    expect(partial.textContent).toContain("部分统计");
+    expect(cacheRate.className).not.toBe(partial.className);
+    expect(screen.getByTestId("run-usage-trial-quota").textContent).toContain(
+      "体验剩余 ¥1.23",
+    );
+
+    fireEvent.click(screen.getByTestId("run-usage-trigger"));
+    await screen.findByText("模型用量");
+    expect(rowValue("体验额度剩余")).toBe("¥1.23 / ¥5.00 (25%)");
+  });
+
+  it("shows managed trial quota even before any model call has started", () => {
+    render(
+      <RunUsageStatus
+        summary={null}
+        trialQuota={{
+          availableMicro: 0,
+          grantedMicro: 2_000_000,
+          status: "exhausted",
+        }}
+      />,
+    );
+
+    expect(screen.queryByTestId("run-usage-trigger")).toBeNull();
+    expect(screen.getByTestId("run-usage-trial-quota").textContent).toContain(
+      "体验剩余 ¥0.00",
+    );
+  });
 });

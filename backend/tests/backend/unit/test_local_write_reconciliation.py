@@ -295,3 +295,18 @@ def test_receipt_without_a_confirmed_effect_stays_unknown(
     observation = _query(sqlite_repositories, case)
 
     assert observation.outcome is ReconciliationOutcome.UNKNOWN
+
+
+def test_non_uuid_media_lookup_returns_none_on_postgresql_dialect() -> None:
+    from otakuneko_infrastructure.database import SqlExecutor
+    from otakuneko_infrastructure.repositories import BusinessRepositories
+
+    class _NoQueryConnection:
+        def execute(self, sql: str, parameters: object = ()) -> object:
+            raise AssertionError(f"unexpected SQL executed: {sql} {parameters}")
+
+    repos = BusinessRepositories(SqlExecutor(_NoQueryConnection(), "postgresql"))
+    owner = "00000000-0000-0000-0000-000000000001"
+    assert repos.get_visible_media("tenant", owner, "400602") is None
+    assert repos.get_library_item("tenant", owner, "400602") is None
+    assert repos.get_library_item_by_id("tenant", owner, "not-a-uuid") is None

@@ -24,10 +24,13 @@ _MAX_REVIEWS_PAGE = 10_000
 _DEFAULT_REVIEWS_LIMIT = 20
 _MAX_REVIEWS_LIMIT = 50
 MAX_API_RESPONSE_BYTES = 262_144
+MAX_LARGE_LIST_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_REVIEWS_PAGE_BYTES = 512 * 1024
 API_OUTPUT_BOUNDS = 262_144
 REVIEWS_OUTPUT_BOUNDS = 65_536
 _SUBJECT_LIST_ENDPOINTS = frozenset({"search_subjects", "browse_subjects"})
+_UNPAGINATED_LIST_ENDPOINTS = frozenset({"get_subject_characters", "get_subject_persons"})
+_ACTOR_SHORT_SUMMARY_LIMIT = 120
 _VOID_TAGS = frozenset(
     {
         "area",
@@ -190,6 +193,8 @@ class _ApiRequest:
     path: str
     query: dict[str, str]
     body: dict[str, Any] | None
+    local_limit: int | None = None
+    local_offset: int = 0
 
 
 _ID = _IntegerParam()
@@ -492,11 +497,23 @@ def api_description() -> str:
         "Endpoints: "
         f"{endpoint_help}. Responses larger than 256 KiB fail with result_too_large; "
         "narrow large listings with limit/offset. Person, character and collection list "
-        "endpoints return 25 items by default and accept limit (max 50) and offset; "
+        "endpoints return 25 items by default and accept limit (max 50) and offset. "
+        "get_subject_characters and get_subject_persons return trimmed, locally paged "
+        "records ({total, offset, limit, has_more, data}) without image URLs; "
         "search_subjects and browse_subjects return trimmed subject records "
         "(id/name/name_cn/date/type/eps/rating); use a page size such as limit=20 "
         "instead of fetching subjects one by one, and call get_subject when one subject "
         "needs its full record."
+    )
+
+
+def max_response_bytes_for(endpoint: str) -> int:
+    """Allow a larger raw download only for endpoints that are trimmed and paged locally."""
+
+    return (
+        MAX_LARGE_LIST_RESPONSE_BYTES
+        if endpoint in _UNPAGINATED_LIST_ENDPOINTS
+        else MAX_API_RESPONSE_BYTES
     )
 
 
@@ -526,7 +543,23 @@ def build_api_request(endpoint: object, params: object) -> _ApiRequest:
         if spec.body_params
         else None
     )
-    return _ApiRequest(method=spec.method, path=path, query=query, body=body)
+    local_limit: int | None = None
+    local_offset = 0
+    if endpoint in _UNPAGINATED_LIST_ENDPOINTS:
+        raw_limit = values.get("limit")
+        raw_offset = values.get("offset")
+        if isinstance(raw_limit, int) and not isinstance(raw_limit, bool):
+            local_limit = raw_limit
+        if isinstance(raw_offset, int) and not isinstance(raw_offset, bool):
+            local_offset = raw_offset
+    return _ApiRequest(
+        method=spec.method,
+        path=path,
+        query=query,
+        body=body,
+        local_limit=local_limit,
+        local_offset=local_offset,
+    )
 
 
 def _query_value(value: object) -> str:
@@ -552,14 +585,84 @@ def _subject_summary(subject: object) -> object:
     return summary
 
 
-def project_api_data(endpoint: str, data: object) -> object:
-    """Drop bulk detail fields from subject list responses.
+def _actor_summary(actor: object) -> object:
+    """Trim one voice actor entry inside a subject character record."""
 
-    Raw list subjects carry images, collection counts, tags, summary and infobox;
-    a page of them alone can exceed the model context. Detail endpoints keep their
-    full payload so one-subject lookups stay lossless.
+    if not isinstance(actor, Mapping):
+        return actor
+    summary: dict[str, object] = {}
+    for key in ("id", "name", "type", "career"):
+        if key in actor:
+            summary[key] = actor[key]
+    short_summary = actor.get("short_summary")
+    if isinstance(short_summary, str):
+        summary["short_summary"] = (
+            short_summary
+            if len(short_summary) <= _ACTOR_SHORT_SUMMARY_LIMIT
+            else f"{short_summary[:_ACTOR_SHORT_SUMMARY_LIMIT]}..."
+        )
+    return summary
+
+
+def _subject_character_summary(item: object) -> object:
+    """Trim one subject character record to identity, relation and voice actors."""
+
+    if not isinstance(item, Mapping):
+        return item
+    summary: dict[str, object] = {}
+    for key in ("id", "name", "relation", "type"):
+        if key in item:
+            summary[key] = item[key]
+    actors = item.get("actors")
+    if isinstance(actors, list):
+        summary["actors"] = [_actor_summary(actor) for actor in actors]
+    return summary
+
+
+def _subject_person_summary(item: object) -> object:
+    """Trim one subject staff/person record to identity, relation and career."""
+
+    if not isinstance(item, Mapping):
+        return item
+    summary: dict[str, object] = {}
+    for key in ("id", "name", "relation", "type", "career"):
+        if key in item:
+            summary[key] = item[key]
+    return summary
+
+
+def project_api_data(
+    endpoint: str,
+    data: object,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> object:
+    """Drop bulk detail fields from subject list, character and person list responses.
+
+    Raw subject lists carry images, collection counts, tags, summary and infobox;
+    Bangumi v0 character and person endpoints ignore limit/offset and return the
+    entire cast/staff array with image URLs. Detail endpoints keep their full
+    payload so one-subject lookups stay lossless.
     """
 
+    if endpoint in _UNPAGINATED_LIST_ENDPOINTS and isinstance(data, list):
+        effective_limit = limit if limit is not None else _DEFAULT_LIST_LIMIT
+        total = len(data)
+        safe_offset = max(0, offset)
+        page = data[safe_offset : safe_offset + effective_limit]
+        projector = (
+            _subject_character_summary
+            if endpoint == "get_subject_characters"
+            else _subject_person_summary
+        )
+        return {
+            "total": total,
+            "offset": safe_offset,
+            "limit": effective_limit,
+            "has_more": safe_offset + len(page) < total,
+            "data": [projector(item) for item in page],
+        }
     if endpoint not in _SUBJECT_LIST_ENDPOINTS:
         return data
     if isinstance(data, Mapping):
@@ -826,12 +929,14 @@ def _reviews_url(query: ReviewsQuery) -> str:
 __all__ = [
     "API_OUTPUT_BOUNDS",
     "MAX_API_RESPONSE_BYTES",
+    "MAX_LARGE_LIST_RESPONSE_BYTES",
     "MAX_REVIEWS_PAGE_BYTES",
     "REVIEWS_OUTPUT_BOUNDS",
     "ReviewsQuery",
     "_ENDPOINTS",
     "api_description",
     "build_api_request",
+    "max_response_bytes_for",
     "parse_feedback_page",
     "project_api_data",
     "validate_reviews_arguments",

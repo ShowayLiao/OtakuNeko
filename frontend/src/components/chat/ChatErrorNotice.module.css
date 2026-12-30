@@ -1,0 +1,97 @@
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--ds-radius-lg, 12px);
+  border: 1px solid color-mix(in srgb, var(--ant-color-error, #d93025) 20%, var(--ds-border-subtle, rgba(0, 0, 0, 0.08)));
+  background: color-mix(in srgb, var(--ant-color-error, #d93025) 5%, var(--ds-surface-raised, #ffffff));
+  color: var(--ds-text-primary, var(--ant-color-text, #1f1f1f));
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.noticeWithMargin {
+  margin-bottom: 8px;
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ant-color-error, #d93025);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.message {
+  color: var(--ds-text-primary, var(--ant-color-text, #1f1f1f));
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.codeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ds-border-subtle, rgba(0, 0, 0, 0.08));
+  background: var(--ds-surface-track, rgba(0, 0, 0, 0.04));
+  color: var(--ds-text-secondary, var(--ant-color-text-secondary, #595959));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dismiss {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ds-text-secondary, var(--ant-color-text-secondary, #595959));
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.dismiss:hover {
+  background: var(--ds-surface-track, rgba(0, 0, 0, 0.06));
+  color: var(--ds-text-primary, var(--ant-color-text, #1f1f1f));
+}
+
+.dismiss:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dismiss {
+    transition: none;
+  }
+}

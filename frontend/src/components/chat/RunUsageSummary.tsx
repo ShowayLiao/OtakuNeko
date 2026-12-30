@@ -7,8 +7,15 @@ import {
   formatTokenCountFull,
   type RunUsageSummary as RunUsageSummaryData,
 } from "@/lib/agentRunUsage";
+import { formatMicroCny, trialRemainingPercent } from "@/stores/useTrialStore";
 
 import styles from "./RunUsageSummary.module.css";
+
+export interface TrialQuotaSummary {
+  availableMicro: number;
+  grantedMicro: number;
+  status: "unbound" | "active" | "exhausted" | "suspended";
+}
 
 interface UsageRow {
   label: string;
@@ -114,7 +121,13 @@ function completenessNote(summary: RunUsageSummaryData): string | null {
   return `统计不完整：${parts.join("；")}。`;
 }
 
-export function RunUsageSummary({ summary }: { summary: RunUsageSummaryData }) {
+export function RunUsageSummary({
+  summary,
+  trialQuota = null,
+}: {
+  summary: RunUsageSummaryData;
+  trialQuota?: TrialQuotaSummary | null;
+}) {
   const rows = usageRows(summary);
   const note = completenessNote(summary);
 
@@ -130,7 +143,7 @@ export function RunUsageSummary({ summary }: { summary: RunUsageSummaryData }) {
         </span>
       </div>
 
-      {rows.length > 0 ? (
+      {rows.length > 0 || trialQuota ? (
         <dl className={styles.rows}>
           {rows.map((row) => (
             <div
@@ -142,6 +155,23 @@ export function RunUsageSummary({ summary }: { summary: RunUsageSummaryData }) {
               <dd>{row.value}</dd>
             </div>
           ))}
+          {trialQuota ? (
+            <div
+              className={styles.row}
+              data-testid="usage-row-trial-quota"
+            >
+              <dt>体验额度剩余</dt>
+              <dd>
+                {formatMicroCny(trialQuota.availableMicro)}
+                {trialQuota.grantedMicro > 0
+                  ? ` / ${formatMicroCny(trialQuota.grantedMicro)} (${trialRemainingPercent({
+                      granted_micro: trialQuota.grantedMicro,
+                      available_micro: trialQuota.availableMicro,
+                    })}%)`
+                  : ""}
+              </dd>
+            </div>
+          ) : null}
         </dl>
       ) : (
         <p className={styles.empty} data-testid="run-usage-empty">

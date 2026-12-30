@@ -125,10 +125,10 @@ def ask_user_definition() -> CapabilityDefinition:
         capability_version=ASK_USER_CAPABILITY_VERSION,
         action_id=ASK_USER_ACTION_ID,
         description=(
-            "Ask the user one or more structured questions and pause the current run "
-            "until they answer. Use only when the request cannot be completed without "
-            "a decision from the user. Must be called alone in its own turn, never "
-            "alongside other tool calls."
+            "Ask structured questions and pause until answered. Prefer this over "
+            "plain text to clarify targets, pick options, or confirm uncertain "
+            "details. Not for permissions (runtime approval handles those). "
+            "Call alone."
         ),
         input_schema=_INPUT_SCHEMA,
         output_schema=_OUTPUT_SCHEMA,

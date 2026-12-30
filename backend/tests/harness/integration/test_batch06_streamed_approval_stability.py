@@ -459,3 +459,112 @@ def test_create_approval_request_truncates_long_mcp_description() -> None:
     assert approval.capability_description is not None
     assert len(approval.capability_description) == 1000
     assert approval.capability_description.endswith("…")
+
+
+def test_session_resume_raises_recovery_error_when_parked_for_reconciliation(
+    tmp_path: Path,
+) -> None:
+    import pytest
+
+    from harness_core.contracts.tools import ToolErrorCategory
+    from harness_core.state.recovery import RecoveryError
+
+    class _UnknownOutcomeWritePort:
+        async def invoke(self, invocation: ToolInvocation, context) -> ToolResult:
+            del context
+            return ToolResult(
+                invocation_id=invocation.invocation_id,
+                status=ToolStatus.FAILED,
+                attempt=invocation.attempt,
+                error_category=ToolErrorCategory.INTERNAL,
+                error_code="internal_error",
+            )
+
+    async def run() -> None:
+        journal = SQLiteRunJournal(tmp_path / "journal-reconcile.sqlite3")
+        try:
+            model = ScriptedModel(
+                turns=[
+                    ScriptedTurn(
+                        decision=ModelDecision(
+                            kind=DecisionKind.INVOKE,
+                            proposals=(
+                                ToolProposal(
+                                    proposal_id="call-write-1",
+                                    capability_id=WRITE_CAPABILITY.capability_id,
+                                    capability_version=WRITE_CAPABILITY.capability_version,
+                                    action_id=WRITE_CAPABILITY.action_id,
+                                    arguments={"resource_id": "res-unknown"},
+                                ),
+                            ),
+                        ),
+                        finish_reason=FinishReason.TOOL_PROPOSALS,
+                    ),
+                ],
+                provider_id="fake",
+                model_id="fake-model",
+                capabilities=ProviderCapabilities(
+                    supports_tools=True,
+                    supports_stream=True,
+                    supports_structured_output=False,
+                    supports_parallel_tool_calls=True,
+                    usage_availability=UsageAvailability.UNAVAILABLE,
+                    max_context_tokens=128_000,
+                ),
+            )
+            harness = make_runtime(
+                model=model,
+                journal=journal,
+                definitions=(WRITE_CAPABILITY,),
+                tool=_UnknownOutcomeWritePort(),
+            )
+            service = SessionService(runtime=harness.runtime, journal=journal)
+            identity = AuthenticatedIdentity(
+                principal_id="user-1",
+                principal_kind="user",
+                tenant_id="tenant-1",
+                roles=frozenset({"member"}),
+                scopes=frozenset({"anime:write"}),
+                capability_allowlist=frozenset({"anime"}),
+                policy_version="v1",
+            )
+            session = service.create_session(identity, idempotency_key="sess-reconcile")
+            request = replace(
+                make_run_request(),
+                session_id=session.session_id,
+                client_request_id="req-reconcile",
+                permission_mode=PermissionMode.MANUAL,
+            )
+            outcome1 = await service.run(identity, request)
+            assert outcome1.state.status is RunStatus.WAITING_APPROVAL
+            approval_id = outcome1.state.pending_approval_ref
+            assert approval_id is not None
+
+            await service.approve_run(
+                identity,
+                outcome1.state.run_id,
+                session_id=session.session_id,
+                approval_id=approval_id,
+                command_id="approve-1",
+                expected_state_version=outcome1.state.state_version,
+                decision=ApprovalDecision.APPROVE,
+            )
+            latest = await journal.load_run(outcome1.state.run_id)
+            assert latest is not None
+
+            with pytest.raises(RecoveryError):
+                await service.resume_agent_run(
+                    identity,
+                    outcome1.state.run_id,
+                    command_id="resume-1",
+                    session_id=session.session_id,
+                    agent_profile_ref=request.agent_profile_ref,
+                    expected_state_version=latest.state_version,
+                )
+            parked = await journal.load_run(outcome1.state.run_id)
+            assert parked is not None
+            assert parked.status is RunStatus.WAITING_RECONCILIATION
+        finally:
+            journal.close()
+
+    asyncio.run(run())

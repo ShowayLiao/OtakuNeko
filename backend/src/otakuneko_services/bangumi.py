@@ -12,10 +12,10 @@ from typing import Any, Protocol
 
 from otakuneko_services.bangumi_readonly import (
     API_OUTPUT_BOUNDS,
-    MAX_API_RESPONSE_BYTES,
     MAX_REVIEWS_PAGE_BYTES,
     REVIEWS_OUTPUT_BOUNDS,
     build_api_request,
+    max_response_bytes_for,
     parse_feedback_page,
     project_api_data,
     validate_reviews_arguments,
@@ -468,6 +468,7 @@ class BangumiService:
         except (TypeError, ValueError):
             raise ServiceError("invalid_arguments") from None
         lookup = self._public_lookup(context)
+        raw_max_bytes = max_response_bytes_for(str(endpoint))
         try:
             response = await lookup.request_readonly_endpoint(
                 request.method,
@@ -479,7 +480,7 @@ class BangumiService:
                     or _BANGUMI_USER_AGENT,
                     "Accept": "application/json",
                 },
-                max_bytes=MAX_API_RESPONSE_BYTES,
+                max_bytes=raw_max_bytes,
             )
         except ProviderError as error:
             raise ServiceError(_provider_error_code(error)) from None
@@ -487,7 +488,7 @@ class BangumiService:
             response.status_code,
             content_length=response.content_length,
             body_length=len(response.body or b""),
-            max_bytes=MAX_API_RESPONSE_BYTES,
+            max_bytes=raw_max_bytes,
         )
         if response.body is None:
             code = "result_too_large"
@@ -497,7 +498,15 @@ class BangumiService:
             data = json.loads(response.body or b"")
         except (TypeError, ValueError):
             raise ServiceError("upstream_unavailable") from None
-        output = {"endpoint": endpoint, "data": project_api_data(str(endpoint), data)}
+        output = {
+            "endpoint": endpoint,
+            "data": project_api_data(
+                str(endpoint),
+                data,
+                limit=request.local_limit,
+                offset=request.local_offset,
+            ),
+        }
         encoded_size = len(json.dumps(output, ensure_ascii=False, separators=(",", ":")).encode())
         if encoded_size > API_OUTPUT_BOUNDS:
             raise ServiceError("result_too_large")

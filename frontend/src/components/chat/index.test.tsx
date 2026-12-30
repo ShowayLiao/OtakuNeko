@@ -991,7 +991,12 @@ describe("ChatPage identity lifecycle", () => {
     );
     render(<ChatPage />);
     fireEvent.click(await waitForEnabledButton("Send test message"));
-    expect((await screen.findByRole("alert")).textContent).toContain("17 秒");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("17 秒");
+    expect(screen.getByTestId("chat-error-code").textContent).toContain("rate_limited");
+    expect(screen.getByTestId("chat-error-code").textContent).toContain("HTTP 429");
+    fireEvent.click(screen.getByRole("button", { name: "关闭错误提示" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("restores the composer snapshot only after a definite send failure", async () => {

@@ -59,6 +59,13 @@ class BusinessRepositories:
     def _id(self, value: str) -> Any:
         return self.executor.id_value(value)
 
+    def _try_id(self, value: str) -> tuple[bool, Any]:
+        """Parse an identifier for lookups without turning non-UUID input into 500."""
+        try:
+            return True, self.executor.id_value(value)
+        except ValueError:
+            return False, None
+
     def _date(self, value: str) -> Any:
         return self.executor.date_value(value)
 
@@ -492,11 +499,14 @@ class BusinessRepositories:
     def get_visible_media(
         self, tenant_id: str, owner_id: str, media_id: str
     ) -> dict[str, Any] | None:
+        ok_media, parsed_media_id = self._try_id(media_id)
+        if not ok_media:
+            return None
         row = _dict(
             self.execute(
                 "SELECT * FROM media_items WHERE media_id=? AND lifecycle='active' AND "
                 "(visibility='public' OR (visibility='private' AND tenant_id=? AND owner_id=?))",
-                (self._id(media_id), tenant_id, self._id(owner_id)),
+                (parsed_media_id, tenant_id, self._id(owner_id)),
             ).fetchone()
         )
         if row:
@@ -613,6 +623,9 @@ class BusinessRepositories:
     def get_library_item(
         self, tenant_id: str, owner_id: str, media_id: str
     ) -> dict[str, Any] | None:
+        ok_media, parsed_media_id = self._try_id(media_id)
+        if not ok_media:
+            return None
         row = _dict(
             self.execute(
                 "SELECT li.*,COALESCE(li.custom_title,m.canonical_title) AS media_title,"
@@ -620,7 +633,7 @@ class BusinessRepositories:
                 "ELSE m.canonical_title_source END AS media_title_source "
                 "FROM library_items li JOIN media_items m ON m.media_id=li.media_id "
                 "WHERE li.tenant_id=? AND li.owner_id=? AND li.media_id=?",
-                (tenant_id, self._id(owner_id), self._id(media_id)),
+                (tenant_id, self._id(owner_id), parsed_media_id),
             ).fetchone()
         )
         if row:
@@ -673,6 +686,9 @@ class BusinessRepositories:
     def get_library_item_by_id(
         self, tenant_id: str, owner_id: str, item_id: str
     ) -> dict[str, Any] | None:
+        ok_item, parsed_item_id = self._try_id(item_id)
+        if not ok_item:
+            return None
         row = _dict(
             self.execute(
                 "SELECT li.*,COALESCE(li.custom_title,m.canonical_title) AS media_title,"
@@ -680,7 +696,7 @@ class BusinessRepositories:
                 "ELSE m.canonical_title_source END AS media_title_source "
                 "FROM library_items li JOIN media_items m ON m.media_id=li.media_id "
                 "WHERE li.tenant_id=? AND li.owner_id=? AND li.library_item_id=?",
-                (tenant_id, self._id(owner_id), self._id(item_id)),
+                (tenant_id, self._id(owner_id), parsed_item_id),
             ).fetchone()
         )
         if row:

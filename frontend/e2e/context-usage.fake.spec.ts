@@ -342,8 +342,8 @@ test("the usage status fits a 390x844 viewport without horizontal overflow", asy
   const status = usageStatus(page);
   await expect(status).toContainText("120 tok", { timeout: 20_000 });
 
-  // Narrow layouts keep the total and the trigger but hide the cache rate.
-  await expect(page.getByTestId("run-usage-cache-rate")).toBeHidden();
+  // Narrow mobile viewports (390px) still have room for the cache rate without overflowing.
+  await expect(page.getByTestId("run-usage-cache-rate")).toBeVisible();
   await expect(usageTrigger(page)).toContainText("120 tok");
 
   const overflow = await page.evaluate(() => ({
