@@ -79,4 +79,6 @@ def test_collect_error_codes_are_normalized_to_the_frozen_mapping() -> None:
     for business_code, stable_code in _fixture()["error_codes"].items():
         assert _normalize_write_error_code(business_code) == stable_code
 
+    assert _normalize_write_error_code("revision_mismatch") == "conflict"
+    assert _normalize_write_error_code("revision_conflict") == "conflict"
     assert _normalize_write_error_code("unexpected_backend_code") == "internal_error"

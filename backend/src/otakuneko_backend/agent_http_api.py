@@ -156,8 +156,15 @@ _SAFE_TRIAL_ERRORS = frozenset(
 _SAFE_TERMINAL_ERRORS = (
     _SAFE_PROVIDER_ERRORS
     | _SAFE_TRIAL_ERRORS
-    | {"context_capacity_exceeded", "context_recovery_exhausted"}
-    | {"budget_exhausted", "approval_rejected", "approval_revoked", "approval_expired"}
+    | {
+        "context_capacity_exceeded",
+        "context_recovery_exhausted",
+        "budget_exhausted",
+        "approval_rejected",
+        "approval_revoked",
+        "approval_expired",
+        "internal_error",
+    }
 )
 _BUDGET_DIMENSION_ORDER = ("model_calls", "steps", "tool_calls")
 _logger = logging.getLogger(__name__)
@@ -1742,14 +1749,21 @@ def create_agent_routes(
             if mode == "managed_trial":
                 context = await resolve_trial(request, actor, bucket="agent_trial_resume", limit=30)
                 with use_trial_context(context), use_model_target(trial_target(context)):
-                    outcome = await service.resume_agent_run(
-                        actor,
-                        run_id,
-                        command_id=key,
-                        session_id=session_id,
-                        agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
-                        expected_state_version=expected_state_version,
-                    )
+                    try:
+                        outcome = await service.resume_agent_run(
+                            actor,
+                            run_id,
+                            command_id=key,
+                            session_id=session_id,
+                            agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
+                            expected_state_version=expected_state_version,
+                        )
+                    except ValueError as error:
+                        # Request fields are already validated above; a ValueError
+                        # (including ContractValidationError) escaping resume is an
+                        # internal runtime failure, never a client 400.
+                        _log_unexpected_error(error)
+                        return _error("internal_error", 500)
                 if trial_disconnect_watcher is not None:
                     if outcome.state.status in TERMINAL_RUN_STATUSES or outcome.state.status in {
                         RunStatus.WAITING_APPROVAL,
@@ -1762,14 +1776,18 @@ def create_agent_routes(
                 credential = request_model_credential(request, actor)
                 target = request_model_target(data["model"])
                 with use_model_credential(credential), use_model_target(target):
-                    outcome = await service.resume_agent_run(
-                        actor,
-                        run_id,
-                        command_id=key,
-                        session_id=session_id,
-                        agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
-                        expected_state_version=expected_state_version,
-                    )
+                    try:
+                        outcome = await service.resume_agent_run(
+                            actor,
+                            run_id,
+                            command_id=key,
+                            session_id=session_id,
+                            agent_profile_ref=BROWSER_AGENT_PROFILE_ID,
+                            expected_state_version=expected_state_version,
+                        )
+                    except ValueError as error:
+                        _log_unexpected_error(error)
+                        return _error("internal_error", 500)
             if run_guard is not None and outcome.state.status in TERMINAL_RUN_STATUSES:
                 run_guard.release_run(outcome.state.run_id)
             return JSONResponse(
@@ -1860,6 +1878,9 @@ def create_agent_routes(
                         ),
                         status_code=409,
                     )
+                except ValueError as error:
+                    _log_unexpected_error(error)
+                    return _error("internal_error", 500)
             if mode == "managed_trial" and trial_disconnect_watcher is not None:
                 if outcome.state.status in TERMINAL_RUN_STATUSES:
                     trial_disconnect_watcher.unregister(outcome.state.run_id)

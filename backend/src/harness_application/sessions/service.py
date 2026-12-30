@@ -153,6 +153,7 @@ from harness_core.runtime.engine import (
 )
 from harness_core.runtime.recovery import RecoveryPolicy
 from harness_core.runtime.store_executor import StoreExecutorClosed
+from harness_core.state.recovery import RecoveryError
 
 logger = logging.getLogger(__name__)
 
@@ -3277,23 +3278,29 @@ class SessionService:
         try:
             projection = self._project_history(command.execution_context, history, continuations)
             with self._attachment_scope(command.execution_context):
-                outcome = await self._runtime.resume(
-                    command.request,
-                    command.execution_context,
-                    history=projection.messages,
-                    continuations=projection.continuations,
-                    summary_request=projection.summary_request,
-                    summary_coverage=projection.summary_coverage,
-                    summary_sink=summary_sink,
-                    persisted_summary=projection.persisted_summary,
-                    history_projection=projection.history_projection,
-                    policy=policy,
-                    reconciliation=reconciliation,
-                    profile=self._resolve_context_profile(command.execution_context),
-                    session_history_access=session_history_access,
-                    progress_sink=self._progress_sink(run_id),
-                    input_references=input_references,
-                )
+                try:
+                    outcome = await self._runtime.resume(
+                        command.request,
+                        command.execution_context,
+                        history=projection.messages,
+                        continuations=projection.continuations,
+                        summary_request=projection.summary_request,
+                        summary_coverage=projection.summary_coverage,
+                        summary_sink=summary_sink,
+                        persisted_summary=projection.persisted_summary,
+                        history_projection=projection.history_projection,
+                        policy=policy,
+                        reconciliation=reconciliation,
+                        profile=self._resolve_context_profile(command.execution_context),
+                        session_history_access=session_history_access,
+                        progress_sink=self._progress_sink(run_id),
+                        input_references=input_references,
+                    )
+                except RecoveryError:
+                    parked = await self._journal.load_run(run_id)
+                    if parked is not None and parked.status is RunStatus.WAITING_RECONCILIATION:
+                        return await self._resume_outcome_snapshot(parked)
+                    raise
             if outcome.final_answer is not None and outcome.final_answer.content.strip():
                 await self._commit_assistant_turn(
                     command.request.session_id,

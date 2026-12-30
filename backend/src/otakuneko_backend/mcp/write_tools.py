@@ -61,6 +61,8 @@ _WRITE_ERROR_CODE_MAP = {
     "media_materialization_failed": "upstream_unavailable",
     "request_in_progress": "conflict",
     "request_key_reused": "conflict",
+    "revision_mismatch": "conflict",
+    "revision_conflict": "conflict",
     "duplicate_library_item": "conflict",
 }
 
