@@ -51,6 +51,9 @@ def test_safe_provider_errors_include_stream_and_protocol_codes() -> None:
     }
     assert expected.issubset(agent_http_api._SAFE_PROVIDER_ERRORS)
     assert expected.issubset(agent_http_api._SAFE_TERMINAL_ERRORS)
+    assert {"context_capacity_exceeded", "context_recovery_exhausted"}.issubset(
+        agent_http_api._SAFE_TERMINAL_ERRORS
+    )
 
 
 def test_trial_probe_warning_log_omits_upstream_api_key(

@@ -46,6 +46,10 @@ const KNOWN_FAILURE_MESSAGES: Record<string, string> = {
   provider_stream_protocol_error: "模型流式返回格式异常，请稍后重试。",
   context_length_exceeded:
     "当前对话上下文超出模型长度限制，请新建会话或精简内容后重试。",
+  context_capacity_exceeded:
+    "本次输入超出可用上下文容量，请缩短消息或减少引用后重试。",
+  context_recovery_exhausted:
+    "尝试压缩后仍超出模型上下文限制，请新建会话或改用上下文窗口更大的模型。",
   trial_quota_exhausted: "当前体验额度已用完，请在设置中切换个人模型继续对话。",
   trial_global_budget_exhausted:
     "官方体验通道总预算已达上限，请稍后再试或切换个人模型。",

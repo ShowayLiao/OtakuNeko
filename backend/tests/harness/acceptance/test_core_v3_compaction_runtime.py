@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 
+import pytest
 from tests.harness.batch02_support import make_budget, make_run_request, make_runtime
 from tests.harness.support import FIXED_NOW
 
@@ -240,7 +241,8 @@ def test_summary_within_run_removes_covered_history_from_next_snapshot() -> None
     asyncio.run(scenario())
 
 
-def test_proactive_summary_is_requested_before_the_snapshot_exhausts_history() -> None:
+@pytest.mark.parametrize("inflated", [0, 6000, 17000])
+def test_proactive_summary_is_requested_before_the_snapshot_exhausts_history(inflated: int) -> None:
     async def scenario() -> None:
         model = _model(
             (
@@ -248,7 +250,7 @@ def test_proactive_summary_is_requested_before_the_snapshot_exhausts_history() -
                 _turn("seed answer 1 " + "x" * 320),
                 _turn("seed answer 2 " + "x" * 320),
                 _search_turn("科幻"),
-                _summary_turn(),
+                _turn("x" * inflated) if inflated else _summary_turn(),
                 _turn("answer after proactive compaction"),
             )
         )
@@ -287,6 +289,11 @@ def test_proactive_summary_is_requested_before_the_snapshot_exhausts_history() -
         )
 
         assert outcome.state.status is RunStatus.SUCCEEDED, outcome.state.terminal_error
+        if inflated:
+            assert outcome.context_summary is None
+            assert transcript.load_summary(session.session_id) is None
+            assert outcome.final_answer.content == "answer after proactive compaction"
+            return
         if outcome.context_summary is None:
             raise AssertionError(
                 "proactive summary was not requested; "

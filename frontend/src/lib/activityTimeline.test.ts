@@ -104,12 +104,29 @@ describe("context compaction activities", () => {
     expect(settled[0]).toMatchObject({
       id: `activity-compaction-${OPERATION_ID}`,
       status: "success",
-      summary: "上下文压缩完成 · 128K → 47K",
+      summary: "上下文摘要已生成",
       durationMs: 812,
       tokensBefore: 128_000,
       tokensAfter: 47_000,
       entryCount: 12,
     });
+  });
+
+  it("shows comparable estimates only for deterministic compaction", () => {
+    const [local, summary] = activitiesFromEvents([
+      extractiveCompaction({
+        estimated_tokens_before: 128_000,
+        estimated_tokens_after: 47_000,
+      }),
+      llmCompaction("context.compaction.completed", {
+        estimated_tokens_after: 500,
+      }),
+    ]);
+    expect(local.summary).toBe("上下文压缩完成 · 128K → 47K");
+    expect(activityDetailLines(summary)).toEqual([
+      { label: "摘要正文（估算）", value: "500 tokens" },
+      { label: "状态", value: "成功" },
+    ]);
   });
 
   it("omits the token range when the backend did not provide both estimates", () => {
@@ -143,7 +160,7 @@ describe("context compaction activities", () => {
     const [activity] = activitiesFromEvents([failed]);
     expect(activity).toMatchObject({
       status: "error",
-      summary: "上下文压缩失败",
+      summary: "上下文摘要生成失败",
       errorCode: "context_summary_failed",
       durationMs: 640,
     });
@@ -164,10 +181,10 @@ describe("context compaction activities", () => {
       estimated_tokens_before: 128_000,
       estimated_tokens_after: 47_000,
     });
-    const replay = activitiesFromEvents([started, completed, started, completed]);
+    const replay = activitiesFromEvents([started, completed, started]);
     expect(replay).toHaveLength(1);
     expect(replay[0].status).toBe("success");
-    expect(replay[0].summary).toBe("上下文压缩完成 · 128K → 47K");
+    expect(replay[0].summary).toBe("上下文摘要已生成");
   });
 
   it("settles an unfinished compaction row when the run is no longer live", () => {
@@ -332,8 +349,8 @@ describe("compaction display helpers", () => {
     ]);
     expect(hasActivityDetail(completed)).toBe(true);
     expect(activityDetailLines(completed)).toEqual([
-      { label: "压缩前", value: "128K tokens" },
-      { label: "压缩后", value: "47K tokens" },
+      { label: "摘要请求输入（估算）", value: "128K tokens" },
+      { label: "摘要正文（估算）", value: "47K tokens" },
       { label: "条目", value: "12" },
       { label: "状态", value: "成功" },
     ]);
@@ -443,7 +460,7 @@ describe("reconnect and replay convergence", () => {
     expect(activities).toHaveLength(1);
     expect(activities[0]).toMatchObject({
       status: "error",
-      summary: "上下文压缩失败",
+      summary: "上下文摘要生成失败",
       errorCode: "budget_exhausted",
     });
     expect(hasRunningActivity(activities)).toBe(false);
@@ -458,7 +475,7 @@ describe("reconnect and replay convergence", () => {
     expect(activities).toHaveLength(1);
     expect(activities[0]).toMatchObject({
       status: "success",
-      summary: "上下文压缩完成 · 128K → 47K",
+      summary: "上下文摘要已生成",
     });
     expect(hasRunningActivity(activities)).toBe(false);
   });

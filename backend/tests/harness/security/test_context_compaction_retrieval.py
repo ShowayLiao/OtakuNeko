@@ -160,11 +160,17 @@ def test_snipped_original_refs_stay_retrievable_through_session_expand() -> None
     asyncio.run(scenario())
 
 
-def test_snipped_refs_become_unreadable_after_invalidation_or_without_scope() -> None:
+@pytest.mark.parametrize("epoch", [False, True])
+def test_snipped_refs_become_unreadable_after_invalidation_or_without_scope(epoch: bool) -> None:
     async def scenario() -> None:
         transcript, entries = _transcript()
         snapshot = ContextBuilder(
-            "Only authorized reads.", 1600, 256, compactor=_NoopCompactor()
+            "Only authorized reads.",
+            4500 if epoch else 1600,
+            256,
+            compactor=_NoopCompactor(),
+            cache_epoch_turns=2 if epoch else None,
+            preserve_epoch_context=epoch,
         ).build(
             execution_context=make_context(run_id="p5-run", session_id="session-p5"),
             model_call_id="model-1",
@@ -172,6 +178,8 @@ def test_snipped_refs_become_unreadable_after_invalidation_or_without_scope() ->
             user_ref="user-input",
             history=_history(entries),
         )
+        if epoch:
+            assert snapshot.build_metadata["compaction"]["cache_epoch"]["epochs_collapsed"] == 1
         original_refs = sorted(
             {ref for entry in _snip_entries(snapshot) for ref in entry["original_refs"]}
         )
@@ -186,9 +194,10 @@ def test_snipped_refs_become_unreadable_after_invalidation_or_without_scope() ->
         )
         context = _context(_identity(), "session-p5")
         adapter = SessionExpandAdapter(service)
-        assert (
-            await adapter.invoke(_invocation(context, revoked), context)
-        ).status is ToolStatus.SUCCEEDED
+        original = await adapter.invoke(_invocation(context, revoked), context)
+        assert original.status is ToolStatus.SUCCEEDED
+        assert original.output is not None
+        assert original.output["text"] == next(e.content for e in entries if e.entry_id == revoked)
 
         transcript.invalidate_source(
             "session-p5",
