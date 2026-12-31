@@ -553,18 +553,42 @@ def _drive_run_approving_writes(client: TestClient, session_id: str, run_id: str
         if status["status"] in _TERMINAL_STATUSES:
             return status
         approval_id = status.get("pending_approval_ref")
-        if isinstance(approval_id, str) and approval_id not in approved_ids:
-            approved = client.post(
-                f"/api/v2/agent/sessions/{session_id}/runs/{run_id}/approvals/{approval_id}",
-                headers={"Idempotency-Key": f"approve-{approval_id}"},
-                json={
-                    "schema_version": "1.0",
-                    "command_id": f"approve-{approval_id}",
-                    "expected_state_version": status["state_version"],
-                    "decision": "approve",
-                },
+        if (
+            status["status"] == "waiting_approval"
+            and isinstance(approval_id, str)
+            and approval_id not in approved_ids
+        ):
+            expected_version = status["state_version"]
+            approved = None
+            for attempt in range(5):
+                command_id = (
+                    f"approve-{approval_id}" if attempt == 0 else f"approve-{approval_id}-{attempt}"
+                )
+                approved = client.post(
+                    f"/api/v2/agent/sessions/{session_id}/runs/{run_id}/approvals/{approval_id}",
+                    headers={"Idempotency-Key": command_id},
+                    json={
+                        "schema_version": "1.0",
+                        "command_id": command_id,
+                        "expected_state_version": expected_version,
+                        "decision": "approve",
+                    },
+                )
+                if approved.status_code != 409:
+                    break
+                latest = client.get(f"/api/v2/agent/sessions/{session_id}/runs/{run_id}")
+                assert latest.status_code == 200, latest.text
+                latest_body = latest.json()
+                if (
+                    latest_body["status"] != "waiting_approval"
+                    or latest_body.get("pending_approval_ref") != approval_id
+                ):
+                    break
+                expected_version = latest_body["state_version"]
+                time.sleep(0.01)
+            assert approved is not None and approved.status_code == 200, (
+                approved.text if approved is not None else "no approval response"
             )
-            assert approved.status_code == 200, approved.text
             waiting = client.get(f"/api/v2/agent/sessions/{session_id}/runs/{run_id}")
             assert waiting.status_code == 200, waiting.text
             resumed = client.post(
