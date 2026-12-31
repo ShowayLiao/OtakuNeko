@@ -1149,6 +1149,41 @@ describe("MessageList", () => {
     expect(screen.getByText("危险链接")).toBeTruthy();
   });
 
+  it("wraps score distribution Markdown tables in a scroll frame and marks numeric columns", () => {
+    const markdown = [
+      "| 分数 | 人数 |",
+      "| --- | --- |",
+      "| 10 | 42 |",
+      "| 9 | 318 |",
+      "| 8 | 1,245 |",
+      "| 7 | 2,310 |",
+      "| 6 | 980 |",
+      "| 5 | 215 |",
+      "| 4 | 64 |",
+      "| 3 | 19 |",
+      "| 2 | 7 |",
+      "| 1 | 3 |",
+    ].join("\n");
+    const { container } = render(
+      <MessageList
+        loading={false}
+        messages={[assistantMessage({ content: markdown })]}
+      />,
+    );
+
+    const scroll = container.querySelector(".chat-table-scroll");
+    expect(scroll).not.toBeNull();
+    const table = scroll?.querySelector("table.chat-markdown-table");
+    expect(table).not.toBeNull();
+    const headers = table?.querySelectorAll("thead th") ?? [];
+    expect(headers).toHaveLength(2);
+    expect(headers[0]?.getAttribute("data-numeric")).toBe("true");
+    expect(headers[1]?.getAttribute("data-numeric")).toBe("true");
+    const bodyRows = table?.querySelectorAll("tbody tr") ?? [];
+    expect(bodyRows).toHaveLength(10);
+    expect(bodyRows[2]?.querySelectorAll("td")[1]?.getAttribute("data-numeric")).toBe("true");
+  });
+
   it("renders one static avatar mascot on history messages and switches live avatar by tool and wait state", () => {
     const { container, rerender } = render(
       <MessageList

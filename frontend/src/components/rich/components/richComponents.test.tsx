@@ -195,6 +195,42 @@ describe("通用叶子组件", () => {
     expect(within(table).getAllByRole("columnheader")).toHaveLength(2);
   });
 
+  it("marks numeric columns right-aligned in a 10-row score distribution DataTable", () => {
+    const scores = [
+      ["10", "42"],
+      ["9", "318"],
+      ["8", "1,245"],
+      ["7", "2,310"],
+      ["6", "980"],
+      ["5", "215"],
+      ["4", "64"],
+      ["3", "19"],
+      ["2", "7"],
+      ["1", "3"],
+    ];
+    render(
+      <DataTableBlock
+        node={{
+          type: "DataTable",
+          columns: [
+            { key: "score", label: "分数" },
+            { key: "label", label: "说明" },
+            { key: "count", label: "人数" },
+          ],
+          rows: scores.map(([score, count]) => ({ cells: [score, `${score}分档`, count] })),
+        }}
+      />,
+    );
+    const table = screen.getByTestId("rich-data-table");
+    const headers = within(table).getAllByRole("columnheader");
+    expect(headers[0].className).toContain("rich-table__cell--numeric");
+    expect(headers[0].getAttribute("data-numeric")).toBe("true");
+    expect(headers[1].getAttribute("data-numeric")).toBeNull();
+    expect(headers[2].className).toContain("rich-table__cell--numeric");
+    expect(headers[2].getAttribute("data-numeric")).toBe("true");
+    expect(within(table).getAllByRole("row")).toHaveLength(11);
+  });
+
   it("renders bar, line and pie charts with aria summaries and sr-only values", () => {
     for (const kind of ["bar", "line", "pie"] as const) {
       const { unmount } = render(

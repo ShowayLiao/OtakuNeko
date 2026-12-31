@@ -133,7 +133,10 @@ _CAPABILITY_WIRE_SCHEMA_PAIRS = (
             "filter the signed-in user's library by status, tags, rating range, media types, "
             "or created/updated time with bounded cursor pagination (limit at most 100); "
             "statuses are planned, in_progress, completed, on_hold, dropped; media types are "
-            "anime, manga, movie, tv, book, game, music, other"
+            "anime, manga, movie, tv, book, game, music, other; an empty filtered result "
+            "only means nothing matched the active filters, not that the library is empty "
+            "or data was lost; pass each item's local media_id (not library_item_id) when "
+            "calling library_update"
         ),
         scope="library.read",
         schema={
@@ -345,7 +348,9 @@ _CAPABILITY_WIRE_SCHEMA_PAIRS = (
         summary=(
             "list the signed-in user's library items with optional status or text filters and "
             "bounded pagination (limit at most 20); status is one of planned, in_progress, "
-            "completed, on_hold, dropped"
+            "completed, on_hold, dropped; an empty filtered result only means nothing matched "
+            "the active filters, not that the library is empty or data was lost; pass each "
+            "item's local media_id (not library_item_id) when calling library_update"
         ),
         scope="library.read",
         schema={
@@ -570,8 +575,10 @@ _WRITE_CAPABILITY_WIRE_SCHEMA_PAIRS = (
         tool_name="library_update",
         summary=(
             "change the status, score, notes, tags, custom title or pin state of a media "
-            "already in the owner's Library; the backend re-reads the current revision and "
-            "rejects a stale write instead of overwriting newer changes"
+            "already in the owner's Library; media_id must be the local media_id returned by "
+            "library_list, library_query or media_search (do not pass library_item_id or an "
+            "external Bangumi/TMDB id, which will fail with not_found); the backend re-reads "
+            "the current revision and rejects a stale write instead of overwriting newer changes"
         ),
         scope="library.item.write",
         effect_class=EffectClass.WRITE,
@@ -854,10 +861,12 @@ _WRITE_CAPABILITY_WIRE_SCHEMA_PAIRS = (
         action_id="write",
         tool_name="calendar_create",
         summary=(
-            "create one confirmed Calendar event for the owner, optionally linked to a "
-            "visible media entry or Media Plan; use this for real date/time commitments or "
-            "reminders, not for ordinary viewing arrangements (use plan_create so the title "
-            "appears in the viewing plan); no provider request occurs"
+            "create one confirmed Calendar event for the owner (stored in Calendar entries, "
+            "viewable under the calendar event source in the WeeklyPlan timetable), "
+            "optionally linked to a visible media entry or Media Plan; use this for real "
+            "date/time commitments or reminders, not for ordinary viewing arrangements "
+            "(use plan_create so the title appears in the viewing plan); no provider "
+            "request occurs"
         ),
         scope="calendar.event.write",
         effect_class=EffectClass.WRITE,
@@ -916,7 +925,8 @@ _WRITE_CAPABILITY_WIRE_SCHEMA_PAIRS = (
         tool_name="calendar_update",
         summary=(
             "change the title, schedule, timezone, media link or recurrence of one Calendar "
-            "event; the backend re-reads the current revision first"
+            "event (viewable under the calendar event source in the WeeklyPlan timetable); "
+            "the backend re-reads the current revision first"
         ),
         scope="calendar.event.write",
         effect_class=EffectClass.WRITE,

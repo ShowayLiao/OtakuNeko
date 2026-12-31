@@ -488,7 +488,7 @@ class LibraryService:
         if media_type is not None and media_type not in MEDIA_TYPES:
             raise ServiceError("invalid_media_type")
         normalized_tag = _tags([tag])[0][1] if tag is not None else None
-        clean_query = query.strip() if query is not None else None
+        clean_query = (query.strip() or None) if query is not None else None
         if clean_query is not None and len(clean_query) > 512:
             raise ServiceError("invalid_arguments")
         owner_id = context.authorization_subject_ref

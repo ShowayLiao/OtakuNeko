@@ -44,12 +44,17 @@ _TOOL_DESCRIPTIONS = {
         "version is rejected; set clear_deadline to remove the deadline."
     ),
     "personal_schedule_create": (
-        "Create an authoritative Personal schedule. Recurrence uses the supported RRULE "
-        "subset; a stable operation_key makes the write idempotent."
+        "Create an authoritative Personal schedule (stored in Personal schedules, separate "
+        "from media watch plans with plan_kind=watch; viewable under the personal schedule "
+        "source in the WeeklyPlan timetable). Recurrence uses the supported RRULE subset; "
+        "a stable operation_key makes the write idempotent. Requesting external calendar "
+        "sync only records a sync request (sync_status='requested'), not a completed sync."
     ),
     "personal_schedule_update": (
-        "Update one authoritative Personal schedule using its current version. A stale "
-        "version is rejected; set clear_deadline to remove the deadline."
+        "Update one authoritative Personal schedule (viewable under the personal schedule "
+        "source in the WeeklyPlan timetable, separate from media watch plans) using its "
+        "current version. A stale version is rejected; set clear_deadline to remove the "
+        "deadline."
     ),
     "personal_schedule_cancel": (
         "Cancel one authoritative Personal schedule using its current version."

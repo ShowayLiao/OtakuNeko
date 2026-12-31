@@ -347,3 +347,39 @@ export function forgetLearningMemory(
     },
   );
 }
+
+export interface PersonalSchedule {
+  schedule_id: string;
+  title: string;
+  schedule_kind: "once" | "recurring" | string;
+  starts_at: IsoDateTime;
+  local_start: string;
+  duration_minutes: number;
+  time_zone: string;
+  repeat_rule: string | null;
+  deadline_at: IsoDateTime | null;
+  local_deadline: string | null;
+  status: string;
+  goal_id: string | null;
+  version: number;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+}
+
+export interface PersonalSchedulePage {
+  subject_ref: string;
+  items: PersonalSchedule[];
+  next_cursor: string | null;
+}
+
+/** GET /api/v2/personal/schedules */
+export function listPersonalSchedules(
+  params: { limit?: number; status?: string } = {},
+): Promise<PersonalSchedulePage> {
+  return request<PersonalSchedulePage>("/personal/schedules", {
+    query: {
+      limit: params.limit,
+      status: params.status,
+    },
+  });
+}

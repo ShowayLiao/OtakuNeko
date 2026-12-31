@@ -1,6 +1,6 @@
 import { request } from './http';
 import type { IdempotencyOptions, QueryParams } from './http';
-import type { MediaPlan, MediaPlanStatus } from './types';
+import type { CalendarEntry, MediaPlan, MediaPlanStatus } from './types';
 
 /** `POST /plans` 只校验 plan_kind 长度 1..64 与 payload 为 dict，无固定枚举。 */
 export const WATCH_PLAN_KIND = 'watch';
@@ -59,5 +59,17 @@ export const planService = {
       query: { expected_revision: expectedRevision },
       ...options,
     });
+  },
+};
+
+export type ListCalendarEntriesParams = QueryParams & {
+  starts_at: string;
+  ends_at: string;
+  include_proposals?: boolean;
+};
+
+export const calendarService = {
+  listEntries(params: ListCalendarEntriesParams): Promise<CalendarEntry[]> {
+    return request<CalendarEntry[]>('/calendar/entries', { query: params });
   },
 };

@@ -105,18 +105,47 @@
   margin-block: 1em;
 }
 
-/* Markdown tables: white body, tinted header, light row rules.
-   The `.chat-page` prefix outranks @lobehub/ui's runtime emotion rules, which
-   style tables through a `:has()` selector of equal/base specificity. */
-.chat-page .chat-surface .chat-markdown table {
+/* Markdown tables: wrap in a dedicated horizontal scroll container so
+   @lobehub/ui's runtime `display: block` rule never shrinks the thead/rules
+   inside a full-width frame. The `.chat-page` prefix outranks emotion rules. */
+.chat-page .chat-surface .chat-markdown .chat-table-scroll {
   width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 1em;
   background: var(--ds-surface-raised, #ffffff);
   border: 1px solid var(--ds-border-subtle);
   border-radius: var(--ds-radius-lg, 12px);
-  overflow: hidden;
+  box-shadow: var(--ds-shadow-card);
+  scrollbar-width: thin;
+}
+
+.chat-page .chat-surface .chat-markdown .chat-table-scroll:focus-visible {
+  outline: 2px solid var(--ds-accent, #0072f5);
+  outline-offset: 2px;
+}
+
+.chat-page .chat-surface .chat-markdown table {
+  display: table;
+  width: 100%;
+  min-width: 100%;
+  margin: 0;
+  background: var(--ds-surface-raised, #ffffff);
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: var(--ds-radius-lg, 12px);
+  border-collapse: collapse;
+  table-layout: auto;
   font-size: 14px;
   line-height: 1.6;
+  font-variant-numeric: tabular-nums;
   box-shadow: var(--ds-shadow-card);
+}
+
+.chat-page .chat-surface .chat-markdown .chat-table-scroll table {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .chat-page .chat-surface .chat-markdown thead {
@@ -125,17 +154,25 @@
 
 .chat-page .chat-surface .chat-markdown th,
 .chat-page .chat-surface .chat-markdown td {
-  padding: 10px 14px;
+  padding: 10px 16px;
   text-align: left;
   vertical-align: top;
-  border-bottom: 1px solid var(--chat-border);
+  border-bottom: 1px solid var(--ds-border-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
 .chat-page .chat-surface .chat-markdown th {
-  background: transparent;
+  background: var(--chat-table-head);
   color: var(--chat-text-secondary);
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.chat-page .chat-surface .chat-markdown th[data-numeric="true"],
+.chat-page .chat-surface .chat-markdown td[data-numeric="true"] {
+  text-align: right;
+  white-space: nowrap;
 }
 
 .chat-page .chat-surface .chat-markdown tbody tr {
@@ -155,7 +192,7 @@
 
   .chat-page .chat-surface .chat-markdown th,
   .chat-page .chat-surface .chat-markdown td {
-    padding: 8px 10px;
+    padding: 8px 12px;
     white-space: nowrap;
   }
 }
