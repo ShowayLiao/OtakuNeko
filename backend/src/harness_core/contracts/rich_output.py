@@ -39,6 +39,7 @@ from .genui_output import (
     is_valid_genui_date,
 )
 from .markdown_fences import iter_markdown_lines as _iter_markdown_lines
+from .protocol_fragments import strip_leaked_protocol_fragments as _strip_leaked_protocol_fragments
 from .rich_schema_generated import (  # noqa: F401 - re-exported protocol constants
     GENUI_SUPPORTED_SPEC_VERSIONS,
     RICH_ACTIONS,
@@ -331,28 +332,20 @@ RICH_SHARED_NODE_RULES = (
     (
         "媒体数据必须真实：推荐或介绍作品前先调用工具 tmdb_search、tmdb_discover、"
         "tmdb_get_work、tmdb_get_season、tmdb_get_episode、bangumi_api、bangumi_reviews，"
-        "只使用工具返回的字段，字段尽量简短并省略未使用的可选字段；"
-        "工具不可用或无结果时降级为纯 Markdown，"
-        "禁止编造海报/评分/简介/演员/来源。"
+        "只用返回字段并省略未用可选字段；工具可能以 tool_0/tool_1 编号暴露，按描述匹配函数名；"
+        "无结果则改纯 Markdown，禁止编造数据。"
     ),
+    ("禁止回显 `[富内容：…]` 占位摘要或孤立的 `:::` 行作为新卡片；资料不足改写可读文字说明。"),
     (
         "MediaItem 必填 provider(tmdb|bangumi|local)、provider_id、"
-        "media_type(movie|tv|anime|book|manga|game|music)、title；"
-        "仍应显式填写 source_name（如 TMDB/Bangumi/本地；"
-        "只有完全省略时才由 provider 按 tmdb→TMDB、bangumi→Bangumi、local→本地推导，"
-        "不要依赖该兜底）；"
-        "可选 original_title、poster_url、"
-        "backdrop_url、year、genres、rating{value 0-10,scale 仅10,source}、overview、"
-        "directors、cast、"
-        "episodes(仅tv/anime；movie/book/manga/game/music 必须完全省略，"
-        "即使来源话数为 1 也不写)、"
+        "media_type(movie|tv|anime|book|manga|game|music)、title，"
+        "显式填 source_name（TMDB/Bangumi/本地，不依赖兜底）；"
+        "可选 original_title、poster_url、backdrop_url、year、genres、"
+        "rating{value 0-10,scale 10,source}、overview、directors、cast、"
+        "episodes(仅tv/anime；movie/book/manga/game/music 必须完全省略)、"
         "status、source_url、recommendation(≤240)。"
-        "海报用工具返回的 poster_url，简介用 overview，评分用 rating，分类用 genres。"
     ),
-    (
-        "输出约束：媒体卡片最多 6 项、字段尽量简短，超过 6 项改用纯文本列表；"
-        "校验上限虽是 12，但不要输出接近上限的长列表，以免整行 JSON 被输出 token 上限截断。"
-    ),
+    ("媒体卡片最多 6 项、字段尽量简短，超过 6 项改用纯文本列表，避免 JSON 截断。"),
     "",
     (
         "限制：单行 ≤48KiB、深度 ≤6、节点 ≤80、容器 children ≤12、"
@@ -2233,7 +2226,11 @@ def project_rich_history_content(content: str) -> str:
             omission_at,
             f"[富内容：另有 {omitted_blocks} 个块因摘要预算省略]",
         )
-    return "\n".join(lines)
+    projected = "\n".join(lines)
+    return _strip_leaked_protocol_fragments(
+        projected,
+        strip_incomplete_rich_prefixes=(RICH_OUTPUT_PREFIX.rstrip(),),
+    )
 
 
 def resolve_rich_selection(
