@@ -366,7 +366,7 @@ function Action-ConfigureProfile($Ctx) {
     $displayName = Read-DefaultInput '前端展示名称 display_name' $curDisplay
     $modelName = Read-DefaultInput '上游模型名 model_name' $curModel
     $endpoint = Read-DefaultInput '上游接口地址 endpoint' $curEndpoint
-    $currentPolicy = if ($existing) { 'off' } else { 'high' }
+    $currentPolicy = 'high'
     if ($existing -and $existing.PSObject.Properties['reasoning_policy']) {
         $currentPolicy = [string]$existing.reasoning_policy
     }

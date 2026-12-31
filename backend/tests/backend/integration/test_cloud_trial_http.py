@@ -117,6 +117,7 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
         assert status.status_code == 200
         assert status.json()["service_enabled"] is True
         assert status.json()["bound"] is False
+        assert status.json()["reasoning_policy"] is None
         # Unbound check fails before touching upstream.
         unbound_check = client.post(
             "/api/v2/agent/models/check",
@@ -140,6 +141,7 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
         assert payload["bound"] is True
         assert payload["profile"] == "deepseek_chat"
         assert payload["model_name"] == "deepseek-chat"
+        assert payload["reasoning_policy"] == "high"
         assert payload["available_micro"] == 5_000_000
         serialized = json.dumps(payload)
         assert code not in serialized
@@ -165,10 +167,13 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
                 "messages": [{"role": "user", "content": "ping"}],
                 "max_tokens": 8,
                 "stream": False,
+                "thinking": {"type": "enabled"},
+                "reasoning_effort": "high",
             },
         }
         after_probe = client.get("/api/v2/trial/status").json()
         assert after_probe["bound"] is True
+        assert after_probe["reasoning_policy"] == "high"
         assert after_probe["spent_micro"] > 0
         assert after_probe["reserved_micro"] == 0
         assert after_probe["available_micro"] == 5_000_000 - after_probe["spent_micro"]
@@ -191,7 +196,8 @@ def test_managed_trial_http_redeem_check_capabilities_and_secret_redaction(tmp_p
             json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
         )
         assert capabilities.status_code == 200, capabilities.text
-        assert capabilities.json()["reasoning"]["supported"] is False
+        assert capabilities.json()["reasoning"]["supported"] is True
+        assert "high" in capabilities.json()["reasoning"]["selections"]
         app.state.backend_services.trial.pause()
         paused = client.post(
             "/api/v2/agent/models/check",
@@ -546,3 +552,79 @@ def test_trial_profile_feature_profile_uses_default_256k_context_window() -> Non
     features = trial_profile_feature_profile(profile)
     assert features.max_context_tokens == 262_144
     assert features.capabilities.max_context_tokens == 262_144
+
+
+def test_managed_trial_http_explicit_off_policy_reports_off_and_disables_reasoning(
+    tmp_path: Path,
+) -> None:
+    recorded_probe_requests: list[dict[str, object]] = []
+    off_profile = {**PROFILE, "reasoning_policy": "off"}
+
+    def probe_handler(request: httpx.Request) -> httpx.Response:
+        recorded_probe_requests.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 8, "completion_tokens": 1},
+            },
+        )
+
+    transport = httpx.MockTransport(probe_handler)
+
+    async def offline_trial_probe(service, context) -> None:
+        await probe_managed_trial(service, context, transport=transport)
+
+    config = replace(
+        _trial_config(tmp_path),
+        trial_profiles_json=json.dumps({"deepseek_chat": off_profile}),
+    )
+    app = create_app(config=config, agent_trial_model_probe=offline_trial_probe)
+    app.state.backend_services.trial.set_budget(
+        total_micro=50_000_000,
+        daily_micro=10_000_000,
+    )
+    with _client(app) as client:
+        legal = client.get("/api/v2/auth/legal").json()
+        assert (
+            client.post(
+                "/api/v2/auth/register",
+                json={
+                    "username": "offpolicyuser",
+                    "password": "CorrectHorse1",
+                    "legal_accepted": True,
+                    "terms_version": legal["terms_version"],
+                    "privacy_version": legal["privacy_version"],
+                },
+            ).status_code
+            == 201
+        )
+        code = mint_invite_token(
+            INVITE_SECRET,
+            cid="inv_http_off_0001",
+            profile="deepseek_chat",
+            budget_micro=5_000_000,
+        )
+        redeemed = client.post("/api/v2/trial/redeem", json={"code": code})
+        assert redeemed.status_code == 200, redeemed.text
+        assert redeemed.json()["reasoning_policy"] == "off"
+
+        status = client.get("/api/v2/trial/status")
+        assert status.status_code == 200
+        assert status.json()["reasoning_policy"] == "off"
+
+        checked = client.post(
+            "/api/v2/agent/models/check",
+            json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
+        )
+        assert checked.status_code == 200, checked.text
+        assert len(recorded_probe_requests) == 1
+        assert "reasoning_effort" not in recorded_probe_requests[0]
+        assert "thinking" not in recorded_probe_requests[0]
+
+        capabilities = client.post(
+            "/api/v2/agent/models/capabilities",
+            json={"schema_version": "1.0", "model": {"mode": "managed_trial"}},
+        )
+        assert capabilities.status_code == 200, capabilities.text
+        assert capabilities.json()["reasoning"]["supported"] is False

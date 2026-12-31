@@ -93,7 +93,8 @@ def test_parse_secret_rejects_wrong_shapes_without_echoing_secret(value: object)
 
 def test_profile_validation_and_repr_hides_upstream_key() -> None:
     profile = _profile()
-    assert profile.reasoning_policy == "off"
+    assert profile.reasoning_policy == "high"
+    assert _profile(reasoning_policy="off").reasoning_policy == "off"
     assert UPSTREAM_KEY not in repr(profile)
     assert UPSTREAM_KEY not in str(profile)
     assert profile.estimate_micro(10) == 331
@@ -375,7 +376,11 @@ def test_load_trial_profiles_supports_mapping_list_wrapper_and_env() -> None:
     mapping = load_trial_profiles(json.dumps({"deepseek_chat": config}))
     assert set(mapping) == {"deepseek_chat"}
     assert mapping["deepseek_chat"].upstream_api_key == UPSTREAM_KEY
-    assert mapping["deepseek_chat"].reasoning_policy == "off"
+    assert mapping["deepseek_chat"].reasoning_policy == "high"
+    explicit_off = load_trial_profiles(
+        json.dumps({"deepseek_chat": {**config, "reasoning_policy": "off"}})
+    )
+    assert explicit_off["deepseek_chat"].reasoning_policy == "off"
 
     as_list = load_trial_profiles([{"profile_id": "deepseek_chat", **config}])
     assert as_list["deepseek_chat"].profile_id == "deepseek_chat"
