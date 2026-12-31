@@ -861,10 +861,12 @@ _WRITE_CAPABILITY_WIRE_SCHEMA_PAIRS = (
         action_id="write",
         tool_name="calendar_create",
         summary=(
-            "create one confirmed Calendar event for the owner, optionally linked to a "
-            "visible media entry or Media Plan; use this for real date/time commitments or "
-            "reminders, not for ordinary viewing arrangements (use plan_create so the title "
-            "appears in the viewing plan); no provider request occurs"
+            "create one confirmed Calendar event for the owner (stored in Calendar entries, "
+            "viewable under the calendar event source in the WeeklyPlan timetable), "
+            "optionally linked to a visible media entry or Media Plan; use this for real "
+            "date/time commitments or reminders, not for ordinary viewing arrangements "
+            "(use plan_create so the title appears in the viewing plan); no provider "
+            "request occurs"
         ),
         scope="calendar.event.write",
         effect_class=EffectClass.WRITE,
@@ -923,7 +925,8 @@ _WRITE_CAPABILITY_WIRE_SCHEMA_PAIRS = (
         tool_name="calendar_update",
         summary=(
             "change the title, schedule, timezone, media link or recurrence of one Calendar "
-            "event; the backend re-reads the current revision first"
+            "event (viewable under the calendar event source in the WeeklyPlan timetable); "
+            "the backend re-reads the current revision first"
         ),
         scope="calendar.event.write",
         effect_class=EffectClass.WRITE,

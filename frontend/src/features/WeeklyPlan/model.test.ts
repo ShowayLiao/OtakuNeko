@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MediaPlan } from '@/services/v2/types';
+import type { PersonalSchedule } from '@/services/v2/personal';
+import type { CalendarEntry, MediaPlan } from '@/services/v2/types';
 
 import {
   buildWeekPlanCards,
+  buildWeekScheduleItems,
   defaultWatchPlanPayload,
   hasWatchPlanOnDate,
   planPeriod,
@@ -159,5 +161,114 @@ describe('hasWatchPlanOnDate', () => {
     expect(hasWatchPlanOnDate([makePlan({ status: 'cancelled' })], 'media-1', '2026-11-30')).toBe(
       false,
     );
+  });
+});
+
+function makeSchedule(overrides: Partial<PersonalSchedule> = {}): PersonalSchedule {
+  return {
+    schedule_id: 'sched-1',
+    title: '整理书架',
+    schedule_kind: 'once',
+    starts_at: '2026-12-01T12:00:00Z',
+    local_start: '2026-12-01T20:00:00+08:00',
+    duration_minutes: 45,
+    time_zone: 'Asia/Shanghai',
+    repeat_rule: null,
+    deadline_at: null,
+    local_deadline: null,
+    status: 'active',
+    goal_id: null,
+    version: 2,
+    created_at: '2026-11-29T00:00:00Z',
+    updated_at: '2026-11-30T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function makeCalendarEntry(overrides: Partial<CalendarEntry> = {}): CalendarEntry {
+  return {
+    entry_id: 'cal-1',
+    tenant_id: 'tenant-1',
+    owner_id: 'owner-1',
+    media_id: null,
+    media_plan_id: null,
+    event_kind: 'user_event',
+    title: '线上座谈',
+    starts_at: '2026-11-30T16:30:00Z',
+    ends_at: '2026-11-30T17:30:00Z',
+    timezone: 'Asia/Shanghai',
+    recurrence_rule: null,
+    status: 'confirmed',
+    proposal_ref: null,
+    revision: 1,
+    confirmed_at: '2026-11-29T00:00:00Z',
+    occurrences: [{ starts_at: '2026-11-30T16:30:00Z', ends_at: '2026-11-30T17:30:00Z' }],
+    ...overrides,
+  };
+}
+
+describe('buildWeekScheduleItems', () => {
+  const dateKeys = new Set(['2026-11-30', '2026-12-01']);
+
+  it('保留顺延后的个人日程（按自身时区与时长）并过滤已取消项', () => {
+    const items = buildWeekScheduleItems(
+      [
+        makeSchedule({
+          schedule_id: 'postponed',
+          title: '整理书架',
+          local_start: '2026-12-01T20:00:00+08:00',
+          duration_minutes: 45,
+          time_zone: 'Asia/Shanghai',
+        }),
+        makeSchedule({ schedule_id: 'cancelled', status: 'cancelled' }),
+        makeSchedule({
+          schedule_id: 'out-of-week',
+          local_start: '2026-12-08T20:00:00+08:00',
+        }),
+      ],
+      [],
+      dateKeys,
+      new Set(),
+    );
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      source: 'personal_schedule',
+      sourceLabel: '个人日程',
+      title: '整理书架',
+      date: '2026-12-01',
+      timeLabel: '20:00',
+      durationLabel: '45 分钟',
+      timeZone: 'Asia/Shanghai',
+    });
+  });
+
+  it('日历事件按时区跨日换算，并跳过已关联可见观看计划的重复项', () => {
+    const items = buildWeekScheduleItems(
+      [],
+      [
+        // UTC 2026-11-30T16:30Z -> Asia/Shanghai 2026-12-01 00:30
+        makeCalendarEntry({ entry_id: 'cal-cross-day', title: '跨日提醒' }),
+        makeCalendarEntry({
+          entry_id: 'cal-dup',
+          title: '重复观看计划',
+          media_plan_id: 'plan-1',
+        }),
+        makeCalendarEntry({ entry_id: 'cal-cancelled', status: 'cancelled' }),
+      ],
+      dateKeys,
+      new Set(['plan-1']),
+    );
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      source: 'calendar_entry',
+      sourceLabel: '日历事件',
+      title: '跨日提醒',
+      date: '2026-12-01',
+      timeLabel: '00:30',
+      durationLabel: '60 分钟',
+      timeZone: 'Asia/Shanghai',
+    });
   });
 });

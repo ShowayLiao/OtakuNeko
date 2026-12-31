@@ -224,8 +224,11 @@ def register_personal_goal_tools(server: MCPServer, services: Any) -> None:
         name="personal_schedule_create",
         title="Create a personal schedule",
         description=(
-            "Create an authoritative Personal schedule. Recurrence uses the supported "
-            "RRULE subset; a stable operation_key makes the write idempotent."
+            "Create an authoritative Personal schedule (stored in Personal schedules, "
+            "separate from media watch plans; viewable under the personal schedule source "
+            "in the WeeklyPlan timetable). Recurrence uses the supported RRULE subset; "
+            "a stable operation_key makes the write idempotent. External calendar sync "
+            "requests only record sync_status='requested', not a completed sync."
         ),
         annotations=write_annotations,
         structured_output=False,
@@ -258,8 +261,10 @@ def register_personal_goal_tools(server: MCPServer, services: Any) -> None:
         name="personal_schedule_update",
         title="Update a personal schedule",
         description=(
-            "Update one authoritative Personal schedule using its current version. "
-            "A stale version is rejected; set clear_deadline to remove the deadline."
+            "Update one authoritative Personal schedule (viewable under the personal "
+            "schedule source in the WeeklyPlan timetable, separate from media watch "
+            "plans) using its current version. A stale version is rejected; set "
+            "clear_deadline to remove the deadline."
         ),
         annotations=write_annotations,
         structured_output=False,
