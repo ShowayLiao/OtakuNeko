@@ -29,7 +29,8 @@ from otakuneko_personal.settings import LearningSettingsService
 from otakuneko_personal.task_memory import personal_task_memory_id
 
 _EXPLICIT_MEMORY_INTENT = re.compile(
-    r"(?:^|[\s，。！？,:;])(?:请|麻烦|帮我)?(?:记住|记一下|记下来|记录一下)"
+    r"(?:^|[\s，。！？、,:;；])(?:(?:请|麻烦)(?:你|帮我)?|帮我)?"
+    r"(?:记住|记一下|记下来|记录一下)(?!了?吗)"
     r"|\b(?:please\s+)?remember\s+(?:that|this|me)\b",
     re.IGNORECASE,
 )
@@ -120,7 +121,8 @@ class BrowserPersonalProposalAuthority:
         explicit = bool(_EXPLICIT_MEMORY_INTENT.search(message.text))
         if not settings.online_enabled and not explicit:
             raise PersonalAccessDenied(
-                "Online learning is disabled and the message did not ask to remember"
+                "Online learning is disabled and the message did not ask to remember",
+                code="online_learning_disabled_explicit_intent_required",
             )
 
         source_id = message.entry_id
@@ -147,7 +149,10 @@ class BrowserPersonalProposalAuthority:
         )
         current_version = await self._transcript.current_source_version(context, source)
         if current_version is None or current_version != source.source_version:
-            raise PersonalAccessDenied("the current message source is unavailable or changed")
+            raise PersonalAccessDenied(
+                "the current message source is unavailable or changed",
+                code="memory_source_unavailable",
+            )
         source = await asyncio.to_thread(self._repository.add_source, source)
         evidence = await asyncio.to_thread(
             self._repository.add_evidence,
@@ -192,7 +197,10 @@ class BrowserPersonalProposalAuthority:
             entry_id,
         )
         if hit is None or hit.role != "user" or not hit.text.strip():
-            raise PersonalAccessDenied("the committed current user message is unavailable")
+            raise PersonalAccessDenied(
+                "the committed current user message is unavailable",
+                code="memory_source_unavailable",
+            )
         return hit
 
 

@@ -53,6 +53,12 @@ _REQUIRED_PROPOSAL_FIELDS = _PROPOSAL_FIELDS - {"validity"}
 _OUTPUT_FIELDS = frozenset(
     {"receipt_id", "effect_id", "memory_id", "memory_version", "evidence_refs"}
 )
+_SAFE_DENIAL_CODES = frozenset(
+    {
+        "online_learning_disabled_explicit_intent_required",
+        "memory_source_unavailable",
+    }
+)
 
 
 class PersonalMemoryProposalService(Protocol):
@@ -133,7 +139,15 @@ def personal_memory_proposal_definition(
     type_property: dict[str, Any] = {"type": "string", "minLength": 1, "maxLength": 64}
     description = (
         "Submit a typed Personal Memory proposal supported by current, authorized evidence. "
-        "The proposal is recorded as model inference."
+        "For a clear preference explicitly stated by the user, propose directly (usually "
+        "preference) without asking to confirm the category; runtime approval still applies. "
+        "When online learning is disabled, only an explicit remember request in the current "
+        "user message authorizes a write; plain affirmative replies such as '好的' do not "
+        "grant write permission. If the tool returns "
+        "online_learning_disabled_explicit_intent_required or memory_source_unavailable, "
+        "tell the user plainly that nothing was saved and ask them to restate the preference "
+        "explicitly (e.g. '请记住……') or enable online learning. The proposal is recorded as "
+        "model inference unless the host verifies an explicit user directive."
     )
     if type_versions:
         type_property["enum"] = sorted(type_versions)
@@ -551,8 +565,14 @@ class PersonalMemoryProposalAdapter:
         proposal["operation_key"] = invocation.idempotency_key
         try:
             receipt = await self._service.apply_agent_proposal(context, proposal)
-        except PermissionError:
-            return _failed(invocation, "permission_denied", ToolErrorCategory.AUTHORIZATION)
+        except PermissionError as error:
+            raw_code = getattr(error, "code", None)
+            code = (
+                raw_code
+                if isinstance(raw_code, str) and raw_code in _SAFE_DENIAL_CODES
+                else "permission_denied"
+            )
+            return _failed(invocation, code, ToolErrorCategory.AUTHORIZATION)
         except ValueError:
             return _failed(invocation, "proposal_rejected", ToolErrorCategory.VALIDATION)
         except Exception:
