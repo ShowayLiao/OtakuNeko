@@ -225,4 +225,41 @@ describe("rich replay & unknown-version safety boundaries", () => {
     expect(screen.getByTestId("rich-schedule-provenance").textContent).toBe("计划预览");
     expect(queueComposerReference).not.toHaveBeenCalled();
   });
+
+  it("流式、刷新与历史回放均不泄露 DSML 结束标签、孤立 ::: 或回显摘要", () => {
+    const validCard =
+      ':::otaku-ui-v3 {"specVersion":3,"root":{"type":"MediaDetail","item":{"provider":"tmdb","provider_id":"438631","media_type":"movie","title":"沙丘","source_name":"TMDB"}}}';
+    const mixed = [
+      "已为您找到作品：",
+      validCard,
+      "</｜DSML｜function_calls>",
+      ":::",
+      ":::otaku-ui-v3",
+      "[富内容：MediaDetail：沙丘/tmdb:438631]",
+      "如需更多信息请告诉我。",
+    ].join("\n");
+
+    for (const streaming of [true, false]) {
+      const { container, unmount } = render(
+        <RichParts
+          specVersion={3}
+          messageId={`frag-${streaming ? "live" : "replay"}`}
+          revisionId={streaming ? null : "rev-frag"}
+          content={mixed}
+          enabled
+          streaming={streaming}
+          interactive={!streaming}
+          readOnly={!streaming}
+        />,
+      );
+      expect(container.textContent).toContain("已为您找到作品：");
+      expect(container.textContent).toContain("沙丘");
+      expect(container.textContent).toContain("如需更多信息请告诉我。");
+      expect(container.textContent).not.toContain("DSML");
+      expect(container.textContent).not.toContain(":::");
+      expect(container.textContent).not.toContain("[富内容：");
+      expect(container.textContent).not.toContain("MediaDetail");
+      unmount();
+    }
+  });
 });

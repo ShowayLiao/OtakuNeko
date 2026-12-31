@@ -4,6 +4,7 @@ import { useMemo, type ComponentProps } from "react";
 import Markdown from "@lobehub/ui/es/Markdown/index";
 
 import { markdownComponents } from "@/components/chat/markdownComponents";
+import { sanitizeAssistantProse } from "@/components/chat/protocolLine";
 import { useGenuiPreferences } from "@/components/rich/preferences";
 import GenuiBlockCard, { GenuiFallback } from "./GenuiBlockCard";
 import { parseAnswerParts } from "./parse";
@@ -38,14 +39,19 @@ export interface GenuiAnswerPartsProps {
   available?: boolean;
 }
 
-function renderPart(part: GenuiAnswerPart & { kind: "text" }) {
+function renderPart(
+  part: GenuiAnswerPart & { kind: "text" },
+  streaming: boolean,
+) {
+  const sanitized = sanitizeAssistantProse(part.text, streaming);
+  if (!sanitized.trim()) return null;
   return (
     <Markdown
       key={part.key}
       {...MARKDOWN_PROPS}
       components={markdownComponents}
     >
-      {part.text}
+      {sanitized}
     </Markdown>
   );
 }
@@ -80,7 +86,7 @@ export default function GenuiAnswerParts(props: GenuiAnswerPartsProps) {
       {parts.map((part) => {
         switch (part.kind) {
           case "text":
-            return renderPart(part);
+            return renderPart(part, streaming);
           case "block":
             return plainText ? (
               <p

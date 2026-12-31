@@ -377,6 +377,9 @@ def register_write_tools(server: MCPServer, writes: LibraryWrites) -> None:
         description=(
             "Change the watch status, score, notes, tags, custom title or pin state of a "
             "media already in the owner's Library. At least one field must be supplied. "
+            "media_id must be the local media_id returned by library_list, library_query "
+            "or media_search; do not pass library_item_id or an external provider/Bangumi "
+            "id (those fail with not_found). "
             "The backend reads the current revision and rejects a stale write instead of "
             "overwriting newer changes; retry with the same request_key only."
         ),
@@ -386,7 +389,14 @@ def register_write_tools(server: MCPServer, writes: LibraryWrites) -> None:
     async def library_update(
         media_id: Annotated[
             str,
-            Field(min_length=1, max_length=128, description="OtakuNeko catalog media id."),
+            Field(
+                min_length=1,
+                max_length=128,
+                description=(
+                    "Local OtakuNeko catalog media_id from library_list, library_query or "
+                    "media_search (not library_item_id or an external provider/Bangumi id)."
+                ),
+            ),
         ],
         request_key: Annotated[
             str,
@@ -997,12 +1007,13 @@ def register_calendar_write_tools(server: MCPServer, writes: CalendarWrites) -> 
         name=CALENDAR_CREATE_TOOL,
         title="Create a Calendar event",
         description=(
-            "Create one confirmed Calendar event for the owner, optionally linked to a "
-            "media entry or Media Plan. starts_at is an ISO-8601 date or date-time and "
-            "timezone is an IANA zone. Use this for actual date/time commitments or "
-            'reminders; for ordinary "watch it that day" viewing arrangements prefer '
-            "plan_create so the title appears in the viewing plan. This is a local schedule "
-            "write, not a provider action; retry only with the same request_key."
+            "Create one confirmed Calendar event for the owner (stored in Calendar entries, "
+            "viewable under the calendar event source in the WeeklyPlan timetable), "
+            "optionally linked to a media entry or Media Plan. starts_at is an ISO-8601 "
+            "date or date-time and timezone is an IANA zone. Use this for actual date/time "
+            'commitments or reminders; for ordinary "watch it that day" viewing arrangements '
+            "prefer plan_create so the title appears in the viewing plan. This is a local "
+            "schedule write, not a provider action; retry only with the same request_key."
         ),
         annotations=additive_annotations,
         structured_output=False,
@@ -1067,7 +1078,8 @@ def register_calendar_write_tools(server: MCPServer, writes: CalendarWrites) -> 
         title="Update a Calendar event",
         description=(
             "Change the title, schedule, timezone, media link or recurrence of one Calendar "
-            "event. At least one field must be supplied; the backend re-reads the current "
+            "event (viewable under the calendar event source in the WeeklyPlan timetable). "
+            "At least one field must be supplied; the backend re-reads the current "
             "revision and rejects a stale write. Retry only with the same request_key."
         ),
         annotations=additive_annotations,

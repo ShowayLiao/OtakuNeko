@@ -8,7 +8,8 @@ import {
   progressUnitLabelFor,
   type MediaProgressUnit,
 } from '@/services/media/displayModel';
-import type { LibraryItem, LibraryStatus, MediaPlan } from '@/services/v2/types';
+import type { PersonalSchedule } from '@/services/v2/personal';
+import type { CalendarEntry, LibraryItem, LibraryStatus, MediaPlan } from '@/services/v2/types';
 
 export type LibraryFilter = 'all' | LibraryStatus;
 
@@ -196,4 +197,149 @@ export function buildWeekPlanCards(
     });
   }
   return cards;
+}
+
+export type WeekScheduleSource = 'personal_schedule' | 'calendar_entry';
+export type WeekSourceFilter = 'all' | 'watch' | WeekScheduleSource;
+
+/** 周视图中的只读日程卡片（来自个人日程或日历事件）。 */
+export interface WeekScheduleItem {
+  id: string;
+  source: WeekScheduleSource;
+  sourceLabel: string;
+  title: string;
+  /** YYYY-MM-DD（已按条目时区换算） */
+  date: string;
+  /** HH:mm */
+  timeLabel: string;
+  /** 如「60 分钟」 */
+  durationLabel: string | null;
+  timeZone: string;
+  status: string;
+  sortKey: string;
+}
+
+const LOCAL_ISO_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/;
+
+function extractZonedDateAndTime(
+  isoValue: string,
+  timeZone: string,
+): { date: string; time: string } | null {
+  const parsed = new Date(isoValue);
+  if (Number.isNaN(parsed.getTime())) {
+    const match = LOCAL_ISO_RE.exec(isoValue);
+    return match ? { date: match[1], time: match[2] } : null;
+  }
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(parsed);
+    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+    const rawHour = get('hour');
+    const hour = rawHour === '24' ? '00' : rawHour;
+    const date = `${get('year')}-${get('month')}-${get('day')}`;
+    const time = `${hour}:${get('minute')}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time)) {
+      return { date, time };
+    }
+  } catch {
+    // Fallback to raw ISO prefix when runtime lacks the timezone database entry.
+  }
+  const match = LOCAL_ISO_RE.exec(isoValue);
+  return match ? { date: match[1], time: match[2] } : null;
+}
+
+function durationLabelFromMinutes(minutes: number | null): string | null {
+  if (minutes === null || !Number.isFinite(minutes) || minutes <= 0) {
+    return null;
+  }
+  return `${Math.round(minutes)} 分钟`;
+}
+
+function durationLabelFromRange(startsAt: string, endsAt: string | null): string | null {
+  if (!endsAt) return null;
+  const startMs = Date.parse(startsAt);
+  const endMs = Date.parse(endsAt);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
+    return null;
+  }
+  return durationLabelFromMinutes((endMs - startMs) / 60_000);
+}
+
+/**
+ * 把个人日程与日历事件投影到当前周视图中，按条目自身时区换算本地日期与时间。
+ * 自动过滤已取消条目，并跳过与可见观看计划重复关联的日历事件。
+ */
+export function buildWeekScheduleItems(
+  schedules: readonly PersonalSchedule[],
+  calendarEntries: readonly CalendarEntry[],
+  dateKeys: ReadonlySet<string>,
+  watchPlanIds: ReadonlySet<string>,
+): WeekScheduleItem[] {
+  const result: WeekScheduleItem[] = [];
+
+  for (const schedule of schedules) {
+    if (schedule.status === 'cancelled') {
+      continue;
+    }
+    const localMatch = LOCAL_ISO_RE.exec(schedule.local_start ?? '');
+    const zoned = localMatch
+      ? { date: localMatch[1], time: localMatch[2] }
+      : extractZonedDateAndTime(schedule.starts_at, schedule.time_zone);
+    if (!zoned || !dateKeys.has(zoned.date)) {
+      continue;
+    }
+    result.push({
+      id: `personal:${schedule.schedule_id}`,
+      source: 'personal_schedule',
+      sourceLabel: '个人日程',
+      title: schedule.title,
+      date: zoned.date,
+      timeLabel: zoned.time,
+      durationLabel: durationLabelFromMinutes(schedule.duration_minutes),
+      timeZone: schedule.time_zone,
+      status: schedule.status,
+      sortKey: `${zoned.date}T${zoned.time}:0:${schedule.schedule_id}`,
+    });
+  }
+
+  for (const entry of calendarEntries) {
+    if (entry.status === 'cancelled') {
+      continue;
+    }
+    if (entry.media_plan_id && watchPlanIds.has(entry.media_plan_id)) {
+      continue;
+    }
+    const occurrences =
+      entry.occurrences && entry.occurrences.length > 0
+        ? entry.occurrences
+        : [{ starts_at: entry.starts_at, ends_at: entry.ends_at }];
+    occurrences.forEach((occ, index) => {
+      const zoned = extractZonedDateAndTime(occ.starts_at, entry.timezone);
+      if (!zoned || !dateKeys.has(zoned.date)) {
+        return;
+      }
+      result.push({
+        id: `calendar:${entry.entry_id}:${index}`,
+        source: 'calendar_entry',
+        sourceLabel: '日历事件',
+        title: entry.title?.trim() || '未命名日历事件',
+        date: zoned.date,
+        timeLabel: zoned.time,
+        durationLabel: durationLabelFromRange(occ.starts_at, occ.ends_at),
+        timeZone: entry.timezone,
+        status: entry.status,
+        sortKey: `${zoned.date}T${zoned.time}:1:${entry.entry_id}:${index}`,
+      });
+    });
+  }
+
+  result.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  return result;
 }

@@ -23,15 +23,17 @@ def _timestamp_text(value: Any | None) -> str | None:
     return str(value.isoformat())
 
 
-def _json_result(value: Any | None) -> Any | None:
+def _json_result(value: Any | None, *, dialect: str = "sqlite") -> Any | None:
     if value is None:
         return None
+    if dialect == "postgresql":
+        return value
     if isinstance(value, str):
         return json.loads(value)
     return value
 
 
-def _normalize_business_event(row: dict[str, Any]) -> dict[str, Any]:
+def _normalize_business_event(row: dict[str, Any], *, dialect: str = "sqlite") -> dict[str, Any]:
     row["sequence"] = int(row["sequence"])
     row["event_id"] = str(row["event_id"])
     for key in ("owner_id", "media_id", "entity_id", "operation_id"):
@@ -39,9 +41,9 @@ def _normalize_business_event(row: dict[str, Any]) -> dict[str, Any]:
         row[key] = str(value) if value is not None else None
     row["occurred_at"] = _timestamp_text(row.get("occurred_at"))
     row["recorded_at"] = _timestamp_text(row.get("recorded_at")) or ""
-    row["old_value"] = _json_result(row.pop("old_value_json", None))
-    row["new_value"] = _json_result(row.pop("new_value_json", None))
-    row["source_reference"] = _json_result(row.pop("source_reference_json", None))
+    row["old_value"] = _json_result(row.pop("old_value_json", None), dialect=dialect)
+    row["new_value"] = _json_result(row.pop("new_value_json", None), dialect=dialect)
+    row["source_reference"] = _json_result(row.pop("source_reference_json", None), dialect=dialect)
     row["payload_version"] = int(row.get("payload_version") or 1)
     return row
 
@@ -797,11 +799,13 @@ class BusinessRepositories:
         if query is not None:
             pattern = like_pattern(normalize_catalog_title(query))
             clauses.append(
-                "(LOWER(m.canonical_title) LIKE ? ESCAPE '\\' OR EXISTS ("
+                "(LOWER(m.canonical_title) LIKE ? ESCAPE '\\' "
+                "OR (li.custom_title IS NOT NULL AND LOWER(li.custom_title) LIKE ? ESCAPE '\\') "
+                "OR EXISTS ("
                 "SELECT 1 FROM media_titles t WHERE t.media_id=m.media_id "
                 "AND t.normalized_title LIKE ? ESCAPE '\\'))"
             )
-            parameters.extend((pattern, pattern))
+            parameters.extend((pattern, pattern, pattern))
         if before is not None:
             created_at, item_id = before
             clauses.append("(li.created_at < ? OR (li.created_at=? AND li.library_item_id < ?))")
@@ -1717,7 +1721,7 @@ class BusinessRepositories:
                 "SELECT * FROM personal_business_events WHERE event_key=?", (event_key,)
             ).fetchone()
         )
-        return _normalize_business_event(row) if row else None
+        return _normalize_business_event(row, dialect=self.dialect) if row else None
 
     def list_business_events(
         self,
@@ -1751,7 +1755,7 @@ class BusinessRepositories:
         sql.append("ORDER BY sequence LIMIT ?")
         parameters.append(int(limit))
         rows = self.execute(" ".join(sql), tuple(parameters)).fetchall()
-        return [_normalize_business_event(dict(row)) for row in rows]
+        return [_normalize_business_event(dict(row), dialect=self.dialect) for row in rows]
 
     def get_user_profile(self, tenant_id: str, owner_id: str) -> dict[str, Any] | None:
         row = _dict(

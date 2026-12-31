@@ -43,6 +43,7 @@ from .genui_output import (
     is_valid_genui_date,
 )
 from .markdown_fences import iter_markdown_lines as _iter_markdown_lines
+from .protocol_fragments import strip_leaked_protocol_fragments as _strip_leaked_protocol_fragments
 from .rich_output import (
     RICH_DECISION_RULES,
     RICH_INSTRUCTION_EXAMPLE_ROOT,
@@ -2046,7 +2047,11 @@ def project_rich_v3_history_content(content: str) -> str:
             omission_at,
             f"[富内容：另有 {omitted_blocks} 个块因摘要预算省略]",
         )
-    return "\n".join(lines)
+    projected = "\n".join(lines)
+    return _strip_leaked_protocol_fragments(
+        projected,
+        strip_incomplete_rich_prefixes=(RICH_V3_OUTPUT_PREFIX.rstrip(),),
+    )
 
 
 def build_redacted_v3_line() -> str:

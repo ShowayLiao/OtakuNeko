@@ -17,7 +17,13 @@
  * lines are memoised, and settled answers can be cached per (message, revision).
  */
 
-import { hasProtocolLine, isProtocolFragment, protocolLine } from "../chat/protocolLine";
+import {
+  hasProtocolLine,
+  isDanglingRichMarker,
+  isIncompleteProtocolLine,
+  isProtocolFragment,
+  protocolLine,
+} from "../chat/protocolLine";
 import { RICH_LINE_PREFIX } from "./schema";
 import type { RichPartItem, ValidationResult } from "./types";
 import { validateRichLine } from "./validate";
@@ -138,7 +144,23 @@ export function parseRichParts(
       textBuffer.push(line.text, closed ? "\n" : "");
       continue;
     }
-    if (!closed && isProtocolFragment(line.text)) continue;
+    if (isDanglingRichMarker(line.text)) continue;
+    if (!closed && (isProtocolFragment(line.text) || isIncompleteProtocolLine(line.text))) {
+      continue;
+    }
+    if (isIncompleteProtocolLine(line.text)) {
+      pushText(parts, textBuffer);
+      if (enabled && line.text.startsWith(RICH_LINE_PREFIX.trimEnd())) {
+        parts.push({
+          kind: "invalid",
+          error: "json_invalid",
+          reason: "incomplete protocol line",
+        });
+      } else {
+        parts.push({ kind: "text", text: RICH_DEGRADED_HINT });
+      }
+      continue;
+    }
     if (!protocolLine.test(line.text)) {
       textBuffer.push(line.text, closed ? "\n" : "");
       continue;

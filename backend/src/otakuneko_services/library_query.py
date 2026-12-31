@@ -19,6 +19,7 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 from otakuneko_services.context import check_context_access
 from otakuneko_services.contracts import ServiceError, ServiceRequestContext
@@ -150,7 +151,7 @@ class LibraryQueryService:
         next_cursor = None
         if len(rows) > limit and page_rows:
             last = page_rows[-1]
-            next_cursor = _encode_cursor(str(last["created_at"]), str(last["library_item_id"]))
+            next_cursor = _encode_cursor(_iso(last["created_at"]), str(last["library_item_id"]))
         return LibraryQueryPage(
             items=tuple(
                 _item_from_row(
@@ -280,6 +281,10 @@ def _timestamp(value: str | None) -> str | None:
     return parsed.astimezone(UTC).isoformat()
 
 
+def _iso(value: Any) -> str:
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
 def _item_from_row(
     row: dict[str, Any],
     tags: list[str],
@@ -295,8 +300,8 @@ def _item_from_row(
         notes=row.get("notes"),
         tags=tuple(tags),
         revision=int(row["revision"]),
-        created_at=str(row["created_at"]),
-        updated_at=str(row["updated_at"]),
+        created_at=_iso(row["created_at"]),
+        updated_at=_iso(row["updated_at"]),
         media_title=str(row["media_title"]),
         media_type=str(row["media_type"]),
         entity_kind=str(row["entity_kind"]),
@@ -347,6 +352,11 @@ def _decode_cursor(value: str | None) -> tuple[str, str] | None:
         raise ServiceError("invalid_cursor")
     if not 1 <= len(created_at) <= 64 or not 1 <= len(library_item_id) <= 64:
         raise ServiceError("invalid_cursor")
+    try:
+        datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        UUID(library_item_id)
+    except ValueError as error:
+        raise ServiceError("invalid_cursor") from error
     return created_at, library_item_id
 
 
