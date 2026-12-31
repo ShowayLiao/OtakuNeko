@@ -8,6 +8,7 @@ import { MODEL_LIST } from "@/store/models";
 import { useFeatureStore } from "@/stores/useFeatureStore";
 import {
   formatMicroCny,
+  formatTrialReasoningLabel,
   MANAGED_TRIAL_PROVIDER,
   useTrialStore,
 } from "@/stores/useTrialStore";
@@ -44,9 +45,10 @@ export const ModelSelector = ({
         : trialData.status === "suspended"
           ? "已停用"
           : "已用完";
+    const reasoningLabel = formatTrialReasoningLabel(trialData.reasoning_policy);
     return {
       value: trialData.model_name || trialData.profile || MANAGED_TRIAL_PROVIDER,
-      name: `${trialData.display_name || "官方体验模型"}（无思考）`,
+      name: `${trialData.display_name || "官方体验模型"}${reasoningLabel ? `（${reasoningLabel}）` : ""}`,
       provider: MANAGED_TRIAL_PROVIDER,
       providerLabel: `体验额度 · ${statusLabel}`,
       locked: true,

@@ -16,10 +16,12 @@ vi.mock("@/services/v2/settings", () => ({
 import type { DeploymentCapabilities } from "@/services/v2/features";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
+import { useTrialStore } from "@/stores/useTrialStore";
 import {
   CHAT_DISCLOSURE_VERSION,
   ChatDisclosureBanner,
   CostSourceBadge,
+  getCostSourceInfo,
   useChatDisclosure,
 } from "./ChatDisclosure";
 
@@ -81,6 +83,7 @@ function Harness({ provider }: { provider: string }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useTrialStore.getState().reset();
   useAuthStore.setState({ status: "authenticated", identityEpoch: 1 });
   mocks.settingsGet.mockResolvedValue({
     settings: {
@@ -108,6 +111,47 @@ describe("ChatDisclosure", () => {
     act(() => setCaps(LOCAL_CAPS));
     rerender(<CostSourceBadge selectedProvider="openai" />);
     expect(screen.getByTestId("cost-source-badge").textContent).toBe("本机");
+  });
+
+  it("reflects actual trial reasoning_policy in disclosure detail without hardcoding DeepSeek 无思考", () => {
+    const highInfo = getCostSourceInfo(CLOUD_CAPS, "managed_trial", "high");
+    expect(highInfo?.detail).toContain("官方托管体验模型 · 高思考");
+    expect(highInfo?.detail).not.toContain("DeepSeek 无思考");
+
+    const offInfo = getCostSourceInfo(CLOUD_CAPS, "managed_trial", "off");
+    expect(offInfo?.detail).toContain("官方托管体验模型 · 无思考");
+    expect(offInfo?.detail).not.toContain("DeepSeek 无思考");
+
+    const unknownInfo = getCostSourceInfo(CLOUD_CAPS, "managed_trial", null);
+    expect(unknownInfo?.detail).toContain("官方托管体验模型，实时显示剩余额度");
+    expect(unknownInfo?.detail).not.toContain("无思考");
+
+    setCaps(CLOUD_CAPS);
+    useTrialStore.setState({
+      status: "ready",
+      identityEpoch: 1,
+      error: null,
+      data: {
+        service_enabled: true,
+        paused: false,
+        bound: true,
+        profile: "deepseek_chat",
+        display_name: "Managed Trial",
+        model_name: "deepseek-flash",
+        reasoning_policy: "high",
+        granted_micro: 5_000_000,
+        spent_micro: 0,
+        reserved_micro: 0,
+        available_micro: 5_000_000,
+        status: "active",
+        redeemed_at: "2026-12-31T00:00:00Z",
+        updated_at: "2026-12-31T00:00:00Z",
+      },
+    });
+    render(<CostSourceBadge selectedProvider="managed_trial" />);
+    expect(screen.getByTestId("cost-source-badge").getAttribute("title")).toContain(
+      "官方托管体验模型 · 高思考",
+    );
   });
 
   it("gates first send until acknowledged and preserves other onboarding fields", async () => {

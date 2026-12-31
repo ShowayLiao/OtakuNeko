@@ -27,6 +27,7 @@ const ACTIVE_TRIAL: TrialStatusResponse = {
   profile: "deepseek_chat",
   display_name: "Trial DeepSeek",
   model_name: "deepseek-chat",
+  reasoning_policy: "high",
   granted_micro: 5_000_000,
   spent_micro: 460_000,
   reserved_micro: 0,
@@ -89,10 +90,40 @@ describe("ModelSelector & ReasoningSelector managed_trial locking", () => {
     );
 
     const locked = screen.getByTestId("locked-trial-model");
-    expect(locked.textContent).toContain("Trial DeepSeek（无思考）");
+    expect(locked.textContent).toContain("Trial DeepSeek（高思考）");
     expect(locked.getAttribute("aria-haspopup")).toBeNull();
     expect(screen.queryByRole("button", { name: /思考/ })).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["off", "Trial DeepSeek（无思考）"],
+    ["low", "Trial DeepSeek（低思考）"],
+    ["high", "Trial DeepSeek（高思考）"],
+    ["max", "Trial DeepSeek（最高思考）"],
+    [null, "Trial DeepSeek"],
+  ] as const)("renders reasoning label accurately for %s", (policy, expected) => {
+    useTrialStore.setState({
+      status: "ready",
+      identityEpoch: 1,
+      data: { ...ACTIVE_TRIAL, reasoning_policy: policy },
+      error: null,
+    });
+
+    render(
+      <ModelSelector
+        value="deepseek-chat"
+        selectedProvider={MANAGED_TRIAL_PROVIDER}
+        onChange={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />,
+    );
+
+    const locked = screen.getByTestId("locked-trial-model");
+    expect(locked.textContent).toBe(expected);
+    if (policy === null) {
+      expect(locked.textContent).not.toContain("无思考");
+    }
   });
 
   it("never auto-switches from exhausted managed_trial to configured BYOK", () => {
@@ -122,7 +153,7 @@ describe("ModelSelector & ReasoningSelector managed_trial locking", () => {
 
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "聊天模型" }).textContent).toContain(
-      "Trial DeepSeek（无思考）",
+      "Trial DeepSeek（高思考）",
     );
   });
 });

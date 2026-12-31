@@ -457,7 +457,7 @@ function ActiveContextBanner({ slot }: { slot: ContextBannerSlot }) {
                 <div className={styles.choiceCard}>
                   <div className={styles.choiceCardTitle}>方式 A · 官方体验码（免 Key）</div>
                   <p className={styles.choiceCardText}>
-                    在下方输入体验邀请码（如 <code>NEKO-XXXX-XXXX</code>）兑换赠送额度（锁定无思考模型）。
+                    在下方输入体验邀请码（如 <code>NEKO-XXXX-XXXX</code>）兑换赠送额度（锁定官方托管体验模型与思考档位）。
                   </p>
                 </div>
                 <div className={styles.choiceCard}>

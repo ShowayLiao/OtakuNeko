@@ -18,6 +18,7 @@ import { useAuthStore } from "./useAuthStore";
 import { useFeatureStore } from "./useFeatureStore";
 import {
   formatMicroCny,
+  formatTrialReasoningLabel,
   trialRemainingPercent,
   useTrialStore,
 } from "./useTrialStore";
@@ -107,5 +108,14 @@ describe("useTrialStore", () => {
     useTrialStore.getState().reset();
     expect(useTrialStore.getState().data).toBeNull();
     expect(useTrialStore.getState().status).toBe("idle");
+  });
+
+  it("formats trial reasoning policy labels cleanly", () => {
+    expect(formatTrialReasoningLabel("off")).toBe("无思考");
+    expect(formatTrialReasoningLabel("low")).toBe("低思考");
+    expect(formatTrialReasoningLabel("high")).toBe("高思考");
+    expect(formatTrialReasoningLabel("max")).toBe("最高思考");
+    expect(formatTrialReasoningLabel(null)).toBeNull();
+    expect(formatTrialReasoningLabel(undefined)).toBeNull();
   });
 });
