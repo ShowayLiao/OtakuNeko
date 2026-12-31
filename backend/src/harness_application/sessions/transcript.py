@@ -37,6 +37,10 @@ from harness_core.contracts.message_input import (
     normalize_reference_items,
     reference_items_to_dict,
 )
+from harness_core.contracts.protocol_fragments import (
+    EMPTY_SANITIZED_ASSISTANT_PLACEHOLDER,
+    strip_leaked_protocol_fragments,
+)
 from harness_core.contracts.rich_output import project_rich_history_content
 from harness_core.contracts.rich_output_v3 import project_rich_v3_history_content
 
@@ -230,6 +234,12 @@ class TranscriptEntry:
             content = project_rich_history_content(content)
         elif self.interactive_ui_version is not None:
             content = project_genui_history_content(content)
+        if self.role is MessageRole.ASSISTANT:
+            # Also sanitize legacy/non-GenUI assistant entries so leaked provider
+            # DSML markup or dangling `:::` lines never re-enter model history.
+            content = strip_leaked_protocol_fragments(content)
+            if not content.strip() and not self.references:
+                content = EMPTY_SANITIZED_ASSISTANT_PLACEHOLDER
         if not self.references:
             return content
         summary = "\n".join(self._history_reference_lines())
