@@ -108,7 +108,10 @@ def register_read_tools(server: MCPServer, reads: MediaReads) -> None:
         title="List Library items",
         description=(
             "List the authenticated user's local Library items; status is one of "
-            "planned, in_progress, completed, on_hold, dropped."
+            "planned, in_progress, completed, on_hold, dropped. An empty filtered result "
+            "only means nothing matched the active filters, not that the Library is empty "
+            "or data was lost. Pass the returned local media_id (not library_item_id) when "
+            "updating an item with library_update."
         ),
         annotations=annotations,
         structured_output=False,
@@ -134,7 +137,10 @@ def register_read_tools(server: MCPServer, reads: MediaReads) -> None:
             "Query the authenticated user's Library with bounded filters "
             "(status, rating range, tags, media type, timestamps). statuses are "
             "planned/in_progress/completed/on_hold/dropped; media types are "
-            "anime/manga/movie/tv/book/game/music/other."
+            "anime/manga/movie/tv/book/game/music/other. An empty filtered result only "
+            "means nothing matched the active filters, not that the Library is empty or "
+            "data was lost. Pass the returned local media_id (not library_item_id) when "
+            "updating an item with library_update."
         ),
         annotations=annotations,
         structured_output=False,

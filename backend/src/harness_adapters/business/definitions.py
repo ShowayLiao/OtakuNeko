@@ -133,7 +133,10 @@ _CAPABILITY_WIRE_SCHEMA_PAIRS = (
             "filter the signed-in user's library by status, tags, rating range, media types, "
             "or created/updated time with bounded cursor pagination (limit at most 100); "
             "statuses are planned, in_progress, completed, on_hold, dropped; media types are "
-            "anime, manga, movie, tv, book, game, music, other"
+            "anime, manga, movie, tv, book, game, music, other; an empty filtered result "
+            "only means nothing matched the active filters, not that the library is empty "
+            "or data was lost; pass each item's local media_id (not library_item_id) when "
+            "calling library_update"
         ),
         scope="library.read",
         schema={
@@ -345,7 +348,9 @@ _CAPABILITY_WIRE_SCHEMA_PAIRS = (
         summary=(
             "list the signed-in user's library items with optional status or text filters and "
             "bounded pagination (limit at most 20); status is one of planned, in_progress, "
-            "completed, on_hold, dropped"
+            "completed, on_hold, dropped; an empty filtered result only means nothing matched "
+            "the active filters, not that the library is empty or data was lost; pass each "
+            "item's local media_id (not library_item_id) when calling library_update"
         ),
         scope="library.read",
         schema={
@@ -570,8 +575,10 @@ _WRITE_CAPABILITY_WIRE_SCHEMA_PAIRS = (
         tool_name="library_update",
         summary=(
             "change the status, score, notes, tags, custom title or pin state of a media "
-            "already in the owner's Library; the backend re-reads the current revision and "
-            "rejects a stale write instead of overwriting newer changes"
+            "already in the owner's Library; media_id must be the local media_id returned by "
+            "library_list, library_query or media_search (do not pass library_item_id or an "
+            "external Bangumi/TMDB id, which will fail with not_found); the backend re-reads "
+            "the current revision and rejects a stale write instead of overwriting newer changes"
         ),
         scope="library.item.write",
         effect_class=EffectClass.WRITE,
