@@ -32,6 +32,20 @@ _PROPOSAL_FIELDS = frozenset(
     }
 )
 _REQUIRED_PROPOSAL_FIELDS = _PROPOSAL_FIELDS - {"validity"}
+_SAFE_ACCESS_DENIED_CODES = frozenset(
+    {
+        "online_learning_disabled_explicit_intent_required",
+        "memory_source_unavailable",
+    }
+)
+
+
+class PersonalMemoryPermissionDenied(PermissionError):
+    """Permission error carrying only an allowlisted non-sensitive denial code."""
+
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class PersonalExecutionContextAuthority(Protocol):
@@ -95,7 +109,11 @@ class PersonalMemoryProposalToolService:
             else:
                 receipt = await asyncio.to_thread(self._service.apply, context, memory_proposal)
         except PersonalAccessDenied as error:
-            raise PermissionError("Personal Memory authorization was denied") from error
+            code = error.code if error.code in _SAFE_ACCESS_DENIED_CODES else None
+            raise PersonalMemoryPermissionDenied(
+                "Personal Memory authorization was denied",
+                code=code,
+            ) from error
         except PersonalError as error:
             raise ValueError("Personal Memory proposal was rejected") from error
         return _receipt_projection(receipt)
@@ -124,7 +142,11 @@ class PersonalMemoryProposalToolService:
                     execution_context, context, memory_proposal
                 )
         except PersonalAccessDenied as error:
-            raise PermissionError("Personal Memory authorization was denied") from error
+            code = error.code if error.code in _SAFE_ACCESS_DENIED_CODES else None
+            raise PersonalMemoryPermissionDenied(
+                "Personal Memory authorization was denied",
+                code=code,
+            ) from error
         except PersonalError as error:
             raise ValueError("Personal Memory proposal was rejected") from error
         receipt = await asyncio.to_thread(
@@ -166,6 +188,7 @@ def _receipt_projection(receipt: OperationReceipt) -> dict[str, Any]:
 
 __all__ = [
     "PersonalExecutionContextAuthority",
+    "PersonalMemoryPermissionDenied",
     "PersonalMemoryProposalToolService",
     "PersonalProposalAuthority",
 ]
