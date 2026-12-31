@@ -14,6 +14,8 @@
 
 import {
   hasProtocolLine,
+  isDanglingRichMarker,
+  isIncompleteProtocolLine,
   isProtocolFragment,
   protocolLine,
 } from "@/components/chat/protocolLine";
@@ -136,7 +138,23 @@ export function parseRichV3Parts(
       textBuffer.push(line.text, closed ? "\n" : "");
       continue;
     }
-    if (!closed && isProtocolFragment(line.text)) continue;
+    if (isDanglingRichMarker(line.text)) continue;
+    if (!closed && (isProtocolFragment(line.text) || isIncompleteProtocolLine(line.text))) {
+      continue;
+    }
+    if (isIncompleteProtocolLine(line.text)) {
+      pushText(parts, textBuffer);
+      if (enabled && line.text.startsWith(RICH_V3_PREFIX.trimEnd())) {
+        parts.push({
+          kind: "invalid",
+          error: "json_invalid",
+          reason: "incomplete protocol line",
+        });
+      } else {
+        parts.push({ kind: "text", text: RICH_DEGRADED_HINT });
+      }
+      continue;
+    }
     if (!protocolLine.test(line.text)) {
       textBuffer.push(line.text, closed ? "\n" : "");
       continue;

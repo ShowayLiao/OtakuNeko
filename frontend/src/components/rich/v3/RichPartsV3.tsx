@@ -17,6 +17,7 @@ import Markdown from "@lobehub/ui/es/Markdown/index";
 import { useMemo, type ComponentProps } from "react";
 
 import { markdownComponents } from "@/components/chat/markdownComponents";
+import { sanitizeAssistantProse } from "@/components/chat/protocolLine";
 import type {
   ResolvedRestrictedNavTarget,
   RestrictedNavReturnContext,
@@ -110,13 +111,14 @@ export default function RichPartsV3(props: RichPartsV3Props) {
       <>
         {parts.map((part, index) => {
           if (part.kind === "text") {
-            return part.text ? (
+            const sanitized = sanitizeAssistantProse(part.text, streaming);
+            return sanitized.trim() ? (
               <Markdown
                 key={`text-${index}`}
                 {...MARKDOWN_PROPS}
                 components={markdownComponents}
               >
-                {part.text}
+                {sanitized}
               </Markdown>
             ) : null;
           }
@@ -148,16 +150,18 @@ export default function RichPartsV3(props: RichPartsV3Props) {
     <>
       {parts.map((part, index) => {
         switch (part.kind) {
-          case "text":
-            return part.text ? (
+          case "text": {
+            const sanitized = sanitizeAssistantProse(part.text, streaming);
+            return sanitized.trim() ? (
               <Markdown
                 key={`text-${index}`}
                 {...MARKDOWN_PROPS}
                 components={markdownComponents}
               >
-                {part.text}
+                {sanitized}
               </Markdown>
             ) : null;
+          }
           case "rich":
             return (
               <RichBlockV3
