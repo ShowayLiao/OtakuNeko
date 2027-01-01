@@ -2,7 +2,11 @@
 
 import { create } from "zustand";
 
-import { trialService, type TrialStatusResponse } from "@/services/v2/trial";
+import {
+  trialService,
+  type TrialReasoningPolicy,
+  type TrialStatusResponse,
+} from "@/services/v2/trial";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
 
@@ -28,6 +32,23 @@ export function formatMicroCny(micro: number): string {
   const yuan = Math.floor(fen / 100);
   const rem = fen % 100;
   return `¥${yuan}.${String(rem).padStart(2, "0")}`;
+}
+
+export function formatTrialReasoningLabel(
+  policy?: TrialReasoningPolicy | null,
+): string | null {
+  switch (policy) {
+    case "off":
+      return "无思考";
+    case "low":
+      return "低思考";
+    case "high":
+      return "高思考";
+    case "max":
+      return "最高思考";
+    default:
+      return null;
+  }
 }
 
 export function trialRemainingPercent(

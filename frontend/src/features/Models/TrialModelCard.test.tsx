@@ -49,6 +49,7 @@ const UNBOUND_TRIAL: TrialStatusResponse = {
   profile: null,
   display_name: null,
   model_name: null,
+  reasoning_policy: null,
   granted_micro: 0,
   spent_micro: 0,
   reserved_micro: 0,
@@ -65,6 +66,7 @@ const BOUND_TRIAL: TrialStatusResponse = {
   profile: "deepseek_chat",
   display_name: "Trial DeepSeek",
   model_name: "deepseek-chat",
+  reasoning_policy: "high",
   granted_micro: 5_000_000,
   spent_micro: 450_000,
   reserved_micro: 10_000,
@@ -160,11 +162,26 @@ describe("TrialModelCard", () => {
       "冻结中 ¥0.01",
     );
     expect(screen.getByText("模型与思考模式已锁定")).toBeTruthy();
+    expect(screen.getByText("星空苏打体验通道 · 锁定高思考")).toBeTruthy();
+    expect(screen.getByText(/锁定高思考模式/)).toBeTruthy();
     expect(useChatModelStore.getState().selection).toEqual({
       modelId: "deepseek-chat",
       provider: MANAGED_TRIAL_PROVIDER,
     });
     expect(onVerified).toHaveBeenCalledOnce();
+  });
+
+  it("does not display 无思考 when unbound", async () => {
+    setCaps(CLOUD_CAPS);
+    mocks.status.mockResolvedValueOnce(UNBOUND_TRIAL);
+
+    render(<TrialModelCard />);
+    await waitFor(() => expect(screen.getByLabelText("体验邀请码")).toBeTruthy());
+
+    expect(
+      screen.getByText("星空苏打体验通道 · 服务端锁定模型与思考档位"),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain("无思考");
   });
 
   it("does not trigger model probe when invite code is invalid or expired", async () => {

@@ -180,6 +180,7 @@ def test_redeem_once_status_is_safe_and_token_is_never_persisted(tmp_path: Path)
         "profile": None,
         "display_name": None,
         "model_name": None,
+        "reasoning_policy": None,
         "granted_micro": 0,
         "spent_micro": 0,
         "reserved_micro": 0,
@@ -193,6 +194,7 @@ def test_redeem_once_status_is_safe_and_token_is_never_persisted(tmp_path: Path)
     assert redeemed["profile"] == "deepseek_chat"
     assert redeemed["display_name"] == "DeepSeek Chat"
     assert redeemed["model_name"] == "deepseek-chat"
+    assert redeemed["reasoning_policy"] == "high"
     assert redeemed["granted_micro"] == 10_000
     assert redeemed["spent_micro"] == 0
     assert redeemed["reserved_micro"] == 0
@@ -205,6 +207,7 @@ def test_redeem_once_status_is_safe_and_token_is_never_persisted(tmp_path: Path)
     status = harness.service.status(user_id)
     _assert_safe(status, token)
     assert status["bound"] is True
+    assert status["reasoning_policy"] == "high"
     assert status["granted_micro"] == 10_000
 
     _expect_error("invite_code_already_used", harness.service.redeem, user_id, token)

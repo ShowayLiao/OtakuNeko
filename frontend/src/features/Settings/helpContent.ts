@@ -171,7 +171,7 @@ const HELP_TOPIC_DEFINITIONS: Readonly<Record<HelpTopicId, HelpTopicDefinition>>
   [HELP_TOPIC_IDS.MODELS_TRIAL]: {
     base: {
       title: "官方体验模型（邀请码）",
-      purpose: "无需自行申请 API Key，通过官方体验邀请码即可快速体验 AI 对话能力（锁定指定模型与无思考模式）。",
+      purpose: "无需自行申请 API Key，通过官方体验邀请码即可快速体验 AI 对话能力（锁定指定模型与服务端配置的思考档位）。",
       required: "可选；仅在使用官方体验通道时需要填写有效邀请码。",
       whereToGet: "向活动或服务运营方获取官方发放的体验邀请码（如 NEKO-XXXX-XXXX）。",
       howToFill: "在体验卡片输入框内粘贴邀请码并点击提交，系统将按顺序先校验绑定邀请码，再测试对应体验模型的真实响应。邀请码仅限本人表单输入，AI 无法代填。",

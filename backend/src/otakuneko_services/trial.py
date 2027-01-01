@@ -117,7 +117,7 @@ class TrialProfile:
     cache_miss_micro_per_1m: int
     output_micro_per_1m: int
     max_output_tokens: int
-    reasoning_policy: str = "off"
+    reasoning_policy: str = "high"
 
     def __post_init__(self) -> None:
         _require_text(self.profile_id, "profile_id", max_length=128, allow_star=False)
@@ -798,6 +798,7 @@ class TrialService:
                 "profile": None,
                 "display_name": None,
                 "model_name": None,
+                "reasoning_policy": None,
                 "granted_micro": 0,
                 "spent_micro": 0,
                 "reserved_micro": 0,
@@ -818,6 +819,7 @@ class TrialService:
             "profile": profile_id,
             "display_name": profile.display_name if profile is not None else None,
             "model_name": profile.model_name if profile is not None else None,
+            "reasoning_policy": profile.reasoning_policy if profile is not None else None,
             "granted_micro": granted,
             "spent_micro": spent,
             "reserved_micro": reserved,

@@ -1,5 +1,7 @@
 import { request } from "./http";
 
+export type TrialReasoningPolicy = "off" | "low" | "high" | "max";
+
 export interface TrialStatusResponse {
   service_enabled: boolean;
   paused: boolean;
@@ -7,6 +9,7 @@ export interface TrialStatusResponse {
   profile: string | null;
   display_name: string | null;
   model_name: string | null;
+  reasoning_policy?: TrialReasoningPolicy | null;
   granted_micro: number;
   spent_micro: number;
   reserved_micro: number;

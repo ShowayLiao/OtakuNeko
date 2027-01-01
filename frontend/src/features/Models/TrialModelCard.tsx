@@ -25,6 +25,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
 import {
   formatMicroCny,
+  formatTrialReasoningLabel,
   MANAGED_TRIAL_PROVIDER,
   trialRemainingPercent,
   useTrialStore,
@@ -260,10 +261,15 @@ export function TrialModelCard({
         }
         if (!hasAnyConfiguredByok() || !useChatModelStore.getState().selection) {
           setSelection(modelId, MANAGED_TRIAL_PROVIDER);
+          const reasoningLabel = formatTrialReasoningLabel(latest.reasoning_policy);
           setNotice(
             options.afterRedeem
-              ? "兑换并连接测试成功，已自动设为当前聊天模型（锁定无思考模式）。"
-              : "连接测试通过，已自动设为当前聊天模型（锁定无思考模式）。",
+              ? reasoningLabel
+                ? `兑换并连接测试成功，已自动设为当前聊天模型（锁定${reasoningLabel}模式）。`
+                : "兑换并连接测试成功，已自动设为当前聊天模型（锁定指定模型与思考模式）。"
+              : reasoningLabel
+                ? `连接测试通过，已自动设为当前聊天模型（锁定${reasoningLabel}模式）。`
+                : "连接测试通过，已自动设为当前聊天模型（锁定指定模型与思考模式）。",
           );
         } else {
           setNotice(
@@ -361,7 +367,12 @@ export function TrialModelCard({
     const modelId =
       trialData.model_name || trialData.profile || MANAGED_TRIAL_PROVIDER;
     setSelection(modelId, MANAGED_TRIAL_PROVIDER);
-    setNotice("已切换为官方体验模型（锁定模型与无思考模式）。");
+    const reasoningLabel = formatTrialReasoningLabel(trialData.reasoning_policy);
+    setNotice(
+      reasoningLabel
+        ? `已切换为官方体验模型（锁定模型与${reasoningLabel}模式）。`
+        : "已切换为官方体验模型（锁定模型与服务端思考模式）。",
+    );
   };
 
   const tag = trialData ? statusTag(trialData, paused) : null;
@@ -587,11 +598,19 @@ export function TrialModelCard({
     return <div data-testid="trial-model-section">{cardBody}</div>;
   }
 
+  const boundReasoningLabel = bound
+    ? formatTrialReasoningLabel(trialData?.reasoning_policy)
+    : null;
+
   return (
     <section className="mb-8" data-testid="trial-model-section">
       <ConsoleSectionHeader
         title="官方体验模型（邀请码）"
-        meta="星空苏打体验通道 · 锁定无思考"
+        meta={
+          boundReasoningLabel
+            ? `星空苏打体验通道 · 锁定${boundReasoningLabel}`
+            : "星空苏打体验通道 · 服务端锁定模型与思考档位"
+        }
       />
       {cardBody}
     </section>

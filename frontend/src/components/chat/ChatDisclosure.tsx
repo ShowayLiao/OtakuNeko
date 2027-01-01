@@ -5,9 +5,11 @@ import { Button, theme } from "antd";
 
 import type { DeploymentCapabilities } from "@/services/v2/features";
 import { settingsService } from "@/services/v2/settings";
+import type { TrialReasoningPolicy } from "@/services/v2/trial";
 import type { OnboardingSettings } from "@/services/v2/types";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useFeatureStore } from "@/stores/useFeatureStore";
+import { formatTrialReasoningLabel, useTrialStore } from "@/stores/useTrialStore";
 
 export const CHAT_DISCLOSURE_VERSION = "v1";
 
@@ -21,18 +23,23 @@ const DEFAULT_ONBOARDING: OnboardingSettings = {
 export function getCostSourceInfo(
   capabilities: DeploymentCapabilities | null,
   selectedProvider: string,
+  trialReasoningPolicy?: TrialReasoningPolicy | null,
 ): { badge: string; detail: string } | null {
   if (!capabilities) return null;
   const retentionDays = capabilities.conversation_retention_days;
   const retentionShort = retentionDays > 0 ? ` · ${retentionDays} 天清理` : "";
 
   if (selectedProvider === "managed_trial") {
+    const reasoningLabel = formatTrialReasoningLabel(trialReasoningPolicy);
+    const modelHint = reasoningLabel
+      ? `官方托管体验模型 · ${reasoningLabel}`
+      : "官方托管体验模型";
     return {
       badge: `体验额度${retentionShort}`,
       detail:
         retentionDays > 0
-          ? `使用官方体验邀请码额度（DeepSeek 无思考，实时显示剩余额度）；对话保留 ${retentionDays} 天后自动清理（不影响收藏/进度/周计划）；联网搜索由个人检索 Key 自付，不扣体验额度。`
-          : "使用官方体验邀请码额度（DeepSeek 无思考，实时显示剩余额度）；联网搜索由个人检索 Key 自付，不扣体验额度。",
+          ? `使用官方体验邀请码额度（${modelHint}，实时显示剩余额度）；对话保留 ${retentionDays} 天后自动清理（不影响收藏/进度/周计划）；联网搜索由个人检索 Key 自付，不扣体验额度。`
+          : `使用官方体验邀请码额度（${modelHint}，实时显示剩余额度）；联网搜索由个人检索 Key 自付，不扣体验额度。`,
     };
   }
 
@@ -55,7 +62,8 @@ export function getCostSourceInfo(
 export function CostSourceBadge({ selectedProvider }: { selectedProvider: string }) {
   const { token } = theme.useToken();
   const capabilities = useFeatureStore((s) => s.snapshot?.capabilities ?? null);
-  const info = getCostSourceInfo(capabilities, selectedProvider);
+  const trialReasoningPolicy = useTrialStore((s) => s.data?.reasoning_policy ?? null);
+  const info = getCostSourceInfo(capabilities, selectedProvider, trialReasoningPolicy);
   if (!info) return null;
 
   return (
@@ -90,7 +98,8 @@ export function ChatDisclosureInlineCard({
   onAcknowledge: () => void;
 }) {
   const { token } = theme.useToken();
-  const info = getCostSourceInfo(capabilities, selectedProvider);
+  const trialReasoningPolicy = useTrialStore((s) => s.data?.reasoning_policy ?? null);
+  const info = getCostSourceInfo(capabilities, selectedProvider, trialReasoningPolicy);
   if (!info) return null;
 
   return (
@@ -206,7 +215,8 @@ export function ChatDisclosureBanner({
   onDismiss: () => void;
 }) {
   const { token } = theme.useToken();
-  const info = getCostSourceInfo(capabilities, selectedProvider);
+  const trialReasoningPolicy = useTrialStore((s) => s.data?.reasoning_policy ?? null);
+  const info = getCostSourceInfo(capabilities, selectedProvider, trialReasoningPolicy);
   if (!info) return null;
 
   return (
