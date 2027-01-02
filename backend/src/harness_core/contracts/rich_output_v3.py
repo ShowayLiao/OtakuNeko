@@ -126,7 +126,7 @@ from .rich_schema_generated import (
 RICH_V3_SPEC_VERSION = 3
 RICH_V3_OUTPUT_PREFIX = ":::otaku-ui-v3 "
 RICH_V3_INSTRUCTION_COMPONENT_ID = "rich-ui-v3"
-RICH_V3_INSTRUCTION_COMPONENT_VERSION = "2"
+RICH_V3_INSTRUCTION_COMPONENT_VERSION = "3"
 GENUI_V3_SUPPORTED_SPEC_VERSIONS: tuple[int, ...] = (1, 2, 3)
 
 RICH_V3_REDACTED_PLACEHOLDER = "[相关记录已清除，快照不可用]"
@@ -2236,8 +2236,14 @@ _RICH_V3_INSTRUCTION_LINES: tuple[str, ...] = (
     "",
     (
         "- v3 兼容扩展：Chart 可选 orientation(horizontal|vertical)/dateRange/expandable，"
-        "且 kind=line 点值允许 null 缺测断口；Stats 可选 title/source/dateRange 及 "
-        "items[].delta；ComparisonTable 可选 source/dateRange/expandable。"
+        "且 kind=line 点值允许 null 缺测断口；"
+        "Stats{items 1-6[{label≤40,value(字符串≤32或有限数字),unit?≤12,delta?≤32}],"
+        "title?≤80,source?≤80,dateRange?≤64}；"
+        "ComparisonTable 可选 source/dateRange/expandable 及 rows[].highlight。"
+        "注意 DataTable 与 ComparisonTable 区分：DataTable 仅允许 title?/columns/rows"
+        "（禁止 source/dateRange/expandable/highlight）；"
+        "需要 source/dateRange/expandable/highlight 时改用 ComparisonTable。"
+        "短字段上限：KnowledgeCard.source≤24、tableCell≤160，超长时缩短来源或改普通 Markdown。"
     ),
     "",
     "v3 新增三类节点（严格白名单，禁止未知字段与原始 HTML/URL 注入）：",
@@ -2254,23 +2260,37 @@ _RICH_V3_INSTRUCTION_LINES: tuple[str, ...] = (
         "`searchWorks`、`addWork`、`addSchedule`（三者无 params）。"
     ),
     (
-        "2) 只读日程时间条 `ScheduleTimeline`：1-14 天、每天 <=20 项、总条目 <=60，"
-        "日期为真实 YYYY-MM-DD。"
+        "2) 只读日程时间条 `ScheduleTimeline`："
+        "{title?≤80,provenance(plan_preview|queried),queriedAt?,showTimetableLink?,"
+        "days 1-14[{date(YYYY-MM-DD),label?,items 0-20["
+        "{id?,date?,timeSlot?,title,episode?,durationMinutes?,status?,note?}]}]}"
+        "（总条目 <=60，日期为真实 YYYY-MM-DD）。"
         "安全红线：禁止输出 `serverVerified` 或 `timetableLinkLabel` 字段；"
         '**绝不得自行声称 `provenance:"committed"` 或 `status:"confirmed"`**——'
         "计划建议必须用 `plan_preview`，仅在已调用日程查询工具后用 `queried`，"
         "未核实服务端回执的 `committed` 会被服务端强制降级。"
     ),
     (
-        "3) 扩展分析图表（A-N）：`AreaChart`（1-6 序列、每序列 <=60 点）、"
-        "`RadarChart`（3-12 维、1-4 序列）、"
-        "`CalendarHeatmap`（1-366 唯一日期，区分 count=0 与 null 未知）、"
-        "`WatchProgressBar`（total 未知时必须为 null 或省略，禁止伪造百分比）、"
-        "`RatingDistribution`（1-20 分箱，min<=max）、"
-        "`ScatterChart`（必填 xLabel/yLabel，总点数 <=200）、"
-        "`TagCloud`（1-40 项，weight>0，禁止回调字段）、"
-        "`PeriodicReport`（必填 period(month|year)/title/dateRange/source；"
-        "children 0-8 项仅限只读分析/展示节点，严禁嵌套 PeriodicReport、Navigate 或交互控件）。"
+        "3) 扩展分析图表（严格字段表，禁止猜测字段名）：\n"
+        "- `AreaChart`{title?,source?,dateRange?,unit?,expandable?,"
+        "series 1-6[{key(ASCII标识),label,points 1-60[{label,value(有限数字|null)}]}]}\n"
+        "- `RadarChart`{title?,source?,dateRange?,unit?,expandable?,max?,"
+        "dimensions 3-12[{key(ASCII标识),label}],"
+        "series 1-4[{key(ASCII标识),label,values:{[dimKey]:>=0|null}}]}\n"
+        "- `CalendarHeatmap`{title?,source?,dateRange?,unit?,expandable?,"
+        "days 1-366[{date(YYYY-MM-DD),count(>=0|null)}]}（唯一日期，区分 count=0 与 null 未知）\n"
+        "- `WatchProgressBar`{title?,source?,dateRange?,unit?,label≤80,completed(>=0),"
+        "total?(>0|null)}（total 未知时必须为 null 或省略，禁止伪造百分比）\n"
+        "- `RatingDistribution`{title?,source?,dateRange?,unit?,expandable?,"
+        "bins 1-20[{range≤32,count(>=0),min?,max?}]}（min<=max）\n"
+        "- `ScatterChart`{title?,source?,dateRange?,unit?,expandable?,"
+        "xLabel,yLabel,xUnit?,yUnit?,"
+        "series 1-6[{key(ASCII标识),label,points 1-100[{x,y,label?}]}]}（总点数 <=200）\n"
+        "- `TagCloud`{title?,source?,dateRange?,unit?,"
+        "tags 1-40[{label≤40,weight(>0)}]}（禁止回调字段）\n"
+        "- `PeriodicReport`{period(month|year),title,dateRange,source,"
+        "summary?≤600,metrics?≤8[{label,value,unit?,delta?}],missingRanges?≤12[文本],"
+        "children?≤8[只读节点]}（严禁嵌套 PeriodicReport、Navigate 或交互控件）。\n"
         "数值铁律：只用有限数字（禁止 NaN/Infinity），缺测一律填 null 不补零，"
         "明确标注 source 与 dateRange。"
     ),
