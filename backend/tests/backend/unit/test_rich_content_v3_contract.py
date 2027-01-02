@@ -719,11 +719,29 @@ def test_v3_history_projection_and_oq7_redaction() -> None:
 def test_v3_instruction_component_and_examples_are_valid() -> None:
     component = rich_v3_instruction_component()
     assert component.component_id == RICH_V3_INSTRUCTION_COMPONENT_ID
+    assert component.version == "3"
     assert component.kind is InstructionComponentKind.EXTENSION_PROTOCOL
     text = build_rich_v3_instruction()
     assert component.content == text
     assert ":::otaku-ui-v2" not in text
-    for rule in ("自动决策", "MediaItem 必填", "tmdb_search", "输出前自检", "source_name"):
+    for rule in (
+        "自动决策",
+        "MediaItem 必填",
+        "tmdb_search",
+        "输出前自检",
+        "source_name",
+        "tags",
+        "bins",
+        "dimensions",
+        "values",
+        "completed",
+        "xLabel",
+        "yLabel",
+        "metrics",
+        "delta",
+        "DataTable 仅允许 title?/columns/rows",
+        "KnowledgeCard.source≤24",
+    ):
         assert rule in text
     lines = [line for line in text.splitlines() if line.startswith(RICH_V3_OUTPUT_PREFIX)]
     assert len(lines) == 5
@@ -746,6 +764,101 @@ def test_v3_instruction_component_and_examples_are_valid() -> None:
     ):
         res = validate_rich_v3_line(example_line)
         assert res.ok, f"instruction example invalid: {res.error} ({res.reason})"
+
+
+def test_v3_instruction_documented_node_samples_validate() -> None:
+    samples = [
+        {
+            "type": "Stats",
+            "title": "追番统计",
+            "source": "本地记录",
+            "dateRange": "2026",
+            "items": [{"label": "已完成", "value": 12, "unit": "部", "delta": "+2"}],
+        },
+        {
+            "type": "TagCloud",
+            "title": "常用标签",
+            "source": "Bangumi",
+            "tags": [{"label": "奇幻", "weight": 8}, {"label": "冒险", "weight": 5}],
+        },
+        {
+            "type": "RatingDistribution",
+            "title": "评分分布",
+            "source": "Bangumi",
+            "bins": [
+                {"range": "8-9", "min": 8, "max": 9, "count": 120},
+                {"range": "9-10", "min": 9, "max": 10, "count": 80},
+            ],
+        },
+        {
+            "type": "RadarChart",
+            "title": "维度评分",
+            "source": "抽样评价",
+            "max": 10,
+            "dimensions": [
+                {"key": "art", "label": "作画"},
+                {"key": "music", "label": "音乐"},
+                {"key": "plot", "label": "剧情"},
+            ],
+            "series": [
+                {"key": "score", "label": "评分", "values": {"art": 9.5, "music": 9.0, "plot": 8.5}}
+            ],
+        },
+        {
+            "type": "WatchProgressBar",
+            "label": "葬送的芙莉莲",
+            "completed": 12,
+            "total": 28,
+            "source": "本地进度",
+        },
+        {
+            "type": "ScatterChart",
+            "xLabel": "集数",
+            "yLabel": "评分",
+            "xUnit": "集",
+            "yUnit": "分",
+            "source": "Bangumi",
+            "series": [
+                {"key": "s1", "label": "系列", "points": [{"x": 28, "y": 9.0, "label": "芙莉莲"}]}
+            ],
+        },
+        {
+            "type": "CalendarHeatmap",
+            "title": "观看热力",
+            "source": "本地记录",
+            "days": [
+                {"date": "2026-12-26", "count": 2},
+                {"date": "2026-12-27", "count": None},
+            ],
+        },
+        {
+            "type": "PeriodicReport",
+            "period": "month",
+            "title": "12 月观影报告",
+            "dateRange": "2026-12",
+            "source": "本地记录",
+            "summary": "本月节奏平稳。",
+            "metrics": [{"label": "集数", "value": 18, "unit": "集", "delta": "+4"}],
+            "missingRanges": ["2026-12-01..2026-12-03"],
+            "children": [
+                {"type": "TagCloud", "tags": [{"label": "治愈", "weight": 6}]},
+            ],
+        },
+    ]
+    for sample in samples:
+        line = encode_rich_v3_document(sample)
+        result = validate_rich_v3_line(line)
+        assert result.ok, f"{sample['type']} rejected: {result.error} ({result.reason})"
+
+    invalid_datatable = encode_rich_v3_document(
+        {
+            "type": "DataTable",
+            "source": "Bangumi",
+            "columns": [{"key": "k", "label": "列"}],
+            "rows": [{"cells": ["值"]}],
+        }
+    )
+    assert not validate_rich_v3_line(invalid_datatable).ok
 
 
 def test_v3_ui_selection_and_negotiation_helpers() -> None:
