@@ -815,6 +815,25 @@ class BrowserAgentComposition:
                 self.close()
 
 
+def _build_debug_capture(
+    debug_capture_enabled: bool,
+    data_dir: Path | None,
+) -> tuple[DebugCaptureStore | None, SafeDebugCapturePort | None]:
+    if not debug_capture_enabled:
+        return None, None
+    store = DebugCaptureStore(policy=DebugCapturePolicy(enabled=True))
+    if data_dir is not None:
+        # Payloads are diagnostic and must survive a backend restart, otherwise a
+        # Run opened after a reload shows empty tool/model input. The spill keeps
+        # the already redacted/truncated facts under the local data directory.
+        spill = DebugCaptureSpill(data_dir / SPILL_DIR_NAME)
+        restore_spilled_captures(store, spill)
+        return store, SpillingDebugCapturePort(store, spill)
+    # Preview deployments without a local agent data directory keep opt-in
+    # diagnostic captures in memory only (redacted/truncated, cleared on restart).
+    return store, SafeDebugCapturePort(store)
+
+
 def build_browser_agent(
     config: BackendConfig,
     *,
@@ -1395,18 +1414,10 @@ def build_browser_agent(
             if selected_task_input_reader is None
             else _DispatchingTaskInputReader(selected_task_input_reader, assist_task_input_reader)
         )
-    debug_capture_store: DebugCaptureStore | None = None
-    debug_capture_port: SafeDebugCapturePort | None = None
-    if debug_capture_enabled and data_dir is not None:
-        debug_capture_store = DebugCaptureStore(
-            policy=DebugCapturePolicy(enabled=True),
-        )
-        # Payloads are diagnostic and must survive a backend restart, otherwise a
-        # Run opened after a reload shows empty tool/model input. The spill keeps
-        # the already redacted/truncated facts under the local data directory.
-        spill = DebugCaptureSpill(data_dir / SPILL_DIR_NAME)
-        restore_spilled_captures(debug_capture_store, spill)
-        debug_capture_port = SpillingDebugCapturePort(debug_capture_store, spill)
+    debug_capture_store, debug_capture_port = _build_debug_capture(
+        debug_capture_enabled=debug_capture_enabled,
+        data_dir=data_dir,
+    )
     debug_capture_holder["store"] = debug_capture_store
     optional_contributors: tuple[ContextContributor, ...] = (
         (SettingsGrantContextContributor(settings_grants),) if settings_grants is not None else ()

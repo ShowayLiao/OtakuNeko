@@ -9,7 +9,7 @@ from harness_core.contracts.debug_capture import (
     DebugCaptureKind,
     create_debug_capture_fact,
 )
-from harness_host.debug_capture import DebugCapturePolicy, DebugCaptureStore
+from harness_host.debug_capture import DebugCapturePolicy, DebugCaptureStore, SafeDebugCapturePort
 from otakuneko_backend.debug_capture_spill import (
     DebugCaptureSpill,
     SpillingDebugCapturePort,
@@ -52,7 +52,7 @@ def _store() -> DebugCaptureStore:
     return DebugCaptureStore(policy=DebugCapturePolicy(enabled=True))
 
 
-def _capture(port: SpillingDebugCapturePort, fact) -> None:
+def _capture(port: SafeDebugCapturePort, fact) -> None:
     asyncio.run(port.capture(fact))
 
 
@@ -103,3 +103,52 @@ def test_spill_enforces_byte_budget_by_dropping_oldest_files(tmp_path) -> None:
     spill.save(_fact(capture_id="cap-b", run_id="run-b"), expires_at=expires_at)
 
     assert len(list(directory.glob("*.jsonl"))) == 1
+
+
+def test_build_debug_capture_disabled_returns_none(tmp_path) -> None:
+    from otakuneko_backend.browser_agent import _build_debug_capture
+
+    assert _build_debug_capture(debug_capture_enabled=False, data_dir=None) == (None, None)
+    assert _build_debug_capture(debug_capture_enabled=False, data_dir=tmp_path) == (None, None)
+
+
+def test_build_debug_capture_in_memory_without_data_dir_redacts_and_reads() -> None:
+    from otakuneko_backend.browser_agent import _build_debug_capture
+
+    store, port = _build_debug_capture(debug_capture_enabled=True, data_dir=None)
+
+    assert store is not None
+    assert isinstance(port, SafeDebugCapturePort)
+    assert not isinstance(port, SpillingDebugCapturePort)
+
+    _capture(
+        port,
+        _fact(
+            payload={
+                "capability_id": "media.search",
+                "action_id": "search",
+                "arguments": {"query": "frieren", "api_key": "sk-secret-value-123456"},
+            }
+        ),
+    )
+
+    fact = store.read(
+        tenant_id="tenant-1",
+        principal_id="owner-1",
+        run_id=_RUN_ID,
+        capture_id=_CAPTURE_ID,
+    )
+    assert fact.payload["arguments"]["query"] == "frieren"
+    assert fact.payload["arguments"]["api_key"] == "[redacted]"
+
+
+def test_build_debug_capture_with_data_dir_uses_spill(tmp_path) -> None:
+    from otakuneko_backend.browser_agent import _build_debug_capture
+    from otakuneko_backend.debug_capture_spill import SPILL_DIR_NAME
+
+    store, port = _build_debug_capture(debug_capture_enabled=True, data_dir=tmp_path)
+
+    assert store is not None
+    assert isinstance(port, SpillingDebugCapturePort)
+    _capture(port, _fact())
+    assert len(list((tmp_path / SPILL_DIR_NAME).glob("*.jsonl"))) == 1

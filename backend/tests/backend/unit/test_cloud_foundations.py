@@ -265,9 +265,19 @@ def test_cloud_preview_allows_only_explicit_loopback_https(monkeypatch, tmp_path
     assert preview.cloud_preview_enabled is True
     assert preview.deployment_mode == "server_multi_user"
     assert preview.allow_local_auth_via_proxy is False
+    assert preview.debug_capture_allowed is True
     monkeypatch.setenv("OTAKUNEKO_PUBLIC_ORIGIN", "https://cloud.example.com")
     with pytest.raises(ValueError, match="CLOUD_PREVIEW"):
         BackendConfig.from_env()
+
+
+def test_cloud_preview_debug_capture_requires_opt_in_and_stays_disabled_in_prod() -> None:
+    repo_root = Path(__file__).resolve().parents[4]
+    cloud_compose = (repo_root / "compose.cloud.yml").read_text(encoding="utf-8")
+    preview_compose = (repo_root / "compose.cloud-preview.yml").read_text(encoding="utf-8")
+
+    assert "OTAKUNEKO_DEBUG_CAPTURE" not in cloud_compose
+    assert 'OTAKUNEKO_DEBUG_CAPTURE: "${OTAKUNEKO_PREVIEW_DEBUG_CAPTURE:-false}"' in preview_compose
 
 
 def test_trial_profiles_accept_external_upstream_key_injection():
