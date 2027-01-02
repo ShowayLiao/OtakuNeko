@@ -15,6 +15,16 @@ SYNC_SCOPE_BY_CAPABILITY = {
     "otakuneko.library_sync_preview": "library.sync.preview",
     "otakuneko.library_sync_apply": "library.sync.apply",
 }
+# Personal Goal/Schedule reads carry their own narrow scopes so neither business
+# read scopes nor personal read scopes cross server boundaries.
+PERSONAL_READ_SCOPE_BY_CAPABILITY = {
+    "otakuneko.personal_goal_list": "personal.goal.read",
+    "otakuneko.personal_goal_get": "personal.goal.read",
+    "otakuneko.personal_goal_overdue": "personal.goal.read",
+    "otakuneko.personal_schedule_list": "personal.schedule.read",
+    "otakuneko.personal_schedule_get": "personal.schedule.read",
+    "otakuneko.personal_schedule_upcoming": "personal.schedule.read",
+}
 # Controlled local writes have their own delegated grants too. Only the invoked
 # capability's write grant is forwarded, and only for an internal Harness token.
 WRITE_SCOPE_BY_CAPABILITY = {
@@ -31,6 +41,11 @@ WRITE_SCOPE_BY_CAPABILITY = {
     "otakuneko.calendar_create": "calendar.event.write",
     "otakuneko.calendar_update": "calendar.event.write",
     "otakuneko.calendar_cancel": "calendar.event.write",
+    "otakuneko.personal_goal_create": "personal.goal.write",
+    "otakuneko.personal_goal_update": "personal.goal.write",
+    "otakuneko.personal_schedule_create": "personal.schedule.write",
+    "otakuneko.personal_schedule_update": "personal.schedule.write",
+    "otakuneko.personal_schedule_cancel": "personal.schedule.write",
 }
 
 
@@ -77,6 +92,7 @@ def map_invocation_identity(
 
     sync_scope = SYNC_SCOPE_BY_CAPABILITY.get(invocation.capability_id)
     write_scope = WRITE_SCOPE_BY_CAPABILITY.get(invocation.capability_id)
+    personal_read_scope = PERSONAL_READ_SCOPE_BY_CAPABILITY.get(invocation.capability_id)
     if write_scope is not None:
         scopes = context.scopes & {write_scope}
         if not scopes:
@@ -85,6 +101,10 @@ def map_invocation_identity(
         scopes = context.scopes & {sync_scope}
         if not scopes:
             raise MCPIdentityMappingError("no delegated sync scope is available")
+    elif personal_read_scope is not None:
+        scopes = context.scopes & {personal_read_scope}
+        if not scopes:
+            raise MCPIdentityMappingError("no personal read scope is available")
     else:
         scopes = context.scopes & READ_SCOPES
         if not scopes:

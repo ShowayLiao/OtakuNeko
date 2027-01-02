@@ -4,6 +4,7 @@ import asyncio
 import socket
 import time
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -16,15 +17,27 @@ from tests.harness.batch02_support import make_runtime
 from uvicorn import Config as UvicornConfig
 from uvicorn import Server as UvicornServer
 
+from harness_adapters.business.client import BusinessMCPDirectory, BusinessMCPServer
+from harness_adapters.business.executor import BusinessMCPExecutor
 from harness_adapters.fakes.models import FakeModelB
 from harness_adapters.memory.personal_client import SessionPersonalTranscriptClient
+from harness_adapters.personal_definitions import (
+    PERSONAL_MCP_CAPABILITIES,
+    WIRE_INPUT_SCHEMAS_BY_CAPABILITY,
+)
 from harness_application.identity import AuthenticatedIdentity
 from harness_application.sessions.service import SessionService
 from harness_application.sessions.transcript import InMemoryTranscript, TranscriptEntry
 from harness_core.contracts.context import MessageRole
+from harness_core.contracts.execution import ExecutionContext
+from harness_core.contracts.tools import ToolErrorCategory, ToolInvocation, ToolStatus
 from otakuneko_backend.composition import build_services
 from otakuneko_backend.config import BackendConfig
 from otakuneko_backend.mcp.identity import MCP_ACCESS_SCOPE, MCPIdentityMapper
+from otakuneko_backend.mcp.internal_identity import (
+    InternalHarnessTokenProvider,
+    InternalHarnessTokenVerifier,
+)
 from otakuneko_backend.mcp.server import MCPHTTPSettings, create_mcp_app
 from otakuneko_infrastructure.auth import VerifiedExternalIdentity
 from otakuneko_personal.contracts import (
@@ -614,6 +627,286 @@ def test_mcp_personal_search_degrades_unavailable_transcript_reads(
                     assert conversation["ref"] == "conversation:personal-session:personal-entry"
                     assert conversation["verification"] == "verified"
                     assert conversation["role"] == "user"
+        finally:
+            uvicorn.should_exit = True
+            await asyncio.wait_for(server_task, timeout=10)
+
+    asyncio.run(exercise())
+
+
+def test_personal_mcp_executor_internal_token_round_trip(
+    tmp_path: Path, fake_identity_verifier
+) -> None:
+    async def exercise() -> None:
+        owner_ext = "personal-exec-owner-ext"
+        other_ext = "personal-exec-other-ext"
+        fake_identity_verifier.add(
+            owner_ext, VerifiedExternalIdentity(ISSUER, "personal-exec-owner", "oidc")
+        )
+        fake_identity_verifier.add(
+            other_ext, VerifiedExternalIdentity(ISSUER, "personal-exec-other", "oidc")
+        )
+        tenant_id = "tenant-personal-exec"
+        services = build_services(
+            BackendConfig(
+                database_backend="sqlite",
+                sqlite_path=tmp_path / "mcp-personal-exec.sqlite3",
+                postgres_dsn=None,
+                local_setup_secret="batch12-setup-fixture",
+                trusted_issuers=frozenset({ISSUER}),
+                allow_remote_registration=True,
+                bangumi_enabled=False,
+            ),
+            identity_verifier=fake_identity_verifier,
+        )
+        owner = services.identity.register_external_user(
+            owner_ext, tenant_id=tenant_id, display_name="Schedule Owner"
+        )
+        other = services.identity.register_external_user(
+            other_ext, tenant_id=tenant_id, display_name="Other User"
+        )
+
+        port = _free_port()
+        resource_url = f"http://127.0.0.1:{port}/mcp"
+        signing_key = "personal-mcp-loopback-hmac-fixture-key"
+        settings = MCPHTTPSettings(ISSUER, resource_url, catalog="personal", port=port)
+        verifier = InternalHarnessTokenVerifier(secret=signing_key, audience=resource_url)
+        app = create_mcp_app(services, settings, verifier)
+
+        directory = BusinessMCPDirectory(
+            (
+                BusinessMCPServer(
+                    server_id="otakuneko-personal",
+                    url=resource_url,
+                    capabilities=PERSONAL_MCP_CAPABILITIES,
+                    wire_input_schemas=dict(WIRE_INPUT_SCHEMAS_BY_CAPABILITY),
+                ),
+            )
+        )
+        executor = BusinessMCPExecutor(
+            directory=directory,
+            token_provider=InternalHarnessTokenProvider(secret=signing_key, audience=resource_url),
+            server_id="otakuneko-personal",
+        )
+
+        def make_context(user_id: str, scopes: frozenset[str], cap_id: str) -> ExecutionContext:
+            return ExecutionContext(
+                principal_id=user_id,
+                principal_kind="user",
+                tenant_id=tenant_id,
+                roles=frozenset(),
+                scopes=scopes,
+                run_id="run-personal-exec",
+                trace_id="trace-personal-exec",
+                session_id="session-personal-exec",
+                capability_allowlist=frozenset({cap_id}),
+                policy_version="policy-v1",
+                authorization_subject_ref=user_id,
+                delegation_ref=None,
+            )
+
+        def make_invocation(
+            call_id: str,
+            context: ExecutionContext,
+            capability_id: str,
+            action_id: str,
+            arguments: dict[str, Any],
+        ) -> ToolInvocation:
+            return ToolInvocation(
+                invocation_id=call_id,
+                run_id=context.run_id,
+                step_id=f"step-{call_id}",
+                model_call_id=f"model-{call_id}",
+                capability_id=capability_id,
+                capability_version="1.0.0",
+                action_id=action_id,
+                arguments=arguments,
+                trusted_principal_id=context.principal_id,
+                trusted_principal_kind=context.principal_kind,
+                trusted_authorization_subject_ref=context.authorization_subject_ref,
+                trusted_delegation_ref=context.delegation_ref,
+                trusted_tenant_id=context.tenant_id,
+                trusted_scopes=context.scopes,
+                idempotency_key=f"idem-{call_id}",
+            )
+
+        all_scopes = frozenset(
+            {
+                "catalog.read",
+                "library.read",
+                "progress.read",
+                "personal.goal.read",
+                "personal.goal.write",
+                "personal.schedule.read",
+                "personal.schedule.write",
+            }
+        )
+        starts_at = (datetime.now(UTC) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        uvicorn = UvicornServer(
+            UvicornConfig(
+                app,
+                host="127.0.0.1",
+                port=port,
+                log_config=None,
+                access_log=False,
+            )
+        )
+        server_task = asyncio.create_task(uvicorn.serve())
+        try:
+            deadline = time.monotonic() + 10
+            while not uvicorn.started and time.monotonic() < deadline:
+                if server_task.done():
+                    await server_task
+                await asyncio.sleep(0.02)
+            assert uvicorn.started, "Personal MCP loopback server failed to start"
+
+            # 1. Create schedule through BusinessMCPExecutor + InternalHarnessTokenProvider
+            create_ctx = make_context(
+                owner.user_id, all_scopes, "otakuneko.personal_schedule_create"
+            )
+            created = await executor.invoke(
+                make_invocation(
+                    "inv-sched-create",
+                    create_ctx,
+                    "otakuneko.personal_schedule_create",
+                    "write",
+                    {
+                        "title": "Watch Frieren Ep 4",
+                        "starts_at": starts_at,
+                        "operation_key": "personal-sched-create-1",
+                    },
+                ),
+                create_ctx,
+            )
+            assert created.status is ToolStatus.SUCCEEDED
+            assert created.output["ok"] is True
+            created_id = created.output["data"]["schedule"]["schedule_id"]
+            assert created.output["data"]["receipt"]["operation_key"] == "personal-sched-create-1"
+
+            # 2. List and upcoming return the created schedule
+            list_ctx = make_context(owner.user_id, all_scopes, "otakuneko.personal_schedule_list")
+            listed = await executor.invoke(
+                make_invocation(
+                    "inv-sched-list",
+                    list_ctx,
+                    "otakuneko.personal_schedule_list",
+                    "read",
+                    {},
+                ),
+                list_ctx,
+            )
+            assert listed.status is ToolStatus.SUCCEEDED
+            assert [item["schedule_id"] for item in listed.output["data"]["schedules"]] == [
+                created_id
+            ]
+
+            upcoming_ctx = make_context(
+                owner.user_id, all_scopes, "otakuneko.personal_schedule_upcoming"
+            )
+            upcoming = await executor.invoke(
+                make_invocation(
+                    "inv-sched-upcoming",
+                    upcoming_ctx,
+                    "otakuneko.personal_schedule_upcoming",
+                    "read",
+                    {"horizon_days": 7},
+                ),
+                upcoming_ctx,
+            )
+            assert upcoming.status is ToolStatus.SUCCEEDED
+            assert [item["schedule_id"] for item in upcoming.output["data"]["schedules"]] == [
+                created_id
+            ]
+
+            # 3. Create and list goal
+            goal_create_ctx = make_context(
+                owner.user_id, all_scopes, "otakuneko.personal_goal_create"
+            )
+            goal_created = await executor.invoke(
+                make_invocation(
+                    "inv-goal-create",
+                    goal_create_ctx,
+                    "otakuneko.personal_goal_create",
+                    "write",
+                    {
+                        "title": "Finish Frieren S1",
+                        "operation_key": "personal-goal-create-1",
+                    },
+                ),
+                goal_create_ctx,
+            )
+            assert goal_created.status is ToolStatus.SUCCEEDED
+            assert goal_created.output["ok"] is True
+            goal_id = goal_created.output["data"]["goal"]["goal_id"]
+
+            goal_list_ctx = make_context(owner.user_id, all_scopes, "otakuneko.personal_goal_list")
+            goal_listed = await executor.invoke(
+                make_invocation(
+                    "inv-goal-list",
+                    goal_list_ctx,
+                    "otakuneko.personal_goal_list",
+                    "read",
+                    {},
+                ),
+                goal_list_ctx,
+            )
+            assert goal_listed.status is ToolStatus.SUCCEEDED
+            assert [item["goal_id"] for item in goal_listed.output["data"]["goals"]] == [goal_id]
+
+            # 4. Missing write scope fails closed and does not write
+            no_write_ctx = make_context(
+                owner.user_id,
+                all_scopes - frozenset({"personal.schedule.write"}),
+                "otakuneko.personal_schedule_create",
+            )
+            denied_write = await executor.invoke(
+                make_invocation(
+                    "inv-sched-create-denied",
+                    no_write_ctx,
+                    "otakuneko.personal_schedule_create",
+                    "write",
+                    {
+                        "title": "Should be denied",
+                        "starts_at": starts_at,
+                        "operation_key": "personal-sched-create-denied",
+                    },
+                ),
+                no_write_ctx,
+            )
+            assert denied_write.status is ToolStatus.FAILED
+            assert denied_write.error_category is ToolErrorCategory.AUTHORIZATION
+            assert denied_write.error_code == "identity_mismatch"
+
+            listed_after = await executor.invoke(
+                make_invocation(
+                    "inv-sched-list-after",
+                    list_ctx,
+                    "otakuneko.personal_schedule_list",
+                    "read",
+                    {},
+                ),
+                list_ctx,
+            )
+            assert listed_after.status is ToolStatus.SUCCEEDED
+            assert [item["schedule_id"] for item in listed_after.output["data"]["schedules"]] == [
+                created_id
+            ]
+
+            # 5. Another user in the same tenant cannot see owner's schedules
+            other_ctx = make_context(other.user_id, all_scopes, "otakuneko.personal_schedule_list")
+            other_listed = await executor.invoke(
+                make_invocation(
+                    "inv-sched-list-other",
+                    other_ctx,
+                    "otakuneko.personal_schedule_list",
+                    "read",
+                    {},
+                ),
+                other_ctx,
+            )
+            assert other_listed.status is ToolStatus.SUCCEEDED
+            assert other_listed.output["data"]["schedules"] == ()
         finally:
             uvicorn.should_exit = True
             await asyncio.wait_for(server_task, timeout=10)
