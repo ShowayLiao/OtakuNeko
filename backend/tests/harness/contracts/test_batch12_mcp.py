@@ -10,6 +10,11 @@ from harness_adapters.business.identity_mapping import (
     MCPIdentityMappingError,
     map_invocation_identity,
 )
+from harness_adapters.personal_definitions import (
+    PERSONAL_MCP_CAPABILITIES,
+    PERSONAL_READ_CAPABILITIES,
+    PERSONAL_WRITE_CAPABILITIES,
+)
 from harness_core.contracts.execution import ExecutionContext
 from harness_core.contracts.tools import ToolInvocation
 from harness_core.policy.digests import normalize_arguments
@@ -286,3 +291,124 @@ def test_identity_mapping_requires_the_delegated_collect_grant() -> None:
                 capability_allowlist=frozenset({"otakuneko.library_collect"}),
             ),
         )
+
+
+def test_identity_mapping_forwards_only_the_invoked_personal_read_scope() -> None:
+    all_scopes = frozenset(
+        {
+            "catalog.read",
+            "library.read",
+            "progress.read",
+            "personal.goal.read",
+            "personal.goal.write",
+            "personal.schedule.read",
+            "personal.schedule.write",
+        }
+    )
+    for definition in PERSONAL_READ_CAPABILITIES:
+        expected = frozenset(definition.permission_requirements)
+        mapped = map_invocation_identity(
+            invocation(
+                capability_id=definition.capability_id,
+                action_id=definition.action_id,
+                trusted_scopes=all_scopes,
+            ),
+            execution_context(
+                scopes=all_scopes,
+                capability_allowlist=frozenset({definition.capability_id}),
+            ),
+        )
+        assert mapped.scopes == expected
+
+        missing = all_scopes - expected
+        with pytest.raises(MCPIdentityMappingError):
+            map_invocation_identity(
+                invocation(
+                    capability_id=definition.capability_id,
+                    action_id=definition.action_id,
+                    trusted_scopes=missing,
+                ),
+                execution_context(
+                    scopes=missing,
+                    capability_allowlist=frozenset({definition.capability_id}),
+                ),
+            )
+
+
+def test_identity_mapping_forwards_only_the_invoked_personal_write_scope() -> None:
+    all_scopes = frozenset(
+        {
+            "catalog.read",
+            "library.read",
+            "progress.read",
+            "personal.goal.read",
+            "personal.goal.write",
+            "personal.schedule.read",
+            "personal.schedule.write",
+        }
+    )
+    for definition in PERSONAL_WRITE_CAPABILITIES:
+        expected = frozenset(definition.permission_requirements)
+        mapped = map_invocation_identity(
+            invocation(
+                capability_id=definition.capability_id,
+                action_id=definition.action_id,
+                trusted_scopes=all_scopes,
+            ),
+            execution_context(
+                scopes=all_scopes,
+                capability_allowlist=frozenset({definition.capability_id}),
+            ),
+        )
+        assert mapped.scopes == expected
+
+        missing = all_scopes - expected
+        with pytest.raises(MCPIdentityMappingError):
+            map_invocation_identity(
+                invocation(
+                    capability_id=definition.capability_id,
+                    action_id=definition.action_id,
+                    trusted_scopes=missing,
+                ),
+                execution_context(
+                    scopes=missing,
+                    capability_allowlist=frozenset({definition.capability_id}),
+                ),
+            )
+
+
+def test_business_read_does_not_receive_personal_scopes() -> None:
+    scopes = frozenset(
+        {
+            "catalog.read",
+            "library.read",
+            "personal.goal.read",
+            "personal.schedule.read",
+            "personal.goal.write",
+            "personal.schedule.write",
+        }
+    )
+    mapped = map_invocation_identity(
+        invocation(trusted_scopes=scopes),
+        execution_context(scopes=scopes),
+    )
+    assert mapped.scopes == frozenset({"catalog.read", "library.read"})
+
+
+def test_every_personal_capability_is_mapped_to_its_exact_permission_requirement() -> None:
+    assert len(PERSONAL_MCP_CAPABILITIES) == 11
+    for definition in PERSONAL_MCP_CAPABILITIES:
+        required = frozenset(definition.permission_requirements)
+        assert len(required) == 1
+        mapped = map_invocation_identity(
+            invocation(
+                capability_id=definition.capability_id,
+                action_id=definition.action_id,
+                trusted_scopes=required,
+            ),
+            execution_context(
+                scopes=required,
+                capability_allowlist=frozenset({definition.capability_id}),
+            ),
+        )
+        assert mapped.scopes == required
