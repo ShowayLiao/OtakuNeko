@@ -454,3 +454,126 @@ def test_cloud_byok_multiturn_postgres_round_trip(tmp_path: Path) -> None:
             == ()
         )
     _ = replace
+
+
+@pytest.mark.skipif(
+    not os.environ.get("OTAKUNEKO_TEST_POSTGRES_DSN"),
+    reason="OTAKUNEKO_TEST_POSTGRES_DSN is not configured",
+)
+def test_cloud_ask_user_postgres_round_trip(tmp_path: Path) -> None:
+    """Verify ask_user submit_user_input succeeds on PostgresRunJournal (no HTTP 500)."""
+    from tests.harness.integration.test_ask_user import _ASK_PROPOSAL, AskThenFinalModel
+
+    dsn = os.environ["OTAKUNEKO_TEST_POSTGRES_DSN"]
+    config = _cloud_pg_config(dsn, tmp_path)
+    model = AskThenFinalModel((_ASK_PROPOSAL,))
+    app = create_app(config=config, agent_model=model)
+    suffix = str(time.time_ns())
+    user = f"askuser_{suffix}"
+
+    with _proxy_client(app) as client:
+        cookie = _register(client, user)
+        client.headers["Cookie"] = f"otakuneko_session={cookie}"
+        created = client.post(
+            "/api/v2/agent/sessions",
+            headers={"Idempotency-Key": f"sess-ask-{suffix}"},
+            json={},
+        )
+        assert created.status_code == 201, created.text
+        session_id = str(created.json()["session_id"])
+
+        run_id_req = f"run-ask-{suffix}"
+        accepted = client.post(
+            f"/api/v2/agent/sessions/{session_id}/runs",
+            headers={
+                "Idempotency-Key": run_id_req,
+                "X-Model-Credential": "SYNTHETIC_ASK_USER_KEY",
+            },
+            json={
+                "schema_version": "1.0",
+                "client_request_id": run_id_req,
+                "input": {"text": "帮我决定怎么做"},
+                "model": _MODEL_TARGET,
+            },
+        )
+        assert accepted.status_code == 202, accepted.text
+        run_id = str(accepted.json()["run_id"])
+
+        pending: dict[str, Any] = {}
+        for _ in range(200):
+            status = client.get(f"/api/v2/agent/sessions/{session_id}/runs/{run_id}")
+            assert status.status_code == 200, status.text
+            body = status.json()
+            if body.get("status") == "waiting_input":
+                pending = body
+                break
+            time.sleep(0.02)
+        assert pending, "run never entered waiting_input on PostgreSQL"
+        question = pending["pending_question"]
+        question_id = str(question["question_id"])
+
+        command_id = f"ans-{suffix}-1"
+        answer_body = {
+            "schema_version": "1.0",
+            "command_id": command_id,
+            "expected_state_version": pending["state_version"],
+            "answer": {
+                "schema_version": "1.0",
+                "question_id": question_id,
+                "kind": "choice",
+                "option_id": "option-2",
+            },
+            "model": _MODEL_TARGET,
+        }
+        answered = client.post(
+            f"/api/v2/agent/sessions/{session_id}/runs/{run_id}/questions/{question_id}/answer",
+            headers={
+                "Idempotency-Key": command_id,
+                "X-Model-Credential": "SYNTHETIC_ASK_USER_KEY",
+            },
+            json=answer_body,
+        )
+        assert answered.status_code == 200, answered.text
+        assert answered.json()["receipt"]["status"] == "answered"
+
+        terminal = _wait_terminal(client, session_id, run_id)
+        assert terminal["status"] == "succeeded", terminal
+        assert terminal["final_answer"] == "已按你的选择继续"
+        assert len(model.requests) == 2
+
+        # Same command_id replays idempotently without calling the model again.
+        replay = client.post(
+            f"/api/v2/agent/sessions/{session_id}/runs/{run_id}/questions/{question_id}/answer",
+            headers={
+                "Idempotency-Key": command_id,
+                "X-Model-Credential": "SYNTHETIC_ASK_USER_KEY",
+            },
+            json=answer_body,
+        )
+        assert replay.status_code == 200, replay.text
+        assert replay.json()["status"] == "succeeded"
+
+        # Different command_id with stale state_version returns 409 Conflict.
+        stale_id = f"ans-{suffix}-2"
+        stale = client.post(
+            f"/api/v2/agent/sessions/{session_id}/runs/{run_id}/questions/{question_id}/answer",
+            headers={
+                "Idempotency-Key": stale_id,
+                "X-Model-Credential": "SYNTHETIC_ASK_USER_KEY",
+            },
+            json={**answer_body, "command_id": stale_id},
+        )
+        assert stale.status_code == 409, stale.text
+        assert len(model.requests) == 2
+
+        transcript = client.get(
+            f"/api/v2/agent/sessions/{session_id}/transcript",
+            params={"limit": 100},
+        )
+        assert transcript.status_code == 200, transcript.text
+        entries = transcript.json()["entries"]
+        assert any(entry["entry_id"] == f"{run_id}:answer:{question_id}" for entry in entries)
+        assert any(entry["role"] == "assistant" for entry in entries)
+
+        deleted = client.delete(f"/api/v2/agent/sessions/{session_id}")
+        assert deleted.status_code == 204, deleted.text

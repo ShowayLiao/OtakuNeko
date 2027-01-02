@@ -1922,27 +1922,83 @@ class PostgresRunJournal(TaskQueryQueuePort):
     def _commit_user_input_sync(
         self, *, commit: JournalCommit, fact: LoopFactRecord
     ) -> tuple[CommitResult, LoopFactRecord]:
+        if commit.question is None or commit.user_input_receipt is None:
+            raise JournalError("commit_user_input requires a question and its receipt")
+        receipt = commit.user_input_receipt
+        if receipt.status is not QuestionStatus.ANSWERED:
+            raise JournalError("commit_user_input requires an answered question receipt")
         with self._pool.transaction() as conn:
-            result = self._commit_in_tx(conn, commit)
-            seq_row = conn.execute(
-                f"SELECT COALESCE(MAX(fact_sequence), 0) + 1 AS next_seq "
-                f"FROM {_S}.loop_facts WHERE run_id = %s",
-                (fact.run_id,),
-            ).fetchone()
-            stored_fact = replace(fact, fact_sequence=int(seq_row["next_seq"]))
             conn.execute(
-                f"""INSERT INTO {_S}.loop_facts(
-                        run_id, fact_sequence, fact_id, fact_type, fact_digest, fact_json
-                    ) VALUES (%s, %s, %s, %s, %s, %s)""",
-                (
-                    stored_fact.run_id,
-                    stored_fact.fact_sequence,
-                    stored_fact.fact_id,
-                    stored_fact.fact_type,
-                    stored_fact.fact_digest,
-                    _json(stored_fact.to_dict()),
-                ),
+                f"SELECT 1 FROM {_S}.runs WHERE run_id = %s FOR UPDATE",
+                (commit.run_id,),
             )
+            replay_row = conn.execute(
+                f"""SELECT command_digest, receipt_json
+                    FROM {_S}.user_input_command_receipts WHERE command_id = %s""",
+                (receipt.command_id,),
+            ).fetchone()
+            if replay_row is not None:
+                previous = UserInputCommandReceipt.from_dict(
+                    _object(str(replay_row["receipt_json"]))
+                )
+                if (
+                    previous.command_digest != str(replay_row["command_digest"])
+                    or previous.command_digest != receipt.command_digest
+                    or previous.run_id != receipt.run_id
+                    or previous.question_id != receipt.question_id
+                ):
+                    raise JournalError("user-input command was reused with different content")
+                state_row = conn.execute(
+                    f"SELECT state_version, state_json FROM {_S}.runs WHERE run_id = %s",
+                    (commit.run_id,),
+                ).fetchone()
+                fact_row = conn.execute(
+                    f"SELECT fact_json FROM {_S}.loop_facts WHERE run_id = %s AND fact_id = %s",
+                    (fact.run_id, fact.fact_id),
+                ).fetchone()
+                if state_row is None or fact_row is None:
+                    raise JournalError("replayed user-input command has no committed result")
+                stored_state = RunState.from_dict(_object(str(state_row["state_json"])))
+                stored = CommitResult(
+                    run_id=commit.run_id,
+                    state_version=int(state_row["state_version"]),
+                    last_durable_sequence=stored_state.last_durable_sequence,
+                    events_accepted=0,
+                )
+                stored_fact = LoopFactRecord.from_dict(_object(str(fact_row["fact_json"])))
+                return stored, stored_fact
+            existing_fact = conn.execute(
+                f"SELECT fact_digest, fact_json FROM {_S}.loop_facts "
+                "WHERE run_id = %s AND fact_id = %s",
+                (fact.run_id, fact.fact_id),
+            ).fetchone()
+            if existing_fact is not None:
+                if str(existing_fact["fact_digest"]) != fact.fact_digest:
+                    raise JournalError(f"fact {fact.fact_id!r} digest conflict")
+                stored_fact = LoopFactRecord.from_dict(_object(str(existing_fact["fact_json"])))
+            else:
+                seq_row = conn.execute(
+                    f"SELECT COALESCE(MAX(fact_sequence), 0) + 1 AS next_seq "
+                    f"FROM {_S}.loop_facts WHERE run_id = %s",
+                    (fact.run_id,),
+                ).fetchone()
+                stored_fact = replace(fact, fact_sequence=int(seq_row["next_seq"]))
+                conn.execute(
+                    f"""INSERT INTO {_S}.loop_facts(
+                            run_id, fact_sequence, fact_id, fact_type, fact_digest, fact_json
+                        ) VALUES (%s, %s, %s, %s, %s, %s)""",
+                    (
+                        stored_fact.run_id,
+                        stored_fact.fact_sequence,
+                        stored_fact.fact_id,
+                        stored_fact.fact_type,
+                        stored_fact.fact_digest,
+                        _json(stored_fact.to_dict()),
+                    ),
+                )
+            # Commit run state & checkpoint AFTER loop_facts so validate_journal_commit
+            # sees the new accepted_fact_cursor within the same atomic transaction.
+            result = self._commit_in_tx(conn, commit)
             return result, stored_fact
 
     async def save_user_input_receipt(

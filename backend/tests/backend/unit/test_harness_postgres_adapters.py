@@ -264,6 +264,239 @@ def test_postgres_journal_satisfies_task_query_queue_port() -> None:
     assert issubclass(PostgresRunJournal, TaskQueryQueuePort)
 
 
+def _user_input_fixture(
+    *,
+    status: Any = None,
+    command_id: str = "cmd-answer-1",
+    command_digest: str = "digest-1",
+):
+    from dataclasses import replace as dc_replace
+    from types import SimpleNamespace
+
+    from tests.harness.support import make_budget
+
+    from harness_core.contracts.execution import RunState, RunStatus
+    from harness_core.contracts.interaction import QuestionStatus, UserInputCommandReceipt
+    from harness_core.contracts.journal import LoopFactRecord
+
+    resolved_status = QuestionStatus.ANSWERED if status is None else status
+    receipt = UserInputCommandReceipt(
+        command_id=command_id,
+        command_digest=command_digest,
+        run_id="run-1",
+        question_id="q-1",
+        status=resolved_status,
+    )
+    state = RunState(
+        run_id="run-1",
+        state_version=2,
+        status=RunStatus.RECOVERING,
+        last_durable_sequence=5,
+        budget_snapshot=make_budget(max_input_tokens=1000, max_output_tokens=1000),
+        created_at="2027-01-02T00:00:00Z",
+        updated_at="2027-01-02T00:00:00Z",
+    )
+    commit = SimpleNamespace(
+        run_id="run-1",
+        question=SimpleNamespace(question_id="q-1", status=resolved_status),
+        user_input_receipt=receipt,
+        new_state=state,
+    )
+    fact = LoopFactRecord(
+        run_id="run-1",
+        fact_sequence=1,
+        fact_id="inv-1:answer",
+        fact_type="tool_result_committed",
+        payload={"invocation_id": "inv-1"},
+    )
+    return commit, fact, receipt, dc_replace(state, state_version=3, last_durable_sequence=7)
+
+
+def _fake_pg_journal(rows_handler: Any):
+    import contextlib
+
+    from harness_adapters.state.postgres import PostgresRunJournal
+
+    events: list[str] = []
+
+    class _Result:
+        def __init__(self, row: Any = None) -> None:
+            self._row = row
+
+        def fetchone(self) -> Any:
+            return self._row
+
+    class _Conn:
+        def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _Result:
+            compact = " ".join(sql.split())
+            events.append(compact)
+            return _Result(rows_handler(compact, params))
+
+    class _Pool:
+        @contextlib.contextmanager
+        def transaction(self):
+            yield _Conn()
+
+    journal = object.__new__(PostgresRunJournal)
+    journal._pool = _Pool()
+    return journal, events
+
+
+def test_commit_user_input_validates_preconditions() -> None:
+    from types import SimpleNamespace
+
+    from harness_core.contracts.interaction import QuestionStatus
+    from harness_core.contracts.journal import JournalError
+
+    journal, events = _fake_pg_journal(lambda _sql, _params: None)
+    commit, fact, _receipt, _state = _user_input_fixture()
+
+    with pytest.raises(JournalError, match="requires a question and its receipt"):
+        journal._commit_user_input_sync(
+            commit=SimpleNamespace(question=None, user_input_receipt=commit.user_input_receipt),  # type: ignore[arg-type]
+            fact=fact,
+        )
+    with pytest.raises(JournalError, match="requires a question and its receipt"):
+        journal._commit_user_input_sync(
+            commit=SimpleNamespace(question=commit.question, user_input_receipt=None),  # type: ignore[arg-type]
+            fact=fact,
+        )
+    pending_commit = SimpleNamespace(
+        question=commit.question,
+        user_input_receipt=SimpleNamespace(status=QuestionStatus.PENDING),
+    )
+    with pytest.raises(JournalError, match="answered question receipt"):
+        journal._commit_user_input_sync(commit=pending_commit, fact=fact)  # type: ignore[arg-type]
+    assert events == []
+
+
+def test_commit_user_input_inserts_loop_fact_before_commit_in_tx() -> None:
+    import json
+    from dataclasses import replace as dc_replace
+
+    from harness_core.contracts.journal import CommitResult
+
+    commit, fact, _receipt, _state = _user_input_fixture()
+    inserted_fact_payloads: list[dict[str, Any]] = []
+
+    def handler(sql: str, params: tuple[Any, ...]) -> Any:
+        if "FROM harness_journal.runs WHERE run_id = %s FOR UPDATE" in sql:
+            return {"?column?": 1}
+        if "FROM harness_journal.user_input_command_receipts" in sql:
+            return None
+        if "SELECT fact_digest, fact_json FROM harness_journal.loop_facts" in sql:
+            return None
+        if "MAX(fact_sequence)" in sql:
+            return {"next_seq": 4}
+        if "INSERT INTO harness_journal.loop_facts" in sql:
+            inserted_fact_payloads.append(json.loads(str(params[5])))
+            return None
+        raise AssertionError(f"unexpected SQL: {sql}")
+
+    journal, events = _fake_pg_journal(handler)
+    expected_result = CommitResult(
+        run_id="run-1", state_version=3, last_durable_sequence=7, events_accepted=2
+    )
+
+    def fake_commit_in_tx(_conn: Any, received: Any) -> CommitResult:
+        assert received is commit
+        events.append("COMMIT_IN_TX")
+        return expected_result
+
+    journal._commit_in_tx = fake_commit_in_tx  # type: ignore[method-assign]
+    result, stored_fact = journal._commit_user_input_sync(commit=commit, fact=fact)  # type: ignore[arg-type]
+
+    assert result == expected_result
+    assert stored_fact == dc_replace(fact, fact_sequence=4)
+    assert inserted_fact_payloads[0]["fact_sequence"] == 4
+    insert_index = next(
+        i for i, sql in enumerate(events) if "INSERT INTO harness_journal.loop_facts" in sql
+    )
+    commit_index = events.index("COMMIT_IN_TX")
+    assert insert_index < commit_index
+
+
+def test_commit_user_input_replays_matching_receipt_without_rewriting() -> None:
+    import json
+    from dataclasses import replace as dc_replace
+
+    from harness_core.contracts.journal import CommitResult
+
+    commit, fact, receipt, replayed_state = _user_input_fixture()
+    stored_fact = dc_replace(fact, fact_sequence=4)
+    stored_state_json = json.dumps(
+        dc_replace(
+            replayed_state,
+            state_version=3,
+            status=commit.new_state.status,
+            last_durable_sequence=9,
+        ).to_dict()
+    )
+
+    def handler(sql: str, _params: tuple[Any, ...]) -> Any:
+        if "FOR UPDATE" in sql:
+            return {"?column?": 1}
+        if "FROM harness_journal.user_input_command_receipts" in sql:
+            return {
+                "command_digest": receipt.command_digest,
+                "receipt_json": json.dumps(receipt.to_dict()),
+            }
+        if "SELECT state_version, state_json FROM harness_journal.runs" in sql:
+            return {"state_version": 3, "state_json": stored_state_json}
+        if "SELECT fact_json FROM harness_journal.loop_facts" in sql:
+            return {"fact_json": json.dumps(stored_fact.to_dict())}
+        raise AssertionError(f"unexpected SQL: {sql}")
+
+    journal, events = _fake_pg_journal(handler)
+    journal._commit_in_tx = lambda *_args: (_ for _ in ()).throw(  # type: ignore[method-assign]
+        AssertionError("_commit_in_tx must not run on replay")
+    )
+
+    result, replayed_fact = journal._commit_user_input_sync(commit=commit, fact=fact)  # type: ignore[arg-type]
+    assert result == CommitResult(
+        run_id="run-1", state_version=3, last_durable_sequence=9, events_accepted=0
+    )
+    assert replayed_fact == stored_fact
+    assert not any("INSERT INTO" in sql for sql in events)
+
+
+def test_commit_user_input_rejects_conflicting_replay_and_fact_digest() -> None:
+    import json
+    from dataclasses import replace as dc_replace
+
+    from harness_core.contracts.journal import JournalError
+
+    commit, fact, receipt, _unused = _user_input_fixture(command_digest="digest-new")
+    older = dc_replace(receipt, command_digest="digest-old")
+
+    def conflict_receipt_handler(sql: str, _params: tuple[Any, ...]) -> Any:
+        if "FOR UPDATE" in sql:
+            return {"?column?": 1}
+        if "FROM harness_journal.user_input_command_receipts" in sql:
+            return {
+                "command_digest": older.command_digest,
+                "receipt_json": json.dumps(older.to_dict()),
+            }
+        raise AssertionError(f"unexpected SQL: {sql}")
+
+    journal, _events = _fake_pg_journal(conflict_receipt_handler)
+    with pytest.raises(JournalError, match="reused with different content"):
+        journal._commit_user_input_sync(commit=commit, fact=fact)  # type: ignore[arg-type]
+
+    def conflict_fact_handler(sql: str, _params: tuple[Any, ...]) -> Any:
+        if "FOR UPDATE" in sql:
+            return {"?column?": 1}
+        if "FROM harness_journal.user_input_command_receipts" in sql:
+            return None
+        if "SELECT fact_digest, fact_json FROM harness_journal.loop_facts" in sql:
+            return {"fact_digest": "other-digest", "fact_json": "{}"}
+        raise AssertionError(f"unexpected SQL: {sql}")
+
+    journal2, _events2 = _fake_pg_journal(conflict_fact_handler)
+    with pytest.raises(JournalError, match="digest conflict"):
+        journal2._commit_user_input_sync(commit=commit, fact=fact)  # type: ignore[arg-type]
+
+
 @pytest.mark.skipif(
     not os.environ.get("OTAKUNEKO_TEST_POSTGRES_DSN"),
     reason="OTAKUNEKO_TEST_POSTGRES_DSN is not configured",
